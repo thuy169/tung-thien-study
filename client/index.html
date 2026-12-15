@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Tùng Thiện Study</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="css/hud.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- Loading -->
+  <div id="loading" class="fullscreen center">
+    <div class="loader-card">
+      <div class="logo">TÙNG THIỆN <span>STUDY</span></div>
+      <div class="bar"><i id="loadBar"></i></div>
+      <div id="loadText" class="muted">Đang dựng khuôn viên trường…</div>
+    </div>
+  </div>
+
+  <!-- Start menu -->
+  <div id="menu" class="fullscreen hidden">
+    <div class="menu-card glass">
+      <div class="logo big">TÙNG THIỆN <span>STUDY</span></div>
+      <p class="muted">Học nhóm 3D trong khuôn viên trường THPT Tùng Thiện – Sơn Tây, Hà Nội</p>
+      <label class="field">Tên hiển thị
+        <input id="nameInput" maxlength="20" placeholder="VD: Minh Anh – 12A1" autocomplete="off">
+      </label>
+      <div class="field">Khối lớp – chọn bộ đề ôn tập
+        <div id="gradePick" class="grade-pick">
+          <button type="button" data-grade="10"><b>10</b><small>Khối 10</small></button>
+          <button type="button" data-grade="11"><b>11</b><small>Khối 11</small></button>
+          <button type="button" data-grade="12"><b>12</b><small>Khối 12</small></button>
+          <button type="button" data-grade="0"><b>★</b><small>Tất cả</small></button>
+        </div>
+        <div id="gradeInfo" class="muted small"></div>
+      </div>
+      <div class="row gap">
+        <button id="createBtn" class="btn primary grow">Tạo phòng mới</button>
+      </div>
+      <div class="divider"><span>hoặc vào phòng có sẵn</span></div>
+      <div class="row gap">
+        <input id="codeInput" class="code-input" maxlength="5" placeholder="MÃ PHÒNG" autocomplete="off">
+        <button id="joinBtn" class="btn">Vào phòng</button>
+      </div>
+      <details class="server-box">
+        <summary>Máy chủ: <span id="serverLabel"></span></summary>
+        <label class="field">Địa chỉ máy chủ (để trống = mặc định)
+          <input id="serverInput" placeholder="vd: wss://ten-game.onrender.com hoặc 192.168.1.10:3000" autocomplete="off">
+        </label>
+        <div id="lanInfo" class="muted small hidden"></div>
+      </details>
+      <div class="row gap wrap">
+        <label class="field small">Đồ họa
+          <select id="menuQuality"></select>
+        </label>
+        <label class="field small">Ánh sáng
+          <select id="menuLighting"></select>
+        </label>
+      </div>
+      <div id="menuError" class="error"></div>
+      <div class="controls-help">
+        <b>Điều khiển:</b> WASD di chuyển · Shift chạy · Chuột nhìn · <kbd>E</kbd> tương tác/ngồi · <kbd>Tab</kbd> bảng học tập ·
+        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>Esc</kbd> nhả chuột
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="topbar">
+      <div class="tb-left glass pill-row">
+        <button id="roomChip" class="chip room" title="Nhấp để sao chép mã phòng">Phòng <b id="roomCode">-----</b></button>
+        <span id="modeChip" class="chip muted">Tự do</span>
+        <span id="pingChip" class="chip muted">– ms</span>
+      </div>
+      <div class="tb-center glass" id="timerBox"><span id="timerLabel">THỜI GIAN</span><b id="timer">--:--</b></div>
+      <div class="tb-right glass pill-row">
+        <span class="stat"><small>Điểm</small><b id="score">0</b></span>
+        <span class="stat"><small>Chuỗi</small><b id="streak">0</b></span>
+        <span class="stat"><small>Chính xác</small><b id="accuracy">–</b></span>
+        <span class="stat"><small>Tiến độ</small><b id="progress">–</b></span>
+      </div>
+    </div>
+    <div id="playerList" class="player-list"></div>
+    <div id="crosshair"></div>
+    <div id="prompt" class="prompt hidden"><kbd>E</kbd> <span></span></div>
+    <div id="clickHint" class="click-hint hidden">Nhấp chuột vào màn hình để điều khiển nhân vật</div>
+    <div id="toasts"></div>
+    <div class="keybar glass">
+      <span><kbd>E</kbd> Tương tác</span><span><kbd>Tab</kbd> Bảng học tập</span><span><kbd>N</kbd> Ghi chú</span>
+      <span><kbd>1</kbd>👋 <kbd>2</kbd>👍 <kbd>3</kbd>🤔 <kbd>4</kbd>🎉 <kbd>5</kbd>👏 <kbd>6</kbd>❓</span><span><kbd>Space</kbd> Nhảy</span><span><kbd>V</kbd> Góc nhìn</span><span><kbd>M</kbd> Bản đồ</span>
+      <button id="settingsBtn" class="link">⚙ Cài đặt</button><button id="leaveBtn" class="link danger">Rời phòng</button>
+    </div>
+    <div id="fps" class="fps hidden"></div>
+    <div id="miniQuestion" class="mini-q glass hidden"></div>
+  </div>
+
+  <!-- Study board panel -->
+  <div id="study" class="panel glass hidden">
+    <header class="panel-head">
+      <div><div class="eyebrow" id="studyEyebrow">BẢNG HỌC TẬP</div><h2 id="studyTitle">Phiên học nhóm</h2></div>
+      <div class="row gap">
+        <button id="openNotesBtn" class="btn ghost small">📝 Ghi chú (N)</button>
+        <button id="closeStudy" class="icon-btn" title="Đóng (Tab)">✕</button>
+      </div>
+    </header>
+    <div id="studyBody" class="panel-body"></div>
+  </div>
+
+  <!-- Scratchpad drawer -->
+  <aside id="drawer" class="drawer glass hidden">
+    <header class="panel-head">
+      <div class="tabs">
+        <button class="tab active" data-tab="notes">Ghi chú chung</button>
+        <button class="tab" data-tab="board">Bảng nháp</button>
+      </div>
+      <button id="closeDrawer" class="icon-btn" title="Đóng (N)">✕</button>
+    </header>
+    <div class="tab-body" id="tab-notes">
+      <div id="notesList" class="notes-list"></div>
+      <div class="formula-bar">
+        <button data-ins="$\frac{a}{b}$">a/b</button><button data-ins="$\sqrt{x}$">√</button><button data-ins="$x^{2}$">x²</button>
+        <button data-ins="$\pi$">π</button><button data-ins="$\Delta$">Δ</button><button data-ins="$\int_a^b$">∫</button>
+        <button data-ins="$\log_a b$">log</button><button data-ins="$\Rightarrow$">⇒</button>
+      </div>
+      <div class="note-input">
+        <textarea id="noteInput" rows="2" placeholder="Ghi công thức, ý tưởng… (hỗ trợ LaTeX trong $…$). Enter để gửi"></textarea>
+        <button id="noteSend" class="btn primary small">Gửi</button>
+      </div>
+    </div>
+    <div class="tab-body hidden" id="tab-board">
+      <div class="board-tools">
+        <span class="swatches">
+          <button class="sw active" data-c="#ffffff" style="--c:#ffffff"></button><button class="sw" data-c="#ffe066" style="--c:#ffe066"></button>
+          <button class="sw" data-c="#6fd6ff" style="--c:#6fd6ff"></button><button class="sw" data-c="#ff8fab" style="--c:#ff8fab"></button>
+          <button class="sw" data-c="#8ce99a" style="--c:#8ce99a"></button>
+        </span>
+        <button id="eraserBtn" class="btn ghost small">Tẩy</button>
+        <input id="penSize" type="range" min="2" max="14" value="4">
+        <button id="clearBoardBtn" class="btn ghost small danger">Xóa bảng</button>
+      </div>
+      <canvas id="boardCanvas" width="900" height="1100"></canvas>
+    </div>
+  </aside>
+
+  <!-- Question pack editor -->
+  <div id="packModal" class="modal hidden">
+    <div class="modal-card glass wide">
+      <header class="panel-head">
+        <div><div class="eyebrow">BỘ CÂU HỎI</div><h2>Nạp / Sửa bộ câu hỏi</h2></div>
+        <button class="icon-btn" data-close>✕</button>
+      </header>
+      <div class="pack-layout">
+        <div class="pack-side">
+          <div id="packCurrent" class="pack-current"></div>
+          <button id="packUseSample" class="btn ghost">Dùng bộ câu hỏi mẫu</button>
+          <label class="btn ghost file-btn">Mở file JSON…<input id="packFile" type="file" accept=".json,application/json" hidden></label>
+          <button id="packDownload" class="btn ghost">Tải bộ đang sửa (.json)</button>
+          <details class="schema-help">
+            <summary>Cấu trúc JSON</summary>
+            <pre>{
+  "schemaVersion": 1,
+  "pack": { "id", "title", "author", "description" },
+  "subjects": [{ "id", "name", "color" }],
+  "questions": [{
+    "id": "math-001",
+    "subject": "math", "topic": "Đạo hàm",
+    "grade": 12, "difficulty": 1-3,
+    "type": "single | multiple | numeric
+             | text | boolean",
+    "prompt": "LaTeX trong $...$",
+    "choices": ["$9$", "$11$"] hoặc
+               [{"id":"a","text":"..."}],
+    "answer": "a" | ["a","c"] | 9 |
+       {"value":9,"tolerance":0.01} |
+       ["written"] | true,
+    "unit": "A",
+    "hints": ["..."],
+    "solution": { "steps": ["..."],
+                  "final": "..." },
+    "timeLimit": 60
+  }]
+}</pre>
+          </details>
+        </div>
+        <div class="pack-main">
+          <textarea id="packEditor" spellcheck="false"></textarea>
+          <div id="packReport" class="pack-report"></div>
+          <div class="row gap end">
+            <button id="packValidate" class="btn ghost">Kiểm tra</button>
+            <button id="packApply" class="btn primary">Áp dụng cho phòng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card glass">
+      <header class="panel-head"><div><div class="eyebrow">TÙY CHỌN</div><h2>Cài đặt</h2></div><button class="icon-btn" data-close>✕</button></header>
+      <div class="settings-grid">
+        <label class="field">Chất lượng đồ họa <select id="setQuality"></select></label>
+        <label class="field">Ánh sáng <select id="setLighting"></select></label>
+        <label class="field">Độ nhạy chuột <input id="setSens" type="range" min="0.3" max="2.5" step="0.05"></label>
+        <label class="field">Âm lượng <input id="setVolume" type="range" min="0" max="1" step="0.05"></label>
+        <label class="check"><input id="setFps" type="checkbox"> Hiện FPS</label>
+        <label class="check"><input id="setThird" type="checkbox"> Góc nhìn thứ ba</label>
+      </div>
+      <p class="muted small">Gợi ý: laptop tầm trung dùng <b>Trung bình</b>; card rời dùng <b>Cao</b>/<b>Rất cao</b>.</p>
+    </div>
+  </div>
+
+  <!-- Info (books, honour board, …) -->
+  <div id="foodModal" class="modal hidden">
+    <div class="modal-card glass food-card">
+      <header class="panel-head"><div><div class="eyebrow">NHÀ ĂN BÁN TRÚ · KHỐI 6</div><h2>Quầy chọn món</h2></div><button class="icon-btn" data-close>✕</button></header>
+      <div class="food-wrap">
+        <div class="food-menu">
+          <div class="food-sub">Suất gợi ý hôm nay</div>
+          <div id="foodSets" class="food-sets"></div>
+          <div id="foodCats"></div>
+        </div>
+        <aside class="food-side">
+          <div class="food-sub">Khay của bạn</div>
+          <div id="foodTray" class="food-tray"></div>
+          <div id="foodSummary" class="food-summary"></div>
+          <div class="row gap"><button class="btn" id="foodClear">Bỏ chọn</button><button class="btn primary grow" id="foodTake">🍱 Lấy khay</button></div>
+          <div class="muted small">Cầm khay ra bàn, ngồi xuống và nhấn <kbd>E</kbd> để ăn. Ăn xong mang khay tới chỗ <b>Trả khay</b>.</div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <div id="infoModal" class="modal hidden">
+    <div class="modal-card glass">
+      <header class="panel-head"><div><div class="eyebrow" id="infoEyebrow">THÔNG TIN</div><h2 id="infoTitle">—</h2></div><button class="icon-btn" data-close>✕</button></header>
+      <div id="infoBody" class="info-body"></div>
+    </div>
+  </div>
+
+  <!-- Campus map -->
+  <div id="mapModal" class="modal hidden">
+    <div class="modal-card glass wide map-card">
+      <header class="panel-head"><div><div class="eyebrow">TỔNG MẶT BẰNG</div><h2>Bản đồ Trường THPT Tùng Thiện</h2></div><button class="icon-btn" data-close>✕</button></header>
+      <div class="map-wrap">
+        <canvas id="mapCanvas" width="1100" height="760"></canvas>
+        <div class="map-side">
+          <div class="muted small">Bấm một địa điểm để dịch chuyển nhanh (chỉ bạn). Phòng chức năng ở các tầng trên nằm ở cuối danh sách.</div>
+          <div id="mapPlaces" class="map-places"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
