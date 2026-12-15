@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "tt-khoi-11",
+    "title": "Ôn tập Khối 11",
+    "author": "Tùng Thiện Study (mẫu)",
+    "description": "Bộ đề Khối 11. Thêm câu hỏi của bạn vào mảng questions của file này (nhớ ghi grade: 11).",
+    "language": "vi",
+    "version": "1.0.0"
+  },
+  "subjects": [
+    {
+      "id": "math",
+      "name": "Toán",
+      "color": "#5b8cff"
+    },
+    {
+      "id": "physics",
+      "name": "Vật lý",
+      "color": "#ff9f43"
+    },
+    {
+      "id": "chemistry",
+      "name": "Hóa học",
+      "color": "#2ed3a0"
+    }
+  ],
+  "questions": [
+    {
+      "id": "math-004",
+      "subject": "math",
+      "topic": "Xác suất",
+      "grade": 11,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Gieo đồng thời hai con xúc xắc cân đối. Xác suất để tổng số chấm bằng $7$ là",
+      "choices": [
+        "$\\dfrac{1}{6}$",
+        "$\\dfrac{7}{36}$",
+        "$\\dfrac{5}{36}$",
+        "$\\dfrac{1}{12}$"
+      ],
+      "answer": "a",
+      "hints": [
+        "Không gian mẫu có $6 \\times 6 = 36$ phần tử.",
+        "Liệt kê các cặp $(a, b)$ có $a + b = 7$."
+      ],
+      "solution": {
+        "steps": [
+          "$|\\Omega| = 36$",
+          "Các cặp: $(1,6),(2,5),(3,4),(4,3),(5,2),(6,1)$ → 6 kết quả",
+          "$P = \\dfrac{6}{36}$"
+        ],
+        "final": "$P = \\dfrac{1}{6}$"
+      }
+    },
+    {
+      "id": "math-005",
+      "subject": "math",
+      "topic": "Cấp số cộng",
+      "grade": 11,
+      "difficulty": 1,
+      "type": "numeric",
+      "prompt": "Cho cấp số cộng $(u_n)$ có $u_1 = 2$ và công sai $d = 3$. Tính $u_{10}$.",
+      "answer": 29,
+      "hints": [
+        "$u_n = u_1 + (n-1)d$."
+      ],
+      "solution": {
+        "steps": [
+          "$u_{10} = u_1 + 9d$",
+          "$= 2 + 9 \\cdot 3$"
+        ],
+        "final": "$u_{10} = 29$"
+      }
+    },
+    {
+      "id": "phys-002",
+      "subject": "physics",
+      "topic": "Dòng điện không đổi",
+      "grade": 11,
+      "difficulty": 1,
+      "type": "numeric",
+      "unit": "A",
+      "prompt": "Đặt hiệu điện thế $U = 12\\,\\text{V}$ vào hai đầu điện trở $R = 4\\,\\Omega$. Cường độ dòng điện qua điện trở là bao nhiêu ampe?",
+      "answer": {
+        "value": 3,
+        "tolerance": 0.01
+      },
+      "hints": [
+        "Định luật Ôm: $I = \\dfrac{U}{R}$."
+      ],
+      "solution": {
+        "steps": [
+          "$I = \\dfrac{U}{R} = \\dfrac{12}{4}$"
+        ],
+        "final": "$I = 3\\,\\text{A}$"
+      }
+    },
+    {
+      "id": "chem-002",
+      "subject": "chemistry",
+      "topic": "Axit – bazơ",
+      "grade": 11,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Chất nào sau đây là **axit yếu**?",
+      "choices": [
+        "$\\text{HCl}$",
+        "$\\text{HNO}_3$",
+        "$\\text{CH}_3\\text{COOH}$",
+        "$\\text{H}_2\\text{SO}_4$"
+      ],
+      "answer": "c",
+      "hints": [
+        "Axit yếu chỉ phân li một phần trong nước."
+      ],
+      "solution": {
+        "steps": [
+          "$\\text{HCl}$, $\\text{HNO}_3$, $\\text{H}_2\\text{SO}_4$ là axit mạnh, phân li hoàn toàn (nấc 1).",
+          "$\\text{CH}_3\\text{COOH} \\rightleftharpoons \\text{CH}_3\\text{COO}^- + \\text{H}^+$ phân li thuận nghịch."
+        ],
+        "final": "Axit axetic $\\text{CH}_3\\text{COOH}$"
+      }
+    }
+  ]
+}

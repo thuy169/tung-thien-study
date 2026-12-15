@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "tt-khoi-10",
+    "title": "Ôn tập Khối 10",
+    "author": "Tùng Thiện Study (mẫu)",
+    "description": "Bộ đề Khối 10. Thêm câu hỏi của bạn vào mảng questions của file này (nhớ ghi grade: 10).",
+    "language": "vi",
+    "version": "1.0.0"
+  },
+  "subjects": [
+    {
+      "id": "chemistry",
+      "name": "Hóa học",
+      "color": "#2ed3a0"
+    },
+    {
+      "id": "english",
+      "name": "Tiếng Anh",
+      "color": "#c77dff"
+    },
+    {
+      "id": "history",
+      "name": "Lịch sử – Địa phương",
+      "color": "#ff6b81"
+    }
+  ],
+  "questions": [
+    {
+      "id": "chem-001",
+      "subject": "chemistry",
+      "topic": "Mol – thể tích khí",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "numeric",
+      "unit": "mol",
+      "prompt": "Ở đktc ($0^\\circ\\text{C}$, $1\\,\\text{atm}$), $5{,}6$ lít khí $\\text{O}_2$ có bao nhiêu mol?",
+      "answer": {
+        "value": 0.25,
+        "tolerance": 0.001
+      },
+      "hints": [
+        "Ở đktc, 1 mol khí chiếm $22{,}4$ lít."
+      ],
+      "solution": {
+        "steps": [
+          "$n = \\dfrac{V}{22{,}4} = \\dfrac{5{,}6}{22{,}4}$"
+        ],
+        "final": "$n = 0{,}25\\,\\text{mol}$"
+      }
+    },
+    {
+      "id": "eng-001",
+      "subject": "english",
+      "topic": "Present simple",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Choose the correct answer: *She ___ to school every day.*",
+      "choices": [
+        "go",
+        "goes",
+        "is going",
+        "went"
+      ],
+      "answer": "b",
+      "hints": [
+        "“every day” → thói quen → thì hiện tại đơn; chủ ngữ ngôi thứ ba số ít."
+      ],
+      "solution": {
+        "steps": [
+          "Thói quen hằng ngày dùng thì hiện tại đơn.",
+          "Chủ ngữ *she* → động từ thêm *-es*: go → goes."
+        ],
+        "final": "goes"
+      }
+    },
+    {
+      "id": "eng-002",
+      "subject": "english",
+      "topic": "Irregular verbs",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "text",
+      "prompt": "Write the past participle (V3) of the verb **write**.",
+      "answer": [
+        "written"
+      ],
+      "hints": [
+        "write – wrote – ?"
+      ],
+      "solution": {
+        "steps": [
+          "Bảng động từ bất quy tắc: write – wrote – written."
+        ],
+        "final": "written"
+      }
+    },
+    {
+      "id": "hist-001",
+      "subject": "history",
+      "topic": "Di tích Sơn Tây",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Thành cổ Sơn Tây (Hà Nội) được xây dựng năm 1822 dưới triều vua nào?",
+      "choices": [
+        "Gia Long",
+        "Minh Mạng",
+        "Tự Đức",
+        "Thiệu Trị"
+      ],
+      "answer": "b",
+      "hints": [
+        "Đây là vị vua thứ hai của triều Nguyễn."
+      ],
+      "solution": {
+        "steps": [
+          "Thành cổ Sơn Tây được xây năm 1822, thời vua Minh Mạng (trị vì 1820–1841).",
+          "Thành xây bằng đá ong, một nét đặc trưng của vùng Sơn Tây."
+        ],
+        "final": "Vua Minh Mạng"
+      }
+    }
+  ]
+}

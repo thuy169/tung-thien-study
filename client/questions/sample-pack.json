@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "tt-sample-thpt",
+    "title": "Ôn thi THPT – Bộ mẫu",
+    "author": "Tùng Thiện Study (mẫu)",
+    "description": "Câu hỏi mẫu nhiều môn để thử game. Thay bằng bộ câu hỏi của bạn qua menu Bộ câu hỏi.",
+    "language": "vi",
+    "version": "1.0.0"
+  },
+  "subjects": [
+    { "id": "math", "name": "Toán", "color": "#5b8cff" },
+    { "id": "physics", "name": "Vật lý", "color": "#ff9f43" },
+    { "id": "chemistry", "name": "Hóa học", "color": "#2ed3a0" },
+    { "id": "english", "name": "Tiếng Anh", "color": "#c77dff" },
+    { "id": "history", "name": "Lịch sử – Địa phương", "color": "#ff6b81" }
+  ],
+  "questions": [
+    {
+      "id": "math-001", "subject": "math", "topic": "Đạo hàm", "grade": 12, "difficulty": 1,
+      "type": "single",
+      "prompt": "Cho hàm số $f(x) = x^3 - 3x + 1$. Giá trị $f'(2)$ bằng",
+      "choices": [ { "id": "a", "text": "$9$" }, { "id": "b", "text": "$11$" }, { "id": "c", "text": "$3$" }, { "id": "d", "text": "$12$" } ],
+      "answer": "a",
+      "hints": ["Đạo hàm của $x^n$ là $n x^{n-1}$.", "$f'(x) = 3x^2 - 3$."],
+      "solution": { "steps": ["$f'(x) = 3x^2 - 3$", "$f'(2) = 3 \\cdot 4 - 3 = 9$"], "final": "$f'(2) = 9$" }
+    },
+    {
+      "id": "math-002", "subject": "math", "topic": "Logarit", "grade": 12, "difficulty": 1,
+      "type": "numeric",
+      "prompt": "Tính $P = \\log_2 8 + \\log_3 9$.",
+      "answer": { "value": 5, "tolerance": 0 },
+      "hints": ["$8 = 2^3$ và $9 = 3^2$."],
+      "solution": { "steps": ["$\\log_2 8 = \\log_2 2^3 = 3$", "$\\log_3 9 = \\log_3 3^2 = 2$", "$P = 3 + 2$"], "final": "$P = 5$" }
+    },
+    {
+      "id": "math-003", "subject": "math", "topic": "Tích phân", "grade": 12, "difficulty": 1,
+      "type": "single",
+      "prompt": "Tích phân $\\displaystyle I = \\int_0^1 2x\\,dx$ bằng",
+      "choices": [ "$\\dfrac{1}{2}$", "$1$", "$2$", "$0$" ],
+      "answer": "b",
+      "hints": ["Một nguyên hàm của $2x$ là $x^2$."],
+      "solution": { "steps": ["$\\displaystyle\\int_0^1 2x\\,dx = \\left[x^2\\right]_0^1$", "$= 1^2 - 0^2$"], "final": "$I = 1$" }
+    },
+    {
+      "id": "math-004", "subject": "math", "topic": "Xác suất", "grade": 11, "difficulty": 2,
+      "type": "single",
+      "prompt": "Gieo đồng thời hai con xúc xắc cân đối. Xác suất để tổng số chấm bằng $7$ là",
+      "choices": [ "$\\dfrac{1}{6}$", "$\\dfrac{7}{36}$", "$\\dfrac{5}{36}$", "$\\dfrac{1}{12}$" ],
+      "answer": "a",
+      "hints": ["Không gian mẫu có $6 \\times 6 = 36$ phần tử.", "Liệt kê các cặp $(a, b)$ có $a + b = 7$."],
+      "solution": { "steps": ["$|\\Omega| = 36$", "Các cặp: $(1,6),(2,5),(3,4),(4,3),(5,2),(6,1)$ → 6 kết quả", "$P = \\dfrac{6}{36}$"], "final": "$P = \\dfrac{1}{6}$" }
+    },
+    {
+      "id": "math-005", "subject": "math", "topic": "Cấp số cộng", "grade": 11, "difficulty": 1,
+      "type": "numeric",
+      "prompt": "Cho cấp số cộng $(u_n)$ có $u_1 = 2$ và công sai $d = 3$. Tính $u_{10}$.",
+      "answer": 29,
+      "hints": ["$u_n = u_1 + (n-1)d$."],
+      "solution": { "steps": ["$u_{10} = u_1 + 9d$", "$= 2 + 9 \\cdot 3$"], "final": "$u_{10} = 29$" }
+    },
+    {
+      "id": "math-006", "subject": "math", "topic": "Tính đơn điệu", "grade": 12, "difficulty": 2,
+      "type": "multiple",
+      "prompt": "Chọn **tất cả** các hàm số đồng biến trên $\\mathbb{R}$.",
+      "choices": [ "$y = x^3 + x$", "$y = e^x$", "$y = x^2$", "$y = -2x + 1$" ],
+      "answer": ["a", "b"],
+      "hints": ["Xét dấu đạo hàm $y'$ trên toàn $\\mathbb{R}$."],
+      "solution": { "steps": ["$y = x^3 + x$: $y' = 3x^2 + 1 > 0$ → đồng biến", "$y = e^x$: $y' = e^x > 0$ → đồng biến", "$y = x^2$: $y' = 2x$ đổi dấu tại $0$ → không", "$y = -2x+1$: $y' = -2 < 0$ → nghịch biến"], "final": "Đáp án: $y = x^3 + x$ và $y = e^x$" }
+    },
+    {
+      "id": "phys-001", "subject": "physics", "topic": "Dao động cơ", "grade": 12, "difficulty": 2,
+      "type": "single",
+      "prompt": "Con lắc lò xo gồm vật $m = 100\\,\\text{g}$ và lò xo $k = 100\\,\\text{N/m}$. Lấy $\\pi^2 = 10$. Chu kỳ dao động là",
+      "choices": [ "$0{,}2\\,\\text{s}$", "$0{,}1\\,\\text{s}$", "$2\\,\\text{s}$", "$0{,}4\\,\\text{s}$" ],
+      "answer": "a",
+      "hints": ["$T = 2\\pi\\sqrt{\\dfrac{m}{k}}$, nhớ đổi $m$ sang kg."],
+      "solution": { "steps": ["$m = 0{,}1\\,\\text{kg}$", "$T = 2\\pi\\sqrt{\\dfrac{0{,}1}{100}} = 2\\pi\\sqrt{10^{-3}}$", "$= 2\\sqrt{\\pi^2 \\cdot 10^{-3}} = 2\\sqrt{10^{-2}} = 0{,}2$"], "final": "$T = 0{,}2\\,\\text{s}$" }
+    },
+    {
+      "id": "phys-002", "subject": "physics", "topic": "Dòng điện không đổi", "grade": 11, "difficulty": 1,
+      "type": "numeric", "unit": "A",
+      "prompt": "Đặt hiệu điện thế $U = 12\\,\\text{V}$ vào hai đầu điện trở $R = 4\\,\\Omega$. Cường độ dòng điện qua điện trở là bao nhiêu ampe?",
+      "answer": { "value": 3, "tolerance": 0.01 },
+      "hints": ["Định luật Ôm: $I = \\dfrac{U}{R}$."],
+      "solution": { "steps": ["$I = \\dfrac{U}{R} = \\dfrac{12}{4}$"], "final": "$I = 3\\,\\text{A}$" }
+    },
+    {
+      "id": "phys-003", "subject": "physics", "topic": "Sóng ánh sáng", "grade": 12, "difficulty": 1,
+      "type": "boolean",
+      "prompt": "Đúng hay sai: Trong chân không, ánh sáng đỏ truyền nhanh hơn ánh sáng tím.",
+      "answer": false,
+      "hints": ["Trong chân không mọi ánh sáng đơn sắc đều có cùng một tốc độ."],
+      "solution": { "steps": ["Trong chân không, mọi bức xạ điện từ truyền với tốc độ $c \\approx 3 \\cdot 10^8\\,\\text{m/s}$.", "Chiết suất (và tốc độ) chỉ khác nhau theo màu khi truyền trong môi trường vật chất."], "final": "Sai" }
+    },
+    {
+      "id": "chem-001", "subject": "chemistry", "topic": "Mol – thể tích khí", "grade": 10, "difficulty": 1,
+      "type": "numeric", "unit": "mol",
+      "prompt": "Ở đktc ($0^\\circ\\text{C}$, $1\\,\\text{atm}$), $5{,}6$ lít khí $\\text{O}_2$ có bao nhiêu mol?",
+      "answer": { "value": 0.25, "tolerance": 0.001 },
+      "hints": ["Ở đktc, 1 mol khí chiếm $22{,}4$ lít."],
+      "solution": { "steps": ["$n = \\dfrac{V}{22{,}4} = \\dfrac{5{,}6}{22{,}4}$"], "final": "$n = 0{,}25\\,\\text{mol}$" }
+    },
+    {
+      "id": "chem-002", "subject": "chemistry", "topic": "Axit – bazơ", "grade": 11, "difficulty": 1,
+      "type": "single",
+      "prompt": "Chất nào sau đây là **axit yếu**?",
+      "choices": [ "$\\text{HCl}$", "$\\text{HNO}_3$", "$\\text{CH}_3\\text{COOH}$", "$\\text{H}_2\\text{SO}_4$" ],
+      "answer": "c",
+      "hints": ["Axit yếu chỉ phân li một phần trong nước."],
+      "solution": { "steps": ["$\\text{HCl}$, $\\text{HNO}_3$, $\\text{H}_2\\text{SO}_4$ là axit mạnh, phân li hoàn toàn (nấc 1).", "$\\text{CH}_3\\text{COOH} \\rightleftharpoons \\text{CH}_3\\text{COO}^- + \\text{H}^+$ phân li thuận nghịch."], "final": "Axit axetic $\\text{CH}_3\\text{COOH}$" }
+    },
+    {
+      "id": "eng-001", "subject": "english", "topic": "Present simple", "grade": 10, "difficulty": 1,
+      "type": "single",
+      "prompt": "Choose the correct answer: *She ___ to school every day.*",
+      "choices": [ "go", "goes", "is going", "went" ],
+      "answer": "b",
+      "hints": ["“every day” → thói quen → thì hiện tại đơn; chủ ngữ ngôi thứ ba số ít."],
+      "solution": { "steps": ["Thói quen hằng ngày dùng thì hiện tại đơn.", "Chủ ngữ *she* → động từ thêm *-es*: go → goes."], "final": "goes" }
+    },
+    {
+      "id": "eng-002", "subject": "english", "topic": "Irregular verbs", "grade": 10, "difficulty": 2,
+      "type": "text",
+      "prompt": "Write the past participle (V3) of the verb **write**.",
+      "answer": ["written"],
+      "hints": ["write – wrote – ?"],
+      "solution": { "steps": ["Bảng động từ bất quy tắc: write – wrote – written."], "final": "written" }
+    },
+    {
+      "id": "hist-001", "subject": "history", "topic": "Di tích Sơn Tây", "grade": 10, "difficulty": 2,
+      "type": "single",
+      "prompt": "Thành cổ Sơn Tây (Hà Nội) được xây dựng năm 1822 dưới triều vua nào?",
+      "choices": [ "Gia Long", "Minh Mạng", "Tự Đức", "Thiệu Trị" ],
+      "answer": "b",
+      "hints": ["Đây là vị vua thứ hai của triều Nguyễn."],
+      "solution": { "steps": ["Thành cổ Sơn Tây được xây năm 1822, thời vua Minh Mạng (trị vì 1820–1841).", "Thành xây bằng đá ong, một nét đặc trưng của vùng Sơn Tây."], "final": "Vua Minh Mạng" }
+    }
+  ]
+}
