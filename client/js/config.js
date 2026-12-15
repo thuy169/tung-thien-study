@@ -3,7 +3,7 @@
 //  Sau khi đưa server lên mạng (xem README), điền địa chỉ vào đây rồi build lại exe,
 //  ví dụ: 'wss://tung-thien-study.onrender.com/ws'
 // ===================================================================================
-export const DEFAULT_ONLINE_SERVER = '';
+export const DEFAULT_ONLINE_SERVER = 'wss://tung-thien-study.onrender.com/ws';
 
 /** Server URL used when the player has not typed one. */
 export function defaultServerUrl() {
