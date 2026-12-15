@@ -40,11 +40,11 @@
         <div id="gradeInfo" class="muted small"></div>
       </div>
       <div class="row gap">
-        <button id="createBtn" class="btn primary grow">Tạo phòng mới</button>
+        <button id="createBtn" class="btn primary grow">Vào trường</button>
       </div>
-      <div class="divider"><span>hoặc vào phòng có sẵn</span></div>
-      <div class="row gap">
-        <input id="codeInput" class="code-input" maxlength="5" placeholder="MÃ PHÒNG" autocomplete="off">
+      <div class="muted small" style="text-align:center">Mọi người cùng chơi chung một ngôi trường – vào là gặp nhau, nhấn <b>Enter</b> để chat.</div>
+      <div class="hidden">
+        <input id="codeInput" class="code-input" maxlength="5" autocomplete="off">
         <button id="joinBtn" class="btn">Vào phòng</button>
       </div>
       <details class="server-box">
@@ -74,7 +74,7 @@
   <div id="hud" class="hidden">
     <div class="topbar">
       <div class="tb-left glass pill-row">
-        <button id="roomChip" class="chip room" title="Nhấp để sao chép mã phòng">Phòng <b id="roomCode">-----</b></button>
+        <button id="roomChip" class="chip room" title="Thế giới chung">🏫 <b id="roomCode">-----</b></button>
         <span id="modeChip" class="chip muted">Tự do</span>
         <span id="pingChip" class="chip muted">– ms</span>
       </div>
@@ -94,7 +94,7 @@
     <div class="keybar glass">
       <span><kbd>E</kbd> Tương tác</span><span><kbd>Tab</kbd> Bảng học tập</span><span><kbd>N</kbd> Ghi chú</span>
       <span><kbd>1</kbd>👋 <kbd>2</kbd>👍 <kbd>3</kbd>🤔 <kbd>4</kbd>🎉 <kbd>5</kbd>👏 <kbd>6</kbd>❓</span><span><kbd>Space</kbd> Nhảy</span><span><kbd>V</kbd> Góc nhìn</span><span><kbd>M</kbd> Bản đồ</span>
-      <button id="settingsBtn" class="link">⚙ Cài đặt</button><button id="leaveBtn" class="link danger">Rời phòng</button>
+      <button id="settingsBtn" class="link">⚙ Cài đặt</button><button id="leaveBtn" class="link danger">Rời trường</button>
     </div>
     <div id="fps" class="fps hidden"></div>
     <div id="miniQuestion" class="mini-q glass hidden"></div>
