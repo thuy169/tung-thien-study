@@ -14,7 +14,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIR = path.resolve(__dirname, '..', 'client');
 const PORT = Number(process.env.PORT) || 3000;
 const TICK_HZ = 15;
-const MAX_PLAYERS = 16;
+const MAX_PLAYERS = 40;   // one shared world for everyone
 const EMOTES = ['wave', 'thumbs', 'think', 'party', 'clap', 'question'];
 const COLORS = ['#4f8cff', '#ff7a59', '#2ed3a0', '#c77dff', '#ffc145', '#ff5d8f', '#38c6e8', '#9be15d', '#f78c6b', '#a0a8ff', '#e2c044', '#6fd6ff', '#ff9ff3', '#54a0ff', '#1dd1a1', '#feca57'];
 
@@ -52,8 +52,9 @@ function makeCode() {
   return c;
 }
 
-function createRoom() {
-  const room = { code: makeCode(), hostId: null, players: new Map(), pack: null, session: null, notes: [], strokes: [], dirty: false, advanceTimer: null };
+const WORLD_CODE = 'CHUNG';
+function createRoom(code) {
+  const room = { code: code || makeCode(), hostId: null, players: new Map(), pack: null, session: null, notes: [], strokes: [], dirty: false, advanceTimer: null };
   rooms.set(room.code, room);
   return room;
 }
@@ -267,11 +268,9 @@ wss.on('connection', (ws) => {
     if (m.t === 'hello') {
       if (player) return;
       const name = String(m.name || '').trim().slice(0, 20) || 'Học sinh';
-      if (m.code) {
-        room = rooms.get(String(m.code).trim().toUpperCase());
-        if (!room) { room = null; return fail('Không tìm thấy phòng với mã này.'); }
-        if (room.players.size >= MAX_PLAYERS) { room = null; return fail('Phòng đã đầy.'); }
-      } else room = createRoom();
+      // single shared world: everybody lands in the same room, whatever code they send
+      room = rooms.get(WORLD_CODE) || createRoom(WORLD_CODE);
+      if (room.players.size >= MAX_PLAYERS) { room = null; return fail('Trường đang quá đông, thử lại sau nhé.'); }
       const used = new Set([...room.players.values()].map(p => p.color));
       player = {
         id: nextId++, name, ws, moved: true,
@@ -395,8 +394,10 @@ wss.on('connection', (ws) => {
     room.players.delete(player.id);
     broadcast(room, { t: 'leave', id: player.id });
     if (room.players.size === 0) {
+      // the shared world stays (notes & board kept); the study session resets
       clearTimeout(room.advanceTimer);
-      rooms.delete(room.code);
+      room.hostId = null; room.session = null; room.pack = null;
+      if (room.code !== WORLD_CODE) rooms.delete(room.code);
       return;
     }
     if (room.hostId === player.id) {
