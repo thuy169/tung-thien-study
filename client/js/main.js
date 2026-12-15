@@ -190,7 +190,7 @@ function enterRoom(w) {
   scratch.setNotes(r.notes || []); scratch.setStrokes(r.strokes || []);
   $('menu').classList.add('hidden'); $('menuError').textContent = '';
   $('hud').classList.remove('hidden');
-  $('roomCode').textContent = r.code;
+  $('roomCode').textContent = r.code === 'CHUNG' ? 'Trường chung' : r.code;
   const me = S.players.get(S.me);
   gfx.scene.remove(localAvatar.root); localAvatar.dispose();
   localAvatar = new Avatar(me.name, me.color, { showLabel: false });
