@@ -1,0 +1,438 @@
+// Tùng Thiện Study — room server.
+// Authoritative for: room membership, host, question pack, quiz session (votes, answers, scoring, timers),
+// shared scratchpad. Relays avatar transforms at a fixed tick rate.
+// Also serves the client folder over HTTP so the game can be played in a browser / over LAN.
+
+import http from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { validatePack, publicQuestion, answerKey, isCorrect, describeAnswer } from '../client/shared/questionSchema.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CLIENT_DIR = path.resolve(__dirname, '..', 'client');
+const PORT = Number(process.env.PORT) || 3000;
+const TICK_HZ = 15;
+const MAX_PLAYERS = 16;
+const EMOTES = ['wave', 'thumbs', 'think', 'party', 'clap', 'question'];
+const COLORS = ['#4f8cff', '#ff7a59', '#2ed3a0', '#c77dff', '#ffc145', '#ff5d8f', '#38c6e8', '#9be15d', '#f78c6b', '#a0a8ff', '#e2c044', '#6fd6ff', '#ff9ff3', '#54a0ff', '#1dd1a1', '#feca57'];
+
+// ---------------------------------------------------------------- HTTP (static client)
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/health') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.players.size, 0) }));
+    }
+    let rel = decodeURIComponent(url.pathname);
+    if (rel.endsWith('/')) rel += 'index.html';
+    const file = path.resolve(CLIENT_DIR, '.' + rel);
+    if (!file.startsWith(CLIENT_DIR + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
+    const st = await stat(file).catch(() => null);
+    if (!st || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.end(await readFile(file));
+  } catch (e) {
+    res.writeHead(500); res.end('Server error');
+  }
+});
+
+// ---------------------------------------------------------------- Rooms
+const rooms = new Map();
+let nextId = 1;
+
+function makeCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c;
+  do { c = Array.from({ length: 5 }, () => A[Math.floor(Math.random() * A.length)]).join(''); } while (rooms.has(c));
+  return c;
+}
+
+function createRoom() {
+  const room = { code: makeCode(), hostId: null, players: new Map(), pack: null, session: null, notes: [], strokes: [], dirty: false, advanceTimer: null };
+  rooms.set(room.code, room);
+  return room;
+}
+
+function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+function broadcast(room, msg, exceptId = null) {
+  const data = JSON.stringify(msg);
+  for (const p of room.players.values()) if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(data);
+}
+function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state }; }
+function packInfo(room) {
+  if (!room.pack) return null;
+  const { pack, subjects, questions } = room.pack;
+  const bySubject = {};
+  for (const q of questions) bySubject[q.subject] = (bySubject[q.subject] || 0) + 1;
+  return { ...pack, subjects, count: questions.length, bySubject };
+}
+function roomSnapshot(room) {
+  return {
+    code: room.code, hostId: room.hostId,
+    players: [...room.players.values()].map(playerInfo),
+    pack: packInfo(room), session: sessionView(room),
+    notes: room.notes, strokes: room.strokes,
+  };
+}
+
+// ---------------------------------------------------------------- Quiz session
+function points(q, hintsUsed, streak, secondsLeftFrac) {
+  const base = [0, 100, 150, 200][q.difficulty] || 100;
+  const streakBonus = Math.min(streak, 5) * 0.1 * base;
+  const timeBonus = secondsLeftFrac > 0 ? Math.round(50 * secondsLeftFrac) : 0;
+  return Math.max(10, Math.round(base + streakBonus + timeBonus - hintsUsed * 25));
+}
+
+function sessionView(room) {
+  const s = room.session;
+  if (!s) return null;
+  const q = s.questions[s.index];
+  return {
+    mode: s.mode, status: s.status, index: s.index, total: s.questions.length,
+    question: q && s.status !== 'finished' ? publicQuestion(q) : null,
+    hints: q ? q.hints.slice(0, s.hintsShown) : [],
+    votes: Object.fromEntries(Object.entries(s.votes).map(([id, v]) => [id, v.raw])),
+    endsAt: s.endsAt, questionEndsAt: s.questionEndsAt, startedAt: s.startedAt,
+    stats: s.stats, playerStats: s.playerStats, revealed: s.revealed, history: s.status === 'finished' ? s.history : undefined,
+    serverNow: Date.now(),
+  };
+}
+function pushSession(room) { broadcast(room, { t: 'session', session: sessionView(room) }); }
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function startSession(room, opts) {
+  const all = room.pack.questions;
+  const subjects = Array.isArray(opts.subjects) && opts.subjects.length ? new Set(opts.subjects) : null;
+  const diff = Number(opts.difficulty) || 0;
+  let pool = all.filter(q => (!subjects || subjects.has(q.subject)) && (!diff || q.difficulty === diff));
+  if (!pool.length) return 'Không có câu hỏi nào khớp bộ lọc.';
+  pool = opts.shuffle === false ? pool : shuffle([...pool]);
+  const count = Math.max(1, Math.min(pool.length, Number(opts.count) || pool.length));
+  const mode = opts.mode === 'sprint' ? 'sprint' : 'study';
+  const now = Date.now();
+  clearTimeout(room.advanceTimer);
+  room.session = {
+    mode, questions: pool.slice(0, count), index: 0, status: 'question',
+    votes: {}, hintsShown: 0, revealed: null,
+    questionTime: mode === 'study' ? Math.max(0, Math.min(600, Number(opts.questionTime) || 0)) : 0,
+    startedAt: now,
+    endsAt: mode === 'sprint' ? now + Math.max(30, Math.min(1800, Number(opts.sprintSeconds) || 180)) * 1000 : null,
+    questionEndsAt: null, questionStartedAt: now,
+    stats: { answered: 0, correct: 0, streak: 0, bestStreak: 0, score: 0, hintsUsed: 0 },
+    playerStats: {}, history: [],
+  };
+  beginQuestion(room);
+}
+
+function beginQuestion(room) {
+  const s = room.session;
+  const q = s.questions[s.index];
+  s.status = 'question'; s.votes = {}; s.hintsShown = 0; s.revealed = null;
+  s.questionStartedAt = Date.now();
+  const limit = q.timeLimit || s.questionTime;
+  s.questionEndsAt = s.mode === 'study' && limit ? Date.now() + limit * 1000 : null;
+  pushSession(room);
+}
+
+function resolveQuestion(room, reason) {
+  const s = room.session;
+  if (!s || s.status !== 'question') return;
+  const q = s.questions[s.index];
+  // Tally — majority wins, ties go to the answer that was chosen first.
+  const tally = new Map();
+  for (const v of Object.values(s.votes)) {
+    if (v.key === null) continue;
+    const t = tally.get(v.key) || { n: 0, first: Infinity, raw: v.raw };
+    t.n++; t.first = Math.min(t.first, v.ts);
+    tally.set(v.key, t);
+  }
+  let teamKey = null, best = null;
+  for (const [k, t] of tally) if (!best || t.n > best.n || (t.n === best.n && t.first < best.first)) { best = t; teamKey = k; }
+  const correct = isCorrect(q, teamKey);
+  const st = s.stats;
+  st.answered++;
+  let gained = 0;
+  if (correct) {
+    st.correct++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
+    let frac = 0;
+    if (s.mode === 'sprint') frac = 0.5; else if (s.questionEndsAt) frac = Math.max(0, (s.questionEndsAt - Date.now()) / (s.questionEndsAt - s.questionStartedAt));
+    gained = points(q, s.hintsShown, st.streak - 1, frac);
+    st.score += gained;
+  } else st.streak = 0;
+  st.hintsUsed += s.hintsShown;
+  for (const [pid, v] of Object.entries(s.votes)) {
+    const ps = s.playerStats[pid] || (s.playerStats[pid] = { name: room.players.get(Number(pid))?.name || '?', votes: 0, correct: 0 });
+    ps.votes++;
+    if (isCorrect(q, v.key)) ps.correct++;
+  }
+  s.revealed = {
+    reason, teamAnswer: best ? best.raw : null, correct, gained,
+    answer: q.answer,
+    answerText: describeAnswer(q), solution: q.solution, allHints: q.hints, source: q.source,
+  };
+  s.history.push({ id: q.id, subject: q.subject, topic: q.topic, correct, teamAnswer: best ? best.raw : null });
+  s.status = 'reveal';
+  s.questionEndsAt = null;
+  pushSession(room);
+  if (s.mode === 'sprint') {
+    clearTimeout(room.advanceTimer);
+    room.advanceTimer = setTimeout(() => advance(room), correct ? 1800 : 3200);
+  }
+}
+
+function advance(room) {
+  const s = room.session;
+  if (!s || s.status !== 'reveal') return;
+  if (s.index + 1 >= s.questions.length || (s.endsAt && Date.now() >= s.endsAt)) return finishSession(room);
+  s.index++;
+  beginQuestion(room);
+}
+
+function finishSession(room) {
+  const s = room.session;
+  if (!s) return;
+  clearTimeout(room.advanceTimer);
+  s.status = 'finished'; s.questionEndsAt = null;
+  pushSession(room);
+}
+
+function maybeAutoResolve(room) {
+  const s = room.session;
+  if (!s || s.status !== 'question' || room.players.size === 0) return;
+  const allVoted = [...room.players.keys()].every(id => s.votes[id] && s.votes[id].key !== null);
+  if (allVoted) resolveQuestion(room, 'all-voted');
+}
+
+// Session clocks.
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    const s = room.session;
+    if (!s) continue;
+    if (s.endsAt && now >= s.endsAt && s.status !== 'finished') {
+      if (s.status === 'question' && Object.keys(s.votes).length) resolveQuestion(room, 'time');
+      finishSession(room);
+    } else if (s.status === 'question' && s.questionEndsAt && now >= s.questionEndsAt) {
+      resolveQuestion(room, 'time');
+    }
+  }
+}, 250);
+
+// Transform relay.
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (!room.dirty) continue;
+    room.dirty = false;
+    const s = [];
+    for (const p of room.players.values()) {
+      if (!p.moved) continue;
+      p.moved = false;
+      const st = p.state;
+      s.push([p.id, st.p[0], st.p[1], st.p[2], st.ry, st.sit, st.mv, st.air || 0, st.hb ?? -1, st.tr || '']);
+    }
+    if (s.length) broadcast(room, { t: 'st', s });
+  }
+}, 1000 / TICK_HZ);
+
+// ---------------------------------------------------------------- WebSocket protocol
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2 * 1024 * 1024 });
+// ws re-emits the HTTP server's errors (e.g. port busy); they are handled by serverReady below.
+wss.on('error', () => {});
+
+wss.on('connection', (ws) => {
+  let player = null;
+  let room = null;
+  let budget = 120; // simple flood protection: messages per second
+  const refill = setInterval(() => { budget = 120; }, 1000);
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+
+  const isHost = () => room && player && room.hostId === player.id;
+  const fail = (msg) => send(ws, { t: 'error', msg });
+
+  ws.on('message', (raw) => {
+    if (--budget < 0) return;
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m.t !== 'string') return;
+
+    if (m.t === 'ping') return send(ws, { t: 'pong', c: m.c, s: Date.now() });
+
+    if (m.t === 'hello') {
+      if (player) return;
+      const name = String(m.name || '').trim().slice(0, 20) || 'Học sinh';
+      if (m.code) {
+        room = rooms.get(String(m.code).trim().toUpperCase());
+        if (!room) { room = null; return fail('Không tìm thấy phòng với mã này.'); }
+        if (room.players.size >= MAX_PLAYERS) { room = null; return fail('Phòng đã đầy.'); }
+      } else room = createRoom();
+      const used = new Set([...room.players.values()].map(p => p.color));
+      player = {
+        id: nextId++, name, ws, moved: true,
+        color: COLORS.find(c => !used.has(c)) || COLORS[nextId % COLORS.length],
+        state: { p: [38 + Math.random() * 4, 0, 4 + Math.random() * 4], ry: Math.PI / 2, sit: -1, mv: 0 },
+      };
+      room.players.set(player.id, player);
+      if (!room.hostId) room.hostId = player.id;
+      send(ws, { t: 'welcome', id: player.id, room: roomSnapshot(room) });
+      broadcast(room, { t: 'join', player: playerInfo(player) }, player.id);
+      return;
+    }
+    if (!player || !room) return;
+
+    switch (m.t) {
+      case 'st': {
+        const p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null;
+        if (!p || p.some(v => !isFinite(v) || Math.abs(v) > 500)) return;
+        player.state = { p: p.map(v => Math.round(v * 100) / 100), ry: Math.round((Number(m.ry) || 0) * 1000) / 1000, sit: Number.isInteger(m.sit) ? m.sit : -1, mv: m.mv ? 1 : 0, air: m.air ? 1 : 0, hb: Number.isInteger(m.hb) && m.hb >= 0 && m.hb <= 15 ? m.hb : -1, tr: typeof m.tr === 'string' ? m.tr.replace(/[^a-z0-9,]/g, '').slice(0, 80) : '' };
+        player.moved = true; room.dirty = true;
+        break;
+      }
+      case 'ball': {
+        // shared ball physics (football / basketballs): relay the latest kick to everyone else
+        const i = Number(m.i), p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null, v = Array.isArray(m.v) ? m.v.slice(0, 3).map(Number) : null;
+        if (!Number.isInteger(i) || i < 0 || i > 15 || !p || !v || [...p, ...v].some(x => !isFinite(x) || Math.abs(x) > 500)) return;
+        broadcast(room, { t: 'ball', i, p, v, by: player.id }, player.id);
+        break;
+      }
+      case 'music': {
+        // a note played on a music-room instrument: everyone else hears it (positional on their side)
+        const k = String(m.k || ''), n = Number(m.n), v = Number(m.v);
+        if (!['piano', 'drums', 'guitar', 'xylo', 'tranh', 'organ'].includes(k) || !Number.isInteger(n) || n < 0 || n > 127) return;
+        broadcast(room, { t: 'music', id: player.id, k, n, v: isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.8 }, player.id);
+        break;
+      }
+      case 'emote':
+        if (EMOTES.includes(m.e)) broadcast(room, { t: 'emote', id: player.id, e: m.e });
+        break;
+      case 'pack': {
+        if (!isHost()) return fail('Chỉ chủ phòng được đổi bộ câu hỏi.');
+        if (room.session && room.session.status !== 'finished') return fail('Hãy kết thúc phiên học trước khi đổi bộ câu hỏi.');
+        const r = validatePack(m.pack);
+        if (!r.ok) return fail('Bộ câu hỏi lỗi: ' + r.errors.slice(0, 3).join(' | '));
+        room.pack = r.pack;
+        broadcast(room, { t: 'pack', pack: packInfo(room), by: player.name });
+        break;
+      }
+      case 'start':
+        if (!isHost()) return fail('Chỉ chủ phòng được bắt đầu.');
+        if (!room.pack) return fail('Phòng chưa có bộ câu hỏi.');
+        { const err = startSession(room, m.opts || {}); if (err) fail(err); }
+        break;
+      case 'vote': {
+        const s = room.session;
+        if (!s || s.status !== 'question') return;
+        const q = s.questions[s.index];
+        if (m.value === null) { delete s.votes[player.id]; pushSession(room); return; }
+        const key = answerKey(q, m.value);
+        if (key === null) return fail('Đáp án không hợp lệ.');
+        const raw = q.type === 'multiple' ? key.split(',') : (q.type === 'single' || q.type === 'boolean') ? key : String(m.value).slice(0, 80);
+        s.votes[player.id] = { key, raw, ts: s.votes[player.id]?.ts ?? Date.now() };
+        pushSession(room);
+        maybeAutoResolve(room);
+        break;
+      }
+      case 'lock':
+        if (!isHost()) return fail('Chỉ chủ phòng được chốt đáp án sớm.');
+        resolveQuestion(room, 'locked');
+        break;
+      case 'hint': {
+        const s = room.session;
+        if (!s || s.status !== 'question') return;
+        const q = s.questions[s.index];
+        if (s.hintsShown < q.hints.length) { s.hintsShown++; pushSession(room); broadcast(room, { t: 'toast', msg: `${player.name} đã mở gợi ý ${s.hintsShown}` }); }
+        break;
+      }
+      case 'next':
+        if (!isHost()) return;
+        advance(room);
+        break;
+      case 'end':
+        if (!isHost()) return;
+        if (room.session?.status === 'question') resolveQuestion(room, 'ended');
+        finishSession(room);
+        break;
+      case 'reset':
+        if (!isHost()) return;
+        clearTimeout(room.advanceTimer);
+        room.session = null;
+        pushSession(room);
+        break;
+      case 'note': {
+        const text = String(m.text || '').trim().slice(0, 500);
+        if (!text) return;
+        const note = { id: Date.now() + '-' + player.id, by: player.id, name: player.name, color: player.color, text, ts: Date.now() };
+        room.notes.push(note);
+        if (room.notes.length > 200) room.notes.shift();
+        broadcast(room, { t: 'note', note });
+        break;
+      }
+      case 'stroke': {
+        if (!Array.isArray(m.pts) || m.pts.length < 1) return;
+        const pts = m.pts.slice(0, 400).map(pt => [clamp01(pt[0]), clamp01(pt[1])]);
+        const stroke = { by: player.id, c: /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#ffffff', w: Math.min(30, Math.max(1, Number(m.w) || 3)), e: !!m.e, pts };
+        room.strokes.push(stroke);
+        if (room.strokes.length > 3000) room.strokes.shift();
+        broadcast(room, { t: 'stroke', stroke }, player.id);
+        break;
+      }
+      case 'clearBoard':
+        room.strokes = [];
+        broadcast(room, { t: 'clearBoard', by: player.name });
+        break;
+    }
+  });
+
+  ws.on('close', () => {
+    clearInterval(refill);
+    if (!player || !room) return;
+    room.players.delete(player.id);
+    broadcast(room, { t: 'leave', id: player.id });
+    if (room.players.size === 0) {
+      clearTimeout(room.advanceTimer);
+      rooms.delete(room.code);
+      return;
+    }
+    if (room.hostId === player.id) {
+      room.hostId = room.players.keys().next().value;
+      broadcast(room, { t: 'host', id: room.hostId });
+    }
+    maybeAutoResolve(room);
+  });
+});
+
+function clamp01(v) { v = Number(v); return isFinite(v) ? Math.min(1, Math.max(0, Math.round(v * 10000) / 10000)) : 0; }
+
+// Drop dead connections.
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { ws.terminate(); continue; }
+    ws.isAlive = false;
+    ws.ping();
+  }
+}, 15000);
+
+/** Resolves with the port actually used. Inside the desktop app (TTS_EMBEDDED) a busy port falls back to a free one. */
+export const serverReady = new Promise((resolve, reject) => {
+  const tryListen = (port) => {
+    server.once('error', (e) => {
+      if (e.code === 'EADDRINUSE' && process.env.TTS_EMBEDDED && port !== 0) tryListen(0);
+      else reject(e);
+    });
+    server.listen(port, '0.0.0.0', () => {
+      if (server.ttsReady) return;
+      server.ttsReady = true;
+      const p = server.address().port;
+      console.log(`Tung Thien Study server ready on http://localhost:${p}  (WebSocket: ws://localhost:${p}/ws)`);
+      resolve(p);
+    });
+  };
+  tryListen(PORT);
+});
+if (!process.env.TTS_EMBEDDED) serverReady.catch((e) => { console.error(e.message); process.exit(1); });
