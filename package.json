@@ -1,0 +1,47 @@
+{
+  "name": "tung-thien-study",
+  "productName": "Tung Thien Study",
+  "version": "0.2.0",
+  "description": "Game 3D co-op ôn thi trong khuôn viên trường THPT Tùng Thiện (Sơn Tây, Hà Nội).",
+  "author": "Tung Thien Study",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "postinstall": "node scripts/vendor.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "server": "node server/server.js",
+    "start": "node server/server.js",
+    "electron:install": "node node_modules/electron/install.js",
+    "desktop": "electron .",
+    "dist": "node scripts/vendor.mjs && electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "three": "^0.170.0",
+    "katex": "^0.16.11",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "vn.tungthien.study",
+    "productName": "Tung Thien Study",
+    "asar": false,
+    "icon": "build/icon.png",
+    "files": ["desktop/**", "client/**", "server/**", "build/icon.png", "!client/**/*.map"],
+    "directories": { "output": "dist" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "shortcutName": "Tung Thien Study",
+      "artifactName": "TungThienStudy-Setup-${version}.exe",
+      "installerLanguages": ["vi_VN", "en_US"]
+    }
+  },
+  "engines": { "node": ">=18" }
+}

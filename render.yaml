@@ -1,0 +1,8 @@
+# Render.com blueprint: New → Blueprint → chọn repo này.
+services:
+  - type: web
+    name: tung-thien-study
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    autoDeploy: true
