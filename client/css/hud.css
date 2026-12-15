@@ -440,3 +440,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 #mealCv, .lab-grid canvas, .paint canvas, .rb canvas { max-height: calc(92vh - 190px); object-fit: contain; }
 #mealCv { width: auto; max-width: 100%; margin: 0 auto; }
 .act-card { max-height: 96vh; }
+.quick-chat { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(560px, 90vw); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; background: rgba(12,18,30,.85); border: 1px solid rgba(255,255,255,.2); z-index: 60; }
+.quick-chat.hidden { display: none; }
+.quick-chat input { flex: 1; background: transparent; border: 0; outline: 0; color: #fff; font: 16px "Segoe UI", Arial; }
