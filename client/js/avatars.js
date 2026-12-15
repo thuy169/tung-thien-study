@@ -1,0 +1,329 @@
+// Player avatars: Vietnamese high-school students (~1.6 m) in uniform — white short-sleeved shirt,
+// navy trousers or skirt, school badge, and a backpack in the player's own colour so team-mates can be told apart.
+//
+// Every limb segment is a capsule that runs exactly from one joint to the next, so its rounded ends are centred
+// on the joints: bending at any angle keeps shoulders, elbows, hips and knees closed (no gaps between parts).
+//
+// Animation: idle, walk/run, sit, jump, holding / dribbling / shooting a ball, emotes.
+import * as THREE from 'three';
+import { buildTray } from './food.js';
+
+export const EMOTES = { wave: '👋', thumbs: '👍', think: '🤔', party: '🎉', clap: '👏', question: '❓' };
+export const EMOTE_KEYS = ['wave', 'thumbs', 'think', 'party', 'clap', 'question'];
+
+// ------------------------------------------------------------------ shared materials / geometry
+const matCache = new Map();
+function mat(key, make) { if (!matCache.has(key)) matCache.set(key, make()); return matCache.get(key); }
+const std = (color, rough = 0.7, extra = {}) => mat(`${color}_${rough}_${JSON.stringify(extra)}`, () => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra }));
+const SKINS = [0xf2c9a8, 0xe9b892, 0xdca883];
+const geoCache = new Map();
+function geo(key, make) { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); }
+const capsuleGeo = (r, len) => geo(`c${r}_${len}`, () => new THREE.CapsuleGeometry(r, len, 6, 14));
+const sphereGeo = (r) => geo(`s${r}`, () => new THREE.SphereGeometry(r, 22, 16));
+const tubeGeo = (r0, r1, h) => geo(`t${r0}_${r1}_${h}`, () => new THREE.CylinderGeometry(r0, r1, h, 18, 1, true));
+const boxGeo = (w, h, d) => geo(`b${w}_${h}_${d}`, () => new THREE.BoxGeometry(w, h, d));
+
+function mesh(g, m, parent, x = 0, y = 0, z = 0) {
+  const o = new THREE.Mesh(g, m);
+  o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true;
+  parent.add(o);
+  return o;
+}
+/** Capsule from the joint (origin) straight down to (0,-len,0): both round ends sit on the joints. */
+function bone(parent, len, r, m) { return mesh(capsuleGeo(r, len), m, parent, 0, -len / 2, 0); }
+function joint(parent, y) { const g = new THREE.Group(); g.position.y = y; parent.add(g); return g; }
+
+function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+// ------------------------------------------------------------------ name tag / emote bubble
+function labelSprite(text, color) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.font = '600 52px "Segoe UI", Arial, sans-serif';
+  const w = Math.min(500, ctx.measureText(text).width + 90);
+  const x = (512 - w) / 2;
+  ctx.fillStyle = 'rgba(12,18,30,0.72)';
+  roundRect(ctx, x, 22, w, 84, 42); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x + 42, 64, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 66, 66);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+  s.scale.set(1.0, 0.25, 1);
+  return s;
+}
+const emoteTexCache = {};
+function emoteTexture(key) {
+  if (emoteTexCache[key]) return emoteTexCache[key];
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.beginPath(); ctx.arc(80, 72, 62, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(62, 126); ctx.lineTo(80, 156); ctx.lineTo(96, 126); ctx.fill();
+  ctx.font = '76px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(EMOTES[key] || '❔', 80, 78);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return (emoteTexCache[key] = t);
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+// ------------------------------------------------------------------ body proportions (metres)
+const HIP_Y = 0.8;            // hip joint height when standing
+const THIGH = 0.36, SHIN = 0.34;
+const UPPER = 0.24, FORE = 0.21;
+const SHOULDER_X = 0.175, SHOULDER_Y = 0.38; // relative to the spine group
+export const AVATAR_HEIGHT = 1.62;
+
+export class Avatar {
+  constructor(name, color, { showLabel = true } = {}) {
+    this.color = color;
+    const h = hash(name || color);
+    this.girl = (h & 1) === 1;
+    const skin = std(SKINS[(h >> 1) % SKINS.length], 0.62);
+    const shirt = std(0xf6f7f9, 0.72);
+    const navy = std(0x1e2747, 0.82);
+    const hair = std(0x16110e, 0.45);
+    const shoe = std(0x1b1b1d, 0.5);
+    const sock = std(0xf2f2f2, 0.8);
+    const dark = std(0x2a1b16, 0.4);
+    this.packMat = new THREE.MeshStandardMaterial({ color, roughness: 0.55, emissive: color, emissiveIntensity: 0.12 });
+
+    this.root = new THREE.Group();
+    this.hips = new THREE.Group(); this.hips.position.y = HIP_Y; this.root.add(this.hips);
+
+    // pelvis / waist (trousers or skirt top) + belt
+    const pelvis = mesh(sphereGeo(0.145), navy, this.hips, 0, 0.02, 0); pelvis.scale.set(1.0, 0.62, 0.74);
+    if (this.girl) {
+      const skirt = mesh(tubeGeo(0.15, 0.205, 0.32), navy, this.hips, 0, -0.12, 0); skirt.scale.z = 0.86;
+      skirt.material = mat('skirt', () => new THREE.MeshStandardMaterial({ color: 0x1e2747, roughness: 0.82, side: THREE.DoubleSide }));
+    } else {
+      const belt = mesh(geo('belt', () => new THREE.TorusGeometry(0.143, 0.013, 6, 30)), std(0x111111, 0.4), this.hips, 0, 0.07, 0);
+      belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.74, 1);
+    }
+
+    // torso (white shirt) — capsule that overlaps the waist so the shirt looks tucked in
+    this.spine = new THREE.Group(); this.spine.position.y = 0.04; this.hips.add(this.spine);
+    const torso = mesh(capsuleGeo(0.15, 0.2), shirt, this.spine, 0, 0.2, 0); torso.scale.set(1.0, 1.0, 0.72);
+    const collar = mesh(geo('collar', () => new THREE.TorusGeometry(0.058, 0.017, 6, 20)), shirt, this.spine, 0, 0.5, -0.005); collar.rotation.x = Math.PI / 2;
+    mesh(boxGeo(0.05, 0.034, 0.006), std(0x1d4fbf, 0.4), this.spine, 0.072, 0.37, -0.106);            // school badge
+    for (const y of [0.42, 0.33, 0.24, 0.15]) mesh(sphereGeo(0.007), std(0xdddddd, 0.3), this.spine, 0, y, -0.108); // buttons
+    // backpack in the player's colour (+ straps)
+    mesh(boxGeo(0.25, 0.3, 0.11), this.packMat, this.spine, 0, 0.27, 0.15);
+    mesh(boxGeo(0.2, 0.12, 0.04), this.packMat, this.spine, 0, 0.17, 0.215);
+    for (const sx of [-0.085, 0.085]) { const st = mesh(boxGeo(0.03, 0.34, 0.012), std(0x333333, 0.6), this.spine, sx, 0.28, -0.103); st.rotation.x = 0.05; }
+
+    // neck + head
+    mesh(capsuleGeo(0.046, 0.06), skin, this.spine, 0, 0.52, 0);
+    this.head = new THREE.Group(); this.head.position.y = 0.58; this.spine.add(this.head);
+    const head = mesh(sphereGeo(0.115), skin, this.head, 0, 0.08, 0); head.scale.set(0.94, 1.05, 1.0);
+    for (const sx of [-0.105, 0.105]) mesh(sphereGeo(0.022), skin, this.head, sx, 0.075, 0.005);               // ears
+    for (const sx of [-0.038, 0.038]) { mesh(sphereGeo(0.014), dark, this.head, sx, 0.095, -0.103); }          // eyes
+    for (const sx of [-0.04, 0.04]) { const b = mesh(boxGeo(0.034, 0.007, 0.01), hair, this.head, sx, 0.125, -0.103); b.rotation.z = sx > 0 ? -0.12 : 0.12; } // brows
+    const mouth = mesh(sphereGeo(0.012), std(0xb2565a, 0.5), this.head, 0, 0.035, -0.106); mouth.scale.set(1.7, 0.55, 0.6);
+    // hair: cap over the head (+ fringe), girls get a ponytail
+    const capG = geo(this.girl ? 'hairG' : 'hairB', () => new THREE.SphereGeometry(0.123, 24, 14, 0, Math.PI * 2, 0, Math.PI * (this.girl ? 0.62 : 0.5)));
+    const cap = mesh(capG, hair, this.head, 0, 0.085, 0.012); cap.scale.set(0.98, 1.06, 1.04); cap.rotation.x = 0.42;   // tilted back: covers the crown + nape, leaves the face clear
+    const fringe = mesh(sphereGeo(0.06), hair, this.head, 0, 0.17, -0.06); fringe.scale.set(1.75, 0.5, 0.95);
+    if (this.girl) {
+      mesh(sphereGeo(0.04), hair, this.head, 0, 0.11, 0.12);
+      const tail = mesh(capsuleGeo(0.038, 0.17), hair, this.head, 0, 0.0, 0.15); tail.rotation.x = 0.35;
+    }
+
+    // arms: shoulder → elbow → wrist, short white sleeve over the upper arm
+    this.arms = [-1, 1].map(side => {
+      const sh = new THREE.Group(); sh.position.set(side * SHOULDER_X, SHOULDER_Y, 0); this.spine.add(sh);
+      mesh(sphereGeo(0.062), shirt, sh);
+      bone(sh, UPPER, 0.044, skin);
+      mesh(tubeGeo(0.06, 0.056, 0.13), shirt, sh, 0, -0.06, 0);
+      const elbow = joint(sh, -UPPER);
+      bone(elbow, FORE, 0.04, skin);
+      const hand = mesh(sphereGeo(0.047), skin, elbow, 0, -FORE - 0.035, 0); hand.scale.set(0.82, 1.15, 0.7);
+      return { sh, elbow, side };
+    });
+    // legs: hip → knee → ankle, shoe
+    this.legs = [-1, 1].map(side => {
+      const thigh = new THREE.Group(); thigh.position.set(side * 0.078, -0.01, 0); this.hips.add(thigh);
+      if (this.girl) { bone(thigh, THIGH, 0.056, skin); }
+      else { mesh(sphereGeo(0.068), navy, thigh); bone(thigh, THIGH, 0.066, navy); }
+      const knee = joint(thigh, -THIGH);
+      if (this.girl) { bone(knee, SHIN, 0.05, skin); mesh(tubeGeo(0.054, 0.05, 0.22), sock, knee, 0, -SHIN + 0.11, 0); }
+      else bone(knee, SHIN, 0.058, navy);
+      const ankle = joint(knee, -SHIN);
+      const s = mesh(capsuleGeo(0.048, 0.13), shoe, ankle, 0, -0.03, -0.045); s.rotation.x = Math.PI / 2; s.scale.set(1.05, 1, 0.75);
+      return { thigh, knee, ankle };
+    });
+
+    if (showLabel) { this.label = labelSprite(name, color); this.label.position.y = 1.9; this.root.add(this.label); }
+    this.emote = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    this.emote.visible = false; this.emote.position.y = 2.25; this.root.add(this.emote);
+    this.emoteT = 0; this.emoteKey = null;
+
+    this.phase = 0; this.speed = 0; this.sitting = false; this.seatY = 0;
+    this.air = false; this.holding = null; this.dribble = 0; this.shootT = 0;
+    this.tray = null; this.trayKey = ''; this.eating = false; this.eatPhase = 0;
+    this.target = new THREE.Vector3(); this.targetRy = 0; this.ry = 0;
+    this.hasTarget = false;
+  }
+
+  setName(name) {
+    if (this.label) { this.root.remove(this.label); this.label.material.map.dispose(); }
+    this.label = labelSprite(name, this.color); this.label.position.y = 1.9; this.root.add(this.label);
+  }
+
+  showEmote(key) {
+    this.emote.material.map = emoteTexture(key); this.emote.material.needsUpdate = true;
+    this.emote.visible = true; this.emoteT = 2.6; this.emoteKey = key;
+  }
+
+  /** Canteen tray in the hands (list of food ids), or null. Rebuilt only when the contents change. */
+  setTray(items) {
+    const key = items ? items.join(',') : '';
+    if (key === this.trayKey && (!!this.tray === !!items)) return;
+    this.trayKey = key;
+    if (this.tray) { this.root.remove(this.tray); this.tray = null; }
+    if (items) { this.tray = buildTray(items); this.root.add(this.tray); }
+    if (items && !this.holding) this.holding = 'tray';
+    if (!items && this.holding === 'tray') this.holding = null;
+  }
+  /** Short "release" animation after a throw / shot. */
+  shoot() { this.shootT = 0.45; }
+
+  /** Network target. */
+  setState(x, y, z, ry, sit, seats, air = 0) {
+    this.target.set(x, y, z); this.targetRy = ry;
+    const seat = sit >= 0 ? seats[sit] : null;
+    this.sitting = !!seat; this.seatY = seat ? seat.seatY : 0;
+    this.air = !!air;
+    if (!this.hasTarget) { this.root.position.copy(this.target); this.ry = ry; this.hasTarget = true; }
+  }
+
+  /** Smooth toward network target (remote players). */
+  updateRemote(dt) {
+    const p = this.root.position;
+    const before = p.clone();
+    if (p.distanceTo(this.target) > 6) p.copy(this.target);
+    else p.lerp(this.target, 1 - Math.exp(-dt * 12));
+    let d = this.targetRy - this.ry; d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.ry += d * (1 - Math.exp(-dt * 12));
+    this.root.rotation.y = this.ry;
+    const v = Math.hypot(p.x - before.x, p.z - before.z) / Math.max(dt, 1e-3);
+    this.animate(dt, v);
+  }
+
+  /** Drive directly from local player state. */
+  updateLocal(dt, pos, yaw, moving, seat, air = false) {
+    this.sitting = !!seat; this.seatY = seat ? seat.seatY : 0; this.air = air;
+    const before = this.root.position.clone();
+    this.root.position.copy(pos);
+    this.root.rotation.y = yaw;
+    const v = moving ? Math.hypot(pos.x - before.x, pos.z - before.z) / Math.max(dt, 1e-3) : 0;
+    this.animate(dt, v);
+  }
+
+  /** Is the ball currently being bounced (dribbling a basketball while moving)? */
+  get dribbling() { return this.holding === 'basket' && this.speed > 0.6 && !this.air && !this.sitting; }
+
+  /** World position of a held ball for this avatar (held at the chest, or bouncing beside the right hand). */
+  holdPoint(out) {
+    let lx = 0, ly = 0.98, lz = -0.36;
+    if (this.dribbling) { lx = 0.24; lz = -0.34; ly = 0.13 + 0.74 * Math.abs(Math.cos(this.dribble)); }
+    else if (this.air) ly = 1.25;
+    const yaw = this.root.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), p = this.root.position;
+    return out.set(p.x + lx * c + lz * s, p.y + ly, p.z - lx * s + lz * c);
+  }
+
+  animate(dt, speed) {
+    this.speed += (speed - this.speed) * Math.min(1, dt * 8);
+    const s = this.speed;
+    const [L, R] = this.arms;
+    this.head.rotation.set(0, 0, 0);
+    for (const a of this.arms) a.elbow.rotation.set(0, 0, 0);
+    for (const l of this.legs) l.ankle.rotation.set(0, 0, 0);
+    this.spine.rotation.set(0, 0, 0);
+
+    if (this.sitting) {
+      this.hips.position.y = this.seatY - this.root.position.y + 0.07;
+      for (const l of this.legs) { l.thigh.rotation.set(Math.PI / 2, 0, 0); l.knee.rotation.x = -Math.PI / 2; }
+      for (const a of this.arms) { a.sh.rotation.set(0.5, 0, -a.side * 0.12); a.elbow.rotation.x = 0.95; }
+      this.spine.rotation.x = 0.04;
+    } else if (this.air) {
+      // jump: knees tucked, arms up for balance
+      this.hips.position.y = HIP_Y;
+      this.legs.forEach((l, i) => { l.thigh.rotation.set(0.55 + i * 0.25, 0, 0); l.knee.rotation.x = -1.0 - i * 0.2; l.ankle.rotation.x = 0.3; });
+      for (const a of this.arms) { a.sh.rotation.set(0.6, 0, a.side * 0.55); a.elbow.rotation.x = 0.5; }
+      this.spine.rotation.x = 0.08;
+    } else {
+      this.hips.position.y = HIP_Y;
+      this.phase += dt * (3 + s * 2.4);
+      const run = Math.min(1, Math.max(0, (s - 2.6) / 1.6));
+      const amp = Math.min(1, s / 2.3) * (0.5 + run * 0.25);
+      this.legs.forEach((l, i) => {
+        const ph = this.phase + i * Math.PI;
+        l.thigh.rotation.set(Math.sin(ph) * amp, 0, 0);
+        l.knee.rotation.x = -Math.max(0, Math.sin(ph + 1.3)) * amp * (1.5 + run);
+        l.ankle.rotation.x = Math.max(0, -Math.sin(ph)) * amp * 0.4;
+      });
+      this.arms.forEach((a, i) => {
+        a.sh.rotation.set(-Math.sin(this.phase + i * Math.PI) * amp * 0.8, 0, -a.side * -0.07);
+        a.elbow.rotation.x = 0.15 + amp * (0.4 + run * 0.6);
+      });
+      this.spine.rotation.x = amp * 0.06 + run * 0.12;
+      this.hips.position.y += Math.abs(Math.sin(this.phase)) * amp * 0.04 + Math.sin(this.phase * 0.5) * 0.004 * (1 - amp);
+      this.head.rotation.y = Math.sin(this.phase * 0.2) * 0.06 * (1 - amp);
+    }
+
+    // tray: carried at the chest, or put down on the table in front when seated
+    if (this.tray) {
+      if (this.sitting) this.tray.position.set(0, this.seatY - this.root.position.y + 0.3, -0.42);
+      else this.tray.position.set(0, 0.92 + (this.air ? 0.2 : 0), -0.33);
+      if (this.sitting && this.eating) {
+        this.eatPhase += dt * 2.2;
+        const k = (Math.sin(this.eatPhase * Math.PI) + 1) / 2;      // 0 = at the tray, 1 = at the mouth
+        R.sh.rotation.set(0.7 + k * 0.6, 0, 0.05); R.elbow.rotation.x = 1.0 + k * 1.3;
+        this.head.rotation.x = 0.12 - k * 0.1;
+      }
+    }
+    // ball handling overrides the arms
+    if (this.holding && !this.sitting) {
+      if (this.dribbling) {
+        this.dribble += dt * (6.5 + s * 0.6);
+        const up = Math.abs(Math.cos(this.dribble));          // 1 = ball at the hand, 0 = on the floor
+        R.sh.rotation.set(0.35 + up * 0.25, 0, -0.12); R.elbow.rotation.x = 0.5 + up * 0.5;
+      } else {
+        this.dribble = 0;
+        const lift = this.air ? 0.5 : 0;
+        for (const a of this.arms) { a.sh.rotation.set(0.95 + lift, 0, -a.side * 0.3); a.elbow.rotation.x = 0.75; }
+      }
+    }
+    if (this.shootT > 0) {
+      this.shootT -= dt;
+      const k = Math.min(1, this.shootT / 0.45);
+      for (const a of this.arms) { a.sh.rotation.set(2.6 * k + 0.4 * (1 - k), 0, -a.side * 0.15); a.elbow.rotation.x = 0.25; }
+    }
+
+    // emotes (arm forward = positive x rotation)
+    if (this.emoteT > 0) {
+      this.emoteT -= dt;
+      const t = 2.6 - this.emoteT;
+      const pop = Math.min(1, t * 6);
+      this.emote.scale.setScalar(0.42 * (0.6 + 0.4 * pop) * (this.emoteT < 0.3 ? this.emoteT / 0.3 : 1));
+      if (this.emoteKey === 'wave') { R.sh.rotation.set(0, 0, 2.6); R.elbow.rotation.set(0, 0, Math.sin(t * 12) * 0.5); }
+      if (this.emoteKey === 'thumbs') { R.sh.rotation.set(1.3, 0, 0.1); R.elbow.rotation.x = 0.4; }
+      if (this.emoteKey === 'clap' || this.emoteKey === 'party') {
+        const f = this.emoteKey === 'party' ? 2.9 : 1.25;
+        this.arms.forEach((a) => { a.sh.rotation.set(f, 0, -a.side * (0.35 + Math.sin(t * 16) * 0.25)); a.elbow.rotation.x = 0.3; });
+      }
+      if (this.emoteKey === 'think') { R.sh.rotation.set(0.9, 0, 0.3); R.elbow.rotation.x = 2.1; this.head.rotation.x = -0.15; }
+      if (this.emoteKey === 'question') { R.sh.rotation.set(0, 0, 2.9); this.head.rotation.z = Math.sin(t * 3) * 0.15; }
+      if (this.emoteT <= 0) this.emote.visible = false;
+    }
+  }
+
+  dispose() {
+    // geometries/materials are shared; only the per-avatar backpack material + label are freed
+    this.packMat.dispose();
+    if (this.label) { this.label.material.map.dispose(); this.label.material.dispose(); }
+    this.root.removeFromParent();
+  }
+}

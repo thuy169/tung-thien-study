@@ -1,0 +1,181 @@
+// Local player: first/third person controller with simple AABB collision, stepping and sitting.
+import * as THREE from 'three';
+import { FY } from './world.js';
+
+const RADIUS = 0.28, EYE = 1.5, SEATED_EYE = 0.72;
+
+export class Player {
+  constructor(camera, canvas, world) {
+    this.camera = camera; this.canvas = canvas; this.world = world;
+    this.pos = new THREE.Vector3(40, 0, 6);
+    this.vel = new THREE.Vector3();
+    this.yaw = 0; this.pitch = -0.05;
+    this.keys = new Set();
+    this.seat = -1;
+    this.thirdPerson = false;
+    this.sensitivity = 1;
+    this.enabled = false;      // movement allowed (false while panels are open)
+    this.moving = false;
+    this.stepDist = 0;
+    this.bob = 0;
+    this.onStep = null;
+    this.holdBall = -1;          // index of the ball held in the hands (-1 = none)
+    this.tray = null;            // canteen tray: list of food ids, or null
+    this.airborne = false; this.vy = 0;
+    this.camera.rotation.order = 'YXZ';
+
+    document.addEventListener('keydown', (e) => { if (!isTyping(e)) this.keys.add(e.code); });
+    document.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+    // Mouse look. Chromium/Electron on Windows sometimes delivers one huge bogus movement
+    // (right after locking, on alt-tab, or with high-polling mice): those spikes are dropped.
+    this.lockedAt = 0;
+    document.addEventListener('pointerlockchange', () => { this.lockedAt = performance.now(); });
+    document.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement !== this.canvas) return;
+      if (performance.now() - this.lockedAt < 120) return;
+      const mx = e.movementX, my = e.movementY;
+      if (Math.abs(mx) > 220 || Math.abs(my) > 220) return;
+      const s = 0.0022 * this.sensitivity;
+      this.yaw -= mx * s;
+      this.pitch = THREE.MathUtils.clamp(this.pitch - my * s, -1.45, 1.45);
+    });
+  }
+
+  get locked() { return document.pointerLockElement === this.canvas; }
+  lock() {
+    if (this.locked || !this.canvas.requestPointerLock) return;
+    // raw (unaccelerated) mouse input where supported, plain lock otherwise
+    let p;
+    try { p = this.canvas.requestPointerLock({ unadjustedMovement: true }); } catch { p = null; }
+    if (p && p.catch) p.catch(() => { const q = this.canvas.requestPointerLock(); q?.catch?.(() => {}); });
+  }
+  unlock() { if (this.locked) document.exitPointerLock(); }
+
+  forward() { return new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
+
+  sit(seat) {
+    this.seat = seat.index;
+    this.pos.copy(seat.pos);
+    this.yaw = seat.yaw; this.pitch = -0.12;
+    this.seatY = seat.seatY;
+    this.vel.set(0, 0, 0);
+  }
+  stand() {
+    if (this.seat < 0) return;
+    const s = this.world.seats[this.seat];
+    this.seat = -1;
+    // step out to whichever side (or backwards) is free
+    const side = new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
+    const back = new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw));
+    const tries = [side.clone().multiplyScalar(0.45), side.clone().multiplyScalar(-0.45), back.clone().multiplyScalar(0.55), side.clone().multiplyScalar(0.9), side.clone().multiplyScalar(-0.9)];
+    let pick = tries[0];
+    for (const t of tries) {
+      const p = s.pos.clone().add(t);
+      if (!this.world.coll.pointBlocked(p.x, s.pos.y + 0.9, p.z, RADIUS)) { pick = t; break; }
+    }
+    this.pos.copy(s.pos).add(pick);
+  }
+
+  teleport(x, y, z, yaw) { this.seat = -1; this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; if (yaw !== undefined) this.yaw = yaw; }
+
+  update(dt) {
+    const k = this.keys;
+    let mx = 0, mz = 0;
+    if (this.enabled) {
+      if (k.has('KeyW') || k.has('ArrowUp')) mz += 1;
+      if (k.has('KeyS') || k.has('ArrowDown')) mz -= 1;
+      if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
+      if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
+    }
+    if (this.seat >= 0 && (mx || mz)) this.stand();
+
+    if (this.seat < 0) {
+      const fwd = this.forward();
+      const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+      const wish = new THREE.Vector3().addScaledVector(fwd, mz).addScaledVector(right, mx);
+      if (wish.lengthSq() > 0) wish.normalize();
+      const speed = (k.has('ShiftLeft') || k.has('ShiftRight')) ? 4.3 : 2.3;
+      const accel = wish.lengthSq() > 0 ? 12 : 10;
+      this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, accel * dt);
+      this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, accel * dt);
+      const before = this.pos.clone();
+      // sub-steps of ≤ 6 cm so a low frame rate can never tunnel through a thin wall
+      const stepLen = Math.hypot(this.vel.x, this.vel.z) * dt, n = Math.max(1, Math.ceil(stepLen / 0.06));
+      for (let i = 0; i < n; i++) {
+        this.pos.x += (this.vel.x * dt) / n;
+        this.pos.z += (this.vel.z * dt) / n;
+        this.collide();
+      }
+      // slide along walls: drop the velocity part that pushes into what we hit
+      const realX = dt > 0 ? (this.pos.x - before.x) / dt : 0, realZ = dt > 0 ? (this.pos.z - before.z) / dt : 0;
+      if (dt > 0 && Math.hypot(realX - this.vel.x, realZ - this.vel.z) > 0.05) { this.vel.x = realX; this.vel.z = realZ; }
+      const h = this.world.heightAt(this.pos.x, this.pos.z, this.pos.y);
+      // jump (Space) — only from the ground, and not again until the key is released
+      if (this.enabled && k.has('Space') && !this.airborne && !this.jumpHeld) {
+        this.airborne = true; this.vy = 5.2; this.jumpHeld = true; this.onJump?.();
+      }
+      if (!k.has('Space')) this.jumpHeld = false;
+      // walking off a ledge higher than a step → real fall
+      if (!this.airborne && h < this.pos.y - 0.6) { this.airborne = true; this.vy = 0; }
+      if (this.airborne) {
+        this.vy -= 15 * dt;
+        this.pos.y += this.vy * dt;
+        // head against a ceiling / overhang
+        if (this.vy > 0 && this.world.coll.pointBlocked(this.pos.x, this.pos.y + 1.72, this.pos.z, 0)) this.vy = 0;
+        const g = this.world.heightAt(this.pos.x, this.pos.z, this.pos.y);
+        if (this.pos.y <= g) { this.pos.y = g; this.airborne = false; if (this.vy < -3) this.onLand?.(); this.vy = 0; }
+      } else {
+        // follow stairs/ramps closely
+        this.pos.y += (h - this.pos.y) * Math.min(1, dt * 16);
+      }
+      const moved = Math.hypot(this.pos.x - before.x, this.pos.z - before.z);
+      this.moving = moved > 0.3 * dt;
+      if (this.moving) {
+        this.bob += moved * 5.2;
+        this.stepDist += moved;
+        if (this.stepDist > 0.7) { this.stepDist = 0; this.onStep?.(); }
+      }
+    } else this.moving = false;
+
+    this.updateCamera();
+  }
+
+  collide() {
+    const feet = this.pos.y;
+    this.world.coll.resolve(this.pos, RADIUS, feet + 0.36, feet + 1.66);
+  }
+
+  updateCamera() {
+    const cam = this.camera;
+    const eyeY = this.seat >= 0 ? this.seatY + SEATED_EYE : this.pos.y + EYE + (this.moving ? Math.sin(this.bob) * 0.025 : 0);
+    const head = new THREE.Vector3(this.pos.x, eyeY, this.pos.z);
+    cam.rotation.set(this.pitch, this.yaw, 0);
+    if (!this.thirdPerson) { cam.position.copy(head); return; }
+    const back = new THREE.Vector3(0, 0, 1).applyEuler(cam.rotation);
+    const right = new THREE.Vector3(1, 0, 0).applyEuler(cam.rotation);
+    const target = head.clone().addScaledVector(right, 0.35);
+    let dist = 2.6;
+    // shorten the boom if a wall is in between (pull in at once, ease back out so it never pops)
+    for (let i = 1; i <= 16; i++) {
+      const p = target.clone().addScaledVector(back, (dist * i) / 16);
+      if (this.world.coll.pointBlocked(p.x, p.y, p.z, 0.12) || this.world.heightAt(p.x, p.z, p.y) > p.y - 0.15) { dist = Math.max(0.35, (dist * (i - 1)) / 16); break; }
+    }
+    const now = performance.now(), dts = Math.min(0.1, (now - (this.camT || now)) / 1000); this.camT = now;
+    this.boom = this.boom === undefined || dist < this.boom ? dist : this.boom + (dist - this.boom) * Math.min(1, dts * 4);
+    cam.position.copy(target).addScaledVector(back, this.boom);
+    // never let the camera sink below waist height: looking up a staircase would otherwise put it
+    // at foot level and the steps in between would hide the character's legs
+    const minY = (this.seat >= 0 ? this.seatY : this.pos.y) + 1.15;
+    if (cam.position.y < minY) cam.position.y = minY;
+  }
+
+  netState() {
+    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.yaw, sit: this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? 'e,' + this.tray.join(',') : '' };
+  }
+}
+
+export function isTyping(e) {
+  const t = e.target;
+  return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+}

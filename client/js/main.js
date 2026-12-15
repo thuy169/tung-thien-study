@@ -1,0 +1,742 @@
+// Tùng Thiện Study — client entry point: boot, main loop, networking glue, HUD.
+import * as THREE from 'three';
+import { Graphics, QUALITY } from './graphics.js';
+import { World } from './world.js';
+import { Lighting, PRESETS } from './lighting.js';
+import { Player, isTyping } from './player.js';
+import { Avatar, EMOTE_KEYS } from './avatars.js';
+import { AudioEngine } from './audio.js';
+import { Net, normaliseServerUrl } from './net.js';
+import { StudyPanel } from './study.js';
+import { Scratchpad } from './scratchpad.js';
+import { loadSettings, saveSettings, defaultServerUrl, guessQuality } from './config.js';
+import { validatePack } from '../shared/questionSchema.js';
+import { CampusMap } from './map.js';
+import { renderRich } from './mathtext.js';
+import { FOOD, FOOD_CATS, SET_MEALS, trayKcal, sanitizeTray } from './food.js';
+import { openComputer, openLabKit } from './computer.js';
+import { foodThumb } from './foodart.js';
+import { openMeal } from './meal.js';
+import { openInstrument, playNote, openRobot, openPrinter, openCircuit } from './rooms.js';
+import { openChemLab, openPhysLab, openBioLab } from './labs.js';
+import { openPaint } from './paint.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const firstRun = !localStorage.getItem('tts.settings.v1');
+const settings = loadSettings();
+if (firstRun) settings.quality = guessQuality();
+
+const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadText').textContent = t; };
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+
+// ------------------------------------------------------------------ state
+const S = {
+  inRoom: false, me: null, code: null, hostId: null,
+  players: new Map(),          // id -> { id, name, color, avatar }
+  pack: null, session: null, prevSession: null,
+  studyOpen: false, drawerOpen: false,
+  localPackText: '',
+};
+let gfx, world, lighting, player, audio, net, study, scratch, localAvatar, campusMap;
+
+async function boot() {
+  progress(8, 'Khởi tạo đồ họa…'); await nextFrame();
+  gfx = new Graphics($('scene'));
+  progress(20, 'Dựng khuôn viên: khối 2–6, sảnh tròn, sân, hồ…'); await nextFrame();
+  world = new World(gfx.scene);
+  world.onBall = (b) => { audio.kick(); net?.send('ball', { i: b.i, p: b.pos.toArray().map(v => +v.toFixed(3)), v: b.vel.toArray().map(v => +v.toFixed(3)) }); };
+  world.onScore = (kind, b, side) => {
+    if (kind === 'volleyOut') { audio.whistle(); toast('🏐 Bóng ra ngoài sân!'); return; }
+    audio.correct();
+    if (kind === 'goal') { audio.whistle(); toast('⚽ VÀOOO! Bàn thắng đẹp!', 'ok'); }
+    else if (kind === 'volley') { audio.whistle(); toast(`🏐 Bóng chạm sân ${side === 'west' ? 'phía tây' : 'phía đông'} – điểm cho đội bên kia!`, 'ok'); }
+    else toast('🏀 Ghi điểm! +2', 'ok');
+  };
+  world.onBounce = (b) => { if (b.pos.distanceTo(player.pos) < 25) audio.bounce(0.7); };
+  progress(65, 'Bầu trời, nắng chiều và bóng đổ…'); await nextFrame();
+  lighting = new Lighting(gfx.renderer, gfx.scene, world);
+  gfx.setQuality(settings.quality);
+  lighting.setQuality(settings.quality);
+  lighting.setPreset(settings.lighting);
+  lighting.setPixelScale(gfx.pixelRatio);
+  progress(80, 'Chuẩn bị nhân vật…'); await nextFrame();
+  player = new Player(gfx.camera, gfx.canvas, world);
+  player.sensitivity = settings.sensitivity;
+  player.thirdPerson = settings.thirdPerson;
+  audio = new AudioEngine(); audio.volume = settings.volume;
+  player.onStep = () => audio.step();
+  localAvatar = new Avatar('', '#5b8cff', { showLabel: false });
+  localAvatar.root.visible = false;
+  gfx.scene.add(localAvatar.root);
+  study = new StudyPanel($('studyBody'), $('studyTitle'), $('studyEyebrow'), onStudyAction);
+  progress(90, 'Nạp bộ câu hỏi mẫu…'); await nextFrame();
+  await loadGradePack(settings.grade);
+
+  // compile shaders up front to avoid hitches
+  gfx.renderer.compile(gfx.scene, gfx.camera);
+  progress(100, 'Sẵn sàng!');
+  setupMenu(); setupHud(); setupModals(); setupFood();
+  $('loading').classList.add('hidden');
+  $('menu').classList.remove('hidden');
+  requestAnimationFrame(loop);
+}
+
+// ------------------------------------------------------------------ menu
+function setupMenu() {
+  const fillSelect = (sel, obj, val) => { sel.innerHTML = Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${v.label}</option>`).join(''); };
+  for (const id of ['menuQuality', 'setQuality']) fillSelect($(id), QUALITY, settings.quality);
+  for (const id of ['menuLighting', 'setLighting']) fillSelect($(id), PRESETS, settings.lighting);
+  $('menuQuality').onchange = (e) => applyQuality(e.target.value);
+  $('menuLighting').onchange = (e) => applyLighting(e.target.value);
+  $('nameInput').value = settings.name;
+  $('serverInput').value = settings.serverUrl;
+  const showServer = () => { $('serverLabel').textContent = normaliseSafe(settings.serverUrl) || defaultServerUrl(); };
+  showServer();
+  const D = window.TTS_DESKTOP;
+  if (D && D.lan?.length) {
+    const li = $('lanInfo');
+    li.innerHTML = 'Máy này đang chạy máy chủ trong mạng nội bộ. Bạn bè cùng Wi-Fi nhập địa chỉ: ' + D.lan.map(u => `<b>${esc(u)}</b>`).join(' hoặc ');
+    li.classList.remove('hidden');
+  }
+  $('serverInput').oninput = (e) => { settings.serverUrl = e.target.value.trim(); saveSettings(settings); showServer(); };
+  // grade picker: each grade has its own question file (questions/khoi-10.json …), "Tất cả" = the mixed sample pack
+  document.querySelectorAll('#gradePick button').forEach(b => b.onclick = async () => {
+    settings.grade = Number(b.dataset.grade); saveSettings(settings);
+    await loadGradePack(settings.grade);
+  });
+  markGrade();
+  $('codeInput').oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  $('createBtn').onclick = () => joinRoom(null);
+  $('joinBtn').onclick = () => {
+    const code = $('codeInput').value.trim();
+    if (code.length !== 5) { $('menuError').textContent = 'Mã phòng gồm 5 ký tự.'; return; }
+    joinRoom(code);
+  };
+  $('codeInput').onkeydown = (e) => { if (e.key === 'Enter') $('joinBtn').click(); };
+}
+/** Question file for a grade (0 = all grades). Teachers/students add their own questions to these JSON files. */
+function gradeFile(g) { return g ? `questions/khoi-${g}.json` : 'questions/sample-pack.json'; }
+async function loadGradePack(g) {
+  let text = '';
+  for (const file of [gradeFile(g), 'questions/sample-pack.json']) {
+    try { const r = await fetch(file, { cache: 'no-store' }); if (r.ok) { text = await r.text(); break; } } catch { /* try next */ }
+  }
+  S.localPackText = text; S.grade = g;
+  markGrade();
+  return text;
+}
+function markGrade() {
+  const g = settings.grade ?? 12;
+  document.querySelectorAll('#gradePick button').forEach(b => b.classList.toggle('active', Number(b.dataset.grade) === g));
+  const info = $('gradeInfo'); if (!info) return;
+  let r = null; try { r = validatePack(S.localPackText); } catch { /* ignore */ }
+  if (r?.ok) {
+    const subs = [...new Set(r.pack.questions.map(q => r.pack.subjects.find(s => s.id === q.subject)?.name || q.subject))];
+    info.innerHTML = `Bộ đề: <b>${esc(r.pack.pack?.title || r.pack.title || "")}</b> · ${r.pack.questions.length} câu · ${subs.map(esc).join(', ')}<br>Thêm đề của bạn vào file <code>client/${gradeFile(g)}</code> (hoặc nạp trong game: Tab → Bộ câu hỏi).`;
+  } else info.textContent = 'Chưa đọc được bộ đề của khối này.';
+}
+function normaliseSafe(s) { try { return normaliseServerUrl(s); } catch { return ''; } }
+
+function applyQuality(q) {
+  settings.quality = q; saveSettings(settings);
+  gfx.setQuality(q); lighting.setQuality(q); lighting.setPixelScale(gfx.pixelRatio);
+  $('menuQuality').value = q; $('setQuality').value = q;
+}
+function applyLighting(p) {
+  settings.lighting = p; saveSettings(settings);
+  lighting.setPreset(p);
+  $('menuLighting').value = p; $('setLighting').value = p;
+}
+
+async function joinRoom(code) {
+  if (S.inRoom || (net && $('createBtn').disabled)) return; // already in a room or still connecting
+  audio.init();
+  const name = $('nameInput').value.trim() || 'Học sinh';
+  settings.name = name; saveSettings(settings);
+  let url;
+  try { url = normaliseServerUrl(settings.serverUrl) || defaultServerUrl(); } catch { $('menuError').textContent = 'Địa chỉ máy chủ không hợp lệ.'; return; }
+  $('menuError').textContent = 'Đang kết nối…';
+  $('createBtn').disabled = $('joinBtn').disabled = true;
+  net = new Net();
+  bindNet(net);
+  try {
+    await net.connect(url);
+    const welcome = await new Promise((resolve, reject) => {
+      net.on('welcome', resolve);
+      net.on('error', (m) => reject(new Error(m.msg)));
+      net.send('hello', { name, code });
+      setTimeout(() => reject(new Error('Máy chủ không phản hồi.')), 6000);
+    });
+    enterRoom(welcome);
+  } catch (e) {
+    net.close(); net = null;
+    $('menuError').textContent = e.message;
+  } finally {
+    $('createBtn').disabled = $('joinBtn').disabled = false;
+  }
+}
+
+function enterRoom(w) {
+  const r = w.room;
+  S.inRoom = true; S.me = w.id; S.code = r.code; S.hostId = r.hostId;
+  S.pack = r.pack; S.session = r.session; S.prevSession = null;
+  for (const p of r.players) addPlayer(p);
+  const meState = r.players.find(p => p.id === w.id)?.state;
+  if (meState) { player.pos.set(...meState.p); player.yaw = Math.PI / 2; player.pitch = 0.08; }
+  scratch = scratch || new Scratchpad(null);
+  scratch.net = net;
+  scratch.setNotes(r.notes || []); scratch.setStrokes(r.strokes || []);
+  $('menu').classList.add('hidden'); $('menuError').textContent = '';
+  $('hud').classList.remove('hidden');
+  $('roomCode').textContent = r.code;
+  const me = S.players.get(S.me);
+  gfx.scene.remove(localAvatar.root); localAvatar.dispose();
+  localAvatar = new Avatar(me.name, me.color, { showLabel: false });
+  gfx.scene.add(localAvatar.root);
+  if (S.hostId === S.me && !S.pack && S.localPackText) {
+    try { net.send('pack', { pack: JSON.parse(S.localPackText) }); } catch { /* ignore */ }
+  }
+  toast(`Đã vào phòng <b>${r.code}</b>. Gửi mã này cho bạn bè để học cùng!`, 'ok', 6000);
+  player.lock();
+  refresh();
+}
+
+function leaveRoom(reason) {
+  if (net) { const n = net; net = null; n.close(); }
+  for (const p of S.players.values()) p.avatar?.dispose();
+  S.players.clear();
+  Object.assign(S, { inRoom: false, me: null, code: null, hostId: null, pack: null, session: null, prevSession: null });
+  closeStudy(); closeDrawer(); document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+  $('hud').classList.add('hidden'); $('menu').classList.remove('hidden');
+  $('menuError').textContent = reason || '';
+  localAvatar.root.visible = false;
+  if (player.holdBall >= 0) { const b = world.balls[player.holdBall]; if (b) b.holder = null; player.holdBall = -1; }
+  player.tray = null; S.eating = null; localAvatar.setTray(null);
+  for (const b of world.balls) if (b.holder) b.holder = null;
+  player.unlock(); player.enabled = false; player.seat = -1;
+}
+
+// ------------------------------------------------------------------ networking
+function bindNet(n) {
+  n.on('join', ({ player: p }) => { addPlayer(p); toast(`👋 <b>${esc(p.name)}</b> đã vào phòng`); audio.pop(); refresh(); });
+  n.on('leave', ({ id }) => {
+    const p = S.players.get(id); if (!p) return;
+    setRemoteHold(p, -1);
+    p.avatar?.dispose(); S.players.delete(id);
+    toast(`${esc(p.name)} đã rời phòng`); refresh();
+  });
+  n.on('host', ({ id }) => { S.hostId = id; if (id === S.me) toast('Bạn đã trở thành chủ phòng', 'ok'); refresh(); });
+  n.on('st', ({ s }) => {
+    for (const [id, x, y, z, ry, sit, , air, hb, tr] of s) {
+      if (id === S.me) continue;
+      const p = S.players.get(id); if (!p?.avatar) continue;
+      p.avatar.setState(x, y, z, ry, sit, world.seats, air);
+      setRemoteHold(p, hb ?? -1);
+      p.avatar.setTray(tr ? sanitizeTray(tr.split(',')) : null);   // 'e,…' = carrying a tray (maybe empty)
+      p.avatar.eating = p.avatar.sitting && !!p.avatar.tray && p.avatar.trayKey !== '';
+    }
+  });
+  n.on('music', ({ id, k, n: note, v }) => {
+    // hear other players' instruments, quieter the further away they are
+    const p = S.players.get(id)?.avatar?.root?.position; if (!p) return;
+    const d = Math.hypot(p.x - player.pos.x, p.y - player.pos.y, p.z - player.pos.z);
+    if (d < 25) playNote(audio, k, note, (v || 0.8) * Math.max(0, 1 - d / 25) ** 1.5);
+  });
+  n.on('emote', ({ id, e }) => {
+    if (id === S.me) localAvatar.showEmote(e);
+    else S.players.get(id)?.avatar?.showEmote(e);
+    audio.pop();
+  });
+  n.on('pack', ({ pack, by }) => { S.pack = pack; toast(`📚 ${esc(by)} đã nạp bộ “${esc(pack.title)}” (${pack.count} câu)`, 'ok'); refresh(); });
+  n.on('session', ({ session }) => onSession(session));
+  n.on('note', ({ note }) => { scratch.addNote(note); if (!S.drawerOpen && note.by !== S.me) toast(`📝 <b>${esc(note.name)}:</b> ${esc(note.text.slice(0, 80))}`); });
+  n.on('stroke', ({ stroke }) => scratch.addStroke(stroke));
+  n.on('clearBoard', ({ by }) => { scratch.clear(); toast(`${esc(by)} đã xóa bảng nháp`); });
+  n.on('toast', ({ msg }) => toast(esc(msg)));
+  n.on('ball', ({ i, p, v }) => world.setBall(i, p, v));
+  n.on('error', ({ msg }) => { if (S.inRoom) toast(esc(msg), 'bad'); });
+  n.on('latency', ({ rtt }) => { $('pingChip').textContent = `${Math.round(rtt)} ms`; });
+  n.on('close', () => { if (S.inRoom && net === n) leaveRoom('Mất kết nối tới máy chủ.'); });
+}
+
+/** A remote player picked up / released a ball: attach it to their hands, or play the throw animation. */
+function setRemoteHold(p, hb) {
+  const prev = p.hb ?? -1;
+  if (prev === hb) return;
+  if (prev >= 0) { const b = world.balls[prev]; if (b && b.holder === p.id) b.holder = null; p.avatar?.shoot(); }
+  p.hb = hb;
+  if (hb >= 0 && world.balls[hb]) {
+    // two people grabbed the same ball at once: the remote one wins, ours drops
+    if (player.holdBall === hb) { player.holdBall = -1; localAvatar.holding = null; }
+    world.balls[hb].holder = p.id;
+  }
+  if (p.avatar) p.avatar.holding = hb >= 0 ? world.balls[hb]?.kind || null : null;
+}
+
+function addPlayer(p) {
+  if (S.players.has(p.id)) return;
+  const entry = { id: p.id, name: p.name, color: p.color, avatar: null };
+  if (p.id !== S.me) {
+    entry.avatar = new Avatar(p.name, p.color);
+    gfx.scene.add(entry.avatar.root);
+    const st = p.state;
+    entry.avatar.setState(st.p[0], st.p[1], st.p[2], st.ry, st.sit, world.seats, st.air);
+    if (st.tr) entry.avatar.setTray(sanitizeTray(st.tr.split(',')));
+  }
+  S.players.set(p.id, entry);
+  if (p.id !== S.me && p.state?.hb >= 0) setRemoteHold(entry, p.state.hb);
+}
+
+function onSession(s) {
+  const prev = S.session;
+  S.session = s;
+  if (s && s.status === 'question' && (!prev || prev.status === 'finished')) {
+    toast(s.mode === 'sprint' ? '⚡ Co-op Sprint bắt đầu! Cùng giải thật nhanh.' : '📖 Phiên Team Study bắt đầu!', 'ok');
+    openStudy();
+  }
+  if (s && prev && s.status === 'question' && (prev.index !== s.index || prev.status !== 'question')) audio.pop();
+  if (s?.status === 'reveal' && prev?.status === 'question') {
+    if (s.revealed.correct) { audio.correct(); toast(`✔ Chính xác! +${s.revealed.gained} điểm`, 'ok'); }
+    else { audio.wrong(); toast('✘ Chưa đúng – xem lời giải trên bảng', 'bad'); }
+  }
+  if (s?.status === 'finished' && prev?.status !== 'finished') { audio.correct(); openStudy(); }
+  refresh();
+}
+
+function onStudyAction(a, data) {
+  audio.click();
+  switch (a) {
+    case 'vote': net?.send('vote', { value: data }); break;
+    case 'start': net?.send('start', { opts: data }); break;
+    case 'pack': openModal('packModal'); break;
+    case 'hint': case 'lock': case 'next': case 'end': case 'reset': net?.send(a); break;
+  }
+}
+
+// ------------------------------------------------------------------ HUD
+function setupHud() {
+  $('roomChip').onclick = () => { navigator.clipboard?.writeText(S.code || ''); toast('Đã sao chép mã phòng'); };
+  $('leaveBtn').onclick = () => leaveRoom('');
+  $('settingsBtn').onclick = () => openModal('settingsModal');
+  $('closeStudy').onclick = () => closeStudy(true);
+  $('closeDrawer').onclick = () => closeDrawer(true);
+  $('openNotesBtn').onclick = () => (S.drawerOpen ? closeDrawer() : openDrawer());
+  $('scene').addEventListener('click', () => { audio.init(); if (S.inRoom && !anyPanelOpen()) player.lock(); });
+  document.addEventListener('pointerlockchange', updateControlState);
+
+  document.addEventListener('keydown', (e) => {
+    if (!S.inRoom) return;
+    const modal = document.querySelector('.modal:not(.hidden)');
+    if (e.key === 'Escape') {
+      if (modal) { modal.classList.add('hidden'); updateControlState(); }
+      else if (S.drawerOpen) closeDrawer();
+      else if (S.studyOpen) closeStudy();
+      return;
+    }
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      if (modal) return;
+      S.studyOpen ? closeStudy(true) : openStudy();
+      return;
+    }
+    if (isTyping(e)) return;
+    if (e.code === 'Space') e.preventDefault();   // jump — never scroll the page or press a focused button
+    if (modal || e.repeat) return;
+    if (e.code === 'KeyN') { S.drawerOpen ? closeDrawer(true) : openDrawer(); return; }
+    if (e.code === 'KeyM') { openMap(); return; }
+    if (anyPanelOpen()) return;
+    if (e.code === 'KeyE') interact();
+    if (e.code === 'KeyQ') dropBall();
+    if (e.code === 'KeyV') { player.thirdPerson = !player.thirdPerson; settings.thirdPerson = player.thirdPerson; saveSettings(settings); $('setThird').checked = player.thirdPerson; }
+    const m = e.code.match(/^Digit([1-6])$/);
+    if (m) sendEmote(EMOTE_KEYS[Number(m[1]) - 1]);
+  });
+}
+
+let lastEmote = 0;
+function sendEmote(key) {
+  const now = performance.now();
+  if (now - lastEmote < 800) return;
+  lastEmote = now;
+  net?.send('emote', { e: key });
+}
+
+let currentInteract = null;
+// ------------------------------------------------------------------ canteen: choose dishes, carry the tray, eat, return it
+let foodSel = [];
+function openFood() {
+  if (player.tray) { toast(player.tray.length ? 'Bạn đang cầm khay rồi – tìm bàn ngồi ăn nhé!' : 'Mang khay đi trả trước khi lấy suất mới.'); return; }
+  if (player.holdBall >= 0) dropBall();
+  renderFood(); openModal('foodModal'); audio.click();
+}
+function renderFood() {
+  $('foodSets').innerHTML = SET_MEALS.map((m, i) => `<button data-set="${i}">${esc(m.name)} · ${trayKcal(m.items)} kcal</button>`).join('');
+  $('foodCats').innerHTML = FOOD_CATS.map(c => `<div class="food-cat"><h4>${esc(c.name)} <small>${c.hint}</small></h4><div class="food-items">${
+    Object.entries(FOOD).filter(([, f]) => f.cat === c.id).map(([id, f]) => `<button class="food-item ${foodSel.includes(id) ? 'on' : ''}" data-food="${id}"><img class="fimg" src="${foodThumb(id)}" alt=""><span class="nm">${esc(f.name)}</span><span class="kc">${f.kcal} kcal</span></button>`).join('')
+  }</div></div>`).join('');
+  const slot = (cat, cls = cat) => { const ids = foodSel.filter(id => FOOD[id].cat === cat); return `<div class="slot ${cls} ${ids.length ? '' : 'empty'}">${ids.length ? ids.map(id => `<img class="fimg sm" title="${esc(FOOD[id].name)}" src="${foodThumb(id)}" alt="">`).join('') : esc(FOOD_CATS.find(c => c.id === cat).name)}</div>`; };
+  $('foodTray').innerHTML = slot('base') + slot('main') + slot('veg') + slot('soup') + `<div class="slot ${foodSel.some(id => ['dessert', 'drink'].includes(FOOD[id].cat)) ? '' : 'empty'}">${foodSel.filter(id => ['dessert', 'drink'].includes(FOOD[id].cat)).map(id => `<img class="fimg sm" title="${esc(FOOD[id].name)}" src="${foodThumb(id)}" alt="">`).join('') || 'Tráng miệng<br>Đồ uống'}</div>`;
+  const k = trayKcal(foodSel), has = (c) => foodSel.some(id => FOOD[id].cat === c);
+  const chk = (ok, t) => `<span class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '✗'} ${t}</span>`;
+  $('foodSummary').innerHTML = `<b>${foodSel.length ? foodSel.map(id => esc(FOOD[id].name)).join(', ') : 'Chưa chọn món nào'}</b>
+    <div class="kbar"><i style="width:${Math.min(100, k / 9)}%"></i></div>Năng lượng: <b>${k} kcal</b> ${k > 900 ? '(hơi nhiều!)' : k >= 550 ? '(vừa đủ bữa trưa)' : ''}<br>
+    ${chk(has('base'), 'Tinh bột')} · ${chk(has('main'), 'Đạm')} · ${chk(has('veg'), 'Rau xanh')} · ${chk(has('soup'), 'Canh')}`;
+  $('foodTake').disabled = !has('base');
+}
+function setupFood() {
+  $('foodModal').addEventListener('click', (e) => {
+    const set = e.target.closest('[data-set]'), item = e.target.closest('[data-food]');
+    if (set) { foodSel = SET_MEALS[+set.dataset.set].items.slice(); audio.click(); renderFood(); }
+    if (item) {
+      const id = item.dataset.food, f = FOOD[id], cat = FOOD_CATS.find(c => c.id === f.cat);
+      if (foodSel.includes(id)) foodSel = foodSel.filter(x => x !== id);
+      else { const same = foodSel.filter(x => FOOD[x].cat === f.cat); if (same.length >= cat.pick) foodSel = foodSel.filter(x => x !== same[0]); foodSel.push(id); }
+      audio.click(); renderFood();
+    }
+  });
+  $('foodClear').onclick = () => { foodSel = []; renderFood(); };
+  $('foodTake').onclick = () => {
+    const items = sanitizeTray(foodSel); if (!items.some(id => FOOD[id].cat === 'base')) return;
+    player.tray = items; localAvatar.setTray(items);
+    $('foodModal').classList.add('hidden'); updateControlState(); player.lock();
+    audio.pop(); toast(`🍱 Đã lấy khay (${trayKcal(items)} kcal). Tìm bàn, ngồi xuống và nhấn <b>E</b> để ăn.`, 'ok', 5000);
+  };
+}
+function startEating() {
+  S.eating = { kcal: trayKcal(player.tray) };
+  openMeal({
+    tray: player.tray, audio,
+    onBite: () => { localAvatar.bite?.(); },
+    onFinish: () => { localAvatar.setTray(player.tray.slice()); },
+    onAllDone: (k) => { S.eating = null; toast(`🍽️ Ăn xong! Bạn đã nạp khoảng <b>${k} kcal</b>. Nhớ mang khay tới chỗ <b>Trả khay</b> nhé.`, 'ok', 6000); sendEmote('thumbs'); updateControlState(); player.lock(); },
+    onEnd: () => { S.eating = null; },
+    onOpen: () => updateControlState(),
+    onClose: () => { S.eating = null; updateControlState(); player.lock(); },
+  });
+}
+function updateEating() {
+  if (S.eating && (player.seat < 0 || !player.tray)) S.eating = null;
+}function returnTray() {
+  if (!player.tray) { toast('Bạn không cầm khay nào.'); return; }
+  const left = player.tray.length;
+  player.tray = null; S.eating = null; localAvatar.setTray(null); audio.pop();
+  toast(left ? '🧺 Đã trả khay (còn thừa đồ ăn – lần sau lấy vừa đủ nhé!)' : '🧺 Cảm ơn bạn đã trả khay! 👍', 'ok');
+}
+function actCtx(extra = {}) {
+  return { audio, toast, onClose: () => { updateControlState(); player.lock(); }, onOpen: () => updateControlState(), ...extra };
+}
+function openActivity(a) {
+  const c = actCtx();
+  ({ chem: openChemLab, phys: openPhysLab, bio: openBioLab, robot: openRobot, printer: openPrinter, circuit: openCircuit, paint: openPaint })[a]?.(c);
+}
+function computerCtx() {
+  return { packs: [S.localPackText], roomPack: S.pack, grade: settings.grade, audio, toast, onClose: () => { updateControlState(); player.lock(); }, onOpen: () => updateControlState() };
+}
+
+function dropBall() {
+  if (player.tray) { returnTray(); return; }
+  if (player.holdBall < 0) return;
+  world.drop(player.holdBall, player.forward());
+  player.holdBall = -1; localAvatar.holding = null;
+}
+/** Holding a ball: E shoots (basket near a hoop), serves (volleyball) or passes. */
+function throwHeld() {
+  const i = player.holdBall;
+  const kind = world.throwBall(i, player.pos, player.forward(), player.pitch);
+  player.holdBall = -1; localAvatar.holding = null; localAvatar.shoot();
+  if (kind === 'shot') toast('🏀 Ném rổ!');
+  if (kind === 'serve') toast('🏐 Phát bóng!');
+}
+function interact() {
+  if (player.seat >= 0) {
+    const seat = world.seats[player.seat];
+    if (player.tray?.length && !S.eating) { startEating(); return; }
+    if (seat?.pc) { openComputer(computerCtx()); return; }
+    if (seat?.act) { openActivity(seat.act); return; }
+    player.stand(); return;
+  }
+  if (player.holdBall >= 0) { throwHeld(); return; }
+  const it = currentInteract;
+  if (!it) return;
+  if (it.type === 'seat') { player.sit(world.seats[it.index]); audio.click(); }
+  if (it.type === 'board') openStudy();
+  if (it.type === 'ball') {
+    const b = world.balls[it.ball];
+    if (b.kind === 'foot') world.kick(it.ball, player.pos, player.forward());
+    else if (b.kind === 'volley' && world.ballInAir(b)) {
+      const r = world.hitVolley(it.ball, player.pos, player.forward(), player.airborne);
+      localAvatar.shoot(); if (r === 'spike') toast('🏐 ĐẬP BÓNG!', 'ok');
+    } else if (player.tray) { toast('Bạn đang cầm khay cơm – trả khay trước đã nhé.'); }
+    else if (world.pickUp(it.ball)) {
+      player.holdBall = it.ball; localAvatar.holding = b.kind; audio.pop();
+    }
+  }
+  if (it.type === 'piano' || it.type === 'inst') { openInstrument(it.inst || 'piano', actCtx({ send: (k, n, v) => net?.send('music', { k, n, v }) })); sendEmote('party'); }
+  if (it.type === 'act') openActivity(it.act);
+  if (it.type === 'food') openFood();
+  if (it.type === 'trayReturn') returnTray();
+  if (it.type === 'labkit') { openLabKit(it.lab); updateControlState(); }
+  if (it.type === 'book') openBook();
+  if (it.type === 'honor') openHonor();
+  if (it.type === 'map') openMap();
+}
+
+function openInfo(eyebrow, title, html) {
+  $('infoEyebrow').textContent = eyebrow; $('infoTitle').textContent = title; $('infoBody').innerHTML = html;
+  openModal('infoModal');
+}
+/** Library: a worked example taken from the question pack (questions + solutions), like a reference book. */
+function openBook() {
+  let qs = [];
+  try { const r = validatePack(S.localPackText); if (r.ok) qs = r.pack.questions; } catch { /* ignore */ }
+  if (!qs.length) { openInfo('THƯ VIỆN', 'Sách tham khảo', '<p>Chưa có bộ câu hỏi để làm sách tham khảo.</p>'); return; }
+  const q = qs[Math.floor(Math.random() * qs.length)];
+  const steps = (q.solution?.steps || []).map((st, i) => `<div class="step"><b>Bước ${i + 1}.</b> ${renderRich(st)}</div>`).join('');
+  openInfo(`THƯ VIỆN · ${esc(q.subject || '')}`, q.topic || 'Ví dụ có lời giải',
+    `<p>${renderRich(q.prompt)}</p>${steps || ''}${q.solution?.final ? `<p><b>Kết quả:</b> ${renderRich(q.solution.final)}</p>` : ''}<p class="muted small">Nhấn E vào kệ sách khác để lấy cuốn khác.</p>`);
+}
+/** Honour board: live results of everyone in this room. */
+function openHonor() {
+  const st = S.session?.playerStats || {};
+  const rows = [...S.players.values()].map(p => ({ p, s: st[p.id] || { correct: 0, answered: 0, score: 0 } })).sort((a, b) => (b.s.score || b.s.correct) - (a.s.score || a.s.correct));
+  const t = S.session?.stats;
+  openInfo('BẢNG VÀNG', 'Thành tích phòng ' + (S.code || ''),
+    `${t ? `<p>Cả đội: <b>${t.score}</b> điểm · đúng ${t.correct}/${t.answered} · chuỗi tốt nhất ${t.bestStreak}</p>` : '<p>Chưa có phiên học nào – mở bảng học tập (Tab) để bắt đầu.</p>'}
+     <table><tr><th>#</th><th>Học sinh</th><th>Đúng</th><th>Đã trả lời</th></tr>${rows.map((r, i) => `<tr><td>${i + 1}</td><td><span style="color:${r.p.color}">●</span> ${esc(r.p.name)}</td><td>${r.s.correct ?? 0}</td><td>${r.s.answered ?? 0}</td></tr>`).join('')}</table>`);
+}
+function openMap() {
+  if (!campusMap) campusMap = new CampusMap($('mapCanvas'), $('mapPlaces'), world, (p) => {
+    player.teleport(p.x, world.heightAt(p.x, p.z, (p.y || 0) + 0.5), p.z, p.yaw);
+    $('mapModal').classList.add('hidden'); updateControlState(); player.lock();
+    toast(`📍 ${esc(p.name)}`);
+  });
+  openModal('mapModal');
+  drawMap();
+}
+function drawMap() {
+  if (!campusMap || $('mapModal').classList.contains('hidden')) return;
+  const list = [...S.players.values()].map(p => {
+    const pos = p.id === S.me ? player.pos : p.avatar?.root.position;
+    return pos ? { id: p.id, name: p.name, color: p.color, x: pos.x, z: pos.z, yaw: p.id === S.me ? player.yaw : 0, floor: Math.round((pos.y - 0.3) / 3.6) } : null;
+  }).filter(Boolean);
+  campusMap.draw(list, S.me);
+}
+
+function anyPanelOpen() { return S.studyOpen || S.drawerOpen || !!document.querySelector('.modal:not(.hidden)'); }
+function updateControlState() {
+  const open = anyPanelOpen();
+  player.enabled = S.inRoom && !open;
+  if (open) player.unlock();
+  $('crosshair').classList.toggle('hidden', open);
+  $('clickHint').classList.toggle('hidden', !S.inRoom || open || player.locked);
+  $('study').classList.toggle('with-drawer', S.drawerOpen);
+}
+function openStudy() { S.studyOpen = true; $('study').classList.remove('hidden'); study.key = null; renderStudy(); updateControlState(); audio.click(); }
+function closeStudy(relock) { S.studyOpen = false; $('study').classList.add('hidden'); updateControlState(); if (relock && !anyPanelOpen()) player.lock(); }
+function openDrawer() { S.drawerOpen = true; $('drawer').classList.remove('hidden'); scratch?.redraw(); updateControlState(); setTimeout(() => $('noteInput').focus(), 30); }
+function closeDrawer(relock) { S.drawerOpen = false; $('drawer').classList.add('hidden'); updateControlState(); if (relock && !anyPanelOpen()) player.lock(); }
+
+function renderStudy() {
+  if (!S.studyOpen) return;
+  study.render({ me: S.me, isHost: S.hostId === S.me, players: S.players, pack: S.pack, session: S.session });
+}
+
+let lastScore = 0;
+function refresh() {
+  if (!S.inRoom) return;
+  const s = S.session;
+  $('playerList').innerHTML = [...S.players.values()].map(p => {
+    const voted = s?.status === 'question' && s.votes?.[p.id] !== undefined;
+    return `<div class="player-chip"><i style="background:${p.color}"></i>${esc(p.name)}${p.id === S.me ? ' <span class="muted">(bạn)</span>' : ''}${p.id === S.hostId ? ' <span class="tag">CHỦ PHÒNG</span>' : ''}${voted ? '<span class="vote">✔ đã chọn</span>' : ''}</div>`;
+  }).join('');
+  const mode = $('modeChip');
+  if (s && s.status !== 'finished') { mode.textContent = s.mode === 'sprint' ? '⚡ Co-op Sprint' : '📖 Team Study'; mode.className = 'chip live'; }
+  else { mode.textContent = s?.status === 'finished' ? 'Đã kết thúc' : 'Tự do'; mode.className = 'chip muted'; }
+  const t = s?.stats;
+  $('score').textContent = t ? t.score : 0;
+  $('streak').textContent = t ? `${t.streak}🔥` : 0;
+  $('accuracy').textContent = t && t.answered ? Math.round((t.correct / t.answered) * 100) + '%' : '–';
+  $('progress').textContent = s ? `${Math.min(s.index + 1, s.total)}/${s.total}` : '–';
+  if (t && t.score !== lastScore) { const el = $('score'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); lastScore = t.score; }
+  const mini = $('miniQuestion');
+  if (s && s.status === 'question' && !S.studyOpen) { mini.innerHTML = `<b>Câu ${s.index + 1}/${s.total}</b> đang mở – nhấn <kbd>Tab</kbd> để trả lời cùng đội`; mini.classList.remove('hidden'); }
+  else mini.classList.add('hidden');
+  renderStudy();
+  world.drawAllScreens({ packTitle: S.pack?.title, session: s, players: S.players.size });
+}
+
+function updateTimer() {
+  const s = S.session, box = $('timerBox');
+  let label = 'TỰ DO', txt = '--:--', urgent = false;
+  if (s && net) {
+    const now = net.serverNow();
+    const fmt = (ms) => { const sec = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; };
+    if (s.status === 'finished') { label = 'HOÀN THÀNH'; txt = fmt(s.serverNow - s.startedAt); }
+    else if (s.mode === 'sprint' && s.endsAt) {
+      const left = s.endsAt - now; label = 'CÒN LẠI'; txt = fmt(left); urgent = left < 15000;
+      const sec = Math.ceil(left / 1000);
+      if (left < 10000 && left > 0 && sec !== updateTimer.lastTick) { updateTimer.lastTick = sec; audio.tick(); }
+    } else if (s.questionEndsAt) { const left = s.questionEndsAt - now; label = 'CÂU NÀY'; txt = fmt(left); urgent = left < 10000; }
+    else { label = 'ĐÃ HỌC'; txt = fmt(now - s.startedAt); }
+  }
+  $('timerLabel').textContent = label; $('timer').textContent = txt;
+  box.classList.toggle('urgent', urgent);
+}
+
+const toast = (html, kind = '', ms = 3800) => {
+  const d = document.createElement('div');
+  d.className = 'toast ' + kind; d.innerHTML = html;
+  $('toasts').appendChild(d);
+  setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 400); }, ms);
+  while ($('toasts').children.length > 5) $('toasts').firstChild.remove();
+};
+
+// ------------------------------------------------------------------ modals (pack editor, settings)
+function openModal(id) {
+  $(id).classList.remove('hidden');
+  if (id === 'packModal') preparePackModal();
+  if (id === 'settingsModal') {
+    $('setQuality').value = settings.quality; $('setLighting').value = settings.lighting;
+    $('setSens').value = settings.sensitivity; $('setVolume').value = settings.volume;
+    $('setFps').checked = settings.showFps; $('setThird').checked = player.thirdPerson;
+  }
+  updateControlState();
+}
+
+function setupModals() {
+  document.querySelectorAll('.modal [data-close]').forEach(b => b.onclick = () => { b.closest('.modal').classList.add('hidden'); updateControlState(); });
+  $('setQuality').onchange = (e) => applyQuality(e.target.value);
+  $('setLighting').onchange = (e) => applyLighting(e.target.value);
+  $('setSens').oninput = (e) => { settings.sensitivity = player.sensitivity = Number(e.target.value); saveSettings(settings); };
+  $('setVolume').oninput = (e) => { settings.volume = Number(e.target.value); audio.setVolume(settings.volume); saveSettings(settings); };
+  $('setFps').onchange = (e) => { settings.showFps = e.target.checked; saveSettings(settings); $('fps').classList.toggle('hidden', !settings.showFps); };
+  $('setThird').onchange = (e) => { settings.thirdPerson = player.thirdPerson = e.target.checked; saveSettings(settings); };
+  $('fps').classList.toggle('hidden', !settings.showFps);
+
+  const editor = $('packEditor');
+  $('packUseSample').onclick = async () => {
+    const r = await fetch('questions/sample-pack.json'); editor.value = await r.text(); checkPack();
+  };
+  $('packFile').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    editor.value = await f.text(); e.target.value = ''; checkPack();
+  };
+  $('packDownload').onclick = () => {
+    const blob = new Blob([editor.value], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    let name = 'bo-cau-hoi'; try { name = JSON.parse(editor.value).pack?.id || name; } catch { /* keep */ }
+    a.download = name + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('packValidate').onclick = () => checkPack();
+  $('packApply').onclick = () => {
+    const r = checkPack();
+    if (!r.ok) return;
+    if (S.hostId !== S.me) { toast('Chỉ chủ phòng được áp dụng bộ câu hỏi.', 'bad'); return; }
+    if (S.session && S.session.status !== 'finished') { toast('Kết thúc phiên học hiện tại trước đã.', 'bad'); return; }
+    S.localPackText = editor.value;
+    net?.send('pack', { pack: JSON.parse(editor.value) });
+    $('packModal').classList.add('hidden'); updateControlState();
+  };
+}
+
+function preparePackModal() {
+  const p = S.pack;
+  $('packCurrent').innerHTML = p
+    ? `Đang dùng trong phòng:<br><b>${esc(p.title)}</b><br>${p.count} câu · ${p.subjects.map(s => esc(s.name)).join(', ')}`
+    : 'Phòng chưa có bộ câu hỏi.';
+  if (!$('packEditor').value) $('packEditor').value = S.localPackText;
+  const host = S.hostId === S.me;
+  $('packApply').disabled = !host;
+  $('packApply').title = host ? '' : 'Chỉ chủ phòng được áp dụng';
+  checkPack();
+}
+
+function checkPack() {
+  const r = validatePack($('packEditor').value);
+  const out = [];
+  if (r.ok) out.push(`<div class="ok">✔ Hợp lệ: ${r.pack.questions.length} câu, ${r.pack.subjects.length} môn – “${esc(r.pack.pack.title)}”.</div>`);
+  r.errors.slice(0, 12).forEach(e => out.push(`<div class="e">✘ ${esc(e)}</div>`));
+  if (r.errors.length > 12) out.push(`<div class="e">… và ${r.errors.length - 12} lỗi khác</div>`);
+  r.warnings.slice(0, 8).forEach(w => out.push(`<div class="w">⚠ ${esc(w)}</div>`));
+  $('packReport').innerHTML = out.join('');
+  return r;
+}
+
+// ------------------------------------------------------------------ main loop
+const clock = new THREE.Clock();
+let netAccum = 0, lastSent = '', fpsFrames = 0, fpsTime = 0, elapsed = 0;
+const _tmpV = new THREE.Vector3();
+
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  world.update(dt, elapsed, S.inRoom ? player : null);
+  lighting.update(dt, gfx.camera.position);
+
+  if (S.inRoom) {
+    player.update(dt);
+    if (player.seat >= 0 && player.holdBall >= 0) dropBall();
+    // interaction prompt
+    currentInteract = player.enabled && player.holdBall < 0 ? world.findInteractable(player.pos, player.forward(), player.seat) : null;
+    const prompt = $('prompt');
+    updateEating(dt); localAvatar.eating = !!S.eating;
+    if (player.enabled && player.seat >= 0) {
+      const seat = world.seats[player.seat];
+      prompt.querySelector('span').textContent = S.eating ? 'Đang ăn… 😋' : player.tray?.length ? 'Ăn cơm bằng đũa  ·  di chuyển để đứng dậy' : seat?.pc ? 'Dùng máy tính – tra cứu bài tập  ·  di chuyển để đứng dậy' : seat?.act ? ({ chem: 'Làm thí nghiệm Hóa học', phys: 'Làm thí nghiệm Vật lý', bio: 'Soi kính hiển vi', paint: 'Vẽ tranh', robot: 'Lập trình robot' }[seat.act] || 'Sử dụng') + '  ·  di chuyển để đứng dậy' : 'Đứng dậy (hoặc di chuyển)';
+      prompt.classList.remove('hidden');
+    }
+    else if (player.enabled && player.tray) { prompt.querySelector('span').textContent = (currentInteract ? currentInteract.label + '  ·  ' : '') + (player.tray.length ? 'Cầm khay: ngồi vào bàn để ăn' : 'Khay trống: mang tới chỗ Trả khay') + '  ·  Q trả khay'; prompt.classList.remove('hidden'); }
+    else if (player.enabled && player.holdBall >= 0) {
+      const b = world.balls[player.holdBall];
+      const what = b.kind === 'volley' ? 'Phát bóng' : world.hoopFor(player.pos, player.forward()) ? 'Ném rổ' : 'Chuyền bóng';
+      prompt.querySelector('span').textContent = `${what}  ·  Q thả bóng${b.kind === 'basket' ? '  ·  đi để dẫn bóng' : ''}`; prompt.classList.remove('hidden');
+    }
+    else if (currentInteract) { prompt.querySelector('span').textContent = currentInteract.label; prompt.classList.remove('hidden'); }
+    else prompt.classList.add('hidden');
+    // local avatar: drawn in third-person view, always animated (it also places the held ball)
+    localAvatar.root.visible = player.thirdPerson;
+    const wasDown = localAvatar.dribbling && Math.cos(localAvatar.dribble) > 0;
+    localAvatar.updateLocal(dt, player.pos, player.yaw, player.moving, player.seat >= 0 ? world.seats[player.seat] : null, player.airborne);
+    if (player.holdBall >= 0) {
+      world.holdAt(player.holdBall, 'me', localAvatar.holdPoint(_tmpV));
+      // dribble sound each time the ball touches the floor
+      if (localAvatar.dribbling && wasDown !== (Math.cos(localAvatar.dribble) > 0)) audio.bounce(1);
+    }
+    for (const p of S.players.values()) {
+      if (!p.avatar) continue;
+      p.avatar.updateRemote(dt);
+      const b = p.hb >= 0 ? world.balls[p.hb] : null;
+      if (b && b.holder === p.id) world.holdAt(p.hb, p.id, p.avatar.holdPoint(_tmpV));
+    }
+    // network transform at 15 Hz
+    netAccum += dt;
+    if (netAccum > 1 / 15 && net) {
+      netAccum = 0;
+      const st = player.netState();
+      const key = st.p.map(v => v.toFixed(2)).join() + st.ry.toFixed(2) + st.sit + st.mv + st.air + st.hb + '|' + st.tr;
+      if (key !== lastSent) { lastSent = key; net.send('st', st); }
+    }
+    updateTimer();
+    // ambience: indoors (a slab overhead) vs. outdoors
+    audio.update(dt, world.indoor(player.pos.x, player.pos.y, player.pos.z) ? 0.15 : 1, true);
+    if (Math.floor(elapsed * 4) !== Math.floor((elapsed - dt) * 4)) drawMap();
+    $('clickHint').classList.toggle('hidden', anyPanelOpen() || player.locked);
+  } else {
+    // cinematic idle camera behind the menu
+    const t = elapsed * 0.05;
+    gfx.camera.position.set(64 + Math.sin(t) * 6, 7 + Math.sin(t * 1.3) * 0.6, 22 + Math.cos(t) * 5);
+    gfx.camera.lookAt(12, 8.5, 0);
+    audio.update(dt, 0.1, true);
+  }
+
+  gfx.render();
+  fpsFrames++; fpsTime += dt;
+  if (fpsTime > 0.5) { if (settings.showFps) $('fps').textContent = `${Math.round(fpsFrames / fpsTime)} FPS · ${QUALITY[settings.quality].label}`; fpsFrames = 0; fpsTime = 0; }
+}
+
+// Debug handle (handy in devtools): window.TTS
+window.TTS = { S, act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
+
+boot().catch((e) => { console.error(e); $('loadText').textContent = 'Lỗi khởi động: ' + e.message; });
