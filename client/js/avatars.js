@@ -51,6 +51,29 @@ function labelSprite(text, color) {
   s.scale.set(1.0, 0.25, 1);
   return s;
 }
+/** Speech bubble with word-wrapped text (chat message above the head). */
+function chatTexture(text) {
+  const c = document.createElement('canvas'); c.width = 640; const ctx = c.getContext('2d');
+  const font = '500 34px "Segoe UI", Arial, sans-serif'; ctx.font = font;
+  const words = String(text).replace(/\s+/g, ' ').trim().split(' '), lines = [];
+  let line = '';
+  for (const w0 of words) {
+    let w = w0; while (ctx.measureText(w).width > 560) { lines.push(w.slice(0, 24)); w = w.slice(24); }
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > 560) { lines.push(line); line = w; } else line = t;
+  }
+  if (line) lines.push(line);
+  if (lines.length > 4) { lines.length = 4; lines[3] = lines[3].replace(/.{0,2}$/, '') + '…'; }
+  const W = Math.max(...lines.map(l => ctx.measureText(l).width)) + 56, LH = 44, H = lines.length * LH + 34;
+  c.height = H + 26; ctx.font = font;
+  const x = (640 - W) / 2;
+  ctx.fillStyle = 'rgba(255,255,255,0.96)'; roundRect(ctx, x, 4, W, H, 26); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(300, H + 2); ctx.lineTo(320, H + 24); ctx.lineTo(342, H + 2); ctx.fill();
+  ctx.fillStyle = '#16202e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, 320, 4 + 17 + LH / 2 + i * LH));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return { tex: t, aspect: c.height / c.width };
+}
 const emoteTexCache = {};
 function emoteTexture(key) {
   if (emoteTexCache[key]) return emoteTexCache[key];
@@ -158,6 +181,8 @@ export class Avatar {
     this.emote = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
     this.emote.visible = false; this.emote.position.y = 2.25; this.root.add(this.emote);
     this.emoteT = 0; this.emoteKey = null;
+    this.chat = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false, fog: false }));
+    this.chat.visible = false; this.chat.renderOrder = 10; this.root.add(this.chat); this.chatT = 0;
 
     this.phase = 0; this.speed = 0; this.sitting = false; this.seatY = 0;
     this.air = false; this.holding = null; this.dribble = 0; this.shootT = 0;
@@ -171,6 +196,16 @@ export class Avatar {
     this.label = labelSprite(name, this.color); this.label.position.y = 1.9; this.root.add(this.label);
   }
 
+  /** Show a chat message above the head for a few seconds. */
+  showChat(text) {
+    const clean = String(text).replace(/\$+/g, '').trim(); if (!clean) return;
+    const { tex, aspect } = chatTexture(clean);
+    this.chat.material.map?.dispose(); this.chat.material.map = tex; this.chat.material.needsUpdate = true;
+    const w = 1.7; this.chat.scale.set(w, w * aspect, 1);
+    this.chat.position.y = 2.12 + w * aspect / 2;
+    this.chat.visible = true; this.chatT = Math.min(10, 5 + clean.length / 15);
+    if (this.emote.visible) this.emoteT = Math.min(this.emoteT, 0.3);
+  }
   showEmote(key) {
     this.emote.material.map = emoteTexture(key); this.emote.material.needsUpdate = true;
     this.emote.visible = true; this.emoteT = 2.6; this.emoteKey = key;
@@ -302,6 +337,11 @@ export class Avatar {
       for (const a of this.arms) { a.sh.rotation.set(2.6 * k + 0.4 * (1 - k), 0, -a.side * 0.15); a.elbow.rotation.x = 0.25; }
     }
 
+    if (this.chatT > 0) {
+      this.chatT -= dt;
+      this.chat.material.opacity = Math.min(1, this.chatT / 0.5);
+      if (this.chatT <= 0) this.chat.visible = false;
+    }
     // emotes (arm forward = positive x rotation)
     if (this.emoteT > 0) {
       this.emoteT -= dt;
@@ -324,6 +364,7 @@ export class Avatar {
     // geometries/materials are shared; only the per-avatar backpack material + label are freed
     this.packMat.dispose();
     if (this.label) { this.label.material.map.dispose(); this.label.material.dispose(); }
+    this.chat.material.map?.dispose(); this.chat.material.dispose();
     this.root.removeFromParent();
   }
 }

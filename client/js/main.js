@@ -62,6 +62,7 @@ async function boot() {
   lighting.setPixelScale(gfx.pixelRatio);
   progress(80, 'Chuẩn bị nhân vật…'); await nextFrame();
   player = new Player(gfx.camera, gfx.canvas, world);
+  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, world, gfx };
   player.sensitivity = settings.sensitivity;
   player.thirdPerson = settings.thirdPerson;
   audio = new AudioEngine(); audio.volume = settings.volume;
@@ -250,7 +251,7 @@ function bindNet(n) {
   });
   n.on('pack', ({ pack, by }) => { S.pack = pack; toast(`📚 ${esc(by)} đã nạp bộ “${esc(pack.title)}” (${pack.count} câu)`, 'ok'); refresh(); });
   n.on('session', ({ session }) => onSession(session));
-  n.on('note', ({ note }) => { scratch.addNote(note); if (!S.drawerOpen && note.by !== S.me) toast(`📝 <b>${esc(note.name)}:</b> ${esc(note.text.slice(0, 80))}`); });
+  n.on('note', ({ note }) => { scratch.addNote(note); (note.by === S.me ? localAvatar : S.players.get(note.by)?.avatar)?.showChat(note.text); if (!S.drawerOpen && note.by !== S.me) toast(`📝 <b>${esc(note.name)}:</b> ${esc(note.text.slice(0, 80))}`); });
   n.on('stroke', ({ stroke }) => scratch.addStroke(stroke));
   n.on('clearBoard', ({ by }) => { scratch.clear(); toast(`${esc(by)} đã xóa bảng nháp`); });
   n.on('toast', ({ msg }) => toast(esc(msg)));
@@ -343,6 +344,7 @@ function setupHud() {
     if (isTyping(e)) return;
     if (e.code === 'Space') e.preventDefault();   // jump — never scroll the page or press a focused button
     if (modal || e.repeat) return;
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); openQuickChat(); return; }
     if (e.code === 'KeyN') { S.drawerOpen ? closeDrawer(true) : openDrawer(); return; }
     if (e.code === 'KeyM') { openMap(); return; }
     if (anyPanelOpen()) return;
@@ -354,6 +356,24 @@ function setupHud() {
   });
 }
 
+// quick chat: Enter → type → Enter sends (shown in the shared notes and as a bubble above your head)
+function openQuickChat() {
+  let box = document.getElementById('quickChat');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'quickChat'; box.className = 'quick-chat hidden';
+    box.innerHTML = '<input maxlength="200" placeholder="Nhập tin nhắn… (Enter gửi · Esc hủy)"><span>💬</span>';
+    document.body.appendChild(box);
+    const inp = box.querySelector('input');
+    const close = () => { box.classList.add('hidden'); inp.blur(); updateControlState(); player.lock(); };
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { const t = inp.value.trim(); if (t) net?.send('note', { text: t }); inp.value = ''; close(); }
+      if (e.key === 'Escape') { inp.value = ''; close(); }
+    });
+  }
+  box.classList.remove('hidden'); document.exitPointerLock?.();
+  setTimeout(() => box.querySelector('input').focus(), 0);
+}
 let lastEmote = 0;
 function sendEmote(key) {
   const now = performance.now();

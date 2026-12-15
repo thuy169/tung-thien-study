@@ -704,20 +704,99 @@ export class World {
       let x, z;
       if (side < 0.45) { x = -150 - r() * 60; z = -100 + r() * 220; }
       else if (side < 0.8) { x = -140 + r() * 200; z = 100 + r() * 60; }
-      else { x = 100 + r() * 60; z = -120 + r() * 200; }
+      else { x = 150 + r() * 50; z = -120 + r() * 200; }
       this.tree(x, z, 1.1 + r() * 0.8, false, r() < 0.35 ? 'autumn' : 'green');
     }
-    // distant town blocks beyond the roads
-    for (let i = 0; i < 16; i++) {
-      const x = 105 + (i % 4) * 18 + r() * 4, z = -110 + Math.floor(i / 4) * 30, h = 6 + r() * 14;
-      b.box(i % 3 ? M.ext : M.wall, 12, h, 14, x, h / 2, z, { tile: 3 });
-    }
-    for (let i = 0; i < 10; i++) {
-      const x = -90 + i * 20 + r() * 4, h = 5 + r() * 12;
-      b.box(i % 2 ? M.ext : M.wall, 14, h, 12, x, h / 2, -100 - r() * 8, { tile: 3 });
-    }
+    this.buildTown(r);
   }
 
+  // ---------------------------------------------------------------- the street outside: Vietnamese tube houses (nhà ống)
+  buildTown(r) {
+    const M = this.M, b = this.b;
+    const mats = new Map();
+    const pm = (hex, rough = 0.85, metal = 0, extra = {}) => {
+      const k = hex + rough + metal + JSON.stringify(extra);
+      if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, ...extra }));
+      return mats.get(k);
+    };
+    const FACADE = ['#f3d27a', '#f6e7c1', '#cfe6d3', '#f4c7c3', '#cfe0f1', '#fbfaf5', '#e9b872', '#d9e8a6', '#f7dfa8', '#e8d5f0'];
+    const side = pm('#b8b2a6'), glass = pm('#2b3a48', 0.12, 0.6), frame = pm('#f4f4f2', 0.5), rail = pm('#3d4246', 0.4, 0.7);
+    const slab = pm('#d7d3cb'), shop = pm('#2c2620', 0.9, 0, { emissive: 0x3a2a12, emissiveIntensity: 0.6 }), shutter = pm('#9aa1a8', 0.5, 0.6);
+    const tileRoof = pm('#a8482c', 0.8), inox = pm('#d9dde2', 0.25, 0.9), solar = pm('#1d2b4a', 0.2, 0.5), acMat = pm('#eef0f0', 0.6), plant = pm('#3f8a3a', 0.9);
+    const SIGNS = [['TẠP HÓA', '#c62828'], ['PHOTO COPY', '#1565c0'], ['CƠM BÌNH DÂN', '#ef6c00'], ['TRÀ SỮA', '#6a1b9a'], ['SỬA XE', '#37474f'], ['NHÀ THUỐC', '#2e7d32'], ['VĂN PHÒNG PHẨM', '#00838f'], ['BÁNH MÌ', '#d84315'], ['CẮT TÓC', '#283593'], ['PHỞ BÒ', '#b71c1c'], ['ĐIỆN THOẠI', '#0277bd'], ['NHÀ SÁCH', '#4e342e']];
+    const signMats = SIGNS.map(([t, c]) => {
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const g = cv.getContext('2d');
+      g.fillStyle = c; g.fillRect(0, 0, 512, 112); g.strokeStyle = '#ffd54f'; g.lineWidth = 6; g.strokeRect(5, 5, 502, 102);
+      g.fillStyle = '#fff'; g.font = 'bold 54px "Segoe UI", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 256, 60, 480);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 });
+    });
+    const FH = 3.3, G = 3.8;   // floor height, ground floor height
+    /**
+     * One tube house. (ox, oz) = facade corner, ux/uz = frontage direction, vx/vz = into the house.
+     */
+    const house = (ox, oz, ux, uz, w, d, floors) => {
+      const vx = -uz * sgn, vz = ux * sgn, ry = Math.atan2(-uz, ux);
+      const P = (u, v) => [ox + ux * u + vx * v, oz + uz * u + vz * v];
+      const box = (mat, du, h, dv, u, y, v, tile = 1) => { const [x, z] = P(u, v); b.box(mat, du, h, dv, x, y, z, { ry, tile }); };
+      const H = G + (floors - 1) * FH, fac = pm(FACADE[Math.floor(r() * FACADE.length)], 0.9);
+      box(side, w, H, d, w / 2, H / 2, d / 2 + 0.05, 3);
+      box(fac, w, H, 0.12, w / 2, H / 2, 0, 2);
+      // ground floor: open shopfront or roller shutter, signboard
+      const open = r() < 0.65;
+      box(open ? shop : shutter, w - 0.7, G - 1.0, 0.06, w / 2, (G - 1.0) / 2, -0.04);
+      if (open && r() < 0.6) box(shutter, w - 0.7, 0.7, 0.08, w / 2, G - 1.35, -0.06);
+      box(signMats[Math.floor(r() * signMats.length)], w - 0.4, 0.9, 0.12, w / 2, G - 0.5, -0.22, 0);
+      if (r() < 0.5) box(pm(['#c62828', '#1565c0', '#2e7d32', '#f9a825'][Math.floor(r() * 4)], 0.7), w - 0.2, 0.06, 1.4, w / 2, G - 1.1, -0.75);   // awning
+      // upper floors
+      for (let k = 1; k < floors; k++) {
+        const y0 = G + (k - 1) * FH, balcony = r() < 0.7;
+        box(slab, w, 0.16, balcony ? 1.2 : 0.3, w / 2, y0, balcony ? -0.6 : -0.15);
+        box(frame, w - 1.0, 2.35, 0.06, w / 2, y0 + 1.3, -0.05);
+        box(glass, w - 1.25, 2.15, 0.07, w / 2, y0 + 1.3, -0.07);
+        box(frame, 0.06, 2.15, 0.08, w / 2, y0 + 1.3, -0.08);
+        if (balcony) {
+          box(rail, w, 0.05, 0.05, w / 2, y0 + 1.05, -1.17); box(rail, w, 0.04, 0.04, w / 2, y0 + 0.5, -1.17);
+          for (let u = 0.1; u < w; u += w / Math.max(3, Math.round(w / 0.8))) box(rail, 0.03, 0.9, 0.03, u, y0 + 0.6, -1.17);
+          if (r() < 0.6) for (let i = 0; i < 2; i++) box(plant, 0.35, 0.45, 0.35, 0.5 + i * (w - 1), y0 + 0.3, -0.9);
+        }
+        if (r() < 0.5) box(acMat, 0.75, 0.5, 0.3, w - 0.55, y0 + 2.3, balcony ? -0.35 : -0.3);
+      }
+      // roof: flat with water tank + solar heater, or a tiled pitched front
+      if (r() < 0.45) {
+        const [x, z] = P(w / 2, 1.3); b.box(tileRoof, w + 0.3, 0.14, 3.2, x, H + 0.75, z, { ry, rx: 0.5, tile: 1 });
+        const [x2, z2] = P(w / 2, 4.1); b.box(tileRoof, w + 0.3, 0.14, 3.2, x2, H + 0.75, z2, { ry, rx: -0.5, tile: 1 });
+      } else {
+        box(fac, w, 0.9, 0.12, w / 2, H + 0.45, 0);
+        const [tx, tz] = P(w * 0.35, d * 0.5); b.geo(inox, new THREE.CylinderGeometry(0.55, 0.55, 1.4, 14), [tx, H + 1.3, tz], [0, ry, Math.PI / 2]);
+        for (const dx of [-0.4, 0.4]) b.box(rail, 0.06, 0.6, 0.06, tx + dx, H + 0.3, tz);
+        if (r() < 0.7) { const [sx, sz] = P(w * 0.7, d * 0.4); b.box(solar, 1.2, 0.05, 1.6, sx, H + 0.9, sz, { ry, rx: -0.5 }); }
+      }
+      const [c0x, c0z] = P(0, 0), [c1x, c1z] = P(w, d);
+      this.coll.aabb(Math.min(c0x, c1x), Math.max(c0x, c1x), Math.min(c0z, c1z), Math.max(c0z, c1z), 0, H);
+    };
+    const sgn = -1;   // houses extend away from the street
+    // east side of the east road: facades face west (toward the school)
+    b.box(M.concrete, 3, 0.18, 380, 93.5, 0.09, 40, { tile: 2 });
+    for (let z = -70; z < 220;) { const w = 4 + Math.floor(r() * 3) * 0.5 + r() * 1.5; house(95.1, z, 0, 1, w, 12 + r() * 5, 2 + Math.floor(r() * 4)); z += w; }
+    // north side of the north road: facades face south
+    b.box(M.concrete, 380, 0.18, 3, -110, 0.09, -85.5, { tile: 2 });
+    for (let x = -300; x < 78;) { const w = 4 + Math.floor(r() * 3) * 0.5 + r() * 1.5; house(x, -87.1, 1, 0, w, 12 + r() * 5, 2 + Math.floor(r() * 4)); x += w; }
+    // a few taller apartment blocks behind (skyline)
+    const tower = (cx, cz, wx, wz, floors) => {
+      const H = floors * 3.1, c = pm(FACADE[Math.floor(r() * FACADE.length)], 0.9);
+      b.box(c, wx, H, wz, cx, H / 2, cz, { tile: 4 });
+      for (let f = 0; f < floors; f++) for (const [nx, nz, len, ax] of [[0, -1, wx, 'x'], [-1, 0, wz, 'z'], [0, 1, wx, 'x'], [1, 0, wz, 'z']]) {
+        const y = f * 3.1 + 1.7;
+        if (ax === 'x') b.box(glass, len - 1.2, 1.5, 0.08, cx, y, cz + nz * (wz / 2 + 0.03));
+        else b.box(glass, 0.08, 1.5, len - 1.2, cx + nx * (wx / 2 + 0.03), y, cz);
+      }
+      b.box(slab, wx + 0.3, 0.4, wz + 0.3, cx, H + 0.2, cz);
+      this.coll.aabb(cx - wx / 2, cx + wx / 2, cz - wz / 2, cz + wz / 2, 0, H);
+    };
+    for (let i = 0; i < 6; i++) tower(128 + r() * 10, -40 + i * 40 + r() * 8, 16, 12, 6 + Math.floor(r() * 5));
+    for (let i = 0; i < 7; i++) tower(-260 + i * 48 + r() * 8, -118 - r() * 6, 14, 16, 6 + Math.floor(r() * 5));
+  }
   // ---------------------------------------------------------------- Khối 4 + rotunda
   buildBlock4() {
     const res = buildWing(this, {
