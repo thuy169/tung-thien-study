@@ -16,22 +16,41 @@
     "dist": "node scripts/vendor.mjs && electron-builder --win nsis --x64"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "three": "^0.170.0",
-    "katex": "^0.16.11",
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "katex": "^0.16.11",
+    "three": "^0.170.0"
   },
   "build": {
     "appId": "vn.tungthien.study",
     "productName": "Tung Thien Study",
     "asar": false,
     "icon": "build/icon.png",
-    "files": ["desktop/**", "client/**", "server/**", "build/icon.png", "!client/**/*.map"],
-    "directories": { "output": "dist" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "files": [
+      "desktop/**",
+      "client/**",
+      "server/**",
+      "build/icon.png",
+      "!client/**/*.map"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
@@ -40,8 +59,13 @@
       "runAfterFinish": true,
       "shortcutName": "Tung Thien Study",
       "artifactName": "TungThienStudy-Setup-${version}.exe",
-      "installerLanguages": ["vi_VN", "en_US"]
+      "installerLanguages": [
+        "vi_VN",
+        "en_US"
+      ]
     }
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }
