@@ -8,7 +8,14 @@ Mở `client/js/teachers-data.js`, điền tên vào trường `name` của từ
 ```
 Đổi `title` giữa `'Cô'` / `'Thầy'` thì nhớ đổi luôn `girl: true/false` trong `look` để trang phục khớp.
 
-## 2. Giáo viên trả lời bằng AI (tùy chọn)
+## 2. Claude AI trong game (giáo viên, máy tính phòng Tin học, điện thoại)
+Khi đã bật (bước dưới), Claude trả lời ở mọi nơi:
+- **Giáo viên**: nhấn E để trò chuyện, hỏi bất cứ điều gì (cả ngoài môn).
+- **Máy tính phòng Tin học**: ngồi vào máy, mở ứng dụng **✳ Claude** (mở sẵn) – hỏi đáp, giải bài từng bước, viết văn, lập trình,
+  hiện công thức, bảng, mã nguồn; có lịch sử trò chuyện; tự tra cứu web nếu tài khoản API cho phép (kèm nguồn).
+- **Điện thoại**: ứng dụng **✳ Claude** trên màn hình chính (dùng chung lịch sử với máy tính).
+
+## Cách bật Claude
 Không cấu hình gì: giáo viên vẫn trò chuyện, giải phương trình bậc 1–2, tính khối lượng mol, tra kiến thức theo môn,
 tìm bài có lời giải trong bộ đề và ra bài trắc nghiệm (file `client/js/tutor.js`).
 
