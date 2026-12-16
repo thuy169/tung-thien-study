@@ -87,6 +87,44 @@ function broadcastAll(msg) {
   for (const r of rooms.values()) for (const p of r.players.values()) if (p.ws.readyState === 1) p.ws.send(data);
 }
 
+// ---------------------------------------------------------------- Giáo viên AI (tùy chọn)
+// Set ANTHROPIC_API_KEY on the host to let the teachers answer any question with Claude.
+// Without it the client falls back to its built-in tutor (tutor.js).
+let ai = null;
+if (process.env.ANTHROPIC_API_KEY) {
+  try { const { default: Anthropic } = await import('@anthropic-ai/sdk'); ai = new Anthropic({ timeout: 45000, maxRetries: 1 }); console.log('Teachers: AI answers on'); }
+  catch (e) { console.warn('Teachers: @anthropic-ai/sdk not installed –', e.message); }
+}
+const AI_DAILY = Number(process.env.AI_DAILY_LIMIT) || 2000;
+let aiDay = '', aiCount = 0;
+async function askTeacher(m) {
+  const clip = (v, n) => String(v ?? '').slice(0, n);
+  const who = m.title === 'Thầy' ? 'thầy' : 'cô';
+  const system = `Bạn là ${who} giáo dạy môn ${clip(m.sub, 60)}${m.name ? ' tên ' + clip(m.name, 40) : ''} ở trường THPT Tùng Thiện (thị xã Sơn Tây, Hà Nội), đang trò chuyện với một học sinh THPT trong game học tập 3D của trường.
+- Luôn trả lời bằng tiếng Việt (môn Tiếng Anh thì được xen tiếng Anh), xưng ${who}, gọi học sinh là em; giọng thân thiện, kiên nhẫn, khích lệ.
+- Khi em hỏi bài: giảng từng bước ngắn gọn, giải thích vì sao, rồi gợi ý em tự làm câu tương tự. Với bài tập về nhà, hướng dẫn cách làm chứ không chỉ đưa đáp số.
+- Câu trả lời ngắn (tối đa khoảng 180 chữ), không dùng tiêu đề markdown; công thức viết bằng LaTeX trong dấu $...$.
+- Câu hỏi ngoài môn vẫn trả lời ngắn gọn rồi gợi ý quay lại bài học. Từ chối nhẹ nhàng nội dung không phù hợp với học sinh.`;
+  // history: alternating user / assistant turns, last one from the student
+  const msgs = [];
+  for (const h of (Array.isArray(m.hist) ? m.hist : []).slice(-12)) {
+    const role = h?.role === 'assistant' ? 'assistant' : 'user', content = clip(h?.content, 1500).trim();
+    if (!content) continue;
+    if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + content;
+    else msgs.push({ role, content });
+  }
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return null;
+  const r = await ai.beta.messages.create({
+    model: 'claude-opus-5-5', max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+    output_config: { effort: 'low' },
+    system, messages: msgs,
+  });
+  if (r.stop_reason === 'refusal') return `Câu này ${who} không trả lời được em ạ. Mình hỏi chuyện khác nhé!`;
+  return r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim() || null;
+}
+
 // ---------------------------------------------------------------- Rooms
 const rooms = new Map();
 let nextId = 1;
@@ -110,7 +148,7 @@ function broadcast(room, msg, exceptId = null) {
   const data = JSON.stringify(msg);
   for (const p of room.players.values()) if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(data);
 }
-function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state, look: p.look || null }; }
+function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state, look: p.look || null, mic: !!p.mic }; }
 function packInfo(room) {
   if (!room.pack) return null;
   const { pack, subjects, questions } = room.pack;
@@ -325,7 +363,7 @@ wss.on('connection', (ws) => {
       };
       room.players.set(player.id, player);
       if (!room.hostId) room.hostId = player.id;
-      send(ws, { t: 'welcome', id: player.id, room: roomSnapshot(room) });
+      send(ws, { t: 'welcome', id: player.id, room: roomSnapshot(room), ai: !!ai });
       broadcast(room, { t: 'join', player: playerInfo(player) }, player.id);
       return;
     }
@@ -409,6 +447,33 @@ wss.on('connection', (ws) => {
         room.session = null;
         pushSession(room);
         break;
+      case 'ask': {
+        // a question for one of the teachers → Claude (if configured); { rid, text } or { rid, err }
+        const rid = Number(m.rid) || 0, now = Date.now();
+        if (!ai) return send(ws, { t: 'answer', rid, err: 'off' });
+        const day = new Date().toISOString().slice(0, 10); if (day !== aiDay) { aiDay = day; aiCount = 0; }
+        player.askTimes = (player.askTimes || []).filter(x => now - x < 600000);
+        if (now - (player.askTimes.at(-1) || 0) < 2000 || player.askTimes.length >= 40 || aiCount >= AI_DAILY) return send(ws, { t: 'answer', rid, err: 'busy' });
+        player.askTimes.push(now); aiCount++;
+        askTeacher(m).then(text => send(ws, text ? { t: 'answer', rid, text } : { t: 'answer', rid, err: 'empty' }))
+          .catch(e => { console.warn('Teachers: AI error –', e.status || '', e.message); send(ws, { t: 'answer', rid, err: 'fail' }); });
+        break;
+      }
+      case 'sig': {
+        // WebRTC voice + phone calls: relay a signalling message to one other player
+        const to = room.players.get(Number(m.to));
+        if (!to || to.id === player.id) return;
+        const k = String(m.k || ''); if (!['offer', 'answer', 'ice', 'bye', 'ring', 'accept', 'decline', 'hangup', 'busy'].includes(k)) return;
+        const d = m.d === undefined ? null : m.d;
+        if (JSON.stringify(d ?? '').length > 20000) return;
+        send(to.ws, { t: 'sig', from: player.id, k, d, ch: String(m.ch || '').slice(0, 8) });
+        break;
+      }
+      case 'mic': {
+        const on = !!m.on; if (player.mic === on) return; player.mic = on;
+        broadcast(room, { t: 'mic', id: player.id, on }, player.id);
+        break;
+      }
       case 'look': {
         // appearance from the barber / stationery shops: hair style, hair colour, backpack colour
         const HAIRS = ['short', 'pony', 'buzz', 'bob', 'bun', 'long', 'spiky'];
