@@ -2,6 +2,7 @@
 // Ứng dụng: Gọi điện (bạn đang online – gọi thật bằng giọng nói qua micro; giáo viên – hỏi bài), Máy tính, Máy ảnh, Đồng hồ.
 import { modal, show } from './rooms.js';
 import { TEACHERS, teacherLabel } from './teachers-data.js';
+import { mountClaude } from './claude-app.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const PHONES = [
@@ -11,8 +12,8 @@ export const PHONES = [
   { id: 'pink', name: 'T-Phone Mini (hồng)', price: 2690000, color: '#f48fb1', desc: 'Nhỏ gọn vừa tay, nhiều màu.' },
 ];
 const vnd = (n) => n.toLocaleString('vi-VN') + 'đ';
-let timers = [];
-const stop = () => { timers.forEach(clearInterval); timers = []; };
+let timers = [], clView = null;
+const stop = () => { timers.forEach(clearInterval); timers = []; clView?.dispose(); clView = null; };
 
 /**
  * ctx: { phone: {id,…}, players(): [{id,name,color}], callPlayer(id), callTeacher(tid), snapshot(), toast, audio,
@@ -26,11 +27,11 @@ export function openPhone(ctx, app = 'home') {
   const scr = body.querySelector('.ph-scr');
   const tick = () => { const t = body.querySelector('.ph-time'); if (t) t.textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); };
   stop(); tick(); timers.push(setInterval(tick, 5000));
-  const go = (a) => { stop(); timers.push(setInterval(tick, 5000)); ctx.audio?.click?.(); ({ home, call, calc, camera, clock })[a](); };
+  const go = (a) => { stop(); timers.push(setInterval(tick, 5000)); ctx.audio?.click?.(); scr.classList.toggle('ph-scr-claude', a === 'claude'); ({ home, call, calc, camera, clock, claude })[a](); };
   body.querySelector('.ph-homebtn').onclick = () => go('home');
 
   function home() {
-    const apps = [['call', '📞', 'Điện thoại'], ['calc', '🧮', 'Máy tính'], ['camera', '📷', 'Máy ảnh'], ['clock', '⏰', 'Đồng hồ']];
+    const apps = [['claude', '✳', 'Claude'], ['call', '📞', 'Điện thoại'], ['calc', '🧮', 'Máy tính'], ['camera', '📷', 'Máy ảnh'], ['clock', '⏰', 'Đồng hồ']];
     scr.innerHTML = `<div class="ph-wall"><div class="ph-big">${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</div><div class="ph-date">${new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
       <div class="ph-apps">${apps.map(([a, i, n]) => `<button data-a="${a}"><span>${i}</span>${n}</button>`).join('')}
       <button data-mic><span>${ctx.voice.mic ? '🎙️' : '🔇'}</span>Micro: ${ctx.voice.mic ? 'BẬT' : 'TẮT'}</button></div>`;
@@ -45,6 +46,10 @@ export function openPhone(ctx, app = 'home') {
       ${ctx.voice.supported ? '' : '<p class="muted small">Trình duyệt này không hỗ trợ gọi bằng giọng nói.</p>'}`;
     scr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => ctx.callPlayer(Number(b.dataset.p)));
     scr.querySelectorAll('[data-t]').forEach(b => b.onclick = () => ctx.callTeacher(b.dataset.t));
+  }
+  function claude() {
+    scr.innerHTML = '<div class="ph-claude"></div>';
+    clView = mountClaude(scr.querySelector('.ph-claude'), { ...ctx, compact: true });
   }
   function calc() {
     const K = ['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '√', '='];

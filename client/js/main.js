@@ -281,7 +281,7 @@ function bindNet(n) {
     else toast('📌 Đã dán note lên Bảng lưu bút', 'ok');
   });
   n.on('look', ({ id, look }) => S.players.get(id)?.avatar?.setLook(look));
-  n.on('answer', ({ rid, text }) => { const r = asks.get(rid); if (r) { asks.delete(rid); r(text || null); } });
+  n.on('answer', (m) => { const r = asks.get(m.rid); if (r) { asks.delete(m.rid); r(m.text || null, m); } });
   n.on('sig', ({ from, k, d, ch }) => { if (['offer', 'answer', 'ice', 'bye'].includes(k)) voice?.onSignal(from, k, d, ch); else calls?.onSig(from, k); });
   n.on('mic', ({ id, on }) => { const p = S.players.get(id); if (!p) return; p.mic = on; p.avatar?.setMic(on); refresh(); });
   n.on('wallDel', ({ id }) => { S.wall = S.wall.filter(x => x.id !== id); refreshWall(); });
@@ -541,7 +541,22 @@ function openActivity(a) {
   ({ chem: openChemLab, phys: openPhysLab, bio: openBioLab, robot: openRobot, printer: openPrinter, circuit: openCircuit, paint: openPaint })[a]?.(c);
 }
 function computerCtx() {
-  return { packs: [S.localPackText], roomPack: S.pack, grade: settings.grade, audio, toast, onClose: () => { updateControlState(); player.lock(); }, onOpen: () => updateControlState() };
+  return {
+    packs: [S.localPackText], roomPack: S.pack, grade: settings.grade, audio, toast, onClose: () => { updateControlState(); player.lock(); }, onOpen: () => updateControlState(),
+    ...claudeCtx(),
+  };
+}
+function claudeCtx() {
+  return {
+    ai: () => !!S.ai && !!net, name: () => settings.name || '',
+    // Claude app: resolves { text, sources } | { err } (err: 'off' | 'busy' | 'fail' | 'empty' | 'timeout' | 'offline')
+    askClaude: (hist) => new Promise((resolve) => {
+      if (!net) return resolve({ err: 'offline' });
+      const rid = ++askId; asks.set(rid, (text, m) => resolve(text ? { text, sources: m?.sources || [] } : { err: m?.err || 'empty' }));
+      net.send('ask', { rid, mode: 'claude', hist });
+      setTimeout(() => { if (asks.has(rid)) { asks.delete(rid); resolve({ err: 'timeout' }); } }, 300000);
+    }),
+  };
 }
 
 function dropBall() {
@@ -643,7 +658,7 @@ function teacherCtx(extra = {}) {
       if (!net) return resolve(null);
       const rid = ++askId; asks.set(rid, resolve);
       net.send('ask', { rid, tid: t.id, sub: t.subject, title: t.title, name: t.name, hist });
-      setTimeout(() => { if (asks.has(rid)) { asks.delete(rid); resolve(null); } }, 50000);
+      setTimeout(() => { if (asks.has(rid)) { asks.delete(rid); resolve(null); } }, 120000);
     }),
     ...extra,
   });
@@ -682,7 +697,7 @@ function openPhoneUI() {
     callTeacher: (tid) => openTeacher(tid, true),
     snapshot: () => { try { gfx.renderer.render(gfx.scene, gfx.camera); return gfx.canvas.toDataURL('image/jpeg', 0.9); } catch { return ''; } },
     voice: { get mic() { return !!voice?.mic; }, get supported() { return !!voice?.supported; } },
-    toggleMic,
+    toggleMic, ...claudeCtx(),
   });
   openPhone(phoneCtx); updateControlState(); void PHONES;
 }
@@ -897,7 +912,7 @@ function loop() {
     updateEating(dt); localAvatar.eating = !!S.eating;
     if (player.enabled && player.seat >= 0) {
       const seat = world.seats[player.seat];
-      prompt.querySelector('span').textContent = S.eating ? 'Đang ăn… 😋' : player.tray?.length ? 'Ăn cơm bằng đũa  ·  di chuyển để đứng dậy' : seat?.pc ? 'Dùng máy tính – tra cứu bài tập  ·  di chuyển để đứng dậy' : seat?.act ? ({ chem: 'Làm thí nghiệm Hóa học', phys: 'Làm thí nghiệm Vật lý', bio: 'Soi kính hiển vi', paint: 'Vẽ tranh', robot: 'Lập trình robot' }[seat.act] || 'Sử dụng') + '  ·  di chuyển để đứng dậy' : 'Đứng dậy (hoặc di chuyển)';
+      prompt.querySelector('span').textContent = S.eating ? 'Đang ăn… 😋' : player.tray?.length ? 'Ăn cơm bằng đũa  ·  di chuyển để đứng dậy' : seat?.pc ? 'Dùng máy tính – hỏi Claude AI, tra cứu bài tập  ·  di chuyển để đứng dậy' : seat?.act ? ({ chem: 'Làm thí nghiệm Hóa học', phys: 'Làm thí nghiệm Vật lý', bio: 'Soi kính hiển vi', paint: 'Vẽ tranh', robot: 'Lập trình robot' }[seat.act] || 'Sử dụng') + '  ·  di chuyển để đứng dậy' : 'Đứng dậy (hoặc di chuyển)';
       prompt.classList.remove('hidden');
     }
     else if (player.enabled && player.tray) { prompt.querySelector('span').textContent = (currentInteract ? currentInteract.label + '  ·  ' : '') + (player.tray.length ? 'Cầm khay: ngồi vào bàn để ăn' : 'Khay trống: mang tới chỗ Trả khay') + '  ·  Q trả khay'; prompt.classList.remove('hidden'); }

@@ -265,7 +265,7 @@ export function subjectQuestions(questions, tid) {
   const keys = PACK_SUBJECTS[tid] || [];
   return (questions || []).filter(q => keys.some(k => norm(q.subject).includes(k) || norm(q.subjectName || '').includes(k)));
 }
-function kbSearch(tid, text) {
+export function kbSearch(tid, text) {
   const n = norm(text); let best = null, bs = 0;
   for (const [ks, a] of KB[tid] || []) { const s = ks.reduce((t, k) => t + (n.includes(k) ? k.length : 0), 0); if (s > bs) { bs = s; best = a; } }
   if (best) return best;

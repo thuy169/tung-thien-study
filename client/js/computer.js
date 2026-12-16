@@ -2,12 +2,14 @@
 // self-check, worked solutions), a scientific calculator and a formula notebook. Also the lab equipment catalogue.
 import { validatePack, answerKey, isCorrect, describeAnswer } from '../shared/questionSchema.js';
 import { renderRich } from './mathtext.js';
+import { mountClaude } from './claude-app.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PACK_FILES = ['questions/khoi-10.json', 'questions/khoi-11.json', 'questions/khoi-12.json', 'questions/sample-pack.json'];
 
 let el = null, ctx = null, bank = null, subjects = new Map();
-const st = { app: 'lookup', grade: 0, subject: '', q: '', sel: null, hints: 0, picked: null, checked: false, showSol: false, calc: '', calcOut: '', calcHist: [], fsub: 'math' };
+let claudeView = null;
+const st = { app: 'claude', grade: 0, subject: '', q: '', sel: null, hints: 0, picked: null, checked: false, showSol: false, calc: '', calcOut: '', calcHist: [], fsub: 'math' };
 
 async function loadBank(extraTexts) {
   const qs = new Map();
@@ -30,7 +32,7 @@ function ensureEl() {
   el.innerHTML = `<div class="pc-screen">
     <div class="pc-bezel"><div class="pc-desktop" id="pcDesk"></div>
       <div class="pc-taskbar"><span class="pc-start">TT</span>
-        <button data-app="lookup">🔎 Tra cứu bài tập</button><button data-app="calc">🧮 Máy tính</button><button data-app="formula">📐 Sổ tay công thức</button>
+        <button data-app="claude">✳ Claude</button><button data-app="lookup">🔎 Tra cứu bài tập</button><button data-app="calc">🧮 Máy tính</button><button data-app="formula">📐 Sổ tay công thức</button>
         <span class="pc-grow"></span><span class="pc-clock" id="pcClock"></span><button class="pc-off" data-off title="Tắt máy (Esc)">⏻</button></div>
     </div><div class="pc-brand">TÙNG THIỆN · PHÒNG TIN HỌC</div></div>`;
   document.body.appendChild(el);
@@ -38,7 +40,7 @@ function ensureEl() {
   el.addEventListener('input', onInput);
   el.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') { close(); return; }
     if (st.app === 'calc' && e.target.id === 'calcIn' && e.key === 'Enter') { calcEval(); render(); el.querySelector('#calcIn')?.focus(); }
   });
   return el;
@@ -53,7 +55,7 @@ export async function openComputer(c) {
   if (!bank) bank = await loadBank(c.packs);
   render();
 }
-function close() { if (!el) return; el.classList.add('hidden'); ctx?.onClose?.(); }
+function close() { if (!el) return; el.classList.add('hidden'); claudeView?.dispose(); claudeView = null; ctx?.onClose?.(); }
 
 // ---------------------------------------------------------------- render
 function filtered() {
@@ -67,6 +69,13 @@ function render() {
   el.querySelectorAll('.pc-taskbar [data-app]').forEach(b => b.classList.toggle('on', b.dataset.app === st.app));
   el.querySelector('#pcClock').textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   const win = (title, body) => `<div class="pc-win"><div class="pc-title"><span>${title}</span><span class="pc-dots"><i></i><i></i><i data-off></i></span></div><div class="pc-body">${body}</div></div>`;
+  claudeView?.dispose(); claudeView = null;
+  if (st.app === 'claude') {
+    d.innerHTML = win('✳ Claude – Trợ lý AI tra cứu và làm bài', '<div id="clHost"></div>');
+    d.querySelector('.pc-body').classList.add('pc-body-claude');
+    claudeView = mountClaude(d.querySelector('#clHost'), ctx);
+    setTimeout(() => claudeView?.focus(), 50);
+  }
   if (st.app === 'lookup') d.innerHTML = win('🔎 Tra cứu bài tập – Ngân hàng đề Tùng Thiện', lookupHtml());
   if (st.app === 'calc') d.innerHTML = win('🧮 Máy tính khoa học', calcHtml());
   if (st.app === 'formula') d.innerHTML = win('📐 Sổ tay công thức', formulaHtml());
@@ -185,6 +194,7 @@ function onInput(e) {
 }
 function onClick(e) {
   const t = e.target.closest('button,[data-off]'); if (!t) return;
+  if (t.closest('.cl-app')) return;   // the Claude app handles its own buttons
   ctx?.audio?.click();
   if (t.dataset.off !== undefined) { close(); return; }
   if (t.dataset.app) { st.app = t.dataset.app; render(); return; }

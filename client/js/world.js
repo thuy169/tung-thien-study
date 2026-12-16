@@ -1839,7 +1839,7 @@ export class World {
       for (const lx of [-0.4, 0.4]) {
         const [ox, oz] = rotY(lx, 0.55, sy), [x, z] = f.p(u, v);
         this.inst.place('chairBlue', x + ox, y, z + oz, sy);
-        this.seatAt(x + ox, y, z + oz, sy, 0.46, 'Ngồi vào máy tính').pc = true;
+        this.seatAt(x + ox, y, z + oz, sy, 0.46, 'Ngồi vào máy tính – Claude AI, tra cứu bài tập').pc = true;
       }
     }
     // teacher station (PC + printer), server rack, rules poster
