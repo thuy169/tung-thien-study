@@ -50,6 +50,7 @@ async function boot() {
   gfx = new Graphics($('scene'));
   progress(20, 'Dựng khuôn viên: khối 2–6, sảnh tròn, sân, hồ…'); await nextFrame();
   world = new World(gfx.scene);
+  world.onBallReturn = (b, mine) => { if (mine) toast('🏀 Bóng ra ngoài sân – đã đưa bóng về lại trong sân.'); };
   world.onBall = (b) => { audio.kick(); net?.send('ball', { i: b.i, p: b.pos.toArray().map(v => +v.toFixed(3)), v: b.vel.toArray().map(v => +v.toFixed(3)) }); };
   world.onScore = (kind, b, side) => {
     if (kind === 'volleyOut') { audio.whistle(); toast('🏐 Bóng ra ngoài sân!'); return; }
@@ -222,7 +223,7 @@ function leaveRoom(reason) {
   $('menuError').textContent = reason || '';
   localAvatar.root.visible = false;
   if (player.holdBall >= 0) { const b = world.balls[player.holdBall]; if (b) b.holder = null; player.holdBall = -1; }
-  player.tray = null; S.eating = null; localAvatar.setTray(null); player.bike = false;
+  player.tray = null; S.eating = null; localAvatar.setTray(null); player.bike = false; player.ride = null; if (traffic) traffic.riding = null;
   for (const b of world.balls) if (b.holder) b.holder = null;
   player.unlock(); player.enabled = false; player.seat = -1;
 }
@@ -241,7 +242,8 @@ function bindNet(n) {
     for (const [id, x, y, z, ry, sit, , air, hb, tr, bk] of s) {
       if (id === S.me) continue;
       const p = S.players.get(id); if (!p?.avatar) continue;
-      p.avatar.setState(x, y, z, ry, sit, world.seats, air); p.avatar.setBike(bk);
+      p.avatar.setState(x, y, z, ry, sit, world.seats, air); p.avatar.setBike(bk === 1);
+      if (bk === 2) { p.avatar.sitting = true; p.avatar.seatY = y + 0.45; }   // riding in a car / bus
       setRemoteHold(p, hb ?? -1);
       p.avatar.setTray(tr ? sanitizeTray(tr.split(',')) : null);   // 'e,…' = carrying a tray (maybe empty)
       p.avatar.eating = p.avatar.sitting && !!p.avatar.tray && p.avatar.trayKey !== '';
@@ -301,7 +303,7 @@ function addPlayer(p) {
     entry.avatar.setState(st.p[0], st.p[1], st.p[2], st.ry, st.sit, world.seats, st.air);
     if (st.tr) entry.avatar.setTray(sanitizeTray(st.tr.split(',')));
     if (p.look) entry.avatar.setLook(p.look);
-    entry.avatar.setBike(st.bk);
+    entry.avatar.setBike(st.bk === 1);
   }
   S.players.set(p.id, entry);
   if (p.id !== S.me && p.state?.hb >= 0) setRemoteHold(entry, p.state.hb);
@@ -343,6 +345,9 @@ function setupHud() {
   $('openNotesBtn').onclick = () => (S.drawerOpen ? closeDrawer() : openDrawer());
   $('scene').addEventListener('click', () => { audio.init(); if (S.inRoom && !anyPanelOpen()) player.lock(); });
   document.addEventListener('pointerlockchange', updateControlState);
+  document.addEventListener('keyup', (e) => { if (e.code === 'KeyE') releaseCharge(); });
+  document.addEventListener('mousedown', (e) => { if (e.button === 0 && S.inRoom && document.pointerLockElement && !anyPanelOpen()) startCharge(); });
+  document.addEventListener('mouseup', (e) => { if (e.button === 0) releaseCharge(); });
 
   document.addEventListener('keydown', (e) => {
     if (!S.inRoom) return;
@@ -523,14 +528,51 @@ function dropBall() {
   player.holdBall = -1; localAvatar.holding = null;
 }
 /** Holding a ball: E shoots (basket near a hoop), serves (volleyball) or passes. */
-function throwHeld() {
+function throwHeld(power = null) {
   const i = player.holdBall;
-  const kind = world.throwBall(i, player.pos, player.forward(), player.pitch);
+  const kind = world.throwBall(i, player.pos, player.forward(), player.pitch, power);
   player.holdBall = -1; localAvatar.holding = null; localAvatar.shoot();
-  if (kind === 'shot') toast('🏀 Ném rổ!');
+  if (kind === 'shot') toast(power == null ? '🏀 Ném rổ!' : { perfect: '🏀 Lực chuẩn!', short: '🏀 Hơi yếu tay…', long: '🏀 Mạnh quá rồi!' }[world.lastShot] || '🏀 Ném rổ!');
   if (kind === 'serve') toast('🏐 Phát bóng!');
 }
+// ---- basketball charge bar: hold E or the left mouse button, release to throw
+const charge = { on: false, t: 0, power: 0 };
+const holdingBasket = () => player.holdBall >= 0 && world.balls[player.holdBall]?.kind === 'basket';
+function startCharge() { if (charge.on || !holdingBasket()) return false; charge.on = true; charge.t = 0; charge.power = 0; $('powerBar').classList.remove('hidden'); return true; }
+function releaseCharge() {
+  if (!charge.on) return;
+  charge.on = false; $('powerBar').classList.add('hidden');
+  if (holdingBasket()) throwHeld(charge.power);
+}
+function updateCharge(dt) {
+  if (!charge.on) return;
+  if (!holdingBasket() || anyPanelOpen()) { charge.on = false; $('powerBar').classList.add('hidden'); return; }
+  charge.t += dt;
+  const ph = (charge.t / 1.3) % 2; charge.power = ph < 1 ? ph : 2 - ph;   // fills up, then falls back: release at the right moment
+  const bar = $('powerBar');
+  bar.querySelector('.pw-fill').style.width = (charge.power * 100).toFixed(1) + '%';
+  const hoop = world.hoopFor(player.pos, player.forward()), zone = bar.querySelector('.pw-zone');
+  if (hoop) {
+    const ip = world.idealPower(Math.hypot(hoop.x - player.pos.x, hoop.z - player.pos.z));
+    zone.style.left = ((ip - 0.07) * 100).toFixed(1) + '%'; zone.style.width = '14%'; zone.style.display = '';
+    const good = Math.abs(charge.power - ip) < 0.07;
+    bar.classList.toggle('good', good);
+    bar.querySelector('.pw-label').textContent = good ? 'THẢ RA NGAY!' : 'Lực ném rổ – thả khi vào vùng xanh';
+  } else { zone.style.display = 'none'; bar.classList.remove('good'); bar.querySelector('.pw-label').textContent = 'Lực chuyền bóng'; }
+}
+/** Hitchhiking: climb into the nearest car / the 89 bus, or get out of it. */
+function getInCar(v) {
+  if (player.holdBall >= 0) dropBall();
+  traffic.riding = v; player.ride = () => traffic.ridePose();
+  audio.pop(); toast(v.bus ? '🚌 Đã lên xe buýt 89 Sơn Tây! Nhìn quanh bằng chuột · E để xuống xe.' : '🚗 Đã lên xe đi nhờ! Nhìn quanh bằng chuột · E để xuống xe.');
+}
+function getOutOfCar(msg) {
+  const e = traffic.exitPoint(); traffic.riding = null; player.ride = null;
+  if (e) player.teleport(e.x, 0.1, e.z);
+  audio.pop(); toast(msg || '👋 Đã xuống xe. Cảm ơn bác tài!');
+}
 function interact() {
+  if (player.ride) { getOutOfCar(); return; }
   if (player.bike) { player.bike = false; audio.pop(); toast('🚲 Đã xuống xe. Ra nhà để xe học sinh nhấn E để lấy lại xe.'); return; }
   if (player.seat >= 0) {
     const seat = world.seats[player.seat];
@@ -539,9 +581,9 @@ function interact() {
     if (seat?.act) { openActivity(seat.act); return; }
     player.stand(); return;
   }
-  if (player.holdBall >= 0) { throwHeld(); return; }
+  if (player.holdBall >= 0) { if (!startCharge()) throwHeld(); return; }
   const it = currentInteract;
-  if (!it) return;
+  if (!it) { const car = player.seat < 0 && !player.tray ? traffic?.nearestRide(player.pos) : null; if (car) getInCar(car); return; }
   if (it.type === 'seat') { player.sit(world.seats[it.index]); audio.click(); }
   if (it.type === 'board') openStudy();
   if (it.type === 'ball') {
@@ -760,11 +802,13 @@ function loop() {
   elapsed += dt;
   world.update(dt, elapsed, S.inRoom ? player : null);
   traffic?.update(dt, Date.now() / 1000, S.inRoom && !player.airborne ? player : null, audio);
+  if (player.ride && Math.abs(traffic.ridePose()?.along ?? 0) > 262) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
   lighting.update(dt, gfx.camera.position);
 
   if (S.inRoom) {
     player.update(dt);
     if (player.seat >= 0 && player.holdBall >= 0) dropBall();
+    updateCharge(dt);
     // interaction prompt
     currentInteract = player.enabled && player.holdBall < 0 ? world.findInteractable(player.pos, player.forward(), player.seat) : null;
     const prompt = $('prompt');
@@ -778,8 +822,13 @@ function loop() {
     else if (player.enabled && player.holdBall >= 0) {
       const b = world.balls[player.holdBall];
       const what = b.kind === 'volley' ? 'Phát bóng' : world.hoopFor(player.pos, player.forward()) ? 'Ném rổ' : 'Chuyền bóng';
-      prompt.querySelector('span').textContent = `${what}  ·  Q thả bóng${b.kind === 'basket' ? '  ·  đi để dẫn bóng' : ''}`; prompt.classList.remove('hidden');
+      prompt.querySelector('span').textContent = b.kind === 'basket'
+        ? (charge.on ? 'Thả E / chuột để ném' : `Giữ E hoặc chuột trái để lấy lực ${what === 'Ném rổ' ? 'ném rổ' : 'chuyền'}  ·  Q thả bóng  ·  đi để dẫn bóng`)
+        : `${what}  ·  Q thả bóng`;
+      prompt.classList.remove('hidden');
     }
+    else if (player.enabled && player.ride) { prompt.querySelector('span').textContent = (traffic.riding?.bus ? 'Đang đi xe buýt 🚌' : 'Đang đi nhờ ô tô 🚗') + '  ·  E xuống xe'; prompt.classList.remove('hidden'); }
+    else if (player.enabled && !currentInteract && player.seat < 0 && !player.tray && traffic?.nearestRide(player.pos)) { prompt.querySelector('span').textContent = traffic.nearestRide(player.pos).bus ? 'Lên xe buýt 89 Sơn Tây' : 'Lên xe đi nhờ'; prompt.classList.remove('hidden'); }
     else if (player.enabled && player.bike) { prompt.querySelector('span').textContent = 'Đang đạp xe 🚲  ·  E xuống xe  ·  Shift đạp nhanh'; prompt.classList.remove('hidden'); }
     else if (currentInteract) { prompt.querySelector('span').textContent = currentInteract.label; prompt.classList.remove('hidden'); }
     else prompt.classList.add('hidden');
@@ -787,7 +836,8 @@ function loop() {
     localAvatar.root.visible = player.thirdPerson;
     const wasDown = localAvatar.dribbling && Math.cos(localAvatar.dribble) > 0;
     localAvatar.setBike(player.bike);
-    localAvatar.updateLocal(dt, player.pos, player.yaw, player.moving, player.seat >= 0 ? world.seats[player.seat] : null, player.airborne);
+    const rp = player.ride ? traffic.ridePose() : null;
+    localAvatar.updateLocal(dt, player.pos, rp ? rp.yaw : player.yaw, player.moving, player.seat >= 0 ? world.seats[player.seat] : rp, player.airborne);
     if (player.holdBall >= 0) {
       world.holdAt(player.holdBall, 'me', localAvatar.holdPoint(_tmpV));
       // dribble sound each time the ball touches the floor

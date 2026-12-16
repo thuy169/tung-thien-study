@@ -103,13 +103,16 @@ export class Traffic {
       const n = lane.kind === 'car' ? 5 : 9;
       for (let i = 0; i < n; i++) {
         let v;
+        // every vehicle of a lane drives at the lane's speed: they keep their spacing and never run into each other
         if (lane.kind === 'car') {
           const isBus = li === 0 && i === 0 || li === 6 && i === 2;
           v = isBus ? makeBus() : makeCar(CAR_COLORS[Math.floor(rnd() * CAR_COLORS.length)], ['sedan', 'suv', 'taxi', 'sedan'][Math.floor(rnd() * 4)]);
-          v.speed = isBus ? 8 : 9 + rnd() * 4;
+          v.speed = li === 0 || li === 6 ? 8.5 : 10.5;
+          v.halfW = isBus ? 1.25 : 0.92; v.bus = isBus;
         } else {
           v = makeMoto(MOTO_COLORS[Math.floor(rnd() * MOTO_COLORS.length)], SHIRTS[Math.floor(rnd() * SHIRTS.length)], MOTO_COLORS[Math.floor(rnd() * MOTO_COLORS.length)], rnd() < 0.3);
-          v.speed = 7 + rnd() * 3.5;
+          v.speed = li % 4 === 1 ? 8 : 7.5;
+          v.halfW = 0.4;
         }
         v.lane = lane;
         v.base = (i / n) * ROAD_LEN + rnd() * (ROAD_LEN / n) * 0.5;   // spacing along the loop
@@ -123,35 +126,80 @@ export class Traffic {
     this.honkT = 0;
   }
 
-  /** time: wall-clock seconds (shared by all players); player: local Player (to stop for / warn). */
+  /** time: wall-clock seconds (shared by all players); player: local Player (to stop for / push aside / carry). */
   update(dt, time, player, audio) {
     this.honkT -= dt;
-    const people = player ? [player.pos] : [];
+    // 1) place every vehicle from the shared clock, minus the time it spent waiting (local only)
     for (const v of this.vehicles) {
       const L = v.lane;
-      // position along the road from the shared clock, minus the time spent waiting (local only)
       let s = ((v.base + (time - v.hold) * v.speed) % ROAD_LEN + ROAD_LEN) % ROAD_LEN - ROAD_LEN / 2;
       s *= L.dir;
-      const along = s, lat = L.c + L.off + Math.sin(time * 0.3 + v.wobble) * (L.kind === 'moto' ? 0.25 : 0.05);
-      const x = L.axis === 'z' ? lat : along, z = L.axis === 'z' ? along : lat;
-      // someone standing in front of us in this lane → wait (and honk)
-      let blocked = false;
-      for (const p of people) {
-        const ahead = L.axis === 'z' ? (p.z - z) * L.dir : (p.x - x) * L.dir;
-        const side = Math.abs(L.axis === 'z' ? p.x - x : p.z - z);
-        if (ahead > 0 && ahead < v.len / 2 + 3.5 && side < (L.kind === 'moto' ? 0.9 : 1.4) && p.y < 1.5) blocked = true;
-      }
-      if (blocked) {
-        v.hold += dt;
-        if (this.honkT <= 0 && audio?.honk) { audio.honk(v.lane.kind === 'moto'); this.honkT = 2.5; }
-      }
+      const lat = L.c + L.off + (v === this.riding ? 0 : Math.sin(time * 0.3 + v.wobble) * (L.kind === 'moto' ? 0.25 : 0.05));
+      v.along = s; v.lat = lat;
+      v.x = L.axis === 'z' ? lat : s; v.z = L.axis === 'z' ? s : lat;
       const fx = L.axis === 'z' ? 0 : L.dir, fz = L.axis === 'z' ? L.dir : 0;
-      v.g.position.set(x, 0, z);
-      v.g.rotation.y = Math.atan2(-fx, -fz);
+      v.g.position.set(v.x, 0, v.z);
+      v.yaw = Math.atan2(-fx, -fz); v.g.rotation.y = v.yaw;
       const moved = v.prevS === null ? 0 : Math.abs(s - v.prevS);
-      v.prevS = s;
+      v.moving = moved > 1e-3 && moved < 5; v.prevS = s;
       const spin = moved < 5 ? moved / v.r : 0;
       for (const w of v.wheels) w.rotation.x -= spin;
     }
+    // 2) who has to wait: someone standing in the lane ahead, or the vehicle in front of us waiting
+    const p = player && !this.riding && player.pos.y < 1.5 ? player.pos : null;
+    for (const v of this.vehicles) {
+      const L = v.lane;
+      let blocked = false, honk = false;
+      if (p) {
+        const ahead = (L.axis === 'z' ? p.z - v.z : p.x - v.x) * L.dir, side = Math.abs(L.axis === 'z' ? p.x - v.x : p.z - v.z);
+        if (ahead > -v.len / 2 && ahead < v.len / 2 + 3.5 && side < v.halfW + 0.55) { blocked = true; honk = true; }
+      }
+      if (!blocked) for (const o of this.vehicles) {
+        if (o === v || o.lane !== L) continue;
+        const gap = (o.along - v.along) * L.dir;   // > 0: o is in front of us
+        if (gap > 0 && gap < (o.len + v.len) / 2 + 2.2) { blocked = true; break; }
+      }
+      if (blocked) {
+        v.hold += dt;
+        if (honk && this.honkT <= 0 && audio?.honk) { audio.honk(L.kind === 'moto'); this.honkT = 2.5; }
+      }
+    }
+    // 3) never walk through a vehicle: push the player out of its body
+    if (p) for (const v of this.vehicles) {
+      const L = v.lane, a = L.axis === 'z' ? p.z - v.z : p.x - v.x, l = L.axis === 'z' ? p.x - v.x : p.z - v.z;
+      const ea = v.len / 2 + 0.3 - Math.abs(a), el = v.halfW + 0.3 - Math.abs(l);
+      if (ea <= 0 || el <= 0) continue;
+      if (el < ea) { const nl = Math.sign(l || 1) * (v.halfW + 0.3); if (L.axis === 'z') p.x = v.x + nl; else p.z = v.z + nl; }
+      else { const na = Math.sign(a || 1) * (v.len / 2 + 0.3); if (L.axis === 'z') p.z = v.z + na; else p.x = v.x + na; }
+    }
+  }
+
+  // ---- riding along (đi nhờ xe): cars and the 89 bus
+  /** A car / bus close enough to climb into, or null. */
+  nearestRide(pos) {
+    let best = null, bd = 1e9;
+    for (const v of this.vehicles) {
+      if (v.lane.kind !== 'car') continue;
+      const L = v.lane, a = Math.abs(L.axis === 'z' ? pos.z - v.z : pos.x - v.x), l = Math.abs(L.axis === 'z' ? pos.x - v.x : pos.z - v.z);
+      if (a < v.len / 2 + 0.8 && l < v.halfW + 1.6 && pos.y < 1.5) { const d = a + l; if (d < bd) { bd = d; best = v; } }
+    }
+    return best;
+  }
+  /** Seat of the vehicle being ridden: world position (floor under the seat), seat height and facing. */
+  ridePose() {
+    const v = this.riding; if (!v) return null;
+    const L = v.lane, fwd = L.dir;
+    // passenger seat, right side (Vietnam: driver on the left); bus: a seat in the middle of the bus
+    const sideOff = v.bus ? 0.55 : 0.42, backOff = v.bus ? 1.2 : 0.15;
+    const right = L.axis === 'z' ? -fwd : fwd;        // right-hand side of the travel direction, across the road
+    const x = L.axis === 'z' ? v.x + right * sideOff : v.x - fwd * backOff;
+    const z = L.axis === 'z' ? v.z - fwd * backOff : v.z + right * sideOff;
+    return { x, z, y: v.bus ? 0.62 : 0.35, seatY: v.bus ? 1.1 : 0.8, yaw: v.yaw, along: v.along, vehicle: v };
+  }
+  /** Where to step out: the side of the road (toward the pavement) next to the vehicle. */
+  exitPoint() {
+    const v = this.riding; if (!v) return null;
+    const L = v.lane, out = L.c + Math.sign(L.off) * 6.4;   // past the motorbike lane, on the pavement edge
+    return L.axis === 'z' ? { x: out, z: v.z } : { x: v.x, z: out };
   }
 }

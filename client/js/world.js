@@ -712,6 +712,220 @@ export class World {
     this.buildTown(r);
   }
 
+  /**
+   * Ground floor of a street shop: rolled-up shutter, tiled room, lights, the counter with a shopkeeper,
+   * and furniture that matches the trade. (u = along the frontage 0…w, v = into the house 0…7, y = up.)
+   */
+  shopInterior(S, { w, P, box, ry, pm, signMat, FOOD, mats }) {
+    const b = this.b, ROOM = 7, CEIL = 3.15, G_SHOP = 3.8;
+    const lit = (hex, k = 0.35) => pm(hex, 0.85, 0, { emissive: new THREE.Color(hex).multiplyScalar(k).getHex(), emissiveIntensity: 1 });
+    const wallM = lit('#f3eee4', 0.28), floorM = pm('#d9d2c3', 0.55), ceilM = lit('#fbfaf6', 0.35);
+    const tube = pm('#ffffff', 0.3, 0, { emissive: 0xfff8e8, emissiveIntensity: 1.4 });
+    const wood = lit('#9b6b43', 0.2), white = lit('#f6f6f4', 0.25), dark = pm('#2a2d33', 0.4, 0.3), steel = pm('#c9ced4', 0.3, 0.8);
+    const PROD = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#fb8c00', '#8e24aa', '#f5f5f5', '#00acc1'].map(c => lit(c, 0.18));
+    let pi = 0; const prod = () => PROD[(pi = (pi * 5 + 3) % PROD.length)];
+    const geo = (mat, g, u, y, v, rot = [0, 0, 0]) => { const [x, z] = P(u, v); b.geo(mat, g, [x, y, z], [rot[0], ry + rot[1], rot[2]]); };
+    const coll = (u0, u1, v0, v1, h) => { const [x0, z0] = P(u0, v0), [x1, z1] = P(u1, v1); this.coll.aabb(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), 0, h); };
+    const seat = (u, v, tu, tv, h, label) => {   // a seat at (u,v) facing the point (tu,tv)
+      const [x, z] = P(u, v), [tx, tz] = P(tu, tv);
+      this.seatAt(x, 0, z, Math.atan2(-(tx - x), -(tz - z)), h, label);
+    };
+    // shell: floor, side walls, back wall, ceiling, strip lights
+    box(floorM, w - 0.3, 0.04, ROOM, w / 2, 0.02, ROOM / 2);
+    for (const u of [0.075, w - 0.075]) { box(wallM, 0.15, CEIL, ROOM, u, CEIL / 2, ROOM / 2); coll(u - 0.08, u + 0.08, 0, ROOM, CEIL); }
+    box(wallM, w - 0.3, CEIL, 0.1, w / 2, CEIL / 2, ROOM - 0.05);
+    box(ceilM, w - 0.3, 0.06, ROOM, w / 2, CEIL, ROOM / 2);
+    for (const v of [1.8, 4.6]) box(tube, Math.min(2.4, w - 1.5), 0.05, 0.12, w / 2, CEIL - 0.05, v);
+    for (const u of [0.17, w - 0.17]) coll(u - 0.17, u + 0.17, -0.1, 0.1, G_SHOP);
+    // facade: signboard, awning, the rolled-up shutter (cửa cuốn) and its rails
+    box(signMat(S.sign, S.color), w - 0.4, 0.9, 0.12, w / 2, G_SHOP - 0.5, -0.22, 0);
+    box(pm(S.color, 0.7), w - 0.2, 0.06, 1.6, w / 2, G_SHOP - 1.1, -0.85);
+    box(mats.shutter, w - 0.68, 0.42, 0.42, w / 2, G_SHOP - 1.25, 0.25);
+    for (const u of [0.38, w - 0.38]) box(mats.shutter, 0.06, G_SHOP - 1.0, 0.1, u, (G_SHOP - 1.0) / 2, 0.08);
+    box(pm('#8a8f96', 0.6), w - 0.7, 0.03, 0.12, w / 2, 0.015, 0.05);   // shutter floor track
+    // counter across the back, with the shopkeeper behind it
+    const cw = Math.min(2.6, w - 2.2), cu = w - 0.6 - cw / 2, cv = ROOM - 2.0;
+    const counter = (top = pm(S.color, 0.5)) => {
+      box(white, cw, 0.95, 0.6, cu, 0.475, cv); box(top, cw + 0.06, 0.05, 0.66, cu, 0.975, cv);
+      box(pm(S.color, 0.6), cw, 0.18, 0.02, cu, 0.7, cv - 0.31);
+      coll(cu - cw / 2, cu + cw / 2, cv - 0.33, cv + 0.33, 1.0);
+    };
+    const keeper = (apron = S.color) => {
+      const skin = pm('#e3b28a', 0.6);
+      box(pm('#3b4a5c', 0.8), 0.34, 0.85, 0.22, cu, 0.43, cv + 0.75);
+      box(pm(apron, 0.7), 0.42, 0.62, 0.26, cu, 1.2, cv + 0.75);
+      geo(skin, new THREE.SphereGeometry(0.16, 14, 10), cu, 1.68, cv + 0.75);
+      geo(pm('#1b1512', 0.8), new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, 1.3), cu, 1.71, cv + 0.79);
+      for (const s of [-1, 1]) box(skin, 0.1, 0.42, 0.1, cu + s * 0.26, 1.18, cv + 0.62);
+      coll(cu - 0.3, cu + 0.3, cv + 0.55, cv + 0.95, 1.8);
+    };
+    const shelfWall = (u, v0, v1, levels = 4, item = 'box') => {   // shelf against a side wall, full of goods
+      const len = v1 - v0, vc = (v0 + v1) / 2, uu = u < w / 2 ? u + 0.24 : u - 0.24;
+      box(wood, 0.45, 0.04, len, uu, 0.05, vc);
+      for (let k = 0; k < levels; k++) {
+        const y = 0.3 + k * 0.5;
+        box(wood, 0.45, 0.03, len, uu, y, vc);
+        for (let v = v0 + 0.15; v < v1 - 0.1; v += item === 'book' ? 0.07 : 0.24) {
+          if (item === 'book') box(prod(), 0.28, 0.26 + ((v * 37) % 1) * 0.08, 0.05, uu, y + 0.16, v);
+          else if (item === 'bottle') geo(prod(), new THREE.CylinderGeometry(0.04, 0.045, 0.24, 8), uu, y + 0.14, v);
+          else box(prod(), 0.28, 0.18 + ((v * 13) % 1) * 0.14, 0.18, uu, y + 0.12 + ((v * 13) % 1) * 0.07, v);
+        }
+      }
+      box(wood, 0.45, levels * 0.5 + 0.1, 0.04, uu, (levels * 0.5 + 0.1) / 2, v0); box(wood, 0.45, levels * 0.5 + 0.1, 0.04, uu, (levels * 0.5 + 0.1) / 2, v1);
+      coll(uu - 0.24, uu + 0.24, v0, v1, 2.2);
+    };
+    const backShelf = (item = 'box') => {                      // shelf on the back wall behind the counter
+      const len = w - 1.0;
+      for (let k = 0; k < 4; k++) {
+        const y = 0.5 + k * 0.48; box(wood, len, 0.03, 0.35, w / 2, y, ROOM - 0.3);
+        for (let u = 0.7; u < w - 0.6; u += item === 'book' ? 0.07 : 0.24)
+          if (item === 'book') box(prod(), 0.05, 0.26, 0.24, u, y + 0.15, ROOM - 0.3);
+          else box(prod(), 0.18, 0.2, 0.2, u, y + 0.12, ROOM - 0.3);
+      }
+    };
+    const tableSet = (u, v, n = 2) => {                       // low plastic table + stools (sit, then E to eat)
+      box(mats.tableMat, 0.6, 0.04, 0.6, u, 0.5, v); box(mats.tableMat, 0.5, 0.48, 0.5, u, 0.25, v);
+      geo(pm('#b71c1c', 0.5), new THREE.CylinderGeometry(0.04, 0.04, 0.16, 8), u + 0.15, 0.6, v + 0.15);   // chilli sauce
+      geo(pm('#4e342e', 0.5), new THREE.CylinderGeometry(0.035, 0.035, 0.18, 8), u - 0.15, 0.61, v + 0.15);
+      coll(u - 0.3, u + 0.3, v - 0.3, v + 0.3, 0.55);
+      const spots = [[0, -0.62], [0, 0.62], [-0.62, 0], [0.62, 0]].slice(0, n);
+      for (const [du, dv] of spots) {
+        box(mats.stoolMat, 0.3, 0.3, 0.3, u + du, 0.15, v + dv);
+        seat(u + du, v + dv, u, v, 0.32, 'Ngồi ghế nhựa – nhấn E để ăn món đã mua');
+      }
+    };
+    const glassCase = (u, v, lu, items) => {                   // glass display counter along u
+      box(white, lu, 0.8, 0.55, u, 0.4, v); box(mats.glassCase, lu, 0.45, 0.55, u, 1.03, v);
+      if (items) items(u, v, lu);
+      coll(u - lu / 2, u + lu / 2, v - 0.28, v + 0.28, 1.25);
+    };
+    const L = 0.2, R = w - 0.2;   // inner faces of the side walls
+    switch (S.id) {
+      case 'taphoa':   // grocery: goods everywhere, drinks fridge
+        shelfWall(L, 0.8, ROOM - 2.6); shelfWall(R, 0.8, ROOM - 3.0, 4, 'bottle');
+        box(white, 0.8, 1.9, 0.7, R - 0.45, 0.95, ROOM - 2.3); box(mats.glassCase, 0.7, 1.6, 0.02, R - 0.45, 1.05, ROOM - 2.66);
+        for (let y = 0.5; y < 1.8; y += 0.4) for (let u = R - 0.7; u < R - 0.2; u += 0.12) geo(prod(), new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8), u, y, ROOM - 2.35);
+        coll(R - 0.85, R, ROOM - 2.65, ROOM - 1.95, 1.9);
+        backShelf(); counter(); keeper('#2e7d32');
+        for (let u = cu - cw / 2 + 0.3; u < cu + cw / 2 - 0.2; u += 0.4) geo(mats.glassCase, new THREE.CylinderGeometry(0.1, 0.1, 0.26, 12), u, 1.13, cv - 0.1);   // candy jars
+        break;
+      case 'photo': {  // copy shop: two copiers, paper, a PC on the counter
+        for (const v of [1.3, 2.7]) {
+          box(pm('#e8e8e6', 0.5), 0.75, 1.0, 0.95, L + 0.45, 0.5, v); box(pm('#bfc3c7', 0.4), 0.78, 0.08, 0.98, L + 0.45, 1.04, v);
+          box(dark, 0.3, 0.04, 0.2, L + 0.6, 1.1, v - 0.3); box(white, 0.5, 0.06, 0.34, L + 0.2, 0.85, v);
+          coll(L, L + 0.85, v - 0.5, v + 0.5, 1.1);
+        }
+        for (let k = 0; k < 5; k++) box(white, 0.32, 0.06, 0.22, R - 0.3, 0.06 + k * 0.065, 1.2);
+        shelfWall(R, 2.0, ROOM - 2.8, 3);
+        counter(); keeper('#1565c0');
+        box(dark, 0.5, 0.32, 0.03, cu - 0.4, 1.2, cv + 0.1); box(dark, 0.1, 0.18, 0.1, cu - 0.4, 1.06, cv + 0.12); box(dark, 0.4, 0.02, 0.14, cu - 0.4, 1.0, cv - 0.1);
+        break;
+      }
+      case 'com':      // com binh dan: glass food counter with trays, rice cooker, tables
+        glassCase(L + 0.95, 1.1, 1.7, (u, v, lu) => {
+          const food = ['#2e7d32', '#8d4b28', '#f9c74f', '#c0392b', '#6ab04c', '#b5651d'];
+          food.forEach((c, i) => box(lit(c, 0.2), lu / 6 - 0.04, 0.05, 0.4, u - lu / 2 + lu / 12 + i * lu / 6, 0.84, v));
+        });
+        geo(steel, new THREE.CylinderGeometry(0.28, 0.28, 0.45, 18), L + 0.4, 0.25, 1.95); coll(L, L + 0.7, 1.65, 2.25, 0.5);   // big rice cooker
+        tableSet(1.4, 3.6, 3); counter(); keeper('#ef6c00');
+        break;
+      case 'trasua': { // bubble tea bar: menu board, cups, sealing machine, tables
+        const menu = signMat('MENU  ·  TRÀ SỮA', '#6a1b9a');
+        box(menu, w - 1.6, 0.9, 0.04, w / 2, 2.35, ROOM - 0.12);
+        counter(pm('#f3e5f5', 0.4)); keeper('#8e24aa');
+        for (let u = cu - cw / 2 + 0.25; u < cu + cw / 2 - 0.5; u += 0.18) geo(mats.glassCase, new THREE.CylinderGeometry(0.05, 0.04, 0.16, 10), u, 1.08, cv - 0.1);
+        box(pm('#eceff1', 0.3, 0.5), 0.3, 0.42, 0.32, cu + cw / 2 - 0.3, 1.2, cv);
+        for (const v of [1.4, 3.2]) tableSet(1.2, v, 2);
+        geo(mats.plant, new THREE.SphereGeometry(0.3, 10, 8), R - 0.4, 0.35, 0.6);
+        break;
+      }
+      case 'suaxe': {  // bicycle repair: tyres on the wall, a bike on the stand, tools, compressor
+        for (let v = 1.0; v < ROOM - 2.4; v += 0.75) geo(dark, new THREE.TorusGeometry(0.3, 0.04, 8, 20), L + 0.06, 1.9, v, [0, Math.PI / 2, 0]);
+        box(wood, 0.04, 1.0, 1.8, R - 0.02, 1.5, 2.0);
+        for (let v = 1.3; v < 2.8; v += 0.25) box(steel, 0.03, 0.28, 0.05, R - 0.06, 1.5 + ((v * 7) % 1) * 0.3, v);
+        const bu = w / 2, bv = 3.0;   // bike on its stand
+        for (const dv of [-0.5, 0.5]) geo(dark, new THREE.TorusGeometry(0.33, 0.03, 8, 22), bu, 0.6, bv + dv, [0, Math.PI / 2, 0]);
+        box(pm(S.color, 0.4, 0.5), 0.05, 0.05, 1.0, bu, 0.85, bv); box(pm(S.color, 0.4, 0.5), 0.05, 0.5, 0.05, bu, 0.62, bv - 0.1);
+        box(dark, 0.1, 0.05, 0.26, bu, 1.05, bv + 0.25); box(steel, 0.5, 0.04, 0.04, bu, 1.08, bv - 0.48);
+        coll(bu - 0.2, bu + 0.2, bv - 0.85, bv + 0.85, 1.1);
+        geo(pm('#c62828', 0.4, 0.4), new THREE.CylinderGeometry(0.22, 0.22, 0.7, 14), R - 0.45, 0.45, ROOM - 2.9, [Math.PI / 2, 0, 0]);
+        counter(); keeper('#455a64');
+        break;
+      }
+      case 'thuoc':    // pharmacy: white shelves full of medicine boxes, green cross
+        shelfWall(L, 0.8, ROOM - 2.6); shelfWall(R, 0.8, ROOM - 2.6); backShelf();
+        box(pm('#2e7d32', 0.4, 0, { emissive: 0x2ecc71, emissiveIntensity: 0.9 }), 0.7, 0.2, 0.04, w / 2, 2.75, ROOM - 0.12);
+        box(pm('#2e7d32', 0.4, 0, { emissive: 0x2ecc71, emissiveIntensity: 0.9 }), 0.2, 0.7, 0.04, w / 2, 2.75, ROOM - 0.12);
+        glassCase(cu, cv, cw, (u, v, lu) => { for (let x = u - lu / 2 + 0.2; x < u + lu / 2 - 0.1; x += 0.2) box(prod(), 0.14, 0.08, 0.1, x, 0.86, v); });
+        keeper('#ffffff');
+        break;
+      case 'vpp': {    // stationery: notebook shelves, backpacks on the wall, pen display
+        shelfWall(L, 0.8, ROOM - 2.6, 4, 'book');
+        for (let v = 1.0; v < ROOM - 2.6; v += 0.7) { const c = prod(); box(c, 0.25, 0.42, 0.34, R - 0.18, 1.7, v); box(c, 0.08, 0.2, 0.26, R - 0.33, 1.6, v); }
+        box(white, 0.7, 0.8, 1.2, w / 2, 0.4, 2.6); coll(w / 2 - 0.35, w / 2 + 0.35, 2.0, 3.2, 0.8);
+        for (let v = 2.1; v < 3.1; v += 0.12) box(prod(), 0.5, 0.03, 0.08, w / 2, 0.82, v);
+        counter(); keeper('#00838f');
+        break;
+      }
+      case 'banhmi': { // bread cart with loaves, grill, tables
+        const tu = L + 0.85, tv = 1.2;
+        box(pm('#eceff1', 0.4, 0.3), 1.3, 0.85, 0.6, tu, 0.5, tv); box(mats.glassCase, 1.3, 0.55, 0.6, tu, 1.2, tv);
+        for (let k = 0; k < 8; k++) geo(lit('#d4893a', 0.25), new THREE.CapsuleGeometry(0.06, 0.24, 4, 8), tu - 0.5 + (k % 4) * 0.33, 0.98 + Math.floor(k / 4) * 0.12, tv, [0, 0, Math.PI / 2]);
+        for (const du of [-0.5, 0.5]) geo(dark, new THREE.CylinderGeometry(0.1, 0.1, 0.12, 12), tu + du, 0.08, tv + 0.3, [0, 0, Math.PI / 2]);
+        coll(tu - 0.66, tu + 0.66, tv - 0.32, tv + 0.32, 1.5);
+        tableSet(1.3, 3.3, 3); counter(); keeper('#f57c00');
+        break;
+      }
+      case 'cattoc': { // barber: mirrors + barber chairs along a wall, waiting bench
+        for (const v of [1.5, 3.3]) {
+          box(pm('#cfe3ee', 0.05, 0.9), 0.04, 1.1, 0.9, L + 0.02, 1.55, v);
+          box(dark, 0.42, 0.12, 0.45, L + 0.75, 0.55, v); box(dark, 0.42, 0.55, 0.1, L + 0.95, 0.85, v);
+          box(pm('#b71c1c', 0.5), 0.44, 0.08, 0.47, L + 0.75, 0.62, v);
+          geo(steel, new THREE.CylinderGeometry(0.06, 0.2, 0.5, 12), L + 0.75, 0.25, v);
+          box(white, 0.3, 0.05, 0.8, L + 0.2, 0.95, v);
+          seat(L + 0.75, v, L, v, 0.62, 'Ngồi ghế cắt tóc');
+          coll(L, L + 0.35, v - 0.45, v + 0.45, 1.0);
+        }
+        box(wood, 0.45, 0.45, 1.6, R - 0.3, 0.23, 2.4);
+        for (const v of [1.9, 2.9]) seat(R - 0.3, v, L, v, 0.46, 'Ngồi ghế chờ');
+        box(white, 0.6, 0.8, 0.5, R - 0.4, 0.4, ROOM - 2.8); geo(white, new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), R - 0.4, 1.0, ROOM - 2.8);
+        coll(R - 0.7, R, ROOM - 3.05, ROOM - 2.55, 1.0);
+        counter(); keeper('#37474f');
+        break;
+      }
+      case 'pho': {    // pho: huge broth pot on the stove, noodle basket, tables
+        const pu = R - 0.65, pv = 1.0;
+        box(dark, 1.0, 0.55, 0.7, pu, 0.28, pv);
+        geo(steel, new THREE.CylinderGeometry(0.36, 0.33, 0.6, 20), pu - 0.15, 0.86, pv);
+        geo(pm('#c9822b', 0.3), new THREE.CircleGeometry(0.34, 20), pu - 0.15, 1.15, pv, [-Math.PI / 2, 0, 0]);
+        geo(pm('#f5f0e1', 0.8), new THREE.CylinderGeometry(0.18, 0.14, 0.18, 12), pu + 0.32, 0.65, pv);
+        coll(pu - 0.55, pu + 0.55, pv - 0.4, pv + 0.4, 1.2);
+        tableSet(1.3, 2.4, 4); counter(); keeper('#c62828');
+        break;
+      }
+      case 'dienthoai': // phone shop: glass cases with phones, posters, laptop
+        for (const [u, v] of [[L + 0.35, 2.2], [R - 0.35, 2.2]]) {
+          box(white, 0.6, 0.85, 2.4, u, 0.43, v); box(mats.glassCase, 0.6, 0.3, 2.4, u, 1.0, v);
+          for (let vv = v - 1.0; vv <= v + 1.0; vv += 0.25) box(dark, 0.12, 0.02, 0.07, u, 0.87, vv);
+          coll(u - 0.3, u + 0.3, v - 1.2, v + 1.2, 1.15);
+        }
+        for (const v of [1.2, 3.2]) box(lit(v < 2 ? '#1e88e5' : '#e53935', 0.4), 0.02, 1.0, 0.7, R - 0.02, 2.1, v);
+        counter(); keeper('#212121');
+        box(dark, 0.36, 0.02, 0.25, cu + 0.4, 1.01, cv); box(dark, 0.36, 0.24, 0.02, cu + 0.4, 1.13, cv + 0.12);
+        break;
+      case 'nhasach':  // bookshop: tall bookcases on both walls and an island, reading table
+        shelfWall(L, 0.6, ROOM - 2.5, 4, 'book'); shelfWall(R, 0.6, ROOM - 2.5, 4, 'book');
+        box(wood, 0.6, 1.3, 1.8, w / 2, 0.65, 2.3); coll(w / 2 - 0.3, w / 2 + 0.3, 1.4, 3.2, 1.3);
+        for (const s of [-1, 1]) for (let k = 0; k < 2; k++) for (let v = 1.5; v < 3.1; v += 0.07) box(prod(), 0.05, 0.26, 0.22, w / 2 + s * 0.2, 0.35 + k * 0.5, v);
+        backShelf('book'); counter(); keeper('#5d4037');
+        break;
+      default: counter(); keeper();
+    }
+    // talk to the shopkeeper: stand in front of the counter
+    const [ix, iz] = P(cu, cv - 0.55);
+    this.addInteract({ type: 'shop', shop: S.id, pos: new V3(ix, 0, iz), label: `${S.sign.charAt(0) + S.sign.slice(1).toLowerCase()} – ${S.desc}` });
+  }
+
   // ---------------------------------------------------------------- the street outside: Vietnamese tube houses (nhà ống)
   buildTown(r) {
     const M = this.M, b = this.b;
@@ -735,7 +949,7 @@ export class World {
     const gateMat = pm('#3b3f44', 0.45, 0.7), doorMat = pm('#7b4a2a', 0.7), plateMat = pm('#1e5bb8', 0.5);
     const stoolMat = pm('#1e88e5', 0.6), tableMat = pm('#e53935', 0.6), glassCase = pm('#cfe8f5', 0.1, 0.2, { transparent: true, opacity: 0.55 });
     const FOOD_SHOPS = new Set(['com', 'trasua', 'banhmi', 'pho', 'taphoa']);
-    let shopIdx = 0, houseNo = 1;    const FH = 3.3, G = 3.8;   // floor height, ground floor height
+    let shopIdx = 0, houseNo = 1;    const FH = 3.3, G = 3.8, ROOM = 7;   // floor height, ground floor height, shop room depth
     /**
      * One tube house. (ox, oz) = facade corner, ux/uz = frontage direction, vx/vz = into the house.
      */
@@ -744,33 +958,19 @@ export class World {
       const P = (u, v) => [ox + ux * u + vx * v, oz + uz * u + vz * v];
       const box = (mat, du, h, dv, u, y, v, tile = 1) => { const [x, z] = P(u, v); b.box(mat, du, h, dv, x, y, z, { ry, tile }); };
       const H = G + (floors - 1) * FH, fac = pm(FACADE[Math.floor(r() * FACADE.length)], 0.9);
-      box(side, w, H, d, w / 2, H / 2, d / 2 + 0.05, 3);
-      box(fac, w, H, 0.12, w / 2, H / 2, 0, 2);
       const shopDef = asShop ? SHOPS[shopIdx++] : null;
       if (shopDef) {
-        // a real shop: open front, its own signboard, awning, counter + interaction on the pavement
-        box(shop, w - 0.7, G - 1.0, 0.06, w / 2, (G - 1.0) / 2, -0.04);
-        box(shutter, w - 0.7, 0.5, 0.08, w / 2, G - 1.25, -0.06);
-        box(signMat(shopDef.sign, shopDef.color), w - 0.4, 0.9, 0.12, w / 2, G - 0.5, -0.22, 0);
-        box(pm(shopDef.color, 0.7), w - 0.2, 0.06, 1.6, w / 2, G - 1.1, -0.85);
-        box(pm('#eeeeee', 0.5), 1.3, 0.95, 0.55, w * 0.78, 0.475, -0.45);                       // counter / display
-        box(pm(shopDef.color, 0.5), 1.34, 0.06, 0.6, w * 0.78, 0.97, -0.45);
-        box(glassCase, 1.2, 0.4, 0.45, w * 0.78, 1.2, -0.45);
-        { const [x0, z0] = P(w * 0.78 - 0.7, -0.75), [x1, z1] = P(w * 0.78 + 0.7, -0.15); this.coll.aabb(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), 0, 1.4); }
-        const [ix, iz] = P(w * 0.5, -0.95);
-        this.addInteract({ type: 'shop', shop: shopDef.id, pos: new V3(ix, 0, iz), label: `Vào ${shopDef.sign.charAt(0) + shopDef.sign.slice(1).toLowerCase()} – ${shopDef.desc}` });
-        if (FOOD_SHOPS.has(shopDef.id)) {
-          // plastic table + 2 stools on the pavement (sit + E to eat what you bought)
-          const [tx, tz] = P(w * 0.25, -2.25);
-          b.box(tableMat, 0.55, 0.5, 0.55, tx, 0.25, tz, { ry });
-          this.coll.aabb(tx - 0.28, tx + 0.28, tz - 0.28, tz + 0.28, 0, 0.5);
-          for (const du of [-0.62, 0.62]) {
-            const [sx, sz] = P(w * 0.25 + du, -2.25);
-            b.box(stoolMat, 0.3, 0.3, 0.3, sx, 0.15, sz, { ry });
-            this.seatAt(sx, 0, sz, Math.atan2(du * ux, du * uz) + (du > 0 ? 0 : 0), 0.32, 'Ngồi ghế nhựa');
-          }
-        }
+        // the ground floor is a real room you walk into; the upper floors sit on top of it
+        box(side, w, H - G, d, w / 2, G + (H - G) / 2, d / 2 + 0.05, 3);
+        box(side, w, G, d - ROOM, w / 2, G / 2, ROOM + (d - ROOM) / 2 + 0.05, 3);
+        box(fac, w, H - (G - 1.0), 0.12, w / 2, G - 1.0 + (H - G + 1.0) / 2, 0, 2);
+        for (const u of [0.17, w - 0.17]) box(fac, 0.34, G - 1.0, 0.16, u, (G - 1.0) / 2, 0, 1);
+        this.shopInterior(shopDef, { w, P, box, ry, pm, signMat, FOOD: FOOD_SHOPS.has(shopDef.id), mats: { shutter, tableMat, stoolMat, glassCase, inox, plant, rail } });
       } else {
+        box(side, w, H, d, w / 2, H / 2, d / 2 + 0.05, 3);
+        box(fac, w, H, 0.12, w / 2, H / 2, 0, 2);
+      }
+      if (!shopDef) {
         // a family home: sliding iron gate, wooden door behind, house number
         box(doorMat, w - 1.0, G - 1.0, 0.06, w / 2, (G - 1.0) / 2, -0.04);
         for (let u = 0.35; u < w - 0.3; u += 0.12) box(gateMat, 0.025, 2.3, 0.03, u, 1.2, -0.12);
@@ -803,14 +1003,20 @@ export class World {
         for (const dx of [-0.4, 0.4]) b.box(rail, 0.06, 0.6, 0.06, tx + dx, H + 0.3, tz);
         if (r() < 0.7) { const [sx, sz] = P(w * 0.7, d * 0.4); b.box(solar, 1.2, 0.05, 1.6, sx, H + 0.9, sz, { ry, rx: -0.5 }); }
       }
-      const [c0x, c0z] = P(0, 0), [c1x, c1z] = P(w, d);
+      const [c0x, c0z] = P(0, shopDef ? ROOM : 0), [c1x, c1z] = P(w, d);
       this.coll.aabb(Math.min(c0x, c1x), Math.max(c0x, c1x), Math.min(c0z, c1z), Math.max(c0z, c1z), 0, H);
+      if (shopDef) this.coll.aabb(Math.min(c0x, c1x), Math.max(c0x, c1x), Math.min(c0z, c1z), Math.max(c0z, c1z), G - 0.4, H);   // (upper floors – unreachable anyway)
     };
     const sgn = -1;   // houses extend away from the street
     // east side of the east road: facades face west (toward the school)
     b.box(M.concrete, 3, 0.18, 380, 93.5, 0.09, 40, { tile: 2 });
     // the 12 shops stand together right across the road from the school gate (z ≈ -28 … 45)
-    for (let z = -70; z < 220;) { const w = 4.5 + Math.floor(r() * 3) * 0.5 + r() * 1.2; house(95.1, z, 0, 1, w, 12 + r() * 5, 2 + Math.floor(r() * 4), z >= -28 && shopIdx < SHOPS.length); z += w; }
+    for (let z = -70; z < 220;) {
+      let w = 4.5 + Math.floor(r() * 3) * 0.5 + r() * 1.2;
+      const isShop = z >= -28 && shopIdx < SHOPS.length;
+      if (isShop) w = Math.max(w, 5.8);   // shops are wide enough to walk around inside
+      house(95.1, z, 0, 1, w, 12 + r() * 5, 2 + Math.floor(r() * 4), isShop); z += w;
+    }
     // north side of the north road: facades face south
     b.box(M.concrete, 380, 0.18, 3, -110, 0.09, -85.5, { tile: 2 });
     for (let x = -300; x < 78;) { const w = 4 + Math.floor(r() * 3) * 0.5 + r() * 1.5; house(x, -87.1, 1, 0, w, 12 + r() * 5, 2 + Math.floor(r() * 4)); x += w; }
@@ -1153,7 +1359,8 @@ export class World {
     this.hoop(-40, y, z0 + 1.0, 1); this.hoop(-40, y, z1 - 1.0, -1);
     this.bleachers(x0 + 0.25, x0 + 3.45, z0 + 2.2, z1 - 2.2, y, 'x+', 4, 'Ngồi khán đài nhà thi đấu');
 
-    this.ball('basket', -40, y + 0.3, (z0 + z1) / 2);
+    // a ball leaving the gym court (bleachers, doors…) is put back on the court
+    this.ball('basket', -40, y + 0.3, (z0 + z1) / 2, { x0: (x0 + xm) / 2 - 7.3, x1: (x0 + xm) / 2 + 7.3, z0: z0 + 0.4, z1: z1 - 0.4, y });
     for (let x = x0 + 3; x < xm; x += 6) for (const z of [z0 + 6, z1 - 6]) this.b.box(M.tube, 1.2, 0.08, 0.3, x, gymTop - 0.6, z, { tile: 0 });
     this.interiorLightSpots.push(new V3(-40, gymTop - 2, 41));
     this.addLabel('Nhà đa năng', 'Thể chất – thi đấu', xm + 0.12, y + 3.2, z0 + 5.2, Math.PI / 2, 1.3, 0.4);
@@ -1347,7 +1554,7 @@ export class World {
     this.root.add(court);
     b.box(M.concrete, 31, 0.025, 18, COURT.cx, 0.012, COURT.cz, { tile: 2 });
     this.hoopX(COURT.cx - 13.3, COURT.cz, 1); this.hoopX(COURT.cx + 13.3, COURT.cz, -1);
-    this.ball('basket', COURT.cx + 2, 0.3, COURT.cz + 1);
+    this.ball('basket', COURT.cx + 2, 0.3, COURT.cz + 1, { x0: COURT.cx - 15.5, x1: COURT.cx + 15.5, z0: COURT.cz - 9, z1: COURT.cz + 9, y: 0 });
     this.mapShapes.push({ kind: 'court', pts: [[COURT.cx - 14, COURT.cz - 7.5], [COURT.cx + 14, COURT.cz - 7.5], [COURT.cx + 14, COURT.cz + 7.5], [COURT.cx - 14, COURT.cz + 7.5]], label: 'Bóng rổ' });
     this.bleachers(COURT.cx - 12, COURT.cx + 12, COURT.cz + 9.6, COURT.cz + 12.8, 0, 'z-', 4, 'Ngồi khán đài bóng rổ');
     this.places.push({ name: 'Sân bóng rổ', x: COURT.cx + 14, z: COURT.cz + 8, yaw: Math.PI / 4 });
@@ -1818,7 +2025,7 @@ export class World {
     this.animated.push((dt, t) => update(t));
   }
 
-  ball(kind, x, y, z) {
+  ball(kind, x, y, z, court = null) {
     const r = kind === 'foot' ? 0.11 : kind === 'volley' ? 0.105 : 0.12;
     const tex = (() => {
       const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
@@ -1830,7 +2037,7 @@ export class World {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }));
     mesh.castShadow = true; mesh.position.set(x, y, z);
     this.root.add(mesh);
-    const ball = { i: this.balls.length, kind, r, mesh, pos: mesh.position, vel: new V3(), home: new V3(x, y, z), sleep: false, cool: 0, holder: null };
+    const ball = { i: this.balls.length, kind, r, mesh, pos: mesh.position, vel: new V3(), home: new V3(x, y, z), sleep: false, cool: 0, holder: null, court, outT: 0, lastBy: null };
     this.balls.push(ball);
     const world = this;
     this.addInteract({
@@ -1853,19 +2060,31 @@ export class World {
     b.holder = null; b.vel.set(forward.x * 1.2, 1.5, forward.z * 1.2); b.sleep = false; this.onBall?.(b);
   }
   /** Throw / shoot a held ball. Basketball near a hoop → aimed shot, volleyball → serve over the net, otherwise a pass. */
-  throwBall(i, from, forward, pitch = 0) {
+  /** Power (0..1) that sends the ball exactly into the hoop from distance d. */
+  idealPower(d) { return Math.min(0.88, Math.max(0.3, 0.28 + d / 9.5 * 0.6)); }
+  throwBall(i, from, forward, pitch = 0, power = null) {
     const b = this.balls[i]; if (!b) return null;
-    b.holder = null; b.sleep = false; b.cool = 0.3; b.dead = false;
+    b.holder = null; b.sleep = false; b.cool = 0.3; b.dead = false; b.lastBy = 'me'; b.outT = 0;
     b.pos.y = Math.max(b.pos.y, from.y + 1.35);
     let kind = 'pass';
     if (b.kind === 'basket') {
       const best = this.hoopFor(b.pos, forward);
       if (best) {
         const bd = Math.hypot(best.x - b.pos.x, best.z - b.pos.z);
-        const tFlight = 0.65 + bd * 0.07, miss = (Math.random() - 0.5) * 0.7 * (0.4 + bd / 5);
-        b.vel.set((best.x - b.pos.x) / tFlight + miss, (best.y + 0.05 - b.pos.y) / tFlight + 0.5 * 9.8 * tFlight, (best.z - b.pos.z) / tFlight - miss);
+        const tFlight = 0.65 + bd * 0.07;
+        let k = 1, side = (Math.random() - 0.5) * 0.7 * (0.4 + bd / 5);
+        this.lastShot = null;
+        if (power != null) {
+          // charge bar: too weak falls short, too strong flies long; inside the green zone it goes in
+          const e = power - this.idealPower(bd);
+          k = 1 + e * 0.55; side = (Math.random() - 0.5) * (Math.abs(e) < 0.07 ? 0.03 : 0.3);
+          this.lastShot = Math.abs(e) < 0.07 ? 'perfect' : e < 0 ? 'short' : 'long';
+        }
+        const ux = (best.x - b.pos.x) / bd, uz = (best.z - b.pos.z) / bd;
+        b.vel.set(ux * bd / tFlight * k - uz * side, (best.y + 0.05 - b.pos.y) / tFlight + 0.5 * 9.8 * tFlight + 0.08, uz * bd / tFlight * k + ux * side);   // +0.08: the frame-step physics loses a little height
         kind = 'shot';
-      } else { const up = 3 + Math.max(-0.3, pitch) * 6; b.vel.set(forward.x * 7.5, up, forward.z * 7.5); }
+      } else if (power != null) { const up = 2.2 + power * 4.5 + Math.max(-0.3, pitch) * 6, sp = 3 + power * 9; b.vel.set(forward.x * sp, up, forward.z * sp); }
+      else { const up = 3 + Math.max(-0.3, pitch) * 6; b.vel.set(forward.x * 7.5, up, forward.z * 7.5); }
     } else if (b.kind === 'volley') {
       // serve: aim to land ~4.5 m past the net when facing it, otherwise a firm forward serve
       let sp = 8;
@@ -1907,12 +2126,30 @@ export class World {
     b.sleep = false; b.cool = 0;
     this.onBall?.(b);
   }
-  setBall(i, p, v) { const b = this.balls[i]; if (!b) return; if (b.holder === 'me') return; b.holder = null; b.pos.set(...p); b.vel.set(...v); b.sleep = false; if (v[1] > 2) b.dead = false; }
+  setBall(i, p, v) { const b = this.balls[i]; if (!b) return; if (b.holder === 'me') return; b.holder = null; b.lastBy = 'net'; b.outT = 0; b.pos.set(...p); b.vel.set(...v); b.sleep = false; if (v[1] > 2) b.dead = false; }
   updateBalls(dt, player) {
+    // fixed small steps: shots fly the same path on slow and fast computers
+    const n = Math.min(6, Math.max(1, Math.ceil(dt * 60 - 0.01)));
+    for (let i = 0; i < n; i++) this.stepBalls(dt / n, player);
+  }
+  stepBalls(dt, player) {
     const tmp = new V3();
     for (const b of this.balls) {
       b.cool -= dt;
-      if (b.holder) { b.sleep = false; continue; }   // carried: position comes from the holder's hands
+      if (b.holder) { b.sleep = false; b.outT = 0; continue; }   // carried: position comes from the holder's hands
+      // basketball out of its court: after a moment it is put back inside (shared with everyone via onBall)
+      if (b.court) {
+        const C = b.court, out = b.pos.x < C.x0 || b.pos.x > C.x1 || b.pos.z < C.z0 || b.pos.z > C.z1 || b.pos.y < C.y - 1;
+        if (!out) b.outT = 0;
+        else if ((b.outT += dt) > (b.pos.y - b.r - this.fl.heightAt(b.pos.x, b.pos.z, b.pos.y) < 0.3 ? 0.5 : 1.6)) {
+          const m = 1.8;
+          b.pos.set(Math.min(C.x1 - m, Math.max(C.x0 + m, b.pos.x)), C.y + 1.4, Math.min(C.z1 - m, Math.max(C.z0 + m, b.pos.z)));
+          b.vel.set(0, 0, 0); b.sleep = false; b.outT = 0; b.dead = false;
+          const mine = b.lastBy === 'me';
+          if (mine) this.onBall?.(b);
+          this.onBallReturn?.(b, mine);
+        }
+      }
       // dribble: walking into a football pushes it
       if (player && b.kind === 'foot' && Math.abs(player.pos.y - b.pos.y) < 1) {
         const dx = b.pos.x - player.pos.x, dz = b.pos.z - player.pos.z, d = Math.hypot(dx, dz);
@@ -1948,7 +2185,11 @@ export class World {
       if (sp > 0.01) b.mesh.rotateOnWorldAxis(tmp.set(b.vel.z, 0, -b.vel.x).normalize(), sp * dt / b.r);
       // scoring
       if (b.kind === 'basket') for (const h of this.hoops || []) {
-        if (prev.y > h.y && b.pos.y <= h.y && Math.hypot(b.pos.x - h.x, b.pos.z - h.z) < 0.24) this.onScore?.('basket', b);
+        if (prev.y > h.y && b.pos.y <= h.y) {
+          // exact point where the ball passed the rim height (not just this frame's position)
+          const f = (prev.y - h.y) / Math.max(1e-6, prev.y - b.pos.y);
+          if (Math.hypot(prev.x + (b.pos.x - prev.x) * f - h.x, prev.z + (b.pos.z - prev.z) * f - h.z) < 0.24) this.onScore?.('basket', b);
+        }
       }
       if (b.kind === 'foot') for (const gl of this.goals || []) {
         const crossed = (prev.x - gl.x) * gl.dir < 0 && (b.pos.x - gl.x) * gl.dir >= 0;

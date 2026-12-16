@@ -83,6 +83,12 @@ export class Player {
 
   update(dt) {
     const k = this.keys;
+    // passenger in a car / bus: carried along, free to look around
+    if (this.ride) {
+      const r = this.ride();
+      if (r) { this.pos.set(r.x, r.y, r.z); this.rideSeatY = r.seatY; this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; this.moving = false; this.updateCamera(); return; }
+      this.ride = null;
+    }
     let mx = 0, mz = 0;
     if (this.enabled) {
       if (k.has('KeyW') || k.has('ArrowUp')) mz += 1;
@@ -151,7 +157,7 @@ export class Player {
 
   updateCamera() {
     const cam = this.camera;
-    const eyeY = this.seat >= 0 ? this.seatY + SEATED_EYE : this.pos.y + EYE + (this.bike ? 0.12 : this.moving ? Math.sin(this.bob) * 0.025 : 0);
+    const eyeY = this.seat >= 0 ? this.seatY + SEATED_EYE : this.ride ? this.rideSeatY + SEATED_EYE : this.pos.y + EYE + (this.bike ? 0.12 : this.moving ? Math.sin(this.bob) * 0.025 : 0);
     const head = new THREE.Vector3(this.pos.x, eyeY, this.pos.z);
     cam.rotation.set(this.pitch, this.yaw, 0);
     if (!this.thirdPerson) { cam.position.copy(head); return; }
@@ -169,12 +175,12 @@ export class Player {
     cam.position.copy(target).addScaledVector(back, this.boom);
     // never let the camera sink below waist height: looking up a staircase would otherwise put it
     // at foot level and the steps in between would hide the character's legs
-    const minY = (this.seat >= 0 ? this.seatY : this.pos.y) + 1.15;
+    const minY = (this.seat >= 0 ? this.seatY : this.ride ? this.rideSeatY : this.pos.y) + 1.15;
     if (cam.position.y < minY) cam.position.y = minY;
   }
 
   netState() {
-    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.yaw, sit: this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? 'e,' + this.tray.join(',') : '', bk: this.bike ? 1 : 0 };
+    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.yaw, sit: this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? 'e,' + this.tray.join(',') : '', bk: this.ride ? 2 : this.bike ? 1 : 0 };
   }
 }
 
