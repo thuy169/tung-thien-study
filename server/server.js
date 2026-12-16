@@ -4,7 +4,8 @@
 // Also serves the client folder over HTTP so the game can be played in a browser / over LAN.
 
 import http from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -41,6 +42,26 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------------- Guestbook wall (bảng lưu bút toàn trường)
+// One wall for the whole school, kept in memory and saved to data/wall.json (best effort).
+const WALL_FILE = path.resolve(process.env.WALL_FILE || path.join(__dirname, '..', 'data', 'wall.json'));
+const WALL_MAX = 300;
+const PAPERS = ['yellow', 'pink', 'blue', 'green', 'orange', 'purple', 'white'];
+let wall = [];
+try { const w = JSON.parse(readFileSync(WALL_FILE, 'utf8')); if (Array.isArray(w)) wall = w.slice(-WALL_MAX); } catch { /* no wall yet */ }
+let wallSaveTimer = null;
+function saveWall() {
+  clearTimeout(wallSaveTimer);
+  wallSaveTimer = setTimeout(async () => {
+    try { await mkdir(path.dirname(WALL_FILE), { recursive: true }); await writeFile(WALL_FILE, JSON.stringify(wall)); }
+    catch (e) { console.warn('wall save failed:', e.message); }
+  }, 1500);
+}
+function broadcastAll(msg) {
+  const data = JSON.stringify(msg);
+  for (const r of rooms.values()) for (const p of r.players.values()) if (p.ws.readyState === 1) p.ws.send(data);
+}
+
 // ---------------------------------------------------------------- Rooms
 const rooms = new Map();
 let nextId = 1;
@@ -64,7 +85,7 @@ function broadcast(room, msg, exceptId = null) {
   const data = JSON.stringify(msg);
   for (const p of room.players.values()) if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(data);
 }
-function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state }; }
+function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state, look: p.look || null }; }
 function packInfo(room) {
   if (!room.pack) return null;
   const { pack, subjects, questions } = room.pack;
@@ -77,7 +98,7 @@ function roomSnapshot(room) {
     code: room.code, hostId: room.hostId,
     players: [...room.players.values()].map(playerInfo),
     pack: packInfo(room), session: sessionView(room),
-    notes: room.notes, strokes: room.strokes,
+    notes: room.notes, strokes: room.strokes, wall,
   };
 }
 
@@ -235,7 +256,7 @@ setInterval(() => {
       if (!p.moved) continue;
       p.moved = false;
       const st = p.state;
-      s.push([p.id, st.p[0], st.p[1], st.p[2], st.ry, st.sit, st.mv, st.air || 0, st.hb ?? -1, st.tr || '']);
+      s.push([p.id, st.p[0], st.p[1], st.p[2], st.ry, st.sit, st.mv, st.air || 0, st.hb ?? -1, st.tr || '', st.bk || 0]);
     }
     if (s.length) broadcast(room, { t: 'st', s });
   }
@@ -289,7 +310,7 @@ wss.on('connection', (ws) => {
       case 'st': {
         const p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null;
         if (!p || p.some(v => !isFinite(v) || Math.abs(v) > 500)) return;
-        player.state = { p: p.map(v => Math.round(v * 100) / 100), ry: Math.round((Number(m.ry) || 0) * 1000) / 1000, sit: Number.isInteger(m.sit) ? m.sit : -1, mv: m.mv ? 1 : 0, air: m.air ? 1 : 0, hb: Number.isInteger(m.hb) && m.hb >= 0 && m.hb <= 15 ? m.hb : -1, tr: typeof m.tr === 'string' ? m.tr.replace(/[^a-z0-9,]/g, '').slice(0, 80) : '' };
+        player.state = { p: p.map(v => Math.round(v * 100) / 100), ry: Math.round((Number(m.ry) || 0) * 1000) / 1000, sit: Number.isInteger(m.sit) ? m.sit : -1, mv: m.mv ? 1 : 0, air: m.air ? 1 : 0, hb: Number.isInteger(m.hb) && m.hb >= 0 && m.hb <= 15 ? m.hb : -1, tr: typeof m.tr === 'string' ? m.tr.replace(/[^a-z0-9,]/g, '').slice(0, 80) : '', bk: m.bk ? 1 : 0 };
         player.moved = true; room.dirty = true;
         break;
       }
@@ -363,6 +384,40 @@ wss.on('connection', (ws) => {
         room.session = null;
         pushSession(room);
         break;
+      case 'look': {
+        // appearance from the barber / stationery shops: hair style, hair colour, backpack colour
+        const HAIRS = ['short', 'pony', 'buzz', 'bob', 'bun', 'long', 'spiky'];
+        const hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
+        const l = { ...(player.look || {}) };
+        if (HAIRS.includes(m.hair)) l.hair = m.hair;
+        if (hex(m.hairColor)) l.hairColor = m.hairColor;
+        if (hex(m.pack)) l.pack = m.pack;
+        player.look = l;
+        broadcast(room, { t: 'look', id: player.id, look: l }, player.id);
+        break;
+      }      case 'wallPost': {
+        const text = String(m.text || '').replace(/\s+$/g, '').slice(0, 240);
+        if (!text.trim()) return;
+        const now = Date.now();
+        if (now - (player.lastWall || 0) < 4000) return fail('Đợi vài giây rồi dán tiếp nhé.');
+        player.lastWall = now;
+        const n = {
+          id: now.toString(36) + '-' + player.id, by: player.id, name: player.name, color: player.color, text, ts: now,
+          paper: PAPERS.includes(m.paper) ? m.paper : 'yellow',
+          x: clamp01(m.x), y: clamp01(m.y), rot: Math.max(-8, Math.min(8, Math.round(Number(m.rot) || 0))),
+        };
+        wall.push(n); if (wall.length > WALL_MAX) wall.splice(0, wall.length - WALL_MAX);
+        saveWall();
+        broadcastAll({ t: 'wall', note: n });
+        break;
+      }
+      case 'wallDel': {
+        const i = wall.findIndex(n => n.id === m.id);
+        if (i < 0 || wall[i].by !== player.id || wall[i].name !== player.name) return;   // only your own note, this visit
+        wall.splice(i, 1); saveWall();
+        broadcastAll({ t: 'wallDel', id: m.id });
+        break;
+      }
       case 'note': {
         const text = String(m.text || '').trim().slice(0, 500);
         if (!text) return;
