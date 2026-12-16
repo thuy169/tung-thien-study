@@ -517,3 +517,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ph-clock { font-size: 46px; font-weight: 700; text-align: center; margin-top: 30px; }
 .ph-date { text-align: center; opacity: .75; text-transform: capitalize; }
 .ph-sw { font: 600 32px ui-monospace, Consolas, monospace; text-align: center; margin-top: 30px; }
+
+/* basketball throw-power bar */
+.power-bar { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); width: min(380px, 70vw); pointer-events: none; text-align: center; }
+.pw-track { position: relative; height: 18px; border-radius: 10px; overflow: hidden; background: rgba(10,16,30,.7); border: 2px solid rgba(255,255,255,.75); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.pw-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #ffd23f, #ff8c2a 60%, #ff3b3b); }
+.pw-zone { position: absolute; top: 0; bottom: 0; background: rgba(46,211,120,.55); border-left: 2px solid #2ed378; border-right: 2px solid #2ed378; z-index: 1; }
+.pw-label { margin-top: 6px; font: 600 14px "Segoe UI", Arial; color: #fff; text-shadow: 0 1px 3px #000; }
+.power-bar.good .pw-track { border-color: #2ed378; box-shadow: 0 0 18px rgba(46,211,120,.8); }
+.power-bar.good .pw-label { color: #7dffb0; }
