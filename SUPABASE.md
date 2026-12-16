@@ -22,6 +22,8 @@ create index if not exists wall_notes_ts on public.wall_notes (ts desc);
 -- Bật RLS và KHÔNG tạo policy nào: người ngoài (khóa anon) không đọc/ghi được.
 -- Chỉ server của game (dùng khóa bí mật) mới truy cập được.
 alter table public.wall_notes enable row level security;
+-- Dự án tạo với "Grant API access to new tables automatically" tắt: cấp quyền riêng cho khóa bí mật của server.
+grant select, insert, delete on public.wall_notes to service_role;
 ```
 
 ## 2. Lấy 2 thông tin (Project Settings → API / API Keys)
