@@ -335,7 +335,7 @@ wss.on('connection', (ws) => {
       case 'st': {
         const p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null;
         if (!p || p.some(v => !isFinite(v) || Math.abs(v) > 500)) return;
-        player.state = { p: p.map(v => Math.round(v * 100) / 100), ry: Math.round((Number(m.ry) || 0) * 1000) / 1000, sit: Number.isInteger(m.sit) ? m.sit : -1, mv: m.mv ? 1 : 0, air: m.air ? 1 : 0, hb: Number.isInteger(m.hb) && m.hb >= 0 && m.hb <= 15 ? m.hb : -1, tr: typeof m.tr === 'string' ? m.tr.replace(/[^a-z0-9,]/g, '').slice(0, 80) : '', bk: m.bk ? 1 : 0 };
+        player.state = { p: p.map(v => Math.round(v * 100) / 100), ry: Math.round((Number(m.ry) || 0) * 1000) / 1000, sit: Number.isInteger(m.sit) ? m.sit : -1, mv: m.mv ? 1 : 0, air: m.air ? 1 : 0, hb: Number.isInteger(m.hb) && m.hb >= 0 && m.hb <= 15 ? m.hb : -1, tr: typeof m.tr === 'string' ? m.tr.replace(/[^a-z0-9,]/g, '').slice(0, 80) : '', bk: m.bk === 2 ? 2 : m.bk ? 1 : 0 };   // bk: 1 = on a bicycle, 2 = passenger in a car / bus
         player.moved = true; room.dirty = true;
         break;
       }
