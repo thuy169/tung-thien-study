@@ -51,6 +51,10 @@ export const FOOD = {
   oj:      { cat: 'drink', name: 'Nước cam', emoji: '🍹', kcal: 110, color: '#ffa726', shape: 'cup' },
   tea:     { cat: 'drink', name: 'Trà đá', emoji: '🧋', kcal: 0, color: '#b9772f', shape: 'cup' },
   water:   { cat: 'drink', name: 'Nước lọc', emoji: '💧', kcal: 0, color: '#cfe8ff', shape: 'cup' },
+  // sold only in the street shops (not on the canteen menu)
+  phobo:   { cat: 'base', name: 'Phở bò', emoji: '🍜', kcal: 450, color: '#e9c98f', shape: 'bowl', shop: true },
+  snack:   { cat: 'dessert', name: 'Bim bim', emoji: '🍟', kcal: 160, color: '#f2b33d', shape: 'box', accent: '#e53935', shop: true },
+  milktea: { cat: 'drink', name: 'Trà sữa trân châu', emoji: '🧋', kcal: 350, color: '#c89a6b', shape: 'cup', shop: true },
 };
 
 /** Today's suggested set meals (quick pick). */

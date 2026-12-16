@@ -144,14 +144,10 @@ export class Avatar {
     for (const sx of [-0.038, 0.038]) { mesh(sphereGeo(0.014), dark, this.head, sx, 0.095, -0.103); }          // eyes
     for (const sx of [-0.04, 0.04]) { const b = mesh(boxGeo(0.034, 0.007, 0.01), hair, this.head, sx, 0.125, -0.103); b.rotation.z = sx > 0 ? -0.12 : 0.12; } // brows
     const mouth = mesh(sphereGeo(0.012), std(0xb2565a, 0.5), this.head, 0, 0.035, -0.106); mouth.scale.set(1.7, 0.55, 0.6);
-    // hair: cap over the head (+ fringe), girls get a ponytail
-    const capG = geo(this.girl ? 'hairG' : 'hairB', () => new THREE.SphereGeometry(0.123, 24, 14, 0, Math.PI * 2, 0, Math.PI * (this.girl ? 0.62 : 0.5)));
-    const cap = mesh(capG, hair, this.head, 0, 0.085, 0.012); cap.scale.set(0.98, 1.06, 1.04); cap.rotation.x = 0.42;   // tilted back: covers the crown + nape, leaves the face clear
-    const fringe = mesh(sphereGeo(0.06), hair, this.head, 0, 0.17, -0.06); fringe.scale.set(1.75, 0.5, 0.95);
-    if (this.girl) {
-      mesh(sphereGeo(0.04), hair, this.head, 0, 0.11, 0.12);
-      const tail = mesh(capsuleGeo(0.038, 0.17), hair, this.head, 0, 0.0, 0.15); tail.rotation.x = 0.35;
-    }
+    // hair: built by buildHair() so the barber shop can restyle it
+    this.hairMat = new THREE.MeshStandardMaterial({ color: 0x16110e, roughness: 0.45 });
+    this.look = { hair: this.girl ? 'pony' : 'short', hairColor: '#16110e', pack: color };
+    this.buildHair();
 
     // arms: shoulder → elbow → wrist, short white sleeve over the upper arm
     this.arms = [-1, 1].map(side => {
@@ -206,6 +202,62 @@ export class Avatar {
     this.chat.visible = true; this.chatT = Math.min(10, 5 + clean.length / 15);
     if (this.emote.visible) this.emoteT = Math.min(this.emoteT, 0.3);
   }
+  /** Riding a bicycle: a bike under the avatar + pedalling pose (see animate). */
+  setBike(on) {
+    on = !!on;
+    if (on === !!this.bikeMesh) return;
+    if (this.bikeMesh) { this.root.remove(this.bikeMesh); this.bikeMesh = null; return; }
+    const g = new THREE.Group(), frame = std(new THREE.Color(this.color).getHex(), 0.4), dark = std(0x222222, 0.5), metal = std(0xb8bcc2, 0.3);
+    this.bikeWheels = [-0.52, 0.52].map(z => {
+      const w = new THREE.Group(); w.position.set(0, 0.34, z); g.add(w);
+      const tyre = mesh(geo('bikeTyre', () => new THREE.TorusGeometry(0.32, 0.028, 8, 28)), dark, w); tyre.rotation.y = Math.PI / 2;
+      for (let i = 0; i < 6; i++) { const sp = mesh(boxGeo(0.01, 0.6, 0.01), metal, w); sp.rotation.x = i * Math.PI / 6; }
+      return w;
+    });
+    const bar = (len, x, y, z, rx) => { const m = mesh(boxGeo(0.035, len, 0.035), frame, g, x, y, z); m.rotation.x = rx; return m; };
+    bar(0.62, 0, 0.62, 0.0, 1.25); bar(0.5, 0, 0.58, 0.17, 0.25); bar(0.55, 0, 0.5, -0.38, -0.3); bar(0.5, 0, 0.42, 0.33, 1.1);
+    mesh(boxGeo(0.12, 0.04, 0.24), dark, g, 0, 0.86, 0.2);                       // saddle
+    mesh(boxGeo(0.5, 0.03, 0.03), metal, g, 0, 0.98, -0.44);                      // handlebar
+    bar(0.22, 0, 0.88, -0.44, 0);
+    this.bikeCrank = new THREE.Group(); this.bikeCrank.position.set(0, 0.34, 0.05); g.add(this.bikeCrank);
+    for (const sx of [-1, 1]) { const c = mesh(boxGeo(0.02, 0.17, 0.03), metal, this.bikeCrank, sx * 0.07, sx * 0.08, 0); c.userData.side = sx; mesh(boxGeo(0.09, 0.02, 0.05), dark, this.bikeCrank, sx * 0.11, sx * 0.16, 0); }
+    mesh(sphereGeo(0.045), std(0xfff2b0, 0.3), g, 0, 0.85, -0.5);                // front lamp
+    this.bikeMesh = g; this.root.add(g);
+  }
+
+  /** Hair styles: short, pony, buzz, bob, bun, long, spiky. */
+  buildHair() {
+    if (this.hairGroup) this.head.remove(this.hairGroup);
+    const g = this.hairGroup = new THREE.Group(); this.head.add(g);
+    const hair = this.hairMat, st = this.look.hair;
+    const capFrac = { pony: 0.62, bob: 0.66, long: 0.66, bun: 0.6, buzz: 0.47, short: 0.5, spiky: 0.5 }[st] || 0.5;
+    const capG = geo('hair' + capFrac, () => new THREE.SphereGeometry(0.123, 24, 14, 0, Math.PI * 2, 0, Math.PI * capFrac));
+    const cap = mesh(capG, hair, g, 0, 0.085, 0.012); cap.scale.set(st === 'buzz' ? 0.96 : 0.98, st === 'buzz' ? 1.0 : 1.06, 1.04); cap.rotation.x = 0.42;
+    if (st !== 'buzz') { const fringe = mesh(sphereGeo(0.06), hair, g, 0, 0.17, -0.06); fringe.scale.set(1.75, 0.5, 0.95); }
+    if (st === 'pony') {
+      mesh(sphereGeo(0.04), hair, g, 0, 0.11, 0.12);
+      const tail = mesh(capsuleGeo(0.038, 0.17), hair, g, 0, 0.0, 0.15); tail.rotation.x = 0.35;
+    }
+    if (st === 'bun') { const b = mesh(sphereGeo(0.06), hair, g, 0, 0.2, 0.09); b.scale.set(1, 0.85, 1); }
+    if (st === 'bob' || st === 'long') {
+      const L = st === 'long' ? 0.3 : 0.13;
+      for (const sx of [-0.1, 0.1]) { const side = mesh(capsuleGeo(0.045, L), hair, g, sx, 0.06 - L / 2 + 0.02, 0.03); side.scale.set(0.8, 1, 1.4); }
+      const back = mesh(capsuleGeo(0.1, L), hair, g, 0, 0.05 - L / 2 + 0.02, 0.07); back.scale.set(1, 1, 0.55);
+    }
+    if (st === 'spiky') for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2, sp = mesh(geo('spike', () => new THREE.ConeGeometry(0.03, 0.08, 6)), hair, g, Math.cos(a) * 0.06, 0.2, Math.sin(a) * 0.05 + 0.01);
+      sp.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+    }
+  }
+  /** Apply a look {hair, hairColor, pack} (barber shop / stationery shop). */
+  setLook(look) {
+    if (!look) return;
+    const prev = this.look; this.look = { ...prev, ...look };
+    if (look.hairColor) this.hairMat.color.set(look.hairColor);
+    if (look.pack) { this.packMat.color.set(look.pack); this.packMat.emissive.set(look.pack); }
+    if (look.hair && look.hair !== prev.hair) this.buildHair();
+  }
+
   showEmote(key) {
     this.emote.material.map = emoteTexture(key); this.emote.material.needsUpdate = true;
     this.emote.visible = true; this.emoteT = 2.6; this.emoteKey = key;
@@ -277,7 +329,21 @@ export class Avatar {
     for (const l of this.legs) l.ankle.rotation.set(0, 0, 0);
     this.spine.rotation.set(0, 0, 0);
 
-    if (this.sitting) {
+    if (this.bikeMesh) {
+      // pedalling: seated on the saddle, hands on the bars, legs follow the crank
+      this.pedal = (this.pedal || 0) + dt * s * 1.9;
+      this.hips.position.y = 0.9;
+      this.spine.rotation.x = 0.32;
+      for (const a of this.arms) { a.sh.rotation.set(1.05, 0, -a.side * 0.12); a.elbow.rotation.x = 0.35; }
+      this.legs.forEach((l, i) => {
+        const ph = this.pedal + i * Math.PI;
+        l.thigh.rotation.set(1.0 + Math.sin(ph) * 0.4, 0, 0);
+        l.knee.rotation.x = -1.2 - Math.cos(ph) * 0.45;
+        l.ankle.rotation.x = 0.25;
+      });
+      this.bikeCrank.rotation.x = -this.pedal;
+      for (const w of this.bikeWheels) w.rotation.x -= (s * dt) / 0.33;
+    } else if (this.sitting) {
       this.hips.position.y = this.seatY - this.root.position.y + 0.07;
       for (const l of this.legs) { l.thigh.rotation.set(Math.PI / 2, 0, 0); l.knee.rotation.x = -Math.PI / 2; }
       for (const a of this.arms) { a.sh.rotation.set(0.5, 0, -a.side * 0.12); a.elbow.rotation.x = 0.95; }
@@ -362,7 +428,7 @@ export class Avatar {
 
   dispose() {
     // geometries/materials are shared; only the per-avatar backpack material + label are freed
-    this.packMat.dispose();
+    this.packMat.dispose(); this.hairMat.dispose();
     if (this.label) { this.label.material.map.dispose(); this.label.material.dispose(); }
     this.chat.material.map?.dispose(); this.chat.material.dispose();
     this.root.removeFromParent();

@@ -12,6 +12,7 @@ export class Player {
     this.yaw = 0; this.pitch = -0.05;
     this.keys = new Set();
     this.seat = -1;
+    this.bike = false; this.bikeBoost = 1;   // riding a bicycle from the bike shed
     this.thirdPerson = false;
     this.sensitivity = 1;
     this.enabled = false;      // movement allowed (false while panels are open)
@@ -65,6 +66,7 @@ export class Player {
     if (this.seat < 0) return;
     const s = this.world.seats[this.seat];
     this.seat = -1;
+    this.bike = false; this.bikeBoost = 1;   // riding a bicycle from the bike shed
     // step out to whichever side (or backwards) is free
     const side = new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
     const back = new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw));
@@ -95,8 +97,9 @@ export class Player {
       const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
       const wish = new THREE.Vector3().addScaledVector(fwd, mz).addScaledVector(right, mx);
       if (wish.lengthSq() > 0) wish.normalize();
-      const speed = (k.has('ShiftLeft') || k.has('ShiftRight')) ? 4.3 : 2.3;
-      const accel = wish.lengthSq() > 0 ? 12 : 10;
+      const shift = k.has('ShiftLeft') || k.has('ShiftRight');
+      const speed = this.bike ? (shift ? 8.5 : 6.2) * this.bikeBoost : shift ? 4.3 : 2.3;
+      const accel = this.bike ? (wish.lengthSq() > 0 ? 2.6 : 1.8) : wish.lengthSq() > 0 ? 12 : 10;
       this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, accel * dt);
       const before = this.pos.clone();
@@ -112,7 +115,7 @@ export class Player {
       if (dt > 0 && Math.hypot(realX - this.vel.x, realZ - this.vel.z) > 0.05) { this.vel.x = realX; this.vel.z = realZ; }
       const h = this.world.heightAt(this.pos.x, this.pos.z, this.pos.y);
       // jump (Space) — only from the ground, and not again until the key is released
-      if (this.enabled && k.has('Space') && !this.airborne && !this.jumpHeld) {
+      if (this.enabled && k.has('Space') && !this.airborne && !this.jumpHeld && !this.bike) {
         this.airborne = true; this.vy = 5.2; this.jumpHeld = true; this.onJump?.();
       }
       if (!k.has('Space')) this.jumpHeld = false;
@@ -148,7 +151,7 @@ export class Player {
 
   updateCamera() {
     const cam = this.camera;
-    const eyeY = this.seat >= 0 ? this.seatY + SEATED_EYE : this.pos.y + EYE + (this.moving ? Math.sin(this.bob) * 0.025 : 0);
+    const eyeY = this.seat >= 0 ? this.seatY + SEATED_EYE : this.pos.y + EYE + (this.bike ? 0.12 : this.moving ? Math.sin(this.bob) * 0.025 : 0);
     const head = new THREE.Vector3(this.pos.x, eyeY, this.pos.z);
     cam.rotation.set(this.pitch, this.yaw, 0);
     if (!this.thirdPerson) { cam.position.copy(head); return; }
@@ -171,7 +174,7 @@ export class Player {
   }
 
   netState() {
-    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.yaw, sit: this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? 'e,' + this.tray.join(',') : '' };
+    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.yaw, sit: this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? 'e,' + this.tray.join(',') : '', bk: this.bike ? 1 : 0 };
   }
 }
 

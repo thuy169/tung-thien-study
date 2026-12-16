@@ -227,6 +227,24 @@ export function drawFood(g, id, x, y, R, left = 1) {
     case 'oj': glass(g, x, y, R * 0.7, 'rgba(255,155,30,.92)', left, rnd, () => { ell(g, x + R * 0.3, y - R * 0.3, R * 0.25, R * 0.25, 0, '#ffd27a', '#e58a10', 2); }); break;
     case 'tea': glass(g, x, y, R * 0.7, 'rgba(170,100,30,.85)', left, rnd, () => { ring(5, R * 0.35, (px, py) => { g.fillStyle = 'rgba(240,250,255,.75)'; g.save(); g.translate(px, py); g.rotate(rnd()); g.fillRect(-R * 0.1, -R * 0.1, R * 0.2, R * 0.2); g.restore(); }); }); break;
     case 'water': glass(g, x, y, R * 0.7, 'rgba(190,225,255,.6)', left, rnd); break;
+    case 'phobo': bowl(g, x, y, R, 'rgba(205,150,80,.95)', rnd, () => {
+      for (let i = 0; i < 26 * left; i++) { g.strokeStyle = 'rgba(255,252,240,.95)'; g.lineWidth = R * 0.045; g.beginPath(); const yy = y - R * 0.7 + rnd() * R * 1.4; g.moveTo(x - R, yy); g.bezierCurveTo(x - R * 0.3, yy - R * 0.2, x + R * 0.2, yy + R * 0.25, x + R, yy - R * 0.05); g.stroke(); }
+      ring(7, R * 0.55, (px, py, i, a) => ell(g, px, py, R * 0.22, R * 0.13, a, i % 2 ? '#9b5a3c' : '#c77a64', 'rgba(80,30,20,.5)'));   // thịt bò tái / chín
+      ring(18, R * 0.75, (px, py) => ell(g, px, py, R * 0.05, R * 0.02, rnd() * 3, '#5fa83a'));
+      ring(8, R * 0.7, (px, py) => ell(g, px, py, R * 0.045, R * 0.045, 0, '#f3f3e0', '#7fae4a', 1));
+    }); break;
+    case 'snack': {
+      g.save(); g.translate(x, y); g.rotate(0.2);
+      const w = R * 1.1, h = R * 1.5 * (0.5 + 0.5 * left);
+      g.fillStyle = '#e53935'; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = '#ffd54f'; g.fillRect(-w / 2, -h * 0.12, w, h * 0.24);
+      g.fillStyle = '#b71c1c'; for (let i = 0; i < 8; i++) g.fillRect(-w / 2 + i * w / 8, -h / 2 - R * 0.05, w / 16, R * 0.1);
+      g.fillStyle = '#c62828'; g.font = `bold ${R * 0.28}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SNACK', 0, 0);
+      g.restore(); break;
+    }
+    case 'milktea': glass(g, x, y, R * 0.75, 'rgba(200,154,107,.95)', left, rnd, () => {
+      ring(16, R * 0.45, (px, py) => ell(g, px, py, R * 0.07, R * 0.07, 0, '#2b1a12', 'rgba(255,255,255,.25)', 1));
+      ell(g, x + R * 0.2, y - R * 0.15, R * 0.09, R * 0.09, 0, '#e91e63');   // ống hút
+    }); break;
     default: ell(g, x, y, Rp, Rp, 0, '#ccc');
   }
 }

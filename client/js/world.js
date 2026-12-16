@@ -6,6 +6,7 @@
 //   T: football pitch + running track, basketball court, grandstand. H: gardens, pergola, lake embankment.
 //   1: main gate + guard house (east). C: north gate. 8: bike shed. 9: teacher parking. 7/B: pump house / water tank.
 import * as THREE from 'three';
+import { SHOPS } from './shops.js';
 import { menuBoardTexture } from './food.js';
 import { periodicTableTexture, posterTexture, pcScreenTexture } from './labtex.js';
 import * as T from './textures.js';
@@ -695,7 +696,8 @@ export class World {
     b.box(M.asphalt, 600, 0.04, 12, 0, 0.02, -78, { tile: 6 });
     b.box(M.concrete, 3, 0.18, 600, 78.6, 0.09, 0, { tile: 2 });
     b.box(M.concrete, 600, 0.18, 3, 0, 0.09, -70.6, { tile: 2 });
-    for (let z = -290; z < 290; z += 6) b.box(M.white, 0.15, 0.045, 3, 86, 0.025, z, { tile: 1 });
+    for (let z = -290; z < 290; z += 6) if (Math.abs(z) > 4) b.box(M.white, 0.15, 0.045, 3, 86, 0.025, z, { tile: 1 });
+    for (let z = -2.4; z <= 2.4; z += 0.8) b.box(M.white, 11.4, 0.05, 0.45, 86, 0.026, z, { tile: 1 });   // zebra crossing at the gate
     for (let x = -290; x < 290; x += 6) b.box(M.white, 3, 0.045, 0.15, x, 0.025, -78, { tile: 1 });
     // far shore & surroundings trees
     const r = rng(11);
@@ -723,31 +725,60 @@ export class World {
     const side = pm('#b8b2a6'), glass = pm('#2b3a48', 0.12, 0.6), frame = pm('#f4f4f2', 0.5), rail = pm('#3d4246', 0.4, 0.7);
     const slab = pm('#d7d3cb'), shop = pm('#2c2620', 0.9, 0, { emissive: 0x3a2a12, emissiveIntensity: 0.6 }), shutter = pm('#9aa1a8', 0.5, 0.6);
     const tileRoof = pm('#a8482c', 0.8), inox = pm('#d9dde2', 0.25, 0.9), solar = pm('#1d2b4a', 0.2, 0.5), acMat = pm('#eef0f0', 0.6), plant = pm('#3f8a3a', 0.9);
-    const SIGNS = [['TẠP HÓA', '#c62828'], ['PHOTO COPY', '#1565c0'], ['CƠM BÌNH DÂN', '#ef6c00'], ['TRÀ SỮA', '#6a1b9a'], ['SỬA XE', '#37474f'], ['NHÀ THUỐC', '#2e7d32'], ['VĂN PHÒNG PHẨM', '#00838f'], ['BÁNH MÌ', '#d84315'], ['CẮT TÓC', '#283593'], ['PHỞ BÒ', '#b71c1c'], ['ĐIỆN THOẠI', '#0277bd'], ['NHÀ SÁCH', '#4e342e']];
-    const signMats = SIGNS.map(([t, c]) => {
+    const signMat = (t, c) => {
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const g = cv.getContext('2d');
       g.fillStyle = c; g.fillRect(0, 0, 512, 112); g.strokeStyle = '#ffd54f'; g.lineWidth = 6; g.strokeRect(5, 5, 502, 102);
       g.fillStyle = '#fff'; g.font = 'bold 54px "Segoe UI", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 256, 60, 480);
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
       return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 });
-    });
-    const FH = 3.3, G = 3.8;   // floor height, ground floor height
+    };
+    const gateMat = pm('#3b3f44', 0.45, 0.7), doorMat = pm('#7b4a2a', 0.7), plateMat = pm('#1e5bb8', 0.5);
+    const stoolMat = pm('#1e88e5', 0.6), tableMat = pm('#e53935', 0.6), glassCase = pm('#cfe8f5', 0.1, 0.2, { transparent: true, opacity: 0.55 });
+    const FOOD_SHOPS = new Set(['com', 'trasua', 'banhmi', 'pho', 'taphoa']);
+    let shopIdx = 0, houseNo = 1;    const FH = 3.3, G = 3.8;   // floor height, ground floor height
     /**
      * One tube house. (ox, oz) = facade corner, ux/uz = frontage direction, vx/vz = into the house.
      */
-    const house = (ox, oz, ux, uz, w, d, floors) => {
+    const house = (ox, oz, ux, uz, w, d, floors, asShop = false) => {
       const vx = -uz * sgn, vz = ux * sgn, ry = Math.atan2(-uz, ux);
       const P = (u, v) => [ox + ux * u + vx * v, oz + uz * u + vz * v];
       const box = (mat, du, h, dv, u, y, v, tile = 1) => { const [x, z] = P(u, v); b.box(mat, du, h, dv, x, y, z, { ry, tile }); };
       const H = G + (floors - 1) * FH, fac = pm(FACADE[Math.floor(r() * FACADE.length)], 0.9);
       box(side, w, H, d, w / 2, H / 2, d / 2 + 0.05, 3);
       box(fac, w, H, 0.12, w / 2, H / 2, 0, 2);
-      // ground floor: open shopfront or roller shutter, signboard
-      const open = r() < 0.65;
-      box(open ? shop : shutter, w - 0.7, G - 1.0, 0.06, w / 2, (G - 1.0) / 2, -0.04);
-      if (open && r() < 0.6) box(shutter, w - 0.7, 0.7, 0.08, w / 2, G - 1.35, -0.06);
-      box(signMats[Math.floor(r() * signMats.length)], w - 0.4, 0.9, 0.12, w / 2, G - 0.5, -0.22, 0);
-      if (r() < 0.5) box(pm(['#c62828', '#1565c0', '#2e7d32', '#f9a825'][Math.floor(r() * 4)], 0.7), w - 0.2, 0.06, 1.4, w / 2, G - 1.1, -0.75);   // awning
+      const shopDef = asShop ? SHOPS[shopIdx++] : null;
+      if (shopDef) {
+        // a real shop: open front, its own signboard, awning, counter + interaction on the pavement
+        box(shop, w - 0.7, G - 1.0, 0.06, w / 2, (G - 1.0) / 2, -0.04);
+        box(shutter, w - 0.7, 0.5, 0.08, w / 2, G - 1.25, -0.06);
+        box(signMat(shopDef.sign, shopDef.color), w - 0.4, 0.9, 0.12, w / 2, G - 0.5, -0.22, 0);
+        box(pm(shopDef.color, 0.7), w - 0.2, 0.06, 1.6, w / 2, G - 1.1, -0.85);
+        box(pm('#eeeeee', 0.5), 1.3, 0.95, 0.55, w * 0.78, 0.475, -0.45);                       // counter / display
+        box(pm(shopDef.color, 0.5), 1.34, 0.06, 0.6, w * 0.78, 0.97, -0.45);
+        box(glassCase, 1.2, 0.4, 0.45, w * 0.78, 1.2, -0.45);
+        { const [x0, z0] = P(w * 0.78 - 0.7, -0.75), [x1, z1] = P(w * 0.78 + 0.7, -0.15); this.coll.aabb(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), 0, 1.4); }
+        const [ix, iz] = P(w * 0.5, -0.95);
+        this.addInteract({ type: 'shop', shop: shopDef.id, pos: new V3(ix, 0, iz), label: `Vào ${shopDef.sign.charAt(0) + shopDef.sign.slice(1).toLowerCase()} – ${shopDef.desc}` });
+        if (FOOD_SHOPS.has(shopDef.id)) {
+          // plastic table + 2 stools on the pavement (sit + E to eat what you bought)
+          const [tx, tz] = P(w * 0.25, -2.25);
+          b.box(tableMat, 0.55, 0.5, 0.55, tx, 0.25, tz, { ry });
+          this.coll.aabb(tx - 0.28, tx + 0.28, tz - 0.28, tz + 0.28, 0, 0.5);
+          for (const du of [-0.62, 0.62]) {
+            const [sx, sz] = P(w * 0.25 + du, -2.25);
+            b.box(stoolMat, 0.3, 0.3, 0.3, sx, 0.15, sz, { ry });
+            this.seatAt(sx, 0, sz, Math.atan2(du * ux, du * uz) + (du > 0 ? 0 : 0), 0.32, 'Ngồi ghế nhựa');
+          }
+        }
+      } else {
+        // a family home: sliding iron gate, wooden door behind, house number
+        box(doorMat, w - 1.0, G - 1.0, 0.06, w / 2, (G - 1.0) / 2, -0.04);
+        for (let u = 0.35; u < w - 0.3; u += 0.12) box(gateMat, 0.025, 2.3, 0.03, u, 1.2, -0.12);
+        for (const y of [0.1, 1.2, 2.3]) box(gateMat, w - 0.6, 0.05, 0.05, w / 2, y, -0.12);
+        box(plateMat, 0.36, 0.24, 0.03, w - 0.35, 2.75, -0.08);
+        if (r() < 0.6) box(plant, 0.4, 0.5, 0.4, 0.3, 0.25, -0.35);
+        houseNo++;
+      }
       // upper floors
       for (let k = 1; k < floors; k++) {
         const y0 = G + (k - 1) * FH, balcony = r() < 0.7;
@@ -778,7 +809,8 @@ export class World {
     const sgn = -1;   // houses extend away from the street
     // east side of the east road: facades face west (toward the school)
     b.box(M.concrete, 3, 0.18, 380, 93.5, 0.09, 40, { tile: 2 });
-    for (let z = -70; z < 220;) { const w = 4 + Math.floor(r() * 3) * 0.5 + r() * 1.5; house(95.1, z, 0, 1, w, 12 + r() * 5, 2 + Math.floor(r() * 4)); z += w; }
+    // the 12 shops stand together right across the road from the school gate (z ≈ -28 … 45)
+    for (let z = -70; z < 220;) { const w = 4.5 + Math.floor(r() * 3) * 0.5 + r() * 1.2; house(95.1, z, 0, 1, w, 12 + r() * 5, 2 + Math.floor(r() * 4), z >= -28 && shopIdx < SHOPS.length); z += w; }
     // north side of the north road: facades face south
     b.box(M.concrete, 380, 0.18, 3, -110, 0.09, -85.5, { tile: 2 });
     for (let x = -300; x < 78;) { const w = 4 + Math.floor(r() * 3) * 0.5 + r() * 1.5; house(x, -87.1, 1, 0, w, 12 + r() * 5, 2 + Math.floor(r() * 4)); x += w; }
@@ -1209,6 +1241,7 @@ export class World {
     b.geo(M.stone, new THREE.CylinderGeometry(9, 9, 0.06, 64), [42, 0.03, 0]);
     b.geo(M.pavers, new THREE.CylinderGeometry(8.4, 8.4, 0.065, 64), [42, 0.035, 0]);
     this.flagpole(48, 0);
+    this.guestbook(47, 18.4);
     // rows of trees in wooden planter benches
     for (const z of [-13, 13]) for (let x = 26; x <= 68; x += 7) {
       if (Math.abs(x - 47) < 3) continue;
@@ -1234,6 +1267,22 @@ export class World {
     for (const [P, Q, w] of [[[-8, -24], [-30, -30], 3], [[-8, 24], [-16, 30], 3], [[-12, -16], [-36, -16], 3], [[-12, 16], [-36, 16], 3], [[67, -28], [67, -46], 3], [[30, -42], [30, -68], 4], [[0, 26], [0, 46], 3]]) {
       b.span(M.concrete, P, Q, 0, 0.04, w, { tile: 2 });
     }
+  }
+
+  /** Bảng lưu bút: a roofed cork board on two posts; the face is a canvas redrawn from the shared notes. */
+  guestbook(x, z) {
+    const M = this.M, b = this.b, W = 6.4, H = 3.0, y0 = 0.75;
+    b.box(M.woodDark, W + 0.3, H + 0.3, 0.16, x, y0 + H / 2, z + 0.05, { tile: 1 });
+    for (const dx of [-W / 2 + 0.4, W / 2 - 0.4]) b.box(M.woodDark, 0.16, y0, 0.16, x + dx, y0 / 2, z + 0.05, { tile: 1 });
+    b.box(M.woodDark, W + 0.9, 0.1, 0.7, x, y0 + H + 0.3, z - 0.1, { rx: -0.25, tile: 1 });
+    const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 960;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+    face.position.set(x, y0 + H / 2, z - 0.035); face.rotation.y = Math.PI; face.receiveShadow = true;
+    this.root.add(face);
+    this.guestbookBoard = { canvas: cv, tex };
+    this.coll.aabb(x - W / 2 - 0.2, x + W / 2 + 0.2, z - 0.05, z + 0.2, 0, y0 + H + 0.4);
+    this.addInteract({ type: 'wall', pos: new V3(x, 0, z - 1.0), label: 'Mở bảng lưu bút của trường' });
   }
 
   flagpole(x, z) {
@@ -1370,6 +1419,8 @@ export class World {
       for (let x = -3.2; x < 51.5; x += 0.75) this.inst.place('bike', x, 0, z, Math.PI / 2 * (z < -60 ? 1 : -1) + Math.PI / 2);
     }
     this.mapShapes.push({ kind: 'shed', pts: [[-5, -65], [53, -65], [53, -56], [-5, -56]], label: 'Nhà xe HS', sub: '8' });
+    // take a bicycle and ride it (E again to get off)
+    for (let x = 0; x <= 48; x += 6) for (const z of [-55.4, -65.6]) this.addInteract({ type: 'bike', pos: new V3(x, 0, z), label: 'Lấy xe đạp – đạp quanh trường' });
     this.places.push({ name: 'Nhà xe học sinh', x: 24, z: -53, yaw: Math.PI });
     // teacher parking (9)
     for (let x = 58; x <= 72; x += 3.2) {

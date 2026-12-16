@@ -20,6 +20,9 @@ import { openMeal } from './meal.js';
 import { openInstrument, playNote, openRobot, openPrinter, openCircuit } from './rooms.js';
 import { openChemLab, openPhysLab, openBioLab } from './labs.js';
 import { openPaint } from './paint.js';
+import { openWall, renderWall, drawWallTexture } from './wall.js';
+import { openShop } from './shops.js';
+import { Traffic } from './traffic.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,7 +34,9 @@ const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadT
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ------------------------------------------------------------------ state
+let traffic = null;
 const S = {
+  wall: [],
   inRoom: false, me: null, code: null, hostId: null,
   players: new Map(),          // id -> { id, name, color, avatar }
   pack: null, session: null, prevSession: null,
@@ -62,7 +67,9 @@ async function boot() {
   lighting.setPixelScale(gfx.pixelRatio);
   progress(80, 'Chuẩn bị nhân vật…'); await nextFrame();
   player = new Player(gfx.camera, gfx.canvas, world);
-  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, world, gfx };
+  traffic = new Traffic(gfx.scene);
+  refreshWall();
+  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, world, gfx };
   player.sensitivity = settings.sensitivity;
   player.thirdPerson = settings.thirdPerson;
   audio = new AudioEngine(); audio.volume = settings.volume;
@@ -182,6 +189,7 @@ function enterRoom(w) {
   const r = w.room;
   S.inRoom = true; S.me = w.id; S.code = r.code; S.hostId = r.hostId;
   S.pack = r.pack; S.session = r.session; S.prevSession = null;
+  S.wall = r.wall || []; refreshWall(); S.notesList = (r.notes || []).slice();
   for (const p of r.players) addPlayer(p);
   const meState = r.players.find(p => p.id === w.id)?.state;
   if (meState) { player.pos.set(...meState.p); player.yaw = Math.PI / 2; player.pitch = 0.08; }
@@ -194,6 +202,7 @@ function enterRoom(w) {
   const me = S.players.get(S.me);
   gfx.scene.remove(localAvatar.root); localAvatar.dispose();
   localAvatar = new Avatar(me.name, me.color, { showLabel: false });
+  if (settings.look) { localAvatar.setLook(settings.look); net.send('look', settings.look); }
   gfx.scene.add(localAvatar.root);
   if (S.hostId === S.me && !S.pack && S.localPackText) {
     try { net.send('pack', { pack: JSON.parse(S.localPackText) }); } catch { /* ignore */ }
@@ -213,7 +222,7 @@ function leaveRoom(reason) {
   $('menuError').textContent = reason || '';
   localAvatar.root.visible = false;
   if (player.holdBall >= 0) { const b = world.balls[player.holdBall]; if (b) b.holder = null; player.holdBall = -1; }
-  player.tray = null; S.eating = null; localAvatar.setTray(null);
+  player.tray = null; S.eating = null; localAvatar.setTray(null); player.bike = false;
   for (const b of world.balls) if (b.holder) b.holder = null;
   player.unlock(); player.enabled = false; player.seat = -1;
 }
@@ -229,10 +238,10 @@ function bindNet(n) {
   });
   n.on('host', ({ id }) => { S.hostId = id; if (id === S.me) toast('Bạn đã trở thành chủ phòng', 'ok'); refresh(); });
   n.on('st', ({ s }) => {
-    for (const [id, x, y, z, ry, sit, , air, hb, tr] of s) {
+    for (const [id, x, y, z, ry, sit, , air, hb, tr, bk] of s) {
       if (id === S.me) continue;
       const p = S.players.get(id); if (!p?.avatar) continue;
-      p.avatar.setState(x, y, z, ry, sit, world.seats, air);
+      p.avatar.setState(x, y, z, ry, sit, world.seats, air); p.avatar.setBike(bk);
       setRemoteHold(p, hb ?? -1);
       p.avatar.setTray(tr ? sanitizeTray(tr.split(',')) : null);   // 'e,…' = carrying a tray (maybe empty)
       p.avatar.eating = p.avatar.sitting && !!p.avatar.tray && p.avatar.trayKey !== '';
@@ -251,7 +260,14 @@ function bindNet(n) {
   });
   n.on('pack', ({ pack, by }) => { S.pack = pack; toast(`📚 ${esc(by)} đã nạp bộ “${esc(pack.title)}” (${pack.count} câu)`, 'ok'); refresh(); });
   n.on('session', ({ session }) => onSession(session));
-  n.on('note', ({ note }) => { scratch.addNote(note); (note.by === S.me ? localAvatar : S.players.get(note.by)?.avatar)?.showChat(note.text); if (!S.drawerOpen && note.by !== S.me) toast(`📝 <b>${esc(note.name)}:</b> ${esc(note.text.slice(0, 80))}`); });
+  n.on('note', ({ note }) => { scratch.addNote(note); S.notesList?.push(note); (note.by === S.me ? localAvatar : S.players.get(note.by)?.avatar)?.showChat(note.text); if (!S.drawerOpen && note.by !== S.me) toast(`📝 <b>${esc(note.name)}:</b> ${esc(note.text.slice(0, 80))}`); });
+  n.on('wall', ({ note }) => {
+    S.wall.push(note); if (S.wall.length > 300) S.wall.shift(); refreshWall();
+    if (note.by !== S.me) toast(`📌 <b>${esc(note.name)}</b> vừa dán một note lên Bảng lưu bút`);
+    else toast('📌 Đã dán note lên Bảng lưu bút', 'ok');
+  });
+  n.on('look', ({ id, look }) => S.players.get(id)?.avatar?.setLook(look));
+  n.on('wallDel', ({ id }) => { S.wall = S.wall.filter(x => x.id !== id); refreshWall(); });
   n.on('stroke', ({ stroke }) => scratch.addStroke(stroke));
   n.on('clearBoard', ({ by }) => { scratch.clear(); toast(`${esc(by)} đã xóa bảng nháp`); });
   n.on('toast', ({ msg }) => toast(esc(msg)));
@@ -284,6 +300,8 @@ function addPlayer(p) {
     const st = p.state;
     entry.avatar.setState(st.p[0], st.p[1], st.p[2], st.ry, st.sit, world.seats, st.air);
     if (st.tr) entry.avatar.setTray(sanitizeTray(st.tr.split(',')));
+    if (p.look) entry.avatar.setLook(p.look);
+    entry.avatar.setBike(st.bk);
   }
   S.players.set(p.id, entry);
   if (p.id !== S.me && p.state?.hb >= 0) setRemoteHold(entry, p.state.hb);
@@ -393,7 +411,7 @@ function openFood() {
 function renderFood() {
   $('foodSets').innerHTML = SET_MEALS.map((m, i) => `<button data-set="${i}">${esc(m.name)} · ${trayKcal(m.items)} kcal</button>`).join('');
   $('foodCats').innerHTML = FOOD_CATS.map(c => `<div class="food-cat"><h4>${esc(c.name)} <small>${c.hint}</small></h4><div class="food-items">${
-    Object.entries(FOOD).filter(([, f]) => f.cat === c.id).map(([id, f]) => `<button class="food-item ${foodSel.includes(id) ? 'on' : ''}" data-food="${id}"><img class="fimg" src="${foodThumb(id)}" alt=""><span class="nm">${esc(f.name)}</span><span class="kc">${f.kcal} kcal</span></button>`).join('')
+    Object.entries(FOOD).filter(([, f]) => f.cat === c.id && !f.shop).map(([id, f]) => `<button class="food-item ${foodSel.includes(id) ? 'on' : ''}" data-food="${id}"><img class="fimg" src="${foodThumb(id)}" alt=""><span class="nm">${esc(f.name)}</span><span class="kc">${f.kcal} kcal</span></button>`).join('')
   }</div></div>`).join('');
   const slot = (cat, cls = cat) => { const ids = foodSel.filter(id => FOOD[id].cat === cat); return `<div class="slot ${cls} ${ids.length ? '' : 'empty'}">${ids.length ? ids.map(id => `<img class="fimg sm" title="${esc(FOOD[id].name)}" src="${foodThumb(id)}" alt="">`).join('') : esc(FOOD_CATS.find(c => c.id === cat).name)}</div>`; };
   $('foodTray').innerHTML = slot('base') + slot('main') + slot('veg') + slot('soup') + `<div class="slot ${foodSel.some(id => ['dessert', 'drink'].includes(FOOD[id].cat)) ? '' : 'empty'}">${foodSel.filter(id => ['dessert', 'drink'].includes(FOOD[id].cat)).map(id => `<img class="fimg sm" title="${esc(FOOD[id].name)}" src="${foodThumb(id)}" alt="">`).join('') || 'Tráng miệng<br>Đồ uống'}</div>`;
@@ -446,6 +464,50 @@ function updateEating() {
 function actCtx(extra = {}) {
   return { audio, toast, onClose: () => { updateControlState(); player.lock(); }, onOpen: () => updateControlState(), ...extra };
 }
+// ---------------------------------------------------------------- phố cửa hàng
+function shopCtx() {
+  const me = S.players.get(S.me) || {};
+  return actCtx({
+    me: { name: me.name, color: me.color },
+    look: () => ({ ...localAvatar.look }),
+    setLook: (l, previewOnly = false) => {
+      localAvatar.setLook(l);
+      if (previewOnly) return;
+      settings.look = { ...(settings.look || {}), ...l };   // only what was actually bought is remembered
+      saveSettings(settings); net?.send('look', settings.look);
+    },
+    eat: (items, title) => {
+      const tray = sanitizeTray(items);
+      player.tray = tray; localAvatar.setTray(tray); audio.pop();
+      toast(`🛍️ Đã mua: <b>${esc(title)}</b>. Ngồi xuống ghế nhựa trước quán (hoặc ghế bất kỳ) rồi nhấn <b>E</b> để ăn.`, 'ok', 6000);
+    },
+    notes: () => S.notesList || [],
+    wall: () => S.wall,
+    questions: () => { try { const r = validatePack(S.localPackText); return r.ok ? r.pack.questions : []; } catch { return []; } },
+    print: (title, html) => {
+      const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+      document.body.appendChild(fr);
+      fr.contentDocument.write(`<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:14px/1.5 "Times New Roman",serif;margin:2cm}h1{font-size:20px;text-align:center}.q{margin:0 0 12px;page-break-inside:avoid}</style><h1>TRƯỜNG THPT TÙNG THIỆN<br>${esc(title)}</h1>${html}`);
+      fr.contentDocument.close();
+      setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 1000); }, 200);
+    },
+    snapshot: () => { try { gfx.renderer.render(gfx.scene, gfx.camera); return gfx.canvas.toDataURL('image/jpeg', 0.9); } catch { return ''; } },
+    openBook: () => openBook(),
+    openWall: () => openWallBoard(),
+    bikeService: () => { S.bikeBoost = 1.15; player.bikeBoost = 1.15; },
+  });
+}
+// ---------------------------------------------------------------- bảng lưu bút
+function refreshWall() {
+  const gb = world.guestbookBoard;
+  if (gb) { drawWallTexture(gb.canvas, S.wall); gb.tex.needsUpdate = true; }
+  renderWall();
+}
+function openWallBoard() {
+  const me = S.players.get(S.me);
+  openWall(actCtx({ notes: () => S.wall, me: { id: S.me, name: me?.name }, send: (t, d) => net?.send(t, d) }));
+  updateControlState();
+}
 function openActivity(a) {
   const c = actCtx();
   ({ chem: openChemLab, phys: openPhysLab, bio: openBioLab, robot: openRobot, printer: openPrinter, circuit: openCircuit, paint: openPaint })[a]?.(c);
@@ -469,6 +531,7 @@ function throwHeld() {
   if (kind === 'serve') toast('🏐 Phát bóng!');
 }
 function interact() {
+  if (player.bike) { player.bike = false; audio.pop(); toast('🚲 Đã xuống xe. Ra nhà để xe học sinh nhấn E để lấy lại xe.'); return; }
   if (player.seat >= 0) {
     const seat = world.seats[player.seat];
     if (player.tray?.length && !S.eating) { startEating(); return; }
@@ -499,6 +562,9 @@ function interact() {
   if (it.type === 'labkit') { openLabKit(it.lab); updateControlState(); }
   if (it.type === 'book') openBook();
   if (it.type === 'honor') openHonor();
+  if (it.type === 'wall') openWallBoard();
+  if (it.type === 'bike') { if (player.holdBall >= 0) dropBall(); player.bike = true; player.bikeBoost = S.bikeBoost || 1; audio.pop(); toast('🚲 Đã lấy xe đạp! W để đạp, Shift để đạp nhanh, E để xuống xe. Nhớ đi đúng phần đường bên phải nhé.', 'ok', 6000); }
+  if (it.type === 'shop') { openShop(it.shop, shopCtx()); updateControlState(); }
   if (it.type === 'map') openMap();
 }
 
@@ -693,6 +759,7 @@ function loop() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
   world.update(dt, elapsed, S.inRoom ? player : null);
+  traffic?.update(dt, Date.now() / 1000, S.inRoom && !player.airborne ? player : null, audio);
   lighting.update(dt, gfx.camera.position);
 
   if (S.inRoom) {
@@ -713,11 +780,13 @@ function loop() {
       const what = b.kind === 'volley' ? 'Phát bóng' : world.hoopFor(player.pos, player.forward()) ? 'Ném rổ' : 'Chuyền bóng';
       prompt.querySelector('span').textContent = `${what}  ·  Q thả bóng${b.kind === 'basket' ? '  ·  đi để dẫn bóng' : ''}`; prompt.classList.remove('hidden');
     }
+    else if (player.enabled && player.bike) { prompt.querySelector('span').textContent = 'Đang đạp xe 🚲  ·  E xuống xe  ·  Shift đạp nhanh'; prompt.classList.remove('hidden'); }
     else if (currentInteract) { prompt.querySelector('span').textContent = currentInteract.label; prompt.classList.remove('hidden'); }
     else prompt.classList.add('hidden');
     // local avatar: drawn in third-person view, always animated (it also places the held ball)
     localAvatar.root.visible = player.thirdPerson;
     const wasDown = localAvatar.dribbling && Math.cos(localAvatar.dribble) > 0;
+    localAvatar.setBike(player.bike);
     localAvatar.updateLocal(dt, player.pos, player.yaw, player.moving, player.seat >= 0 ? world.seats[player.seat] : null, player.airborne);
     if (player.holdBall >= 0) {
       world.holdAt(player.holdBall, 'me', localAvatar.holdPoint(_tmpV));

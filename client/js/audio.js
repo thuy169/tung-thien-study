@@ -98,6 +98,7 @@ export class AudioEngine {
   kick() { this.tone(140, 0.12, { vol: 0.16, type: 'sine', slide: 0.5 }); this.tone(900, 0.03, { vol: 0.03, type: 'triangle' }); }
   /** Ball bouncing on the floor (dribble). */
   bounce(vol = 1) { this.tone(95, 0.09, { vol: 0.13 * vol, type: 'sine', slide: 0.6 }); this.tone(420, 0.02, { vol: 0.02 * vol, type: 'triangle' }); }
+  honk(moto = false) { const f = moto ? 520 : 390; this.tone(f, 0.18, { vol: 0.07, type: 'square' }); this.tone(f * 1.26, 0.18, { vol: 0.05, type: 'square' }); this.tone(f, 0.22, { vol: 0.07, type: 'square', delay: 0.26 }); this.tone(f * 1.26, 0.22, { vol: 0.05, type: 'square', delay: 0.26 }); }
   whistle() { this.tone(2400, 0.25, { vol: 0.06, type: 'sine' }); this.tone(2600, 0.5, { vol: 0.06, type: 'sine', delay: 0.3 }); }
   step() {
     if (!this.ctx) return;
