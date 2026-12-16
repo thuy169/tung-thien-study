@@ -2,6 +2,7 @@
 import { modal, show } from './rooms.js';
 import { FOOD } from './food.js';
 import { foodThumb } from './foodart.js';
+import { PHONES, phoneShopHtml } from './phone.js';
 
 /** Sign text + colour + one-line description, in street order. */
 export const SHOPS = [
@@ -15,7 +16,7 @@ export const SHOPS = [
   { id: 'banhmi', sign: 'BÁNH MÌ', color: '#d84315', desc: 'Bánh mì kẹp nóng giòn' },
   { id: 'cattoc', sign: 'CẮT TÓC', color: '#283593', desc: 'Đổi kiểu tóc, màu tóc' },
   { id: 'pho', sign: 'PHỞ BÒ', color: '#b71c1c', desc: 'Phở bò Nam Định' },
-  { id: 'dienthoai', sign: 'ĐIỆN THOẠI', color: '#0277bd', desc: 'Máy tính, máy ảnh, đồng hồ' },
+  { id: 'dienthoai', sign: 'ĐIỆN THOẠI', color: '#0277bd', desc: 'Mua điện thoại – gọi điện, máy tính, máy ảnh' },
   { id: 'nhasach', sign: 'NHÀ SÁCH', color: '#4e342e', desc: 'Sách tham khảo, sổ tay kiến thức' },
 ];
 
@@ -298,54 +299,17 @@ function pho() {
 
 // ---------------------------------------------------------------- 11. Điện thoại
 function dienthoai() {
-  body.innerHTML = `<div class="sh-phone"><div class="ph-tabs">${opts('app', ['🧮 Máy tính', '📷 Máy ảnh', '⏰ Đồng hồ'])}</div><div class="ph-screen"></div></div>`;
-  const screen = body.querySelector('.ph-screen');
-  const apps = [calc, camera, clock];
-  wireOpts(() => { stopTimers(); apps[pick('app')](); });
-  calc();
-  function calc() {
-    const K = ['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '√', '='];
-    screen.innerHTML = `<div class="ph-disp"><small></small><b>0</b></div><div class="ph-keys">${K.map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>`;
-    let expr = '';
-    const disp = screen.querySelector('.ph-disp b'), hist = screen.querySelector('.ph-disp small');
-    const evalExpr = (s) => {
-      const js = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/√\(/g, 'Math.sqrt(').replace(/√(\d+(\.\d+)?)/g, 'Math.sqrt($1)');
-      if (!/^[\d+\-*/().\sMathsqrt]*$/.test(js)) throw new Error('bad');
-      const v = Function('"use strict";return (' + js + ')')();
-      if (!isFinite(v)) throw new Error('bad');
-      return Math.round(v * 1e10) / 1e10;
-    };
-    screen.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-      const k = b.dataset.k;
-      if (k === 'C') expr = '';
-      else if (k === '=') { try { const v = evalExpr(expr); hist.textContent = expr + ' ='; expr = String(v); } catch { hist.textContent = 'Lỗi biểu thức'; expr = ''; } }
-      else expr += k;
-      disp.textContent = expr || '0'; C.audio?.click?.();
+  const draw = () => {
+    body.innerHTML = phoneShopHtml(C.phone?.()?.id);
+    body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+      const id = b.dataset.buy, p = PHONES.find(x => x.id === id);
+      if (C.phone?.()?.id === id) { close(); C.openPhone(); return; }
+      C.buyPhone(id); C.audio?.pop?.(); C.toast?.(`📱 Đã mua <b>${esc(p.name)}</b>! Nhấn <b>P</b> để mở máy, gọi điện cho bạn bè hoặc thầy cô.`, 'ok', 6000);
+      draw();
     });
-  }
-  function camera() {
-    screen.innerHTML = `<img class="ph-shot" alt=""><div class="row gap"><button class="btn primary" data-snap>📸 Chụp</button><a class="btn" data-dl download="tung-thien.png">Lưu ảnh</a></div><p class="muted small">Chụp lại khung cảnh hiện tại của bạn trong trường.</p>`;
-    const img = screen.querySelector('.ph-shot'), dl = screen.querySelector('[data-dl]');
-    const snap = () => { const u = C.snapshot(); if (u) { img.src = u; dl.href = u; } };
-    screen.querySelector('[data-snap]').onclick = () => { snap(); C.audio?.pop?.(); };
-    snap();
-  }
-  function clock() {
-    screen.innerHTML = `<div class="ph-clock"></div><div class="ph-date"></div><div class="ph-sw">00:00.0</div><div class="row gap"><button class="btn" data-sw>Bấm giờ</button><button class="btn" data-rs>Đặt lại</button></div>`;
-    let t0 = 0, acc = 0, run = false;
-    const tick = () => {
-      const d = new Date();
-      screen.querySelector('.ph-clock').textContent = d.toLocaleTimeString('vi-VN');
-      screen.querySelector('.ph-date').textContent = d.toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      const ms = acc + (run ? performance.now() - t0 : 0);
-      screen.querySelector('.ph-sw').textContent = `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${Math.floor(ms / 100) % 10}`;
-    };
-    screen.querySelector('[data-sw]').onclick = (e) => { if (run) { acc += performance.now() - t0; run = false; e.target.textContent = 'Tiếp tục'; } else { t0 = performance.now(); run = true; e.target.textContent = 'Dừng'; } };
-    screen.querySelector('[data-rs]').onclick = () => { acc = 0; t0 = performance.now(); };
-    tick(); timers.push(setInterval(tick, 100));
-  }
+  };
+  draw();
 }
-
 // ---------------------------------------------------------------- 12. Nhà sách
 const FACTS = [
   ['Lịch sử', 'Thành cổ Sơn Tây được xây năm 1822 dưới thời vua Minh Mạng, bằng đá ong – vật liệu đặc trưng của xứ Đoài.'],

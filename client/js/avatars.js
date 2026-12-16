@@ -39,7 +39,8 @@ function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charC
 function labelSprite(text, color) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
   const ctx = c.getContext('2d');
-  ctx.font = '600 52px "Segoe UI", Arial, sans-serif';
+  let fs = 52; ctx.font = `600 ${fs}px "Segoe UI", Arial, sans-serif`;
+  while (fs > 30 && ctx.measureText(text).width > 405) { fs -= 2; ctx.font = `600 ${fs}px "Segoe UI", Arial, sans-serif`; }
   const w = Math.min(500, ctx.measureText(text).width + 90);
   const x = (512 - w) / 2;
   ctx.fillStyle = 'rgba(12,18,30,0.72)';
@@ -82,7 +83,7 @@ function emoteTexture(key) {
   ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.beginPath(); ctx.arc(80, 72, 62, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.moveTo(62, 126); ctx.lineTo(80, 156); ctx.lineTo(96, 126); ctx.fill();
   ctx.font = '76px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(EMOTES[key] || '❔', 80, 78);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(key === 'mic' ? '🎙️' : EMOTES[key] || '❔', 80, 78);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return (emoteTexCache[key] = t);
 }
@@ -99,13 +100,17 @@ const SHOULDER_X = 0.175, SHOULDER_Y = 0.38; // relative to the spine group
 export const AVATAR_HEIGHT = 1.62;
 
 export class Avatar {
-  constructor(name, color, { showLabel = true } = {}) {
-    this.color = color;
+  /**
+   * adult (teachers): { girl, shirt, pants, aodai (tunic colour → áo dài), glasses, tie, cap, track, whistle, hair, scale }
+   */
+  constructor(name, color, { showLabel = true, adult = null } = {}) {
+    this.color = color; this.adult = adult;
     const h = hash(name || color);
-    this.girl = (h & 1) === 1;
+    this.girl = adult ? !!adult.girl : (h & 1) === 1;
     const skin = std(SKINS[(h >> 1) % SKINS.length], 0.62);
-    const shirt = std(0xf6f7f9, 0.72);
-    const navy = std(0x1e2747, 0.82);
+    const shirt = adult ? std(adult.aodai || adult.shirt || 0xdfe9f5, 0.66) : std(0xf6f7f9, 0.72);
+    const navy = adult ? std(adult.pants ?? (adult.aodai ? 0xf4f2ec : 0x2b2f38), 0.8) : std(0x1e2747, 0.82);
+    const skirtGirl = this.girl && !adult;
     const hair = std(0x16110e, 0.45);
     const shoe = std(0x1b1b1d, 0.5);
     const sock = std(0xf2f2f2, 0.8);
@@ -117,10 +122,10 @@ export class Avatar {
 
     // pelvis / waist (trousers or skirt top) + belt
     const pelvis = mesh(sphereGeo(0.145), navy, this.hips, 0, 0.02, 0); pelvis.scale.set(1.0, 0.62, 0.74);
-    if (this.girl) {
+    if (skirtGirl) {
       const skirt = mesh(tubeGeo(0.15, 0.205, 0.32), navy, this.hips, 0, -0.12, 0); skirt.scale.z = 0.86;
       skirt.material = mat('skirt', () => new THREE.MeshStandardMaterial({ color: 0x1e2747, roughness: 0.82, side: THREE.DoubleSide }));
-    } else {
+    } else if (!adult?.aodai && !adult?.track) {
       const belt = mesh(geo('belt', () => new THREE.TorusGeometry(0.143, 0.013, 6, 30)), std(0x111111, 0.4), this.hips, 0, 0.07, 0);
       belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.74, 1);
     }
@@ -129,12 +134,14 @@ export class Avatar {
     this.spine = new THREE.Group(); this.spine.position.y = 0.04; this.hips.add(this.spine);
     const torso = mesh(capsuleGeo(0.15, 0.2), shirt, this.spine, 0, 0.2, 0); torso.scale.set(1.0, 1.0, 0.72);
     const collar = mesh(geo('collar', () => new THREE.TorusGeometry(0.058, 0.017, 6, 20)), shirt, this.spine, 0, 0.5, -0.005); collar.rotation.x = Math.PI / 2;
-    mesh(boxGeo(0.05, 0.034, 0.006), std(0x1d4fbf, 0.4), this.spine, 0.072, 0.37, -0.106);            // school badge
-    for (const y of [0.42, 0.33, 0.24, 0.15]) mesh(sphereGeo(0.007), std(0xdddddd, 0.3), this.spine, 0, y, -0.108); // buttons
-    // backpack in the player's colour (+ straps)
-    mesh(boxGeo(0.25, 0.3, 0.11), this.packMat, this.spine, 0, 0.27, 0.15);
-    mesh(boxGeo(0.2, 0.12, 0.04), this.packMat, this.spine, 0, 0.17, 0.215);
-    for (const sx of [-0.085, 0.085]) { const st = mesh(boxGeo(0.03, 0.34, 0.012), std(0x333333, 0.6), this.spine, sx, 0.28, -0.103); st.rotation.x = 0.05; }
+    if (!adult) {
+      mesh(boxGeo(0.05, 0.034, 0.006), std(0x1d4fbf, 0.4), this.spine, 0.072, 0.37, -0.106);            // school badge
+      for (const y of [0.42, 0.33, 0.24, 0.15]) mesh(sphereGeo(0.007), std(0xdddddd, 0.3), this.spine, 0, y, -0.108); // buttons
+      // backpack in the player's colour (+ straps)
+      mesh(boxGeo(0.25, 0.3, 0.11), this.packMat, this.spine, 0, 0.27, 0.15);
+      mesh(boxGeo(0.2, 0.12, 0.04), this.packMat, this.spine, 0, 0.17, 0.215);
+      for (const sx of [-0.085, 0.085]) { const st = mesh(boxGeo(0.03, 0.34, 0.012), std(0x333333, 0.6), this.spine, sx, 0.28, -0.103); st.rotation.x = 0.05; }
+    } else this.dressAdult(adult, shirt);
 
     // neck + head
     mesh(capsuleGeo(0.046, 0.06), skin, this.spine, 0, 0.52, 0);
@@ -146,27 +153,41 @@ export class Avatar {
     const mouth = mesh(sphereGeo(0.012), std(0xb2565a, 0.5), this.head, 0, 0.035, -0.106); mouth.scale.set(1.7, 0.55, 0.6);
     // hair: built by buildHair() so the barber shop can restyle it
     this.hairMat = new THREE.MeshStandardMaterial({ color: 0x16110e, roughness: 0.45 });
-    this.look = { hair: this.girl ? 'pony' : 'short', hairColor: '#16110e', pack: color };
+    this.look = { hair: adult?.hair || (this.girl ? 'pony' : 'short'), hairColor: adult?.hairColor || '#16110e', pack: color };
+    this.hairMat.color.set(this.look.hairColor);
     this.buildHair();
+    if (adult?.glasses) {   // thin metal frames
+      const fr = std(0x2b2b2b, 0.3, { metalness: 0.6 });
+      for (const sx of [-0.04, 0.04]) { const r = mesh(geo('lens', () => new THREE.TorusGeometry(0.027, 0.0045, 6, 18)), fr, this.head, sx, 0.095, -0.121); r.scale.y = 0.8; }
+      mesh(boxGeo(0.026, 0.004, 0.004), fr, this.head, 0, 0.095, -0.122);
+      for (const sx of [-0.068, 0.068]) mesh(boxGeo(0.004, 0.004, 0.11), fr, this.head, sx * 1.05, 0.1, -0.068);
+    }
+    if (adult?.cap) {        // army cap (GDQP)
+      const c = std(adult.cap, 0.75);
+      const top = mesh(geo('capTop', () => new THREE.CylinderGeometry(0.118, 0.125, 0.07, 22)), c, this.head, 0, 0.19, 0.0);
+      const brim = mesh(boxGeo(0.2, 0.012, 0.09), c, this.head, 0, 0.16, -0.12); brim.rotation.x = -0.15; void top;
+      mesh(sphereGeo(0.018), std(0xd4a017, 0.3), this.head, 0, 0.2, -0.122);
+    }
+    if (adult) this.root.scale.setScalar(adult.scale || 1.07);
 
     // arms: shoulder → elbow → wrist, short white sleeve over the upper arm
     this.arms = [-1, 1].map(side => {
       const sh = new THREE.Group(); sh.position.set(side * SHOULDER_X, SHOULDER_Y, 0); this.spine.add(sh);
       mesh(sphereGeo(0.062), shirt, sh);
-      bone(sh, UPPER, 0.044, skin);
-      mesh(tubeGeo(0.06, 0.056, 0.13), shirt, sh, 0, -0.06, 0);
+      bone(sh, UPPER, adult ? 0.05 : 0.044, adult ? shirt : skin);          // teachers: long sleeves
+      if (!adult) mesh(tubeGeo(0.06, 0.056, 0.13), shirt, sh, 0, -0.06, 0);
       const elbow = joint(sh, -UPPER);
-      bone(elbow, FORE, 0.04, skin);
+      bone(elbow, FORE, adult ? 0.045 : 0.04, adult && !adult.rolled ? shirt : skin);
       const hand = mesh(sphereGeo(0.047), skin, elbow, 0, -FORE - 0.035, 0); hand.scale.set(0.82, 1.15, 0.7);
       return { sh, elbow, side };
     });
     // legs: hip → knee → ankle, shoe
     this.legs = [-1, 1].map(side => {
       const thigh = new THREE.Group(); thigh.position.set(side * 0.078, -0.01, 0); this.hips.add(thigh);
-      if (this.girl) { bone(thigh, THIGH, 0.056, skin); }
+      if (skirtGirl) { bone(thigh, THIGH, 0.056, skin); }
       else { mesh(sphereGeo(0.068), navy, thigh); bone(thigh, THIGH, 0.066, navy); }
       const knee = joint(thigh, -THIGH);
-      if (this.girl) { bone(knee, SHIN, 0.05, skin); mesh(tubeGeo(0.054, 0.05, 0.22), sock, knee, 0, -SHIN + 0.11, 0); }
+      if (skirtGirl) { bone(knee, SHIN, 0.05, skin); mesh(tubeGeo(0.054, 0.05, 0.22), sock, knee, 0, -SHIN + 0.11, 0); }
       else bone(knee, SHIN, 0.058, navy);
       const ankle = joint(knee, -SHIN);
       const s = mesh(capsuleGeo(0.048, 0.13), shoe, ankle, 0, -0.03, -0.045); s.rotation.x = Math.PI / 2; s.scale.set(1.05, 1, 0.75);
@@ -185,6 +206,32 @@ export class Avatar {
     this.tray = null; this.trayKey = ''; this.eating = false; this.eatPhase = 0;
     this.target = new THREE.Vector3(); this.targetRy = 0; this.ry = 0;
     this.hasTarget = false;
+  }
+
+  /** Teacher clothes: áo dài panels, tie, lanyard + staff card, sports stripes, whistle, rank patches. */
+  dressAdult(a, shirt) {
+    if (a.aodai) {
+      // áo dài: fitted tunic (the torso colour) + long front/back panels flowing to below the knee, over wide trousers
+      const panel = mat('aodai' + a.aodai, () => new THREE.MeshStandardMaterial({ color: a.aodai, roughness: 0.5, side: THREE.DoubleSide }));
+      for (const z of [-0.11, 0.11]) { const p = mesh(geo('aoPanel', () => new THREE.CylinderGeometry(0.15, 0.2, 0.78, 16, 1, true, -0.95, 1.9)), panel, this.hips, 0, -0.36, 0); p.scale.z = 0.75; if (z > 0) p.rotation.y = Math.PI; }
+      const neck = mesh(tubeGeo(0.055, 0.06, 0.06), shirt, this.spine, 0, 0.5, 0); void neck;   // high collar
+      if (a.pattern) for (let i = 0; i < 5; i++) mesh(sphereGeo(0.018), std(a.pattern, 0.4), this.hips, -0.07 + (i % 3) * 0.07, -0.2 - i * 0.09, -0.106);
+    } else {
+      for (const y of [0.42, 0.33, 0.24, 0.15]) mesh(sphereGeo(0.007), std(0xeeeeee, 0.3), this.spine, 0, y, -0.108);   // buttons
+      if (a.tie) { const t = mesh(boxGeo(0.045, 0.3, 0.008), std(a.tie, 0.5), this.spine, 0, 0.33, -0.11); t.rotation.x = 0.05; mesh(boxGeo(0.04, 0.04, 0.014), std(a.tie, 0.5), this.spine, 0, 0.48, -0.105); }
+      if (a.track) for (const sx of [-0.152, 0.152]) mesh(boxGeo(0.012, 0.34, 0.06), std(0xffffff, 0.5), this.spine, sx, 0.25, 0);   // tracksuit side stripes
+      if (a.rank) for (const sx of [-0.14, 0.14]) mesh(boxGeo(0.07, 0.012, 0.09), std(a.rank, 0.4), this.spine, sx, 0.47, 0);           // shoulder boards (GDQP)
+    }
+    if (a.whistle) {
+      mesh(geo('cord', () => new THREE.TorusGeometry(0.09, 0.004, 4, 24, Math.PI)), std(0x1565c0, 0.5), this.spine, 0, 0.47, -0.04).rotation.set(Math.PI / 2 + 0.6, 0, Math.PI);
+      mesh(capsuleGeo(0.012, 0.03), std(0xc0c4c8, 0.2, { metalness: 0.8 }), this.spine, 0, 0.34, -0.12).rotation.z = Math.PI / 2;
+    } else if (a.lanyard !== false) {
+      // staff lanyard + ID card
+      const cord = mesh(geo('lan', () => new THREE.TorusGeometry(0.1, 0.004, 4, 24, Math.PI)), std(0xc62828, 0.5), this.spine, 0, 0.46, -0.04);
+      cord.rotation.set(Math.PI / 2 + 0.75, 0, Math.PI);
+      mesh(boxGeo(0.055, 0.075, 0.006), std(0xffffff, 0.4), this.spine, 0, 0.3, -0.118);
+      mesh(boxGeo(0.045, 0.014, 0.007), std(0x1d4fbf, 0.4), this.spine, 0, 0.325, -0.119);
+    }
   }
 
   setName(name) {
@@ -256,6 +303,17 @@ export class Avatar {
     if (look.hairColor) this.hairMat.color.set(look.hairColor);
     if (look.pack) { this.packMat.color.set(look.pack); this.packMat.emissive.set(look.pack); }
     if (look.hair && look.hair !== prev.hair) this.buildHair();
+  }
+
+  /** Small microphone icon above the name tag while this player's mic is on. */
+  setMic(on) {
+    on = !!on;
+    if (!this.micIcon) {
+      if (!on) return;
+      this.micIcon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emoteTexture('mic'), transparent: true, depthWrite: false }));
+      this.micIcon.scale.set(0.26, 0.26, 1); this.micIcon.position.set(0, 2.12, 0); this.root.add(this.micIcon);
+    }
+    this.micIcon.visible = on;
   }
 
   showEmote(key) {

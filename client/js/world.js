@@ -12,6 +12,7 @@ import { periodicTableTexture, posterTexture, pcScreenTexture } from './labtex.j
 import * as T from './textures.js';
 import { Builder, Instancer, Collision, Floors, Frame, FY, FH, floorY, rotY } from './kit.js';
 import { buildWing } from './buildings.js';
+import { productAtlas, foodAtlas, cellPlane, cellBand } from './props.js';
 
 export { FY, FH, floorY };
 export const CY = FH - 0.3;
@@ -724,6 +725,29 @@ export class World {
     const wood = lit('#9b6b43', 0.2), white = lit('#f6f6f4', 0.25), dark = pm('#2a2d33', 0.4, 0.3), steel = pm('#c9ced4', 0.3, 0.8);
     const PROD = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#fb8c00', '#8e24aa', '#f5f5f5', '#00acc1'].map(c => lit(c, 0.18));
     let pi = 0; const prod = () => PROD[(pi = (pi * 5 + 3) % PROD.length)];
+    const PA = productAtlas(), FA = foodAtlas(); let ci = (S.id.length * 7) % 16;
+    const FACE = { 'u+': Math.PI / 2, 'u-': -Math.PI / 2, 'v-': Math.PI };
+    // a printed packet: coloured box + its front label (product atlas), facing the aisle
+    const packet = (pool, u, y, v, su, sh, sv, face) => {
+      const i = ci++, body = lit(PA.color(pool, i), 0.15);
+      box(body, su, sh, sv, u, y, v);
+      const fw = face === 'v-' ? su : sv, off = (face === 'v-' ? sv : su) / 2 + 0.003;
+      const [du, dv] = face === 'u+' ? [off, 0] : face === 'u-' ? [-off, 0] : [0, -off];
+      geo(PA.mat, cellPlane(fw * 0.98, sh * 0.98, PA.cell(pool, i)), u + du, y, v + dv, [0, FACE[face], 0]);
+    };
+    const bottle = (u, y, v, face) => {   // drink bottle: tinted body, printed label band, cap
+      const i = ci++;
+      geo(lit(PA.color('drink', i), 0.12), new THREE.CylinderGeometry(0.038, 0.042, 0.24, 10), u, y, v);
+      const band = cellBand(0.045, 0.1, PA.cell('drink', i)); band.rotateY(face === 'u+' ? Math.PI : face === 'u-' ? 0 : Math.PI / 2);
+      geo(PA.mat, band, u, y - 0.01, v);
+      geo(white, new THREE.CylinderGeometry(0.018, 0.018, 0.035, 8), u, y + 0.135, v);
+    };
+    // a steel pan of real food seen from above
+    const pan = (u, y, v, lu, lv, k) => {
+      box(steel, lu, 0.05, lv, u, y, v);
+      const g = cellPlane(lu - 0.04, lv - 0.04, FA.cell(k)); g.rotateX(-Math.PI / 2);
+      geo(FA.mat, g, u, y + 0.03, v);
+    };
     const geo = (mat, g, u, y, v, rot = [0, 0, 0]) => { const [x, z] = P(u, v); b.geo(mat, g, [x, y, z], [rot[0], ry + rot[1], rot[2]]); };
     const coll = (u0, u1, v0, v1, h) => { const [x0, z0] = P(u0, v0), [x1, z1] = P(u1, v1); this.coll.aabb(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), 0, h); };
     const seat = (u, v, tu, tv, h, label) => {   // a seat at (u,v) facing the point (tu,tv)
@@ -759,7 +783,7 @@ export class World {
       for (const s of [-1, 1]) box(skin, 0.1, 0.42, 0.1, cu + s * 0.26, 1.18, cv + 0.62);
       coll(cu - 0.3, cu + 0.3, cv + 0.55, cv + 0.95, 1.8);
     };
-    const shelfWall = (u, v0, v1, levels = 4, item = 'box') => {   // shelf against a side wall, full of goods
+    const shelfWall = (u, v0, v1, levels = 4, item = 'box', pool = 'groc') => {   // shelf against a side wall, full of goods
       const len = v1 - v0, vc = (v0 + v1) / 2, uu = u < w / 2 ? u + 0.24 : u - 0.24;
       box(wood, 0.45, 0.04, len, uu, 0.05, vc);
       for (let k = 0; k < levels; k++) {
@@ -767,20 +791,20 @@ export class World {
         box(wood, 0.45, 0.03, len, uu, y, vc);
         for (let v = v0 + 0.15; v < v1 - 0.1; v += item === 'book' ? 0.07 : 0.24) {
           if (item === 'book') box(prod(), 0.28, 0.26 + ((v * 37) % 1) * 0.08, 0.05, uu, y + 0.16, v);
-          else if (item === 'bottle') geo(prod(), new THREE.CylinderGeometry(0.04, 0.045, 0.24, 8), uu, y + 0.14, v);
-          else box(prod(), 0.28, 0.18 + ((v * 13) % 1) * 0.14, 0.18, uu, y + 0.12 + ((v * 13) % 1) * 0.07, v);
+          else if (item === 'bottle') bottle(uu, y + 0.14, v, u < w / 2 ? 'u+' : 'u-');
+          else { const hh = 0.2 + ((v * 13) % 1) * 0.12; packet(pool, uu, y + 0.015 + hh / 2, v, 0.26, hh, 0.19, u < w / 2 ? 'u+' : 'u-'); }
         }
       }
       box(wood, 0.45, levels * 0.5 + 0.1, 0.04, uu, (levels * 0.5 + 0.1) / 2, v0); box(wood, 0.45, levels * 0.5 + 0.1, 0.04, uu, (levels * 0.5 + 0.1) / 2, v1);
       coll(uu - 0.24, uu + 0.24, v0, v1, 2.2);
     };
-    const backShelf = (item = 'box') => {                      // shelf on the back wall behind the counter
+    const backShelf = (item = 'box', pool = 'groc') => {        // shelf on the back wall behind the counter
       const len = w - 1.0;
       for (let k = 0; k < 4; k++) {
         const y = 0.5 + k * 0.48; box(wood, len, 0.03, 0.35, w / 2, y, ROOM - 0.3);
         for (let u = 0.7; u < w - 0.6; u += item === 'book' ? 0.07 : 0.24)
           if (item === 'book') box(prod(), 0.05, 0.26, 0.24, u, y + 0.15, ROOM - 0.3);
-          else box(prod(), 0.18, 0.2, 0.2, u, y + 0.12, ROOM - 0.3);
+          else packet(pool, u, y + 0.125, ROOM - 0.3, 0.19, 0.22, 0.2, 'v-');
       }
     };
     const tableSet = (u, v, n = 2) => {                       // low plastic table + stools (sit, then E to eat)
@@ -823,8 +847,7 @@ export class World {
       }
       case 'com':      // com binh dan: glass food counter with trays, rice cooker, tables
         glassCase(L + 0.95, 1.1, 1.7, (u, v, lu) => {
-          const food = ['#2e7d32', '#8d4b28', '#f9c74f', '#c0392b', '#6ab04c', '#b5651d'];
-          food.forEach((c, i) => box(lit(c, 0.2), lu / 6 - 0.04, 0.05, 0.4, u - lu / 2 + lu / 12 + i * lu / 6, 0.84, v));
+          for (let i = 0; i < 6; i++) pan(u - lu / 2 + lu / 6 + (i % 3) * lu / 3, 0.83, v + (i < 3 ? -0.12 : 0.12), lu / 3 - 0.03, 0.23, [1, 2, 9, 4, 6, 10][i]);
         });
         geo(steel, new THREE.CylinderGeometry(0.28, 0.28, 0.45, 18), L + 0.4, 0.25, 1.95); coll(L, L + 0.7, 1.65, 2.25, 0.5);   // big rice cooker
         tableSet(1.4, 3.6, 3); counter(); keeper('#ef6c00');
@@ -853,14 +876,14 @@ export class World {
         break;
       }
       case 'thuoc':    // pharmacy: white shelves full of medicine boxes, green cross
-        shelfWall(L, 0.8, ROOM - 2.6); shelfWall(R, 0.8, ROOM - 2.6); backShelf();
+        shelfWall(L, 0.8, ROOM - 2.6, 4, 'box', 'med'); shelfWall(R, 0.8, ROOM - 2.6, 4, 'box', 'med'); backShelf('box', 'med');
         box(pm('#2e7d32', 0.4, 0, { emissive: 0x2ecc71, emissiveIntensity: 0.9 }), 0.7, 0.2, 0.04, w / 2, 2.75, ROOM - 0.12);
         box(pm('#2e7d32', 0.4, 0, { emissive: 0x2ecc71, emissiveIntensity: 0.9 }), 0.2, 0.7, 0.04, w / 2, 2.75, ROOM - 0.12);
-        glassCase(cu, cv, cw, (u, v, lu) => { for (let x = u - lu / 2 + 0.2; x < u + lu / 2 - 0.1; x += 0.2) box(prod(), 0.14, 0.08, 0.1, x, 0.86, v); });
+        glassCase(cu, cv, cw, (u, v, lu) => { for (let x = u - lu / 2 + 0.2; x < u + lu / 2 - 0.1; x += 0.22) packet('med', x, 0.88, v, 0.16, 0.1, 0.1, 'v-'); });
         keeper('#ffffff');
         break;
       case 'vpp': {    // stationery: notebook shelves, backpacks on the wall, pen display
-        shelfWall(L, 0.8, ROOM - 2.6, 4, 'book');
+        shelfWall(L, 0.8, ROOM - 2.6, 4, 'box', 'vpp');
         for (let v = 1.0; v < ROOM - 2.6; v += 0.7) { const c = prod(); box(c, 0.25, 0.42, 0.34, R - 0.18, 1.7, v); box(c, 0.08, 0.2, 0.26, R - 0.33, 1.6, v); }
         box(white, 0.7, 0.8, 1.2, w / 2, 0.4, 2.6); coll(w / 2 - 0.35, w / 2 + 0.35, 2.0, 3.2, 0.8);
         for (let v = 2.1; v < 3.1; v += 0.12) box(prod(), 0.5, 0.03, 0.08, w / 2, 0.82, v);
@@ -1248,6 +1271,7 @@ export class World {
    *  drinks fridge, cutlery, menu board, tray-return trolley and hand-wash sinks. E at the counter opens the menu UI. */
   buildServingLine(xm, x1, z1, y) {
     const M = this.M, b = this.b, cx = (xm + x1) / 2 + 0.5, cz = z1 - 4, len = 12;
+    const FA = foodAtlas();
     const fm = new Map(); const food = (hex) => { if (!fm.has(hex)) fm.set(hex, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.8 })); return fm.get(hex); };
     // counter body + top + kick plate
     b.box(M.steel, len, 0.88, 0.75, cx, y + 0.44, cz, { tile: 1 });
@@ -1262,8 +1286,7 @@ export class World {
     for (let x = cx - len / 2 + 0.75; x < cx + len / 2 - 2.2; x += 0.62) for (const dz of [-0.17, 0.17]) {
       const c = dishes[k++ % dishes.length];
       b.box(M.steel, 0.56, 0.06, 0.3, x, y + 0.93, cz + dz, { tile: 0 });
-      b.box(food(c), 0.5, 0.035, 0.25, x, y + 0.965, cz + dz, { tile: 0 });
-      b.box(food(c), 0.18, 0.03, 0.12, x + 0.08, y + 0.995, cz + dz - 0.03, { tile: 0, ry: 0.4 });
+      { const fg = cellPlane(0.52, 0.27, FA.cell(k)); fg.rotateX(-Math.PI / 2); b.geo(FA.mat, fg, [x, y + 0.962, cz + dz]); void c; }
       if (k % 3 === 0) b.box(M.steel, 0.025, 0.02, 0.26, x - 0.18, y + 1.0, cz + dz + 0.02, { ry: 0.3 });   // serving spoon
     }
     // glass sneeze guard on steel posts + heat-lamp bar
@@ -1717,6 +1740,8 @@ export class World {
       this.roomPlaces = this.roomPlaces || [];
       this.roomPlaces.push({ name: room.label + (t === 'library' ? ' – ' + room.sub : '') + ' · Tầng ' + (ctx.k + 1), x: cx, z: cz, y, yaw: Math.atan2(-(lx - cx), -(lz - cz)), room: true, f, uL, vL });
     }
+    // remember every teaching room: teachers.js puts each subject's teacher at the front of one
+    if (!['wc', 'hallway'].includes(t)) (this.roomSpots = this.roomSpots || []).push({ type: t, lab: room.lab, label: room.label, sub: room.sub, f, uL, vL, y, floor: ctx?.k ?? 0 });
     switch (t) {
       case 'class': case 'lang': return this.fClass(f, uL, vL, y, top, room);
       case 'lab': return this.fLab(f, uL, vL, y, top, room);

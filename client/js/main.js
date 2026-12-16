@@ -23,6 +23,9 @@ import { openPaint } from './paint.js';
 import { openWall, renderWall, drawWallTexture } from './wall.js';
 import { openShop } from './shops.js';
 import { Traffic } from './traffic.js';
+import { Teachers, openTeacherChat } from './teachers.js';
+import { Voice } from './voice.js';
+import { openPhone, Calls, PHONES } from './phone.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,7 +37,8 @@ const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadT
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ------------------------------------------------------------------ state
-let traffic = null;
+let traffic = null, teachers = null, voice = null, calls = null;
+const asks = new Map(); let askId = 0;
 const S = {
   wall: [],
   inRoom: false, me: null, code: null, hostId: null,
@@ -69,8 +73,9 @@ async function boot() {
   progress(80, 'Chuẩn bị nhân vật…'); await nextFrame();
   player = new Player(gfx.camera, gfx.canvas, world);
   traffic = new Traffic(gfx.scene);
+  teachers = new Teachers(gfx.scene, world);
   refreshWall();
-  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, world, gfx };
+  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, get teachers() { return teachers; }, get voice() { return voice; }, get calls() { return calls; }, world, gfx };
   player.sensitivity = settings.sensitivity;
   player.thirdPerson = settings.thirdPerson;
   audio = new AudioEngine(); audio.volume = settings.volume;
@@ -188,7 +193,10 @@ async function joinRoom(code) {
 
 function enterRoom(w) {
   const r = w.room;
-  S.inRoom = true; S.me = w.id; S.code = r.code; S.hostId = r.hostId;
+  S.inRoom = true; S.me = w.id; S.code = r.code; S.hostId = r.hostId; S.ai = !!w.ai;
+  voice = new Voice((t, d) => net?.send(t, d), updateVoiceHud);
+  calls = new Calls({ voice, send: (t, d) => net?.send(t, d), nameOf: (id) => S.players.get(id)?.name, toast, onState: updateVoiceHud });
+  updateVoiceHud();
   S.pack = r.pack; S.session = r.session; S.prevSession = null;
   S.wall = r.wall || []; refreshWall(); S.notesList = (r.notes || []).slice();
   for (const p of r.players) addPlayer(p);
@@ -214,6 +222,9 @@ function enterRoom(w) {
 }
 
 function leaveRoom(reason) {
+  calls?.hangup(true); calls?.chip.remove(); clearInterval(calls?.timer); calls = null;
+  voice?.dispose(); voice = null; window.speechSynthesis?.cancel();
+  for (const [, r] of asks) r(null); asks.clear();
   if (net) { const n = net; net = null; n.close(); }
   for (const p of S.players.values()) p.avatar?.dispose();
   S.players.clear();
@@ -232,6 +243,7 @@ function leaveRoom(reason) {
 function bindNet(n) {
   n.on('join', ({ player: p }) => { addPlayer(p); toast(`👋 <b>${esc(p.name)}</b> đã vào phòng`); audio.pop(); refresh(); });
   n.on('leave', ({ id }) => {
+    voice?.drop(id); calls?.left(id);
     const p = S.players.get(id); if (!p) return;
     setRemoteHold(p, -1);
     p.avatar?.dispose(); S.players.delete(id);
@@ -269,6 +281,9 @@ function bindNet(n) {
     else toast('📌 Đã dán note lên Bảng lưu bút', 'ok');
   });
   n.on('look', ({ id, look }) => S.players.get(id)?.avatar?.setLook(look));
+  n.on('answer', ({ rid, text }) => { const r = asks.get(rid); if (r) { asks.delete(rid); r(text || null); } });
+  n.on('sig', ({ from, k, d, ch }) => { if (['offer', 'answer', 'ice', 'bye'].includes(k)) voice?.onSignal(from, k, d, ch); else calls?.onSig(from, k); });
+  n.on('mic', ({ id, on }) => { const p = S.players.get(id); if (!p) return; p.mic = on; p.avatar?.setMic(on); refresh(); });
   n.on('wallDel', ({ id }) => { S.wall = S.wall.filter(x => x.id !== id); refreshWall(); });
   n.on('stroke', ({ stroke }) => scratch.addStroke(stroke));
   n.on('clearBoard', ({ by }) => { scratch.clear(); toast(`${esc(by)} đã xóa bảng nháp`); });
@@ -295,7 +310,7 @@ function setRemoteHold(p, hb) {
 
 function addPlayer(p) {
   if (S.players.has(p.id)) return;
-  const entry = { id: p.id, name: p.name, color: p.color, avatar: null };
+  const entry = { id: p.id, name: p.name, color: p.color, avatar: null, mic: !!p.mic };
   if (p.id !== S.me) {
     entry.avatar = new Avatar(p.name, p.color);
     gfx.scene.add(entry.avatar.root);
@@ -304,6 +319,7 @@ function addPlayer(p) {
     if (st.tr) entry.avatar.setTray(sanitizeTray(st.tr.split(',')));
     if (p.look) entry.avatar.setLook(p.look);
     entry.avatar.setBike(st.bk === 1);
+    entry.avatar.setMic(!!p.mic);
   }
   S.players.set(p.id, entry);
   if (p.id !== S.me && p.state?.hb >= 0) setRemoteHold(entry, p.state.hb);
@@ -340,6 +356,8 @@ function setupHud() {
   $('roomChip').onclick = () => { navigator.clipboard?.writeText(S.code || ''); toast('Đã sao chép mã phòng'); };
   $('leaveBtn').onclick = () => leaveRoom('');
   $('settingsBtn').onclick = () => openModal('settingsModal');
+  $('micBtn').onclick = () => toggleMic();
+  $('phoneBtn').onclick = () => openPhoneUI();
   $('closeStudy').onclick = () => closeStudy(true);
   $('closeDrawer').onclick = () => closeDrawer(true);
   $('openNotesBtn').onclick = () => (S.drawerOpen ? closeDrawer() : openDrawer());
@@ -353,7 +371,7 @@ function setupHud() {
     if (!S.inRoom) return;
     const modal = document.querySelector('.modal:not(.hidden)');
     if (e.key === 'Escape') {
-      if (modal) { modal.classList.add('hidden'); updateControlState(); }
+      if (modal) { modal.classList.add('hidden'); updateControlState(); if (modal.id === 'teacherModal') window.speechSynthesis?.cancel(); }
       else if (S.drawerOpen) closeDrawer();
       else if (S.studyOpen) closeStudy();
       return;
@@ -370,6 +388,8 @@ function setupHud() {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); openQuickChat(); return; }
     if (e.code === 'KeyN') { S.drawerOpen ? closeDrawer(true) : openDrawer(); return; }
     if (e.code === 'KeyM') { openMap(); return; }
+    if (e.code === 'KeyP') { openPhoneUI(); return; }
+    if (e.code === 'KeyB') { toggleMic(); return; }
     if (anyPanelOpen()) return;
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyQ') dropBall();
@@ -500,6 +520,9 @@ function shopCtx() {
     openBook: () => openBook(),
     openWall: () => openWallBoard(),
     bikeService: () => { S.bikeBoost = 1.15; player.bikeBoost = 1.15; },
+    phone: () => settings.phone || null,
+    buyPhone: (id) => { settings.phone = { id }; saveSettings(settings); },
+    openPhone: () => setTimeout(() => openPhoneUI(), 0),
   });
 }
 // ---------------------------------------------------------------- bảng lưu bút
@@ -607,7 +630,61 @@ function interact() {
   if (it.type === 'wall') openWallBoard();
   if (it.type === 'bike') { if (player.holdBall >= 0) dropBall(); player.bike = true; player.bikeBoost = S.bikeBoost || 1; audio.pop(); toast('🚲 Đã lấy xe đạp! W để đạp, Shift để đạp nhanh, E để xuống xe. Nhớ đi đúng phần đường bên phải nhé.', 'ok', 6000); }
   if (it.type === 'shop') { openShop(it.shop, shopCtx()); updateControlState(); }
+  if (it.type === 'teacher') openTeacher(it.tid);
   if (it.type === 'map') openMap();
+}
+
+// ---------------------------------------------------------------- giáo viên: trò chuyện, hỏi bài
+function packQuestions() { try { const r = validatePack(S.localPackText); return r.ok ? r.pack.questions : []; } catch { return []; } }
+function teacherCtx(extra = {}) {
+  return actCtx({
+    ai: !!S.ai && !!net, teachers, questions: packQuestions,
+    ask: (t, hist) => new Promise((resolve) => {
+      if (!net) return resolve(null);
+      const rid = ++askId; asks.set(rid, resolve);
+      net.send('ask', { rid, tid: t.id, sub: t.subject, title: t.title, name: t.name, hist });
+      setTimeout(() => { if (asks.has(rid)) { asks.delete(rid); resolve(null); } }, 50000);
+    }),
+    ...extra,
+  });
+}
+function openTeacher(tid, phone = false) {
+  const e = teachers?.get(tid); if (!e) return;
+  if (player.holdBall >= 0) dropBall();
+  document.querySelectorAll('.modal:not(.hidden)').forEach(m => m.classList.add('hidden'));
+  openTeacherChat(e, teacherCtx({ phone }));
+  updateControlState();
+}
+// ---------------------------------------------------------------- micro + điện thoại
+function updateVoiceHud() {
+  const b = $('micBtn'); if (!b) return;
+  b.textContent = voice?.mic ? '🎙️ Micro BẬT (B)' : '🔇 Micro (B)';
+  b.classList.toggle('on', !!voice?.mic); refresh();
+  localAvatar?.setMic?.(!!voice?.mic);
+}
+async function toggleMic() {
+  if (!voice) return;
+  if (!voice.supported) { toast('Trình duyệt này không hỗ trợ micro (cần Chrome/Edge/Firefox mới, chạy qua https).', 'bad'); return; }
+  try {
+    await voice.setMic(!voice.mic);
+    toast(voice.mic ? '🎙️ Đã bật micro – các bạn trong khoảng 30 m nghe được bạn nói (càng xa càng nhỏ). Nhấn <b>B</b> để tắt.' : '🔇 Đã tắt micro.', voice.mic ? 'ok' : '');
+  } catch (e) {
+    toast(e?.name === 'NotAllowedError' ? 'Bạn chưa cho phép dùng micro – bấm biểu tượng 🔒 cạnh thanh địa chỉ để cho phép.' : 'Không mở được micro: ' + esc(e?.message || e), 'bad', 6000);
+  }
+  updateVoiceHud();
+}
+function openPhoneUI() {
+  if (!settings.phone) { toast('📱 Bạn chưa có điện thoại – ra <b>cửa hàng Điện thoại</b> trên phố trước cổng trường để mua nhé.'); return; }
+  const phoneCtx = actCtx({
+    phone: settings.phone,
+    players: () => [...S.players.values()].filter(p => p.id !== S.me).map(p => ({ id: p.id, name: p.name, color: p.color })),
+    callPlayer: (id) => { $('phoneModal')?.classList.add('hidden'); updateControlState(); player.lock(); calls?.call(id); },
+    callTeacher: (tid) => openTeacher(tid, true),
+    snapshot: () => { try { gfx.renderer.render(gfx.scene, gfx.camera); return gfx.canvas.toDataURL('image/jpeg', 0.9); } catch { return ''; } },
+    voice: { get mic() { return !!voice?.mic; }, get supported() { return !!voice?.supported; } },
+    toggleMic,
+  });
+  openPhone(phoneCtx); updateControlState(); void PHONES;
 }
 
 function openInfo(eyebrow, title, html) {
@@ -676,7 +753,7 @@ function refresh() {
   const s = S.session;
   $('playerList').innerHTML = [...S.players.values()].map(p => {
     const voted = s?.status === 'question' && s.votes?.[p.id] !== undefined;
-    return `<div class="player-chip"><i style="background:${p.color}"></i>${esc(p.name)}${p.id === S.me ? ' <span class="muted">(bạn)</span>' : ''}${p.id === S.hostId ? ' <span class="tag">CHỦ PHÒNG</span>' : ''}${voted ? '<span class="vote">✔ đã chọn</span>' : ''}</div>`;
+    return `<div class="player-chip"><i style="background:${p.color}"></i>${esc(p.name)}${(p.id === S.me ? voice?.mic : p.mic) ? ' 🎙️' : ''}${p.id === S.me ? ' <span class="muted">(bạn)</span>' : ''}${p.id === S.hostId ? ' <span class="tag">CHỦ PHÒNG</span>' : ''}${voted ? '<span class="vote">✔ đã chọn</span>' : ''}</div>`;
   }).join('');
   const mode = $('modeChip');
   if (s && s.status !== 'finished') { mode.textContent = s.mode === 'sprint' ? '⚡ Co-op Sprint' : '📖 Team Study'; mode.className = 'chip live'; }
@@ -809,6 +886,11 @@ function loop() {
     player.update(dt);
     if (player.seat >= 0 && player.holdBall >= 0) dropBall();
     updateCharge(dt);
+    teachers?.update(dt, player.pos);
+    if (voice) {
+      const pos = new Map(); for (const p of S.players.values()) if (p.avatar) pos.set(p.id, p.avatar.root.position);
+      voice.update(performance.now(), player.pos, pos);
+    }
     // interaction prompt
     currentInteract = player.enabled && player.holdBall < 0 ? world.findInteractable(player.pos, player.forward(), player.seat) : null;
     const prompt = $('prompt');
