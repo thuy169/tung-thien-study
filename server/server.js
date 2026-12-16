@@ -48,7 +48,32 @@ const WALL_FILE = path.resolve(process.env.WALL_FILE || path.join(__dirname, '..
 const WALL_MAX = 300;
 const PAPERS = ['yellow', 'pink', 'blue', 'green', 'orange', 'purple', 'white'];
 let wall = [];
-try { const w = JSON.parse(readFileSync(WALL_FILE, 'utf8')); if (Array.isArray(w)) wall = w.slice(-WALL_MAX); } catch { /* no wall yet */ }
+if (!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY)) { try { const w = JSON.parse(readFileSync(WALL_FILE, 'utf8')); if (Array.isArray(w)) wall = w.slice(-WALL_MAX); } catch { /* no wall yet */ } }
+// Supabase (optional, set SUPABASE_URL + SUPABASE_SERVICE_KEY on the host): notes survive redeploys.
+// Table public.wall_notes – see SUPABASE.md. Without it, the wall falls back to data/wall.json.
+const SB_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SB_KEY = (process.env.SUPABASE_SERVICE_KEY || '').trim();
+const useSupabase = !!(SB_URL && SB_KEY);
+async function sb(method, query = '', body) {
+  const headers = { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+  if (SB_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SB_KEY}`;   // legacy JWT keys; new sb_secret_ keys go in apikey only
+  const r = await fetch(`${SB_URL}/rest/v1/wall_notes${query}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(`Supabase ${method} ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return method === 'GET' ? r.json() : null;
+}
+const toRow = (n) => ({ id: n.id, by_id: n.by, name: n.name, color: n.color, text: n.text, ts: n.ts, paper: n.paper, x: n.x, y: n.y, rot: n.rot });
+const fromRow = (r) => ({ id: r.id, by: r.by_id, name: r.name, color: r.color, text: r.text, ts: Number(r.ts), paper: r.paper, x: Number(r.x), y: Number(r.y), rot: r.rot });
+if (useSupabase) {
+  sb('GET', `?select=*&order=ts.desc&limit=${WALL_MAX}`)
+    .then(rows => { const old = wall; wall = rows.map(fromRow).reverse(); for (const n of old) if (!wall.some(w => w.id === n.id)) wall.push(n); console.log(`Wall: ${wall.length} notes loaded from Supabase`); })
+    .catch(e => console.warn('Wall: Supabase load failed –', e.message));
+}
+function wallStore(kind, n) {
+  if (useSupabase) {
+    const p = kind === 'add' ? sb('POST', '', toRow(n)) : sb('DELETE', `?id=eq.${encodeURIComponent(n.id)}`);
+    p.catch(e => console.warn('Wall: Supabase write failed –', e.message));
+  } else saveWall();
+}
 let wallSaveTimer = null;
 function saveWall() {
   clearTimeout(wallSaveTimer);
@@ -407,14 +432,14 @@ wss.on('connection', (ws) => {
           x: clamp01(m.x), y: clamp01(m.y), rot: Math.max(-8, Math.min(8, Math.round(Number(m.rot) || 0))),
         };
         wall.push(n); if (wall.length > WALL_MAX) wall.splice(0, wall.length - WALL_MAX);
-        saveWall();
+        wallStore('add', n);
         broadcastAll({ t: 'wall', note: n });
         break;
       }
       case 'wallDel': {
         const i = wall.findIndex(n => n.id === m.id);
         if (i < 0 || wall[i].by !== player.id || wall[i].name !== player.name) return;   // only your own note, this visit
-        wall.splice(i, 1); saveWall();
+        const [gone] = wall.splice(i, 1); wallStore('del', gone);
         broadcastAll({ t: 'wallDel', id: m.id });
         break;
       }
