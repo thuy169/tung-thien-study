@@ -255,12 +255,12 @@ function leaveRoom(reason) {
 
 // ------------------------------------------------------------------ networking
 function bindNet(n) {
-  n.on('join', ({ player: p }) => { addPlayer(p); toast(`👋 <b>${esc(p.name)}</b> đã vào phòng`); audio.pop(); refresh(); });
+  n.on('join', ({ player: p }) => { addPlayer(p); renderGive(); toast(`👋 <b>${esc(p.name)}</b> đã vào phòng`); audio.pop(); refresh(); });
   n.on('leave', ({ id }) => {
     voice?.drop(id); calls?.left(id);
     const p = S.players.get(id); if (!p) return;
     setRemoteHold(p, -1);
-    p.avatar?.dispose(); S.players.delete(id);
+    p.avatar?.dispose(); S.players.delete(id); renderGive();
     toast(`${esc(p.name)} đã rời phòng`); refresh();
   });
   n.on('host', ({ id }) => { S.hostId = id; if (id === S.me) toast('Bạn đã trở thành chủ phòng', 'ok'); refresh(); });
@@ -304,6 +304,13 @@ function bindNet(n) {
   n.on('look', ({ id, look }) => S.players.get(id)?.avatar?.setLook(look));
   n.on('answer', (m) => { const r = asks.get(m.rid); if (r) { asks.delete(m.rid); r(m.text || null, m); } });
   n.on('sig', ({ from, k, d, ch }) => { if (['offer', 'answer', 'ice', 'bye'].includes(k)) voice?.onSignal(from, k, d, ch); else calls?.onSig(from, k); });
+  n.on('gave', ({ to, n: sum, err }) => {
+    give.busy = 0;
+    if (err) { audio.wrong(); if ($('giveModal').classList.contains('hidden')) toast(esc(err), 'bad'); else $('giveError').textContent = err; return; }
+    addMoney(-sum); audio.pop(); toast(`💸 Bạn đã cho <b>${esc(S.players.get(to)?.name || 'bạn ấy')}</b> ${vnd(sum)}. Ví còn ${vnd(settings.money)}.`, 'ok', 5000);
+    if (!$('giveModal').classList.contains('hidden')) { $('giveModal').classList.add('hidden'); updateControlState(); player.lock(); }
+  });
+  n.on('money', ({ from, n: sum }) => { addMoney(sum); audio.correct(); toast(`💰 <b>${esc(S.players.get(from)?.name || 'Một bạn')}</b> cho bạn ${vnd(sum)}! Ví: ${vnd(settings.money)}`, 'ok', 7000); renderGive(); });
   n.on('mic', ({ id, on }) => { const p = S.players.get(id); if (!p) return; p.mic = on; p.avatar?.setMic(on); refresh(); });
   n.on('wallDel', ({ id }) => { S.wall = S.wall.filter(x => x.id !== id); refreshWall(); });
   n.on('stroke', ({ stroke }) => scratch.addStroke(stroke));
@@ -364,6 +371,37 @@ function pay(price, what) {
 }
 function fine(n) { addMoney(-n); toast(`👮 Bạn bị phạt <b>${vnd(n)}</b>. ${settings.money < 0 ? `Ví đang nợ ${vnd(-settings.money)}, trả lời đúng câu hỏi để trả nợ nhé.` : `Ví còn ${vnd(settings.money)}.`}`, 'bad', 7000); }
 
+// ---- give money to another player: pick who and how much; the wallet is charged when the server says it went through
+const give = { to: null, n: 0, busy: 0 };
+const GIVE_QUICK = [10000, 50000, 100000, 500000, 1000000, 10000000];
+function openGive() { give.n = 0; $('giveAmount').value = ''; $('giveError').textContent = ''; openModal('giveModal'); renderGive(); updateControlState(); audio.click(); }
+function renderGive() {
+  if ($('giveModal').classList.contains('hidden')) return;
+  const dist = (p) => { const o = p.avatar?.root?.position; return o ? Math.hypot(o.x - player.pos.x, o.z - player.pos.z) : 1e9; };
+  const list = [...S.players.values()].filter(p => p.id !== S.me).sort((a, b) => dist(a) - dist(b));
+  if (!list.some(p => p.id === give.to)) give.to = list.length === 1 ? list[0].id : null;   // several people: never guess who
+  $('giveWallet').textContent = vnd(settings.money);
+  $('giveWho').innerHTML = list.length ? list.map(p => `<button class="pill ${p.id === give.to ? 'active' : ''}" style="--c:${esc(p.color)}" data-who="${p.id}"><i></i>${esc(p.name)} <small>${Math.round(dist(p))} m</small></button>`).join('') : '<span class="muted">Chưa có ai khác trong trường. Rủ bạn bè vào chơi cùng nhé!</span>';
+  $('giveQuick').innerHTML = GIVE_QUICK.map(n => `<button class="pill ${n === give.n ? 'active' : ''}" data-n="${n}" ${n > settings.money ? 'disabled' : ''}>${vnd(n)}</button>`).join('');
+  const who = S.players.get(give.to);
+  $('giveSend').disabled = !who || !(give.n > 0);
+  $('giveSend').textContent = who && give.n > 0 ? `Cho ${who.name} ${vnd(give.n)}` : !who ? 'Chọn người nhận' : 'Chọn số tiền';
+}
+function sendGive() {
+  if ($('giveSend').disabled || performance.now() - give.busy < 4000) return;
+  if (give.n < 1000 || give.n > 100000000) { $('giveError').textContent = 'Số tiền phải từ 1.000đ đến 100.000.000đ.'; return; }
+  if (give.n > settings.money) { $('giveError').textContent = `Ví của bạn chỉ có ${vnd(settings.money)}.`; return; }
+  $('giveError').textContent = ''; give.busy = performance.now(); net?.send('give', { to: give.to, n: give.n });
+}
+function setupGive() {
+  $('giveBtn').onclick = () => { $('giveBtn').blur(); openGive(); };
+  $('giveWho').onclick = (e) => { const b = e.target.closest('[data-who]'); if (b) { give.to = Number(b.dataset.who); audio.click(); renderGive(); } };
+  $('giveQuick').onclick = (e) => { const b = e.target.closest('[data-n]'); if (b) { give.n = Number(b.dataset.n); $('giveAmount').value = give.n.toLocaleString('vi-VN'); $('giveError').textContent = ''; audio.click(); renderGive(); } };
+  $('giveAmount').oninput = (e) => { give.n = Number(e.target.value.replace(/\D/g, '').slice(0, 10)); e.target.value = give.n ? give.n.toLocaleString('vi-VN') : ''; $('giveError').textContent = ''; renderGive(); };
+  $('giveAmount').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sendGive(); } };
+  $('giveSend').onclick = sendGive;
+}
+
 function onSession(s) {
   const prev = S.session;
   S.session = s;
@@ -399,6 +437,7 @@ function setupHud() {
   $('micBtn').onclick = () => toggleMic();
   $('phoneBtn').onclick = () => openPhoneUI(); $('bagBtn').onclick = () => openGiftBag();
   $('sitBtn').onclick = () => { $('sitBtn').blur(); toggleSit(); }; $('wheelieBtn').onclick = () => { $('wheelieBtn').blur(); player.wheelieUntil = performance.now() + 4000; };
+  setupGive();
   $('snowHint').classList.toggle('hidden', !NOEL);
   $('closeStudy').onclick = () => closeStudy(true);
   $('closeDrawer').onclick = () => closeDrawer(true);
@@ -443,6 +482,7 @@ function setupHud() {
     if (e.code === 'KeyC') toggleSit();
     if (e.code === 'KeyR' && player.bike) player.wheelieKey = true;
     if (e.code === 'KeyG') openGiftBag();
+    if (e.code === 'KeyT') { e.preventDefault(); openGive(); }
     if (e.code === 'KeyV') { player.thirdPerson = !player.thirdPerson; settings.thirdPerson = player.thirdPerson; saveSettings(settings); $('setThird').checked = player.thirdPerson; }
     const m = e.code.match(/^Digit([1-6])$/);
     if (m) sendEmote(EMOTE_KEYS[Number(m[1]) - 1]);
