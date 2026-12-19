@@ -688,3 +688,25 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .santa-ic { font-size: 54px; line-height: 1.2; }
 .santa-acts, .santa-opts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .santa-opts { flex-direction: column; }
+
+/* ---------------- Google app (IT-room computers + phone) */
+#ggHost { flex: 1; min-height: 0; }
+.gg-app { display: flex; flex-direction: column; align-items: center; gap: 12px; height: 100%; min-height: 0; overflow-y: auto; padding: 22px 24px 12px; box-sizing: border-box; background: #fff; color: #1f2328; font: 15px/1.55 system-ui, "Segoe UI", Arial, sans-serif; text-align: left; user-select: text; }
+.gg-logo { font-size: 34px; font-weight: 700; letter-spacing: -1px; line-height: 1.1; } .gg-logo i { font-style: normal; }
+.gg-home .gg-logo { font-size: 64px; margin-top: 5vh; }
+.gg-form { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(760px, 100%); }
+.gg-form .gg-in { flex: 1 1 300px; min-width: 0; height: 44px; box-sizing: border-box; border: 1px solid #c8ced8; border-radius: 22px; padding: 0 18px; font: inherit; color: #1f2328; background: #fff; outline: none; }
+.gg-form .gg-in:focus { border-color: #1a66d6; box-shadow: 0 0 0 3px rgba(26,102,214,.18); }
+.gg-form button { height: 44px; border: 0; border-radius: 22px; padding: 0 18px; font: inherit; font-weight: 600; cursor: pointer; background: #eef2f8; color: #1f2328; }
+.gg-form .gg-go { background: #1a66d6; color: #fff; }
+.gg-kinds, .gg-sug { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.gg-kinds button, .gg-sug button { border: 1px solid #d5dbe5; background: #fff; color: #39424f; border-radius: 16px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.gg-kinds button:hover, .gg-sug button:hover { background: #f1f5fb; }
+.gg-kinds button.on { background: #e3edfd; border-color: #1a66d6; color: #164fa5; }
+.gg-res { width: min(760px, 100%); flex: 1 0 auto; }
+.gg-res .gg-open { display: block; text-align: center; background: #e3edfd; color: #164fa5; border-radius: 12px; padding: 10px 14px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.gg-res article { margin: 0 0 14px; } .gg-res article a { color: #1a3fb0; font-size: 18px; text-decoration: none; } .gg-res article a:hover { text-decoration: underline; }
+.gg-res article p { margin: 2px 0 0; color: #3d4653; } .gg-note { color: #5f6672; font-size: 13px; margin: 12px 0 8px; }
+.gg-foot { color: #5f6672; font-size: 12px; text-align: center; }
+.gg-compact { padding: 10px 12px 6px; gap: 8px; font-size: 13px; width: 100%; } .gg-compact .gg-logo { font-size: 26px; } .gg-compact.gg-home .gg-logo { font-size: 40px; margin-top: 10px; }
+.gg-compact .gg-form .gg-in { flex-basis: 100%; height: 38px; } .gg-compact .gg-form button { height: 34px; padding: 0 12px; } .gg-compact .gg-res article a { font-size: 15px; } .gg-compact .gg-kinds button { padding: 3px 8px; font-size: 12px; }
