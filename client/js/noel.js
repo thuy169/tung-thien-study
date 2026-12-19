@@ -2,8 +2,7 @@
 // Bật / tắt theo mùa trong noel-config.js – không đụng tới dữ liệu của trường gốc.
 import * as THREE from 'three';
 import { Builder } from './kit.js';
-import { Avatar, noelHat } from './avatars.js';
-import { modal, show } from './rooms.js';
+import { Avatar } from './avatars.js';
 
 const V3 = THREE.Vector3, TAU = Math.PI * 2;
 const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -216,13 +215,12 @@ export class Noel {
       if (S.counter) { const c = S.counter; this.garland(at(c.u - c.w / 2, c.v - 0.36, 0.9), at(c.u + c.w / 2, c.v - 0.36, 0.9), { swags: 3, sag: 0.1, s: 0.8 }); }
       const t = at(w - 0.55, -0.75, 0); this.pine(b, t.x, 0.18, t.z, 1.75, { gifts: 2, collide: false });
       W.coll.aabb(t.x - 0.28, t.x + 0.28, t.z - 0.28, t.z + 0.28, 0, 1.6);
-      if (S.keeper) { const h = noelHat(S.keeper[2] % 2 ? 0xc62828 : 0x1b6b3a, 1.32); h.position.set(S.keeper[0], 1.68 + 0.05, S.keeper[1]); h.rotation.y = S.ry; this.root.add(h); }
     }
     // the family houses: a light string above the gate, some with a wreath
     for (const S of W.homeFronts || []) {
       const { P, w } = S, A = P(0.15, -0.16), B = P(w - 0.15, -0.16);
       this.lights(new V3(A[0], 3.2, A[1]), new V3(B[0], 3.2, B[1]), 0.22, 0.34);
-      if (r() < 0.5) { const p = P(w / 2, -0.2), a = P(0, 0), c = P(1, 0); this.wreath(b, p[0], 2.0, p[1], c[0] - a[0], c[1] - a[1], 0.3); }
+      if (r() < 0.5) { const p = P((w + 1.8) / 2, -0.2), a = P(0, 0), c = P(1, 0); this.wreath(b, p[0], 2.0, p[1], c[0] - a[0], c[1] - a[1], 0.3); }
     }
     b.build(this.root);
     this.buildInstances();
@@ -236,16 +234,18 @@ export class Noel {
       const side = new V3().crossVectors(d, Math.abs(d.y) > 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0)).normalize().multiplyScalar(0.024), up = new V3().crossVectors(side, d).normalize().multiplyScalar(0.024), tip = d.clone().multiplyScalar(0.125);
       for (const [A, B] of [[side, up], [up, side.clone().negate()], [side.clone().negate(), side]]) { pos.push(A.x, A.y, A.z, B.x, B.y, B.z, tip.x, tip.y, tip.z); for (let k = 0; k < 3; k++) nor.push(d.x, d.y, d.z); }
     }
-    this.thin = [];   // thin hanging things: they do not keep the snow off the ground
+    this.patches = []; this.thin = [];   // thin hanging things: they do not keep the snow off the ground
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     const make = (geo, mat, list, fn, shadow = false) => {
-      const I = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((o, i) => fn(I, o, i)); I.castShadow = shadow; I.receiveShadow = shadow; I.computeBoundingSphere(); this.root.add(I); this.thin.push(I); return I;
+      // one mesh per 40 m patch of ground, so that only the decorations in view are drawn
+      const patches = new Map(); for (const o of list) { const k = Math.floor(o[0] / 40) + '_' + Math.floor(o[2] / 40); if (!patches.has(k)) patches.set(k, []); patches.get(k).push(o); }
+      for (const part of patches.values()) { const I = new THREE.InstancedMesh(geo, mat, part.length); part.forEach((o, i) => fn(I, o, i)); I.castShadow = shadow; I.receiveShadow = shadow; I.computeBoundingSphere(); this.root.add(I); this.thin.push(I); this.patches.push(I); }
     };
     make(tg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }), this.tufts, (I, o, i) => {
       q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)); I.setMatrixAt(i, m4.compose(p.set(o[0], o[1], o[2]), q, s.setScalar(o[3]))); I.setColorAt(i, c.setHSL(0.37 + r() * 0.04, 0.5, 0.13 + r() * 0.1));
     });
     q.identity();
-    make(new THREE.SphereGeometry(1, 12, 9), new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.55 }), this.baubles, (I, o, i) => { I.setMatrixAt(i, m4.compose(p.set(o[0], o[1], o[2]), q, s.setScalar(o[3]))); I.setColorAt(i, c.set(o[4])); });
+    make(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.55 }), this.baubles, (I, o, i) => { I.setMatrixAt(i, m4.compose(p.set(o[0], o[1], o[2]), q, s.setScalar(o[3]))); I.setColorAt(i, c.set(o[4])); });
     // light bulbs: unlit, twinkling in four groups
     const bm = new THREE.MeshBasicMaterial({ toneMapped: false });
     bm.onBeforeCompile = (sh) => {
@@ -305,13 +305,17 @@ export class Noel {
         { vec3 wn = normalize(vSnN) * (gl_FrontFacing ? 1.0 : -1.0);
           if (wn.y > 0.2) {
             vec2 uvS = vec2(vSnP.x - uSkyBox.x, uSkyBox.y - vSnP.z) / uSkyBox.z;
-            float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : -50.0;
+            float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : ((vSnP.x > 95.1 || vSnP.z < -87.1) && vSnP.y < 3.3 ? 99.0 : -50.0);
             float open = smoothstep(-0.42, -0.16, vSnP.y - top);
             if (open > 0.0) {
               float n = snN(vSnP.xz * 0.55) * 0.55 + snN(vSnP.xz * 2.3) * 0.3 + snN(vSnP.xz * 9.0) * 0.15;
               bool road = vSnP.y < 0.1 && (abs(vSnP.x - 86.0) < 6.02 || abs(vSnP.z + 78.0) < 6.02);
               float amt = road ? 0.3 : 1.0;
-              float s = open * smoothstep(0.2, 0.55, wn.y) * smoothstep(0.0, 0.22, amt * 1.25 - n);
+              // the sports grounds are swept, so every line can be seen (football + track, basketball, volleyball)
+              vec2 qa = abs(vSnP.xz - vec2(-72.0, 0.0)) - vec2(34.5, 24.5), qb = abs(vSnP.xz - vec2(-80.0, -46.0)) - vec2(15.5, 9.0), qc = abs(vSnP.xz - vec2(-50.0, -57.0)) - vec2(12.0, 7.5);
+              float edge = min(min(max(qa.x, qa.y), max(qb.x, qb.y)), max(qc.x, qc.y)) + (n - 0.5) * 0.5;
+              if (vSnP.y < 0.2) amt *= smoothstep(-0.25, 0.35, edge);
+              float s = open * smoothstep(0.2, 0.55, wn.y) * smoothstep(0.0, 0.22, amt * 1.25 - n) * step(0.02, amt);
               vec3 snow = vec3(0.80, 0.85, 0.93) * (0.9 + 0.14 * n);
               diffuseColor.rgb = mix(diffuseColor.rgb, snow, s * 0.97);
               roughnessFactor = mix(roughnessFactor, 0.82, s);
@@ -336,7 +340,7 @@ export class Noel {
   }
 
   /** Places with a roof but no storey above: canteen, gym, shops (no snow to pick up there). */
-  roofed(x, z) { return (x > -50 && x < -16 && z > 30 && z < 52) || (x > 95 && z > -30 && z < 50); }
+  roofed(x, z) { return (x > -50 && x < -16 && z > 30 && z < 52) || x > 95 || z < -87; }
 
   // ---------------------------------------------------------------- falling snow
   setQuality(q) {
@@ -358,7 +362,7 @@ export class Noel {
           vec3 o = uCam - B * vec3(0.5, 0.4, 0.5);
           p = o + mod(p - o, B);
           vec2 uvS = vec2(p.x - uSkyBox.x, uSkyBox.y - p.z) / uSkyBox.z;
-          float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : 0.0;
+          float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : ((p.x > 95.1 || p.z < -87.1) ? 12.0 : 0.0);
           vec4 mv = viewMatrix * vec4(p, 1.0);
           float d = -mv.z;
           vA = (p.y < top + 0.02 ? 0.0 : 1.0) * smoothstep(0.25, 1.0, d) * (1.0 - smoothstep(16.0, 20.0, length(p.xz - uCam.xz)));
@@ -459,40 +463,11 @@ export class Noel {
 
   update(dt, { camera, me, pixelHeight = 900, night = false }) {
     this.time += dt; this.uTime.value = this.time % 3600;
+    for (const I of this.patches) { const b = I.boundingSphere; I.visible = Math.hypot(b.center.x - camera.position.x, b.center.z - camera.position.z) - b.radius < (this.quality === 'low' ? 45 : 95); }
     const u = this.flakeMat.uniforms;
     u.uCam.value.copy(camera.position); u.uScale.value = pixelHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))); u.uBright.value = night ? 0.6 : 1; this.glow.intensity = night ? 26 : 0;
     this.updatePeople(dt, Date.now() / 1000, me);
   }
 }
 
-// ------------------------------------------------------------------ Santa's window: presents and riddles
-const GIFTS = [
-  ['🧣', 'Một chiếc khăn len đỏ', 'Trời lạnh, giữ ấm cổ rồi hãy ngồi học nhé.'], ['🍪', 'Hộp bánh quy gừng', 'Chia cho bạn cùng bàn một nửa thì ngon gấp đôi.'],
-  ['📒', 'Cuốn sổ tay mới', 'Mỗi tối ghi lại 3 điều em học được hôm nay.'], ['⭐', 'Ngôi sao may mắn', 'May mắn thích những người đã ôn bài kỹ.'],
-  ['🖊️', 'Cây bút thần', 'Nó chỉ viết đúng khi em đọc kỹ đề.'], ['☕', 'Cốc ca cao nóng', 'Nghỉ 5 phút sau mỗi 25 phút học, em nhé.'],
-  ['🧦', 'Đôi tất len', 'Ngủ đủ 8 tiếng thì trí nhớ mới tốt.'], ['🎧', 'Một bản nhạc Giáng sinh', 'Nghe xong rồi tắt đi để tập trung làm bài nhé!'],
-];
-const RIDDLES = [
-  ['Bông tuyết thường có mấy cánh?', ['5 cánh', '6 cánh', '8 cánh'], 1, 'Phân tử nước đóng băng theo mạng tinh thể lục giác nên bông tuyết có đối xứng 6 cánh.'],
-  ['Vì sao người ta rắc muối lên đường có tuyết?', ['Muối làm nóng tuyết', 'Muối hạ nhiệt độ đông đặc của nước', 'Muối làm đường nhám hơn'], 1, 'Nước muối đông đặc ở nhiệt độ thấp hơn 0 °C nên băng tan ra.'],
-  ['Ở Úc, lễ Giáng sinh rơi vào mùa nào?', ['Mùa đông', 'Mùa thu', 'Mùa hè'], 2, 'Nam bán cầu có mùa ngược với Bắc bán cầu: tháng 12 là mùa hè.'],
-  ['Băng nổi trên mặt nước vì…', ['khối lượng riêng của băng nhỏ hơn nước', 'băng lạnh hơn nước', 'băng cứng hơn nước'], 0, 'Nước nở ra khi đông đặc, nên khối lượng riêng của băng nhỏ hơn (khoảng 0,92 g/cm³).'],
-  ['“Merry Christmas” – từ “merry” gần nghĩa nhất với từ nào?', ['marry', 'joyful', 'quiet'], 1, 'merry = joyful = vui vẻ; còn “marry” là kết hôn.'],
-  ['Có 12 bạn, mỗi bạn tặng mỗi bạn khác đúng một món quà. Có tất cả bao nhiêu món quà?', ['66', '132', '144'], 1, 'Mỗi người tặng 11 món: 12 × 11 = 132 (chỉnh hợp chập 2 của 12).'],
-  ['Cây thông thuộc nhóm thực vật nào?', ['Hạt trần', 'Hạt kín', 'Dương xỉ'], 0, 'Hạt thông nằm lộ trên các vảy của nón, không có quả bao bọc: đó là cây Hạt trần.'],
-];
-export function openSanta(ctx) {
-  const el = modal('santaModal', 'Sự kiện Giáng sinh', '🎅 Ông già Noel'), body = el.querySelector('.act-body');
-  const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  const home = (html = '<p>Ho ho ho! Năm nay em có chăm học không nào? Ông có quà và mấy câu đố cho em đây.</p>') => {
-    body.innerHTML = `<div class="santa-box">${html}</div><div class="santa-acts"><button class="btn primary" data-g>🎁 Nhận quà</button><button class="btn" data-q>🧠 Đố vui Noel</button></div>`;
-    body.querySelector('[data-g]').onclick = () => { const [ic, n, t] = pick(GIFTS); ctx.onGift?.(); home(`<div class="santa-ic">${ic}</div><h3>${n}</h3><p>${t}</p>`); };
-    body.querySelector('[data-q]').onclick = quiz;
-  };
-  const quiz = () => {
-    const [q, opts, ok, why] = pick(RIDDLES);
-    body.innerHTML = `<div class="santa-box"><h3>${q}</h3></div><div class="santa-opts">${opts.map((o, i) => `<button class="btn" data-i="${i}">${o}</button>`).join('')}</div>`;
-    for (const b of body.querySelectorAll('[data-i]')) b.onclick = () => { const right = +b.dataset.i === ok; ctx.onAnswer?.(right); home(`<div class="santa-ic">${right ? '🎉' : '🤔'}</div><h3>${right ? 'Chính xác!' : 'Chưa đúng. Đáp án: ' + opts[ok]}</h3><p>${why}</p>`); };
-  };
-  home(); show(el, ctx);
-}
+// Santa's window, the questions and the presents are in gifts.js.

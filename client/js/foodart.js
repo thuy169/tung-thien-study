@@ -245,6 +245,26 @@ export function drawFood(g, id, x, y, R, left = 1) {
       ring(16, R * 0.45, (px, py) => ell(g, px, py, R * 0.07, R * 0.07, 0, '#2b1a12', 'rgba(255,255,255,.25)', 1));
       ell(g, x + R * 0.2, y - R * 0.15, R * 0.09, R * 0.09, 0, '#e91e63');   // ống hút
     }); break;
+    case 'cocoa': glass(g, x, y, R * 0.8, 'rgba(92,56,34,.98)', left, rnd, () => {
+      ring(6, R * 0.42, (px, py, i, a) => { g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#fff6ee'; g.strokeStyle = 'rgba(120,80,60,.35)'; g.lineWidth = R * 0.02; g.beginPath(); g.roundRect(-R * 0.11, -R * 0.09, R * 0.22, R * 0.18, R * 0.05); g.fill(); g.stroke(); g.restore(); });
+    }); break;
+    case 'gingerbread': {
+      const s = R * 0.95; g.save(); g.translate(x, y); g.rotate(-0.12); if (left < 1) { g.beginPath(); g.rect(-s * 1.2, -s * 1.2 + s * 2.4 * (1 - left), s * 2.4, s * 2.4); g.clip(); }
+      const man = (grow, dy) => { g.lineCap = 'round'; g.lineWidth = s * 0.36 + grow; for (const [a, b, c, d] of [[-0.62, -0.12, 0.62, -0.12], [0, 0.2, -0.36, 0.82], [0, 0.2, 0.36, 0.82]]) { g.beginPath(); g.moveTo(a * s, b * s + dy); g.lineTo(c * s, d * s + dy); g.stroke(); } g.lineWidth = s * 0.5 + grow; g.beginPath(); g.moveTo(0, -0.1 * s + dy); g.lineTo(0, 0.28 * s + dy); g.stroke(); g.beginPath(); g.arc(0, -0.6 * s + dy, s * 0.33 + grow / 2, 0, 7); g.fill(); };
+      g.strokeStyle = g.fillStyle = 'rgba(0,0,0,.22)'; man(0, s * 0.07); g.strokeStyle = g.fillStyle = '#8f5220'; man(s * 0.05, 0); g.strokeStyle = g.fillStyle = '#bf7a38'; man(-s * 0.03, -s * 0.01);
+      g.fillStyle = '#fff8ef'; for (const [a, b, r] of [[-0.11, -0.65, 0.045], [0.11, -0.65, 0.045]]) { g.beginPath(); g.arc(a * s, b * s, r * s, 0, 7); g.fill(); }
+      g.strokeStyle = '#fff8ef'; g.lineWidth = s * 0.045; g.beginPath(); g.arc(0, -0.58 * s, s * 0.14, 0.35, Math.PI - 0.35); g.stroke();
+      for (const [a, b, c, d] of [[-0.62, -0.27, -0.62, 0.03], [0.62, -0.27, 0.62, 0.03], [-0.48, 0.72, -0.2, 0.88], [0.48, 0.72, 0.2, 0.88]]) { g.beginPath(); g.moveTo(a * s, b * s); g.lineTo(c * s, d * s); g.stroke(); }
+      for (const [b, c] of [[-0.12, '#e53935'], [0.1, '#43a047'], [0.32, '#e53935']]) { g.fillStyle = c; g.beginPath(); g.arc(0, b * s, s * 0.065, 0, 7); g.fill(); }
+      g.restore(); break;
+    }
+    case 'candycane': {
+      const s = R * 0.95; g.save(); g.translate(x, y); g.rotate(0.45); g.beginPath(); g.rect(-s * 1.2, -s * 1.3, s * 2.4, s * (0.5 + 2.1 * left)); g.clip(); g.lineCap = 'round';
+      const path = () => { g.beginPath(); g.moveTo(-0.28 * s, 0.95 * s); g.lineTo(-0.28 * s, -0.5 * s); g.arc(0.06 * s, -0.5 * s, 0.34 * s, Math.PI, 0); g.lineTo(0.4 * s, -0.32 * s); };
+      g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = s * 0.28; g.save(); g.translate(0.05 * s, 0.07 * s); path(); g.stroke(); g.restore(); g.strokeStyle = '#fffaf5'; path(); g.stroke();
+      g.strokeStyle = '#d9252b'; g.lineCap = 'butt'; g.setLineDash([s * 0.15, s * 0.17]); g.lineWidth = s * 0.27; path(); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = s * 0.05; g.translate(-0.06 * s, -0.02 * s); path(); g.stroke();
+      g.restore(); break;
+    }
     default: ell(g, x, y, Rp, Rp, 0, '#ccc');
   }
 }

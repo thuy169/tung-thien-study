@@ -79,14 +79,14 @@ export class Player {
     this.pos.copy(s.pos).add(pick);
   }
 
-  teleport(x, y, z, yaw) { this.seat = -1; this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; if (yaw !== undefined) this.yaw = yaw; }
+  teleport(x, y, z, yaw) { this.onTeleport?.(); if (this.ride) { this.ride = null; this.onLeaveRide?.(); } this.seat = -1; this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; if (yaw !== undefined) this.yaw = yaw; }
 
   update(dt) {
     const k = this.keys;
     // passenger in a car / bus: carried along, free to look around
     if (this.ride) {
       const r = this.ride();
-      if (r) { this.pos.set(r.x, r.y, r.z); this.rideSeatY = r.seatY; this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; this.moving = false; this.updateCamera(); return; }
+      if (r) { this.pos.set(r.x, r.y, r.z); this.rideSeatY = r.seatY; this.rideNow = r; this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; this.moving = false; this.updateCamera(); return; }
       this.ride = null;
     }
     let mx = 0, mz = 0;
@@ -104,7 +104,7 @@ export class Player {
       const wish = new THREE.Vector3().addScaledVector(fwd, mz).addScaledVector(right, mx);
       if (wish.lengthSq() > 0) wish.normalize();
       const shift = k.has('ShiftLeft') || k.has('ShiftRight');
-      const speed = this.bike ? (shift ? 8.5 : 6.2) * this.bikeBoost : shift ? 4.3 : 2.3;
+      const speed = this.bike ? (shift ? 8.5 : 6.2) * this.bikeBoost : (shift ? 4.3 : 2.3) * (this.walkBoost || 1);
       const accel = this.bike ? (wish.lengthSq() > 0 ? 2.6 : 1.8) : wish.lengthSq() > 0 ? 12 : 10;
       this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, accel * dt);
@@ -164,7 +164,7 @@ export class Player {
     const back = new THREE.Vector3(0, 0, 1).applyEuler(cam.rotation);
     const right = new THREE.Vector3(1, 0, 0).applyEuler(cam.rotation);
     const target = head.clone().addScaledVector(right, 0.35);
-    let dist = 2.6;
+    let dist = this.ride && this.rideNow?.boat ? 5.4 : 2.6;
     // shorten the boom if a wall is in between (pull in at once, ease back out so it never pops)
     for (let i = 1; i <= 16; i++) {
       const p = target.clone().addScaledVector(back, (dist * i) / 16);
@@ -180,7 +180,7 @@ export class Player {
   }
 
   netState() {
-    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.yaw, sit: this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? 'e,' + this.tray.join(',') : '', bk: this.ride ? 2 : this.bike ? 1 : 0 };
+    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.ride && this.rideNow?.boat ? this.rideNow.yaw : this.yaw, sit: this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? 'e,' + this.tray.join(',') : '', bk: this.ride ? this.rideNow?.code || 2 : this.bike ? 1 : 0 };
   }
 }
 

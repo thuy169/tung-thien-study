@@ -12,6 +12,9 @@ import { periodicTableTexture, posterTexture, pcScreenTexture } from './labtex.j
 import * as T from './textures.js';
 import { Builder, Instancer, Collision, Floors, Frame, FY, FH, floorY, rotY } from './kit.js';
 import { buildWing } from './buildings.js';
+import { buildDock, DOCK, FAR_BANK } from './boats.js';
+import { CROSSINGS } from './police.js';
+import { furnishHome, HOME_DOOR, HOME_ROOM, HOME_FLOOR } from './homes.js';
 import { productAtlas, foodAtlas, cellPlane, cellBand } from './props.js';
 
 export { FY, FH, floorY };
@@ -112,7 +115,7 @@ export class World {
       grass: std({ ...tx(T.grassTexture()), roughness: 1, name: 'grass' }),
       pavers: std({ ...tx(T.circlePaverTexture()), roughness: 0.95, name: 'pavers' }),
       brick: std({ ...tx(T.brickPaverTexture()), roughness: 1, name: 'brick' }),
-      asphalt: std({ ...tx(T.asphaltTexture()), roughness: 0.95, name: 'asphalt' }),
+      asphalt: std({ ...tx(T.asphaltTexture()), normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.95, name: 'asphalt' }),
       stone: std({ ...tx(T.tileWallTexture()), color: 0xb9b2a6, roughness: 0.9, name: 'stone' }),
       bark: std({ ...tx(T.barkTexture()), roughness: 1, name: 'bark' }),
       solar: std({ map: T.solarPanelTexture(), roughness: 0.25, metalness: 0.6, name: 'solar' }),
@@ -684,29 +687,32 @@ export class World {
     this.animated.push((dt, t) => { wn.offset.set(t * 0.004, t * 0.006); });
     // stone embankment + railing along the shore
     for (let i = 1; i < SHORE.length - 1; i++) {
-      const P = SHORE[i], Q = SHORE[i + 1];
+      let P = SHORE[i], Q = SHORE[i + 1];
+      const cut = (A, B) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]), k = (DOCK.gate + 0.1) / L; return [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k]; };   // opening for the boat landing
+      if (P[0] === DOCK.x) P = cut(P, Q); else if (Q[0] === DOCK.x) Q = cut(Q, P);
       b.span(M.stone, P, Q, -1.3, 0.12, 0.7, { tile: 1.5 });
       b.span(M.steel, P, Q, 0.95, 1.0, 0.05, { tile: 1 });
       const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
       for (let a = 0; a < L; a += 2) b.box(M.steel, 0.05, 0.9, 0.05, P[0] + (Q[0] - P[0]) * a / L, 0.55, P[1] + (Q[1] - P[1]) * a / L);
       this.coll.seg(P, Q, 0.5, -2, 2);
     }
-    this.mapShapes.push({ kind: 'water', pts: [[-300, -100], ...SHORE.slice().reverse(), [78, 300], [-300, 300]] });
+    this.mapShapes.push({ kind: 'water', pts: [[-300, -100], ...SHORE.slice().reverse(), [78, 146], ...FAR_BANK.slice().reverse()] });
+    buildDock(this);
     // roads & pavements
     b.box(M.asphalt, 12, 0.04, 600, 86, 0.02, 0, { tile: 6 });
     b.box(M.asphalt, 600, 0.04, 12, 0, 0.02, -78, { tile: 6 });
     b.box(M.concrete, 3, 0.18, 600, 78.6, 0.09, 0, { tile: 2 });
     b.box(M.concrete, 600, 0.18, 3, 0, 0.09, -70.6, { tile: 2 });
     for (let z = -290; z < 290; z += 6) if (Math.abs(z) > 4) b.box(M.white, 0.15, 0.045, 3, 86, 0.025, z, { tile: 1 });
-    for (let z = -2.4; z <= 2.4; z += 0.8) b.box(M.white, 11.4, 0.05, 0.45, 86, 0.026, z, { tile: 1 });   // zebra crossing at the gate
+    for (const [axis, c] of CROSSINGS) for (let d = -2.4; d <= 2.41; d += 0.8) if (axis === 'z') b.box(M.white, 11.4, 0.05, 0.45, 86, 0.026, c + d, { tile: 1 }); else b.box(M.white, 0.45, 0.05, 11.4, c + d, 0.026, -78, { tile: 1 });   // zebra crossings
     for (let x = -290; x < 290; x += 6) b.box(M.white, 3, 0.045, 0.15, x, 0.025, -78, { tile: 1 });
     // far shore & surroundings trees
     const r = rng(11);
     for (let i = 0; i < 46; i++) {
       const side = r();
       let x, z;
-      if (side < 0.45) { x = -150 - r() * 60; z = -100 + r() * 220; }
-      else if (side < 0.8) { x = -140 + r() * 200; z = 100 + r() * 60; }
+      if (side < 0.45) { x = -154 - r() * 56; z = -90 + r() * 220; }
+      else if (side < 0.8) { x = -135 + r() * 205; z = 155 + r() * 45; }
       else { x = 150 + r() * 50; z = -120 + r() * 200; }
       this.tree(x, z, 1.1 + r() * 0.8, false, r() < 0.35 ? 'autumn' : 'green');
     }
@@ -776,12 +782,7 @@ export class World {
       coll(cu - cw / 2, cu + cw / 2, cv - 0.33, cv + 0.33, 1.0);
     };
     const keeper = (apron = S.color) => {
-      const skin = pm('#e3b28a', 0.6);
-      box(pm('#3b4a5c', 0.8), 0.34, 0.85, 0.22, cu, 0.43, cv + 0.75);
-      box(pm(apron, 0.7), 0.42, 0.62, 0.26, cu, 1.2, cv + 0.75);
-      geo(skin, new THREE.SphereGeometry(0.16, 14, 10), cu, 1.68, cv + 0.75);
-      geo(pm('#1b1512', 0.8), new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, 1.3), cu, 1.71, cv + 0.79);
-      for (const s of [-1, 1]) box(skin, 0.1, 0.42, 0.1, cu + s * 0.26, 1.18, cv + 0.62);
+      front.apron = apron;   // the person is an Avatar (see HomeInteriors.updateShops)
       coll(cu - 0.3, cu + 0.3, cv + 0.55, cv + 0.95, 1.8);
       front.keeper = [...P(cu, cv + 0.75), this.shopFronts.length]; front.counter = { u: cu, v: cv, w: cw };
     };
@@ -981,6 +982,10 @@ export class World {
     const house = (ox, oz, ux, uz, w, d, floors, asShop = false) => {
       const vx = -uz * sgn, vz = ux * sgn, ry = Math.atan2(-uz, ux);
       const P = (u, v) => [ox + ux * u + vx * v, oz + uz * u + vz * v];
+      const potted = (u, y, v, k) => {   // terracotta pot with a small bush
+        const [x, z] = P(u, v); b.geo(this.M.orange, new THREE.CylinderGeometry(0.17 * k, 0.12 * k, 0.26 * k, 14), [x, y + 0.13 * k, z]); b.geo(this.M.orange, new THREE.CylinderGeometry(0.19 * k, 0.185 * k, 0.05 * k, 14), [x, y + 0.26 * k, z]);
+        for (let i = 0; i < 7; i++) { const a = i * 2.4; this.leafCards.push({ p: [x + Math.cos(a) * 0.1 * k, y + (0.36 + (i % 3) * 0.13) * k, z + Math.sin(a) * 0.1 * k], r: [a * 1.7, a, a * 0.6], s: 0.46 * k, hue: [0.29 + (i % 2) * 0.03, 0.5, 0.33] }); }
+      };
       const box = (mat, du, h, dv, u, y, v, tile = 1) => { const [x, z] = P(u, v); b.box(mat, du, h, dv, x, y, z, { ry, tile }); };
       const H = G + (floors - 1) * FH, fac = pm(FACADE[Math.floor(r() * FACADE.length)], 0.9);
       const shopDef = asShop ? SHOPS[shopIdx++] : null;
@@ -992,17 +997,28 @@ export class World {
         for (const u of [0.17, w - 0.17]) box(fac, 0.34, G - 1.0, 0.16, u, (G - 1.0) / 2, 0, 1);
         this.shopInterior(shopDef, { w, P, box, ry, pm, signMat, FOOD: FOOD_SHOPS.has(shopDef.id), mats: { shutter, tableMat, stoolMat, glassCase, inox, plant, rail } });
       } else {
-        box(side, w, H, d, w / 2, H / 2, d / 2 + 0.05, 3);
-        box(fac, w, H, 0.12, w / 2, H / 2, 0, 2);
+        // a family home you can walk into: hollow front room, upper floors on top, kitchen wing behind
+        const [D0, D1] = HOME_DOOR;
+        box(side, w, H - 3.35, d, w / 2, 3.35 + (H - 3.35) / 2, d / 2 + 0.05, 3);
+        box(side, w, 3.35, d - HOME_ROOM, w / 2, 1.675, HOME_ROOM + (d - HOME_ROOM) / 2 + 0.05, 3);
+        for (const u of [0.06, w - 0.06]) box(side, 0.12, 3.35, HOME_ROOM, u, 1.675, HOME_ROOM / 2 + 0.05, 3);
+        box(fac, w, H - (G - 1.0), 0.12, w / 2, G - 1.0 + (H - G + 1.0) / 2, 0, 2);
+        box(fac, D0, G - 1.0, 0.14, D0 / 2, (G - 1.0) / 2, 0, 1); box(fac, 0.25, G - 1.0, 0.14, w - 0.125, (G - 1.0) / 2, 0, 1);
+        box(frame, 0.07, G - 1.0, 0.16, D1 + 0.035, (G - 1.0) / 2, 0, 1); box(frame, D1 - D0, 0.07, 0.16, (D0 + D1) / 2, G - 1.035, 0, 1);
+        box(slab, D1 - D0 + 0.3, 0.05, 0.5, (D0 + D1) / 2, HOME_FLOOR + 0.015, -0.2);
       }
       if (!shopDef) {
         (this.homeFronts ||= []).push({ w, P, ry });
-        // a family home: sliding iron gate, wooden door behind, house number
-        box(doorMat, w - 1.0, G - 1.0, 0.06, w / 2, (G - 1.0) / 2, -0.04);
-        for (let u = 0.35; u < w - 0.3; u += 0.12) box(gateMat, 0.025, 2.3, 0.03, u, 1.2, -0.12);
-        for (const y of [0.1, 1.2, 2.3]) box(gateMat, w - 0.6, 0.05, 0.05, w / 2, y, -0.12);
+        (this.homes ||= []).push(furnishHome(this, this.homes?.length || 0, { w, P, ry }));
+        // beside the open doorway: a window above a low wall, the iron gate slid in front of it, the house number
+        const g0 = HOME_DOOR[1] + 0.07, gw = w - 0.25 - g0, gm = g0 + gw / 2;
+        box(fac, gw, 0.95, 0.1, gm, 0.475, 0, 1); box(doorMat, gw, 0.1, 0.14, gm, 0.97, -0.01); box(doorMat, gw, 0.1, 0.12, gm, G - 1.05, -0.01);
+        box(glass, gw, G - 2.1, 0.04, gm, 1.0 + (G - 2.1) / 2, 0.01); for (const k of [0, 1 / 3, 2 / 3, 1]) box(doorMat, 0.06, G - 2.0, 0.1, g0 + 0.03 + (gw - 0.06) * k, 1.0 + (G - 2.0) / 2, -0.01);
+        for (let u = g0 + 0.08; u < w - 0.28; u += 0.13) box(gateMat, 0.02, 2.2, 0.02, u, 1.28, -0.13);
+        for (const y of [0.2, 1.28, 2.36]) box(gateMat, gw, 0.04, 0.04, gm, y, -0.13);
+        box(gateMat, w - 0.4, 0.05, 0.08, w / 2, 2.43, -0.13);
         box(plateMat, 0.36, 0.24, 0.03, w - 0.35, 2.75, -0.08);
-        if (r() < 0.6) box(plant, 0.4, 0.5, 0.4, 0.3, 0.25, -0.35);
+        if (r() < 0.6) potted(0.3, 0, -0.35, 1.15);
         houseNo++;
       }
       // upper floors
@@ -1015,7 +1031,7 @@ export class World {
         if (balcony) {
           box(rail, w, 0.05, 0.05, w / 2, y0 + 1.05, -1.17); box(rail, w, 0.04, 0.04, w / 2, y0 + 0.5, -1.17);
           for (let u = 0.1; u < w; u += w / Math.max(3, Math.round(w / 0.8))) box(rail, 0.03, 0.9, 0.03, u, y0 + 0.6, -1.17);
-          if (r() < 0.6) for (let i = 0; i < 2; i++) box(plant, 0.35, 0.45, 0.35, 0.5 + i * (w - 1), y0 + 0.3, -0.9);
+          if (r() < 0.6) for (let i = 0; i < 2; i++) potted(0.5 + i * (w - 1), y0 + 0.08, -0.9, 0.95);
         }
         if (r() < 0.5) box(acMat, 0.75, 0.5, 0.3, w - 0.55, y0 + 2.3, balcony ? -0.35 : -0.3);
       }
@@ -1029,8 +1045,14 @@ export class World {
         for (const dx of [-0.4, 0.4]) b.box(rail, 0.06, 0.6, 0.06, tx + dx, H + 0.3, tz);
         if (r() < 0.7) { const [sx, sz] = P(w * 0.7, d * 0.4); b.box(solar, 1.2, 0.05, 1.6, sx, H + 0.9, sz, { ry, rx: -0.5 }); }
       }
-      const [c0x, c0z] = P(0, shopDef ? ROOM : 0), [c1x, c1z] = P(w, d);
-      this.coll.aabb(Math.min(c0x, c1x), Math.max(c0x, c1x), Math.min(c0z, c1z), Math.max(c0z, c1z), 0, H);
+      if (!shopDef) {
+        const solid = (u0, u1, v0, v1, y0, y1) => { const a = P(u0, v0), b = P(u1, v1); this.coll.aabb(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), y0, y1); };
+        solid(0, 0.15, -0.07, HOME_ROOM, 0, 3.3); solid(w - 0.15, w, -0.07, HOME_ROOM, 0, 3.3);
+        solid(0, HOME_DOOR[0], -0.07, 0.07, 0, 3.3); solid(HOME_DOOR[1], w, -0.16, 0.12, 0, 3.3); solid(0, w, HOME_ROOM - 0.05, d, 0, 3.3);
+        solid(0, w, 0, d, 3.25, H); solid(HOME_DOOR[0], HOME_DOOR[1], -0.06, 0.06, G - 1.0, 3.3);
+      }
+      const [c0x, c0z] = P(0, ROOM), [c1x, c1z] = P(w, d);
+      if (shopDef) this.coll.aabb(Math.min(c0x, c1x), Math.max(c0x, c1x), Math.min(c0z, c1z), Math.max(c0z, c1z), 0, H);
       if (shopDef) this.coll.aabb(Math.min(c0x, c1x), Math.max(c0x, c1x), Math.min(c0z, c1z), Math.max(c0z, c1z), G - 0.4, H);   // (upper floors – unreachable anyway)
     };
     const sgn = -1;   // houses extend away from the street
@@ -1412,7 +1434,7 @@ export class World {
     const cx = -50, cz = -57, hx = 9, hz = 4.5, netH = 2.35;
     this.volley = { cx, cz, hx, hz };
     // surface: orange-red court with blue free zone and white lines
-    const c = document.createElement('canvas'), ppm = 24; c.width = 24 * ppm; c.height = 15 * ppm;
+    const c = document.createElement('canvas'), ppm = 56; c.width = 24 * ppm; c.height = 15 * ppm;
     const g = c.getContext('2d');
     g.fillStyle = '#2d6fb5'; g.fillRect(0, 0, c.width, c.height);
     const ox = 3 * ppm, oz = 3 * ppm;
@@ -1420,6 +1442,9 @@ export class World {
     g.strokeStyle = '#ffffff'; g.lineWidth = 0.05 * ppm * 2;
     g.strokeRect(ox, oz, 18 * ppm, 9 * ppm);
     for (const x of [9, 6, 12]) { g.beginPath(); g.moveTo(ox + x * ppm, oz); g.lineTo(ox + x * ppm, oz + 9 * ppm); g.stroke(); }
+    // dashed extensions of the attack lines, service-zone marks
+    for (const z of [-1.75, 9.2]) for (const x of [6, 12]) for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(ox + x * ppm, oz + (z + i * 0.35) * ppm); g.lineTo(ox + x * ppm, oz + (z + i * 0.35 + 0.15) * ppm); g.stroke(); }
+    for (const x of [-0.35, 18.2]) for (const z of [0, 9]) { g.beginPath(); g.moveTo(ox + x * ppm, oz + z * ppm); g.lineTo(ox + (x + 0.15) * ppm, oz + z * ppm); g.stroke(); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const court = new THREE.Mesh(new THREE.PlaneGeometry(24, 15), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
     court.rotation.x = -Math.PI / 2; court.position.set(cx, 0.03, cz); court.receiveShadow = true;
@@ -1706,7 +1731,7 @@ export class World {
     };
     run([x0, z0], [x1, z0], [[x0 < 0 ? 26 - x0 : 26, 34 - x0]]);
     run([x1, z0], [x1, z1], [[-7 - z0, 7 - z0]]);
-    run([x1, z1], [x0, z1]);
+    run([x1, z1], [x0, z1], [[x1 - DOCK.x - 2, x1 - DOCK.x + 2]]);   // gate to the boat landing
     run([x0, z1], [x0, z0]);
     // main gate (1): pillars, arch beam and the blue school sign
     const gx = x1;

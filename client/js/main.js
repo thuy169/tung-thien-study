@@ -4,7 +4,8 @@ import { Graphics, QUALITY } from './graphics.js';
 import { World } from './world.js';
 import { Lighting, PRESETS } from './lighting.js';
 import { Player, isTyping } from './player.js';
-import { Avatar, EMOTE_KEYS } from './avatars.js';
+import { Avatar, EMOTE_KEYS, viewer } from './avatars.js';
+import { pumpParts } from './body.js';
 import { AudioEngine } from './audio.js';
 import { Net, normaliseServerUrl } from './net.js';
 import { StudyPanel } from './study.js';
@@ -26,7 +27,12 @@ import { Traffic } from './traffic.js';
 import { Teachers, openTeacherChat } from './teachers.js';
 import { Voice } from './voice.js';
 import { NOEL } from './noel-config.js';
-import { Noel, openSanta } from './noel.js';
+import { Noel } from './noel.js';
+import { openSanta, openBag, giveGift, bagOf, GIFTS } from './gifts.js';
+import { Boats } from './boats.js';
+import { SnowTracks } from './tracks.js';
+import { Police } from './police.js';
+import { HomeInteriors, openHome } from './homes.js';
 import { openPhone, Calls, PHONES } from './phone.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,7 +45,7 @@ const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadT
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ------------------------------------------------------------------ state
-let traffic = null, teachers = null, voice = null, calls = null, noel = null;
+let traffic = null, teachers = null, voice = null, calls = null, noel = null, homes = null, boats = null, tracks = null, police = null;
 const asks = new Map(); let askId = 0;
 const S = {
   wall: [],
@@ -74,11 +80,13 @@ async function boot() {
   lighting.setPixelScale(gfx.pixelRatio);
   progress(80, 'Chuẩn bị nhân vật…'); await nextFrame();
   player = new Player(gfx.camera, gfx.canvas, world);
-  traffic = new Traffic(gfx.scene);
-  teachers = new Teachers(gfx.scene, world);
-  if (NOEL) { progress(86, 'Trang trí Noel, rắc tuyết…'); await nextFrame(); noel = new Noel({ renderer: gfx.renderer, scene: gfx.scene, world, quality: settings.quality }); document.body.classList.add('noel'); }
+  traffic = new Traffic(gfx.scene); boats = new Boats(gfx.scene); police = new Police(gfx.scene); boats.onBump = () => { audio.bounce?.(0.6); };
+  player.onLeaveRide = () => { traffic.riding = null; boats.mine = null; };
+  player.onTeleport = () => police.stop();
+  teachers = new Teachers(gfx.scene, world); homes = new HomeInteriors(world, gfx.scene);
+  if (NOEL) { progress(86, 'Trang trí Noel, rắc tuyết…'); await nextFrame(); noel = new Noel({ renderer: gfx.renderer, scene: gfx.scene, world, quality: settings.quality }); tracks = new SnowTracks(gfx.scene, noel); document.body.classList.add('noel'); }
   refreshWall();
-  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, get teachers() { return teachers; }, get voice() { return voice; }, get calls() { return calls; }, get noel() { return noel; }, throwSnow, world, gfx };
+  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, get boats() { return boats; }, get teachers() { return teachers; }, get voice() { return voice; }, get calls() { return calls; }, get noel() { return noel; }, get tracks() { return tracks; }, get police() { return police; }, throwSnow, world, gfx };
   player.sensitivity = settings.sensitivity;
   player.thirdPerson = settings.thirdPerson;
   audio = new AudioEngine(); audio.volume = settings.volume;
@@ -214,6 +222,7 @@ function enterRoom(w) {
   const me = S.players.get(S.me);
   gfx.scene.remove(localAvatar.root); localAvatar.dispose();
   localAvatar = new Avatar(me.name, me.color, { showLabel: false });
+  applyGifts();
   if (settings.look) { localAvatar.setLook(settings.look); net.send('look', settings.look); }
   gfx.scene.add(localAvatar.root);
   if (S.hostId === S.me && !S.pack && S.localPackText) {
@@ -237,7 +246,7 @@ function leaveRoom(reason) {
   $('menuError').textContent = reason || '';
   localAvatar.root.visible = false;
   if (player.holdBall >= 0) { const b = world.balls[player.holdBall]; if (b) b.holder = null; player.holdBall = -1; }
-  player.tray = null; S.eating = null; localAvatar.setTray(null); player.bike = false; player.ride = null; if (traffic) traffic.riding = null;
+  player.tray = null; S.eating = null; localAvatar.setTray(null); player.bike = false; player.ride = null; if (traffic) traffic.riding = null; if (boats) boats.mine = null;
   for (const b of world.balls) if (b.holder) b.holder = null;
   player.unlock(); player.enabled = false; player.seat = -1;
 }
@@ -259,6 +268,7 @@ function bindNet(n) {
       const p = S.players.get(id); if (!p?.avatar) continue;
       p.avatar.setState(x, y, z, ry, sit, world.seats, air); p.avatar.setBike(bk === 1);
       if (bk === 2) { p.avatar.sitting = true; p.avatar.seatY = y + 0.45; }   // riding in a car / bus
+      p.avatar.boat = null; p.boat = 0; if (bk >= 10) boats.remote(p, bk, y);
       setRemoteHold(p, hb ?? -1);
       p.avatar.setTray(tr ? sanitizeTray(tr.split(',')) : null);   // 'e,…' = carrying a tray (maybe empty)
       p.avatar.eating = p.avatar.sitting && !!p.avatar.tray && p.avatar.trayKey !== '';
@@ -324,7 +334,7 @@ function addPlayer(p) {
     entry.avatar.setState(st.p[0], st.p[1], st.p[2], st.ry, st.sit, world.seats, st.air);
     if (st.tr) entry.avatar.setTray(sanitizeTray(st.tr.split(',')));
     if (p.look) entry.avatar.setLook(p.look);
-    entry.avatar.setBike(st.bk === 1);
+    entry.avatar.setBike(st.bk === 1); if (st.bk >= 10) boats.remote(entry, st.bk, st.p[1]);
     entry.avatar.setMic(!!p.mic);
   }
   S.players.set(p.id, entry);
@@ -363,7 +373,7 @@ function setupHud() {
   $('leaveBtn').onclick = () => leaveRoom('');
   $('settingsBtn').onclick = () => openModal('settingsModal');
   $('micBtn').onclick = () => toggleMic();
-  $('phoneBtn').onclick = () => openPhoneUI();
+  $('phoneBtn').onclick = () => openPhoneUI(); $('bagBtn').onclick = () => openGiftBag();
   $('snowHint').classList.toggle('hidden', !NOEL);
   $('closeStudy').onclick = () => closeStudy(true);
   $('closeDrawer').onclick = () => closeDrawer(true);
@@ -401,6 +411,7 @@ function setupHud() {
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyQ') dropBall();
     if (e.code === 'KeyF') throwSnow();
+    if (e.code === 'KeyG') openGiftBag();
     if (e.code === 'KeyV') { player.thirdPerson = !player.thirdPerson; settings.thirdPerson = player.thirdPerson; saveSettings(settings); $('setThird').checked = player.thirdPerson; }
     const m = e.code.match(/^Digit([1-6])$/);
     if (m) sendEmote(EMOTE_KEYS[Number(m[1]) - 1]);
@@ -527,7 +538,7 @@ function shopCtx() {
     snapshot: () => { try { gfx.renderer.render(gfx.scene, gfx.camera); return gfx.canvas.toDataURL('image/jpeg', 0.9); } catch { return ''; } },
     openBook: () => openBook(),
     openWall: () => openWallBoard(),
-    bikeService: () => { S.bikeBoost = 1.15; player.bikeBoost = 1.15; },
+    bikeService: () => { S.bikeBoost = 1.15; applyGifts(); },
     phone: () => settings.phone || null,
     buyPhone: (id) => { settings.phone = { id }; saveSettings(settings); },
     openPhone: () => setTimeout(() => openPhoneUI(), 0),
@@ -612,8 +623,8 @@ function throwSnow() {
   if (!noel || !S.inRoom) return;
   if (player.ride || player.seat >= 0 || player.bike || player.tray || player.holdBall >= 0) { toast('❄️ Cần đứng và rảnh tay mới nặn được bóng tuyết.'); return; }
   if (world.indoor(player.pos.x, player.pos.y, player.pos.z) || noel.roofed(player.pos.x, player.pos.z)) { toast('❄️ Trong nhà không có tuyết – ra sân rồi ném nhé!'); return; }
-  const now = performance.now(); if (now - snowAt < 450) return; snowAt = now;
-  const f = player.forward(), c = Math.cos(player.pitch), v = new THREE.Vector3(f.x * c * 17, Math.sin(player.pitch) * 17 + 2.4, f.z * c * 17);
+  const now = performance.now(); if (now - snowAt < (giftOn('gloves') ? 300 : 450)) return; snowAt = now;
+  const f = player.forward(), c = Math.cos(player.pitch), pw = giftOn('gloves') ? 24 : 17, v = new THREE.Vector3(f.x * c * pw, Math.sin(player.pitch) * pw + 2.4, f.z * c * pw);
   const p = new THREE.Vector3(player.pos.x + f.x * 0.45 - f.z * 0.18, player.pos.y + 1.45, player.pos.z + f.z * 0.45 + f.x * 0.18);
   localAvatar.shoot(true); audio.tone(300, 0.12, { vol: 0.05, type: 'triangle', slide: 0.5 });
   noel.throwBall(p, v, S.me);
@@ -636,7 +647,13 @@ function updateNoel(dt) {
       snowScore.hit++; audio.pop(); toast(`🎯 Trúng <b>${esc(t.name)}</b>! (${snowScore.hit} lần trúng)`, 'ok');
     }
     if (t.npc) noel.react(t);
-  }, (pos) => { const d = pos.distanceTo(player.pos); if (d < 25) audio.snow(1 - d / 25); });
+  }, (pos) => { tracks.splat(pos, world.heightAt(pos.x, pos.z, pos.y + 0.3)); const d = pos.distanceTo(player.pos); if (d < 25) audio.snow(1 - d / 25); });
+  // footprints, tyre marks, traces of rolling balls
+  tracks.walk('me', player.pos, { air: player.airborne, bike: player.bike, still: player.seat >= 0 || !!player.ride });
+  for (const p of S.players.values()) if (p.avatar && p.id !== S.me) { const a = p.avatar; tracks.walk(p.id, a.root.position, { air: !!a.air, bike: !!a.bikeMesh, still: a.sitting }); }
+  if (police.state === 'chase' || police.state === 'back') tracks.walk('police', police.bike.g.position, { bike: true });
+  for (const w of noel.walkers) if (w.av.root.visible) tracks.walk(w, w.av.root.position);
+  for (const b of world.balls) if (!b.holder && !b.sleep) tracks.roll(b, b.pos, b.r, world.heightAt(b.pos.x, b.pos.z, b.pos.y));
   // soft music near the big tree
   jingleT -= dt;
   if (jingleT <= 0) { const d = Math.hypot(player.pos.x - noel.big.x, player.pos.z - noel.big.z); if (d < 22) { audio.jingle(1 - d / 26); jingleT = 26; } else jingleT = 2; }
@@ -644,7 +661,7 @@ function updateNoel(dt) {
 /** Hitchhiking: climb into the nearest car / the 89 bus, or get out of it. */
 function getInCar(v) {
   if (player.holdBall >= 0) dropBall();
-  traffic.riding = v; player.ride = () => traffic.ridePose();
+  traffic.riding = v; player.ride = () => traffic.ridePose(); { const q = traffic.ridePose(); if (q) { player.yaw = q.yaw; player.pitch = -0.05; } }
   audio.pop(); toast(v.bus ? '🚌 Đã lên xe buýt 89 Sơn Tây! Nhìn quanh bằng chuột · E để xuống xe.' : '🚗 Đã lên xe đi nhờ! Nhìn quanh bằng chuột · E để xuống xe.');
 }
 function getOutOfCar(msg) {
@@ -652,8 +669,42 @@ function getOutOfCar(msg) {
   if (e) player.teleport(e.x, 0.1, e.z);
   audio.pop(); toast(msg || '👋 Đã xuống xe. Cảm ơn bác tài!');
 }
+function getInBoat(b) {
+  if (player.holdBall >= 0) dropBall();
+  player.bike = false; boats.board(b); player.ride = () => boats.pose(); player.yaw = b.yaw; player.pitch = -0.08; audio.pop();
+  toast(boats.mine.role ? `⛵ Đã ngồi cạnh <b>${esc(b.drive?.name || 'bạn')}</b>. Nhìn quanh bằng chuột · E để lên bờ.` : `${b.row ? '🚣 Lên thuyền rồi! <b>W/S</b> chèo tới / lùi' : '🦢 Lên thuyền đạp rồi! <b>W/S</b> đạp tới / lùi'} · <b>A/D</b> bẻ lái · Shift nhanh hơn · E gần bến để lên bờ.`, 'ok', 7000);
+}
+let rescueAt = 0;
+function getOutOfBoat() {
+  let e = boats.leave();
+  if (!e) {
+    if (performance.now() - rescueAt > 5000) { rescueAt = performance.now(); toast('🛟 Xa bến quá! Về sát cầu gỗ để lên bờ, hoặc nhấn <b>E</b> lần nữa để xuồng cứu hộ kéo về.', '', 5000); return; }
+    e = boats.leave(true);
+  }
+  rescueAt = 0; player.ride = null; player.teleport(e.x, e.y, e.z); audio.pop(); toast('👋 Đã lên bến.');
+}
+// ---- presents from Santa: worn, eaten, or giving a small boost
+const giftOn = (id) => !!settings.gifts?.on?.[id];
+function applyGifts() { player.walkBoost = giftOn('boots') ? 1.2 : 1; player.bikeBoost = (S.bikeBoost || 1) * (giftOn('bell') ? 1.2 : 1); }
+function giftCtx(extra = {}) {
+  const isOn = (id) => { const g = GIFTS[id], l = settings.look || {}; return g.kind === 'power' ? giftOn(id) : g.kind === 'scarf' ? l.scarf === g.value : g.kind === 'hat' ? l.hat === g.value : false; };
+  return actCtx({
+    questions: packQuestions, isOn, bagData: () => bagOf(settings), bag: () => setTimeout(openGiftBag, 0),
+    use: (id) => {
+      const g = GIFTS[id], bag = bagOf(settings); if (!bag.own[id]) return;
+      if (g.kind === 'food') {
+        if (player.tray || player.ride || player.bike || player.holdBall >= 0) { toast('Cần rảnh tay và đứng trên bờ mới lấy đồ ăn ra được nhé.'); return; }
+        bag.own[id]--; const tray = sanitizeTray([id]); player.tray = tray; localAvatar.setTray(tray); audio.pop();
+        toast(`${g.ic} Đã lấy <b>${g.name}</b> ra. Ngồi xuống ghế rồi nhấn <b>E</b> để ăn.`, 'ok', 6000);
+      } else if (g.kind === 'power') { bag.on[id] = !bag.on[id]; applyGifts(); audio.pop(); }
+      else { const on = isOn(id); settings.look = { ...(settings.look || {}), [g.kind]: on ? (g.kind === 'hat' && NOEL ? '#c62828' : 'none') : g.value }; localAvatar.setLook(settings.look); net?.send('look', settings.look); audio.pop(); }
+      saveSettings(settings);
+    }, ...extra,
+  });
+}
+function openGiftBag() { openBag(giftCtx()); updateControlState(); }
 function interact() {
-  if (player.ride) { getOutOfCar(); return; }
+  if (player.ride) { if (boats.mine) getOutOfBoat(); else getOutOfCar(); return; }
   if (player.bike) { player.bike = false; audio.pop(); toast('🚲 Đã xuống xe. Ra nhà để xe học sinh nhấn E để lấy lại xe.'); return; }
   if (player.seat >= 0) {
     const seat = world.seats[player.seat];
@@ -664,7 +715,7 @@ function interact() {
   }
   if (player.holdBall >= 0) { if (!startCharge()) throwHeld(); return; }
   const it = currentInteract;
-  if (!it) { const car = player.seat < 0 && !player.tray ? traffic?.nearestRide(player.pos) : null; if (car) getInCar(car); return; }
+  if (!it) { const car = player.seat < 0 && !player.tray ? traffic?.nearestRide(player.pos) : null; if (car) getInCar(car); else if (player.seat < 0 && !player.tray) { const b = boats.nearest(player.pos); if (b) getInBoat(b); } return; }
   if (it.type === 'seat') { player.sit(world.seats[it.index]); audio.click(); }
   if (it.type === 'board') openStudy();
   if (it.type === 'ball') {
@@ -686,15 +737,34 @@ function interact() {
   if (it.type === 'book') openBook();
   if (it.type === 'honor') openHonor();
   if (it.type === 'wall') openWallBoard();
-  if (it.type === 'bike') { if (player.holdBall >= 0) dropBall(); player.bike = true; player.bikeBoost = S.bikeBoost || 1; audio.pop(); toast('🚲 Đã lấy xe đạp! W để đạp, Shift để đạp nhanh, E để xuống xe. Nhớ đi đúng phần đường bên phải nhé.', 'ok', 6000); }
+  if (it.type === 'bike') { if (player.holdBall >= 0) dropBall(); player.bike = true; applyGifts(); audio.pop(); toast('🚲 Đã lấy xe đạp! W để đạp, Shift để đạp nhanh, E để xuống xe. Nhớ đi đúng phần đường bên phải nhé.', 'ok', 6000); }
   if (it.type === 'shop') { openShop(it.shop, shopCtx()); updateControlState(); }
   if (it.type === 'teacher') openTeacher(it.tid);
+  if (it.type === 'home') { openHome(it.home, homeCtx()); updateControlState(); }
   if (it.type === 'santa') {
-    openSanta(actCtx({ onGift: () => { audio.correct(); noel.santa.showChat('Quà của em đây! Ho ho ho! 🎁'); }, onAnswer: (ok) => (ok ? audio.correct() : audio.wrong()) })); updateControlState();
+    openSanta(giftCtx({
+      onRight: () => { const id = giveGift(settings); saveSettings(settings); audio.correct(); noel.santa.showChat(`Giỏi lắm! Tặng em ${GIFTS[id].name.toLowerCase()}! 🎁`); return id; },
+      onWrong: () => audio.wrong(),
+    })); updateControlState();
   }
   if (it.type === 'map') openMap();
 }
 
+// ---------------------------------------------------------------- nhà dân trên phố
+function homeCtx() {
+  return actCtx({
+    questions: packQuestions,
+    eat: (items, host) => {
+      if (player.tray) { toast('Bạn đang cầm khay rồi – ăn xong đã nhé (nhấn Q để cất khay).'); return; }
+      const tray = sanitizeTray(items); player.tray = tray; localAvatar.setTray(tray); audio.pop();
+      toast(`🍽️ <b>${esc(host)}</b> mời bạn. Ngồi xuống ghế sofa rồi nhấn <b>E</b> để ăn.`, 'ok', 6000);
+    },
+    // sit down at the family's desk (computer, easel, microscope) or pick up the instrument / book
+    use: (h) => setTimeout(() => {
+      if (h.use.type === 'seat') { player.sit(world.seats[h.use.index]); interact(); } else { currentInteract = h.use; interact(); }
+    }, 0),
+  });
+}
 // ---------------------------------------------------------------- giáo viên: trò chuyện, hỏi bài
 function packQuestions() { try { const r = validatePack(S.localPackText); return r.ok ? r.pack.questions : []; } catch { return []; } }
 function teacherCtx(extra = {}) {
@@ -932,7 +1002,7 @@ function checkPack() {
 // ------------------------------------------------------------------ main loop
 const clock = new THREE.Clock();
 let netAccum = 0, lastSent = '', fpsFrames = 0, fpsTime = 0, elapsed = 0;
-const _tmpV = new THREE.Vector3();
+const _tmpV = new THREE.Vector3(); let policeCtx = null;
 
 function loop() {
   requestAnimationFrame(loop);
@@ -940,15 +1010,17 @@ function loop() {
   elapsed += dt;
   world.update(dt, elapsed, S.inRoom ? player : null);
   traffic?.update(dt, Date.now() / 1000, S.inRoom && !player.airborne ? player : null, audio);
-  if (player.ride && Math.abs(traffic.ridePose()?.along ?? 0) > 262) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
-  lighting.update(dt, gfx.camera.position);
+  boats.update(dt, Date.now() / 1000 % 1e5, player, S.inRoom ? S.players.values() : [], S.me);
+  if (traffic.riding && player.ride && Math.abs(traffic.ridePose()?.along ?? 0) > 262) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
+  lighting.update(dt, gfx.camera.position); viewer.copy(gfx.camera.position); pumpParts();
   updateNoel(dt);
 
   if (S.inRoom) {
     player.update(dt);
     if (player.seat >= 0 && player.holdBall >= 0) dropBall();
     updateCharge(dt);
-    teachers?.update(dt, player.pos);
+    police.update(dt, player, policeCtx ||= actCtx());
+    teachers?.update(dt, player.pos); homes?.update(dt, player.pos);
     if (voice) {
       const pos = new Map(); for (const p of S.players.values()) if (p.avatar) pos.set(p.id, p.avatar.root.position);
       voice.update(performance.now(), player.pos, pos);
@@ -971,8 +1043,9 @@ function loop() {
         : `${what}  ·  Q thả bóng`;
       prompt.classList.remove('hidden');
     }
-    else if (player.enabled && player.ride) { prompt.querySelector('span').textContent = (traffic.riding?.bus ? 'Đang đi xe buýt 🚌' : 'Đang đi nhờ ô tô 🚗') + '  ·  E xuống xe'; prompt.classList.remove('hidden'); }
+    else if (player.enabled && player.ride) { prompt.querySelector('span').textContent = boats.mine ? (boats.mine.role ? 'Đang ngồi thuyền cùng bạn' : boats.mine.b.row ? 'Đang chèo thuyền 🚣  ·  W/S chèo  ·  A/D lái' : 'Đang đạp vịt 🦢  ·  W/S đạp  ·  A/D lái') + '  ·  E lên bến' : (traffic.riding?.bus ? 'Đang đi xe buýt 🚌' : 'Đang đi nhờ ô tô 🚗') + '  ·  E xuống xe'; prompt.classList.remove('hidden'); }
     else if (player.enabled && !currentInteract && player.seat < 0 && !player.tray && traffic?.nearestRide(player.pos)) { prompt.querySelector('span').textContent = traffic.nearestRide(player.pos).bus ? 'Lên xe buýt 89 Sơn Tây' : 'Lên xe đi nhờ'; prompt.classList.remove('hidden'); }
+    else if (player.enabled && !currentInteract && player.seat < 0 && !player.tray && !player.bike && boats.nearest(player.pos)) { const b = boats.nearest(player.pos); prompt.querySelector('span').textContent = b.drive ? `Ngồi thuyền cùng ${b.drive.name}` : b.row ? `Chèo ${b.name}` : `Đạp ${b.name}`; prompt.classList.remove('hidden'); }
     else if (player.enabled && player.bike) { prompt.querySelector('span').textContent = 'Đang đạp xe 🚲  ·  E xuống xe  ·  Shift đạp nhanh'; prompt.classList.remove('hidden'); }
     else if (currentInteract) { prompt.querySelector('span').textContent = currentInteract.label; prompt.classList.remove('hidden'); }
     else prompt.classList.add('hidden');
@@ -980,8 +1053,8 @@ function loop() {
     localAvatar.root.visible = player.thirdPerson;
     const wasDown = localAvatar.dribbling && Math.cos(localAvatar.dribble) > 0;
     localAvatar.setBike(player.bike);
-    const rp = player.ride ? traffic.ridePose() : null;
-    localAvatar.updateLocal(dt, player.pos, rp ? rp.yaw : player.yaw, player.moving, player.seat >= 0 ? world.seats[player.seat] : rp, player.airborne);
+    const rp = player.ride ? player.ride() : null; localAvatar.boat = boats.mine && !boats.mine.role ? (boats.mine.b.row ? 'row' : 'pedal') : null;
+    localAvatar.updateLocal(dt, player.pos, rp ? rp.yaw : player.yaw, player.moving || !!boats.mine, player.seat >= 0 ? world.seats[player.seat] : rp, player.airborne);
     if (player.holdBall >= 0) {
       world.holdAt(player.holdBall, 'me', localAvatar.holdPoint(_tmpV));
       // dribble sound each time the ball touches the floor

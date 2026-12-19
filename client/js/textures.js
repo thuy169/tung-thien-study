@@ -366,7 +366,7 @@ export function asphaltTexture(size = 256) {
     const n = fbm(u * 8, v * 8, 81, 4, 8), g = hash(Math.floor(u * 300), Math.floor(v * 300), 83);
     const k = 70 + n * 25 + (g > 0.9 ? 35 : 0);
     return [k, k, k + 3, g, 0.92];
-  }, { normalStrength: 2 }));
+  }, { normalStrength: 0.45 }));
 }
 
 /** Grey/white interlocking-circle pavers like the courtyard render. 1 texture = 1.2 m. */
@@ -415,15 +415,21 @@ export function tileWallTexture(size = 256) {
 
 /** Whole football pitch + running track on one canvas (outer W x H metres). */
 export function pitchTexture(W, H, track = 4.5) {
-  const ppm = 18, c = mkCanvas(Math.round(W * ppm), Math.round(H * ppm)), ctx = c.getContext('2d');
+  const ppm = 36, c = mkCanvas(Math.round(W * ppm), Math.round(H * ppm)), ctx = c.getContext('2d');
   const px = (m) => m * ppm;
   ctx.fillStyle = '#b8473d'; ctx.fillRect(0, 0, c.width, c.height);
   // track grain
   const img = ctx.getImageData(0, 0, c.width, c.height);
   for (let i = 0; i < img.data.length; i += 4) { const k = 0.9 + Math.random() * 0.14; img.data[i] *= k; img.data[i + 1] *= k; img.data[i + 2] *= k; }
   ctx.putImageData(img, 0, 0);
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = px(0.08);
   for (let l = 0; l <= 4; l++) { const o = px(l * track / 4 + 0.15); roundRectPath(ctx, o, o, c.width - 2 * o, c.height - 2 * o, px(track + 6 - l * track / 4)); ctx.stroke(); }
+  // start / finish line and lane numbers on both straights
+  for (const [x, dir] of [[0, 1], [c.width - px(track), -1]]) {
+    const y = c.height / 2 + dir * px(9); ctx.fillStyle = '#fff'; ctx.fillRect(x + px(0.15), y, px(track - 0.3), px(0.16));
+    ctx.font = `bold ${px(0.8)}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let l = 0; l < 4; l++) { ctx.save(); ctx.translate(x + px(0.15 + (l + 0.5) * track / 4), y - dir * px(0.9)); ctx.rotate(dir > 0 ? 0 : Math.PI); ctx.fillText(String(dir > 0 ? 4 - l : l + 1), 0, 0); ctx.restore(); }
+  }
   // pitch
   const x0 = px(track), y0 = px(track), pw = c.width - 2 * x0, ph = c.height - 2 * y0;
   const stripes = 12;
@@ -433,6 +439,9 @@ export function pitchTexture(W, H, track = 4.5) {
   ctx.strokeRect(x0 + m, y0 + m, pw - 2 * m, ph - 2 * m);
   ctx.beginPath(); ctx.moveTo(x0 + m, y0 + ph / 2); ctx.lineTo(x0 + pw - m, y0 + ph / 2); ctx.stroke();
   ctx.beginPath(); ctx.arc(x0 + pw / 2, y0 + ph / 2, px(5), 0, Math.PI * 2); ctx.stroke();
+  const spot = (x, y) => { ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(x, y, px(0.16), 0, Math.PI * 2); ctx.fill(); };
+  spot(x0 + pw / 2, y0 + ph / 2); spot(x0 + pw / 2, y0 + m + px(5.5)); spot(x0 + pw / 2, y0 + ph - m - px(5.5));
+  [[x0 + m, y0 + m], [x0 + pw - m, y0 + m], [x0 + pw - m, y0 + ph - m], [x0 + m, y0 + ph - m]].forEach(([x, y], i) => { ctx.beginPath(); ctx.arc(x, y, px(1), i * Math.PI / 2, (i + 1) * Math.PI / 2); ctx.stroke(); });
   for (const top of [true, false]) {
     const by = top ? y0 + m : y0 + ph - m, dir = top ? 1 : -1;
     ctx.strokeRect(x0 + pw / 2 - px(10), top ? by : by - px(8), px(20), px(8));
@@ -444,16 +453,27 @@ export function pitchTexture(W, H, track = 4.5) {
 }
 
 export function courtTexture(W = 28, H = 15) {
-  const ppm = 24, c = mkCanvas(W * ppm, H * ppm), ctx = c.getContext('2d'), px = (m) => m * ppm;
+  const ppm = 48, c = mkCanvas(W * ppm, H * ppm), ctx = c.getContext('2d'), px = (m) => m * ppm;
   ctx.fillStyle = '#3aa65a'; ctx.fillRect(0, 0, c.width, c.height);
   ctx.fillStyle = '#c84a3c';
   ctx.fillRect(0, c.height / 2 - px(2.45), px(5.8), px(4.9)); ctx.fillRect(c.width - px(5.8), c.height / 2 - px(2.45), px(5.8), px(4.9));
   ctx.fillStyle = '#3d7fd0'; ctx.beginPath(); ctx.arc(c.width / 2, c.height / 2, px(1.8), 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(c.width / 2, c.height / 2, px(0.9), 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = px(0.07);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = px(0.09);
   ctx.strokeRect(px(0.1), px(0.1), c.width - px(0.2), c.height - px(0.2));
+  ctx.beginPath(); ctx.arc(c.width / 2, c.height / 2, px(1.8), 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(c.width / 2, 0); ctx.lineTo(c.width / 2, c.height); ctx.stroke();
-  for (const s of [0, 1]) { ctx.beginPath(); ctx.arc(s ? c.width - px(1.6) : px(1.6), c.height / 2, px(6.75), s ? 0.5 * Math.PI : -0.5 * Math.PI, s ? 1.5 * Math.PI : 0.5 * Math.PI); ctx.stroke(); }
+  // both ends: key, free-throw circle, no-charge arc, three-point line with its straight corners, rebound marks
+  const arc = (x, r, a0, a1) => { ctx.beginPath(); ctx.arc(x, 0, r, a0, a1); ctx.stroke(); }, line = (...p) => { ctx.beginPath(); ctx.moveTo(px(p[0]), px(p[1])); ctx.lineTo(px(p[2]), px(p[3])); ctx.stroke(); };
+  for (const s of [0, 1]) {
+    ctx.save(); ctx.translate(s ? c.width : 0, c.height / 2); if (s) ctx.scale(-1, 1);
+    const hx = 1.6, cy = H / 2 - 0.9, q = Math.asin(cy / 6.75), ex = hx + 6.75 * Math.cos(q);
+    ctx.strokeRect(px(0.1), px(-2.45), px(5.7), px(4.9)); arc(px(5.8), px(1.8), -Math.PI / 2, Math.PI / 2);
+    ctx.save(); ctx.setLineDash([px(0.35), px(0.35)]); arc(px(5.8), px(1.8), Math.PI / 2, Math.PI * 1.5); ctx.restore();
+    arc(px(hx), px(6.75), -q, q); line(0.1, -cy, ex, -cy); line(0.1, cy, ex, cy); arc(px(hx), px(1.25), -Math.PI / 2, Math.PI / 2);
+    for (const k of [-1, 1]) for (const x of [1.75, 2.6, 3.45, 4.3]) line(x, k * 2.45, x, k * 2.62);
+    ctx.restore();
+  }
   const t = toTexture(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
 }

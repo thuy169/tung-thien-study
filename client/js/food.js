@@ -55,6 +55,10 @@ export const FOOD = {
   phobo:   { cat: 'base', name: 'Phở bò', emoji: '🍜', kcal: 450, color: '#e9c98f', shape: 'bowl', shop: true },
   snack:   { cat: 'dessert', name: 'Bim bim', emoji: '🍟', kcal: 160, color: '#f2b33d', shape: 'box', accent: '#e53935', shop: true },
   milktea: { cat: 'drink', name: 'Trà sữa trân châu', emoji: '🧋', kcal: 350, color: '#c89a6b', shape: 'cup', shop: true },
+  // presents from Santa (gifts.js)
+  gingerbread: { cat: 'dessert', name: 'Bánh quy gừng', emoji: '🍪', kcal: 120, color: '#b06a2e', shape: 'fruit', shop: true },
+  candycane: { cat: 'dessert', name: 'Kẹo gậy Noel', emoji: '🍭', kcal: 60, color: '#e53935', shape: 'fruit', shop: true },
+  cocoa: { cat: 'drink', name: 'Ca cao nóng', emoji: '☕', kcal: 190, color: '#5d3a24', shape: 'cup', shop: true },
 };
 
 /** Today's suggested set meals (quick pick). */
