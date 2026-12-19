@@ -3,6 +3,7 @@
 import { validatePack, answerKey, isCorrect, describeAnswer } from '../shared/questionSchema.js';
 import { renderRich } from './mathtext.js';
 import { mountGemini } from './gemini-app.js';
+import { mountGoogle } from './google-app.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PACK_FILES = ['questions/khoi-10.json', 'questions/khoi-11.json', 'questions/khoi-12.json', 'questions/sample-pack.json'];
@@ -32,7 +33,7 @@ function ensureEl() {
   el.innerHTML = `<div class="pc-screen">
     <div class="pc-bezel"><div class="pc-desktop" id="pcDesk"></div>
       <div class="pc-taskbar"><span class="pc-start">TT</span>
-        <button data-app="gemini">✦ Gemini</button><button data-app="lookup">🔎 Tra cứu bài tập</button><button data-app="calc">🧮 Máy tính</button><button data-app="formula">📐 Sổ tay công thức</button>
+        <button data-app="gemini">✦ Gemini</button><button data-app="google">🌐 Google</button><button data-app="lookup">🔎 Tra cứu bài tập</button><button data-app="calc">🧮 Máy tính</button><button data-app="formula">📐 Sổ tay công thức</button>
         <span class="pc-grow"></span><span class="pc-clock" id="pcClock"></span><button class="pc-off" data-off title="Tắt máy (Esc)">⏻</button></div>
     </div><div class="pc-brand">TÙNG THIỆN · PHÒNG TIN HỌC</div></div>`;
   document.body.appendChild(el);
@@ -74,6 +75,12 @@ function render() {
     d.innerHTML = win('✦ Gemini – Trợ lý AI tra cứu và làm bài', '<div id="clHost"></div>');
     d.querySelector('.pc-body').classList.add('pc-body-ai');
     aiView = mountGemini(d.querySelector('#clHost'), ctx);
+    setTimeout(() => aiView?.focus(), 50);
+  }
+  if (st.app === 'google') {
+    d.innerHTML = win('🌐 Google – Tìm kiếm', '<div id="ggHost"></div>');
+    d.querySelector('.pc-body').classList.add('pc-body-ai');
+    aiView = mountGoogle(d.querySelector('#ggHost'), ctx);
     setTimeout(() => aiView?.focus(), 50);
   }
   if (st.app === 'lookup') d.innerHTML = win('🔎 Tra cứu bài tập – Ngân hàng đề Tùng Thiện', lookupHtml());
@@ -194,7 +201,7 @@ function onInput(e) {
 }
 function onClick(e) {
   const t = e.target.closest('button,[data-off]'); if (!t) return;
-  if (t.closest('.cl-app')) return;   // the Gemini app handles its own buttons
+  if (t.closest('.cl-app, .gg-app')) return;   // the Gemini and Google apps handle their own buttons
   ctx?.audio?.click();
   if (t.dataset.off !== undefined) { close(); return; }
   if (t.dataset.app) { st.app = t.dataset.app; render(); return; }

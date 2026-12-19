@@ -3,6 +3,7 @@
 import { modal, show } from './rooms.js';
 import { TEACHERS, teacherLabel } from './teachers-data.js';
 import { mountGemini } from './gemini-app.js';
+import { mountGoogle } from './google-app.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const PHONES = [
@@ -27,11 +28,11 @@ export function openPhone(ctx, app = 'home') {
   const scr = body.querySelector('.ph-scr');
   const tick = () => { const t = body.querySelector('.ph-time'); if (t) t.textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); };
   stop(); tick(); timers.push(setInterval(tick, 5000));
-  const go = (a) => { stop(); timers.push(setInterval(tick, 5000)); ctx.audio?.click?.(); scr.classList.toggle('ph-scr-gemini', a === 'gemini'); ({ home, call, calc, camera, clock, gemini })[a](); };
+  const go = (a) => { stop(); timers.push(setInterval(tick, 5000)); ctx.audio?.click?.(); scr.classList.toggle('ph-scr-gemini', a === 'gemini' || a === 'google'); ({ home, call, calc, camera, clock, gemini, google })[a](); };
   body.querySelector('.ph-homebtn').onclick = () => go('home');
 
   function home() {
-    const apps = [['gemini', '✦', 'Gemini'], ['call', '📞', 'Điện thoại'], ['calc', '🧮', 'Máy tính'], ['camera', '📷', 'Máy ảnh'], ['clock', '⏰', 'Đồng hồ']];
+    const apps = [['gemini', '✦', 'Gemini'], ['google', '🌐', 'Google'], ['call', '📞', 'Điện thoại'], ['calc', '🧮', 'Máy tính'], ['camera', '📷', 'Máy ảnh'], ['clock', '⏰', 'Đồng hồ']];
     scr.innerHTML = `<div class="ph-wall"><div class="ph-big">${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</div><div class="ph-date">${new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
       <div class="ph-apps">${apps.map(([a, i, n]) => `<button data-a="${a}"><span>${i}</span>${n}</button>`).join('')}
       <button data-mic><span>${ctx.voice.mic ? '🎙️' : '🔇'}</span>Micro: ${ctx.voice.mic ? 'BẬT' : 'TẮT'}</button></div>`;
@@ -50,6 +51,10 @@ export function openPhone(ctx, app = 'home') {
   function gemini() {
     scr.innerHTML = '<div class="ph-gemini"></div>';
     clView = mountGemini(scr.querySelector('.ph-gemini'), { ...ctx, compact: true });
+  }
+  function google() {
+    scr.innerHTML = '<div class="ph-gemini"></div>';
+    clView = mountGoogle(scr.querySelector('.ph-gemini'), { ...ctx, compact: true });
   }
   function calc() {
     const K = ['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '√', '='];
