@@ -1,127 +1,3644 @@
 {
-  "schemaVersion": 1,
-  "pack": {
-    "id": "tt-khoi-11",
-    "title": "Ôn tập Khối 11",
-    "author": "Tùng Thiện Study (mẫu)",
-    "description": "Bộ đề Khối 11. Thêm câu hỏi của bạn vào mảng questions của file này (nhớ ghi grade: 11).",
-    "language": "vi",
-    "version": "1.0.0"
+ "schemaVersion": 1,
+ "pack": {
+  "id": "tt-khoi-11",
+  "title": "Ôn tập Khối 11",
+  "author": "Tùng Thiện Study",
+  "description": "Bộ đề Khối 11. Câu hỏi Địa lí, Sinh học học kỳ 1: nguồn Loigiaihay.com (https://loigiaihay.com), đã rà soát và sửa một số đáp án.",
+  "language": "vi",
+  "version": "1.2.0"
+ },
+ "subjects": [
+  {
+   "id": "math",
+   "name": "Toán",
+   "color": "#5b8cff"
   },
-  "subjects": [
-    {
-      "id": "math",
-      "name": "Toán",
-      "color": "#5b8cff"
-    },
-    {
-      "id": "physics",
-      "name": "Vật lý",
-      "color": "#ff9f43"
-    },
-    {
-      "id": "chemistry",
-      "name": "Hóa học",
-      "color": "#2ed3a0"
-    }
-  ],
-  "questions": [
-    {
-      "id": "math-004",
-      "subject": "math",
-      "topic": "Xác suất",
-      "grade": 11,
-      "difficulty": 2,
-      "type": "single",
-      "prompt": "Gieo đồng thời hai con xúc xắc cân đối. Xác suất để tổng số chấm bằng $7$ là",
-      "choices": [
-        "$\\dfrac{1}{6}$",
-        "$\\dfrac{7}{36}$",
-        "$\\dfrac{5}{36}$",
-        "$\\dfrac{1}{12}$"
-      ],
-      "answer": "a",
-      "hints": [
-        "Không gian mẫu có $6 \\times 6 = 36$ phần tử.",
-        "Liệt kê các cặp $(a, b)$ có $a + b = 7$."
-      ],
-      "solution": {
-        "steps": [
-          "$|\\Omega| = 36$",
-          "Các cặp: $(1,6),(2,5),(3,4),(4,3),(5,2),(6,1)$ → 6 kết quả",
-          "$P = \\dfrac{6}{36}$"
-        ],
-        "final": "$P = \\dfrac{1}{6}$"
-      }
-    },
-    {
-      "id": "math-005",
-      "subject": "math",
-      "topic": "Cấp số cộng",
-      "grade": 11,
-      "difficulty": 1,
-      "type": "numeric",
-      "prompt": "Cho cấp số cộng $(u_n)$ có $u_1 = 2$ và công sai $d = 3$. Tính $u_{10}$.",
-      "answer": 29,
-      "hints": [
-        "$u_n = u_1 + (n-1)d$."
-      ],
-      "solution": {
-        "steps": [
-          "$u_{10} = u_1 + 9d$",
-          "$= 2 + 9 \\cdot 3$"
-        ],
-        "final": "$u_{10} = 29$"
-      }
-    },
-    {
-      "id": "phys-002",
-      "subject": "physics",
-      "topic": "Dòng điện không đổi",
-      "grade": 11,
-      "difficulty": 1,
-      "type": "numeric",
-      "unit": "A",
-      "prompt": "Đặt hiệu điện thế $U = 12\\,\\text{V}$ vào hai đầu điện trở $R = 4\\,\\Omega$. Cường độ dòng điện qua điện trở là bao nhiêu ampe?",
-      "answer": {
-        "value": 3,
-        "tolerance": 0.01
-      },
-      "hints": [
-        "Định luật Ôm: $I = \\dfrac{U}{R}$."
-      ],
-      "solution": {
-        "steps": [
-          "$I = \\dfrac{U}{R} = \\dfrac{12}{4}$"
-        ],
-        "final": "$I = 3\\,\\text{A}$"
-      }
-    },
-    {
-      "id": "chem-002",
-      "subject": "chemistry",
-      "topic": "Axit – bazơ",
-      "grade": 11,
-      "difficulty": 1,
-      "type": "single",
-      "prompt": "Chất nào sau đây là **axit yếu**?",
-      "choices": [
-        "$\\text{HCl}$",
-        "$\\text{HNO}_3$",
-        "$\\text{CH}_3\\text{COOH}$",
-        "$\\text{H}_2\\text{SO}_4$"
-      ],
-      "answer": "c",
-      "hints": [
-        "Axit yếu chỉ phân li một phần trong nước."
-      ],
-      "solution": {
-        "steps": [
-          "$\\text{HCl}$, $\\text{HNO}_3$, $\\text{H}_2\\text{SO}_4$ là axit mạnh, phân li hoàn toàn (nấc 1).",
-          "$\\text{CH}_3\\text{COOH} \\rightleftharpoons \\text{CH}_3\\text{COO}^- + \\text{H}^+$ phân li thuận nghịch."
-        ],
-        "final": "Axit axetic $\\text{CH}_3\\text{COOH}$"
-      }
-    }
-  ]
+  {
+   "id": "physics",
+   "name": "Vật lý",
+   "color": "#ff9f43"
+  },
+  {
+   "id": "chemistry",
+   "name": "Hóa học",
+   "color": "#2ed3a0"
+  },
+  {
+   "id": "biology",
+   "name": "Sinh học",
+   "color": "#58c96b"
+  },
+  {
+   "id": "geography",
+   "name": "Địa lí",
+   "color": "#3fb8e0"
+  }
+ ],
+ "questions": [
+  {
+   "id": "math-004",
+   "subject": "math",
+   "topic": "Xác suất",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Gieo đồng thời hai con xúc xắc cân đối. Xác suất để tổng số chấm bằng $7$ là",
+   "choices": [
+    "$\\dfrac{1}{6}$",
+    "$\\dfrac{7}{36}$",
+    "$\\dfrac{5}{36}$",
+    "$\\dfrac{1}{12}$"
+   ],
+   "answer": "a",
+   "hints": [
+    "Không gian mẫu có $6 \\times 6 = 36$ phần tử.",
+    "Liệt kê các cặp $(a, b)$ có $a + b = 7$."
+   ],
+   "solution": {
+    "steps": [
+     "$|\\Omega| = 36$",
+     "Các cặp: $(1,6),(2,5),(3,4),(4,3),(5,2),(6,1)$ → 6 kết quả",
+     "$P = \\dfrac{6}{36}$"
+    ],
+    "final": "$P = \\dfrac{1}{6}$"
+   }
+  },
+  {
+   "id": "math-005",
+   "subject": "math",
+   "topic": "Cấp số cộng",
+   "grade": 11,
+   "difficulty": 1,
+   "type": "numeric",
+   "prompt": "Cho cấp số cộng $(u_n)$ có $u_1 = 2$ và công sai $d = 3$. Tính $u_{10}$.",
+   "answer": 29,
+   "hints": [
+    "$u_n = u_1 + (n-1)d$."
+   ],
+   "solution": {
+    "steps": [
+     "$u_{10} = u_1 + 9d$",
+     "$= 2 + 9 \\cdot 3$"
+    ],
+    "final": "$u_{10} = 29$"
+   }
+  },
+  {
+   "id": "phys-002",
+   "subject": "physics",
+   "topic": "Dòng điện không đổi",
+   "grade": 11,
+   "difficulty": 1,
+   "type": "numeric",
+   "unit": "A",
+   "prompt": "Đặt hiệu điện thế $U = 12\\,\\text{V}$ vào hai đầu điện trở $R = 4\\,\\Omega$. Cường độ dòng điện qua điện trở là bao nhiêu ampe?",
+   "answer": {
+    "value": 3,
+    "tolerance": 0.01
+   },
+   "hints": [
+    "Định luật Ôm: $I = \\dfrac{U}{R}$."
+   ],
+   "solution": {
+    "steps": [
+     "$I = \\dfrac{U}{R} = \\dfrac{12}{4}$"
+    ],
+    "final": "$I = 3\\,\\text{A}$"
+   }
+  },
+  {
+   "id": "chem-002",
+   "subject": "chemistry",
+   "topic": "Axit – bazơ",
+   "grade": 11,
+   "difficulty": 1,
+   "type": "single",
+   "prompt": "Chất nào sau đây là **axit yếu**?",
+   "choices": [
+    "$\\text{HCl}$",
+    "$\\text{HNO}_3$",
+    "$\\text{CH}_3\\text{COOH}$",
+    "$\\text{H}_2\\text{SO}_4$"
+   ],
+   "answer": "c",
+   "hints": [
+    "Axit yếu chỉ phân li một phần trong nước."
+   ],
+   "solution": {
+    "steps": [
+     "$\\text{HCl}$, $\\text{HNO}_3$, $\\text{H}_2\\text{SO}_4$ là axit mạnh, phân li hoàn toàn (nấc 1).",
+     "$\\text{CH}_3\\text{COOH} \\rightleftharpoons \\text{CH}_3\\text{COO}^- + \\text{H}^+$ phân li thuận nghịch."
+    ],
+    "final": "Axit axetic $\\text{CH}_3\\text{COOH}$"
+   }
+  },
+  {
+   "id": "lgh-dia11-1-1",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Một trong những biểu hiện của toàn cầu hóa kinh tế là",
+   "choices": [
+    "các dòng hàng hóa – dịch vụ, vốn ngày càng được tự do di chuyển.",
+    "các giao dịch quốc tế về thương mại, đầu tư, tài chính bị thu hẹp.",
+    "thương mại nội vùng giữa các quốc gia trong cùng khu vực tăng.",
+    "gia tăng số lượng và quy mô các tổ chức khu vực trên thế giới."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đáp án A đúng bởi “Các dòng hàng hóa – dịch vụ, vốn ngày càng được tự do di chuyển…” là một trong những biểu hiện của toàn cầu hóa kinh tế.",
+     "Đáp án B sai vì toàn cầu hóa nền kinh tế khiến các giao dịch quốc tế về thương mại, đầu tư, tài chính ngày càng được mở rộng, không phải bị thu hẹp nhu đáp án đã nêu.",
+     "Đáp án C sai vì toàn cầu hóa kinh tế khiến thương mại ngoại vùng, giữa các khu vực tăng, không phải thương mại nội vùng giữa các quốc gia trong từng khu vực tăng.",
+     "Đáp án D sai vì “gia tăng số lượng và quy mô các tổ chức các khu vực trên thế giới” là biểu hiện của khu vực hóa kinh tế."
+    ],
+    "final": "các dòng hàng hóa – dịch vụ, vốn ngày càng được tự do di chuyển."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 1"
+  },
+  {
+   "id": "lgh-dia11-1-2",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Các tổ chức liên kết kinh tế khu vực thường có những nét tương đồng về",
+   "choices": [
+    "Thành phần chủng tộc",
+    "Mục tiêu và lợi ích phát triển",
+    "Lịch sử dựng nước, giữ nước",
+    "Trình độ văn hóa, giáo dục"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Khu vực hóa kinh tế là quá trình liên kết và hợp tác kinh tế giữa các nước trong các khu vực trên thế giới trên cơ sở tương đồng về địa lí, văn hóa, xã hội hoặc có chung mục tiêu và lợi ích phát triển"
+    ],
+    "final": "Mục tiêu và lợi ích phát triển"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 2"
+  },
+  {
+   "id": "lgh-dia11-1-3",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Diễn đàn hợp tác kinh tế Châu Á – Thái Bình Dương được viết tắt là",
+   "choices": [
+    "APEC.",
+    "IMF.",
+    "WTO.",
+    "ASEAN."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Diễn đàn hợp tác kinh tế Châu Á – Thái Bình Dương được viết tắt là APEC"
+    ],
+    "final": "APEC."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 3"
+  },
+  {
+   "id": "lgh-dia11-1-4",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Phía Tây khu vực Mỹ La Tinh tiếp giáp với đại dương nào?",
+   "choices": [
+    "Đại Tây Dương.",
+    "Thái Bình Dương.",
+    "Nam Đại Dương",
+    "Ấn Độ Dương."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Phía Tây khu vực Mỹ La Tinh tiếp giáp với Thái Bình Dương"
+    ],
+    "final": "Thái Bình Dương."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 4"
+  },
+  {
+   "id": "lgh-dia11-1-5",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Số lượng thành viên của tổ chức EU hiện nay là",
+   "choices": [
+    "24",
+    "25",
+    "23",
+    "27"
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Năm 2021, EU có 27 quốc gia thành viên, chiếm khoảng 5,7% dân và 17,8% GDP toàn thế giới"
+    ],
+    "final": "27"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 5"
+  },
+  {
+   "id": "lgh-dia11-1-6",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cơ quan quyền lực cao nhất của EU là",
+   "choices": [
+    "Hội đồng Châu Âu.",
+    "Hội đồng bộ trưởng EU.",
+    "Ủy ban liên minh Châu Âu.",
+    "Nghị viện Châu Âu."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Cơ quan quyền lực cao nhất của EU là hội đồng châu Âu, gồm 27 nguyên thủ các nước thành viên, thường họp 4 lần một năm, giải quyết các vấn đề quan trọng nhất: quyết định đường lối chính trị của EU, chính sách kinh tế tiền tệ; đặt ra đường lối an ninh và đối ngoại chung."
+    ],
+    "final": "Hội đồng Châu Âu."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 6"
+  },
+  {
+   "id": "lgh-dia11-1-7",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Mục tiêu của EU khi thành lập được thể hiện qua hiệp ước nào?",
+   "choices": [
+    "Ma – xtrích.",
+    "Li – xbon.",
+    "Pa – ri.",
+    "Am – xtéc – đam."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Mục tiêu của EU khi thành lập được thể hiện qua hiệp ước Ma – xtrích (1993)"
+    ],
+    "final": "Ma – xtrích."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 7"
+  },
+  {
+   "id": "lgh-dia11-1-8",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Tháng 1/2020, quốc gia đã rời khỏi EU là",
+   "choices": [
+    "Pháp.",
+    "Thụy Sỹ.",
+    "Hà Lan.",
+    "Anh."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Tháng 1/2020, quốc gia đã rời khỏi EU là Anh"
+    ],
+    "final": "Anh."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 8"
+  },
+  {
+   "id": "lgh-dia11-1-9",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Đặc điểm nào sau đây đúng khi nói về EU?",
+   "choices": [
+    "Là liên kết khu vực có nhiều quốc gia nhất trên thế giới.",
+    "Là liên kết khu vực chi phối toàn bộ nền kinh tế thế giới.",
+    "Là lãnh thổ có sự phát triển đồng đều giữa các vùng.",
+    "Là tổ chức thương mại không phụ thuộc vào bên ngoài."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Là liên kết khu vực có nhiều quốc gia nhất trên thế giới là đặc điểm đúng khi nói về EU."
+    ],
+    "final": "Là liên kết khu vực có nhiều quốc gia nhất trên thế giới."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 9"
+  },
+  {
+   "id": "lgh-dia11-1-10",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Việc sử dụng đồng tiền chung (ơ-rô) trong EU có tác động",
+   "choices": [
+    "nâng cao sức cạnh tranh của thị trường chung châu Âu.",
+    "làm tăng rủi ro khi chuyển đổi tiền tệ và luân chuyển vốn.",
+    "làm cho việc chuyển giao vốn trong EU trở nên khó khăn hơn.",
+    "công tác kế toán của các doanh nghiệp đa quốc gia trở nên phức tạp."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Việc sử dụng đồng tiền chung (ơ-rô) trong EU giúp nâng cao sức cạnh tranh của thị trường châu Âu"
+    ],
+    "final": "nâng cao sức cạnh tranh của thị trường chung châu Âu."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 10"
+  },
+  {
+   "id": "lgh-dia11-1-11",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Đặc trưng nền nông nghiệp của các nước Đông Nam Á là",
+   "choices": [
+    "nhiệt đới",
+    "cận nhiệt.",
+    "lúa nước.",
+    "ôn đới."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đặc trưng nền nông nghiệp của các nước Đông Nam Á là nền nông nghiệp nhiệt đới"
+    ],
+    "final": "nhiệt đới"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 11"
+  },
+  {
+   "id": "lgh-dia11-1-12",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cơ cấu kinh tế của hầu hết các nước trong khu vực Đông Nam Á đang chuyển dịch theo hướng",
+   "choices": [
+    "công nghiệp hóa, hiện đại hóa.",
+    "liên kết, liên doanh với nước ngoài.",
+    "xây dựng kinh tế thị trường.",
+    "phát triển nền kinh tế tri thức."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Cơ cấu kinh tế của hầu hết các nước trong khu vực Đông Nam Á đang chuyển dịch theo hướng công nghiệp hóa, hiện đại hóa."
+    ],
+    "final": "công nghiệp hóa, hiện đại hóa."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 12"
+  },
+  {
+   "id": "lgh-dia11-1-13",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Thách thức lớn nhất mà tổ chức ASEAN đang phải đối mặt giải quyết là",
+   "choices": [
+    "tình trạng bất ổn ở một số quốc gia thành viên do vấn đề tôn giáo.",
+    "trình độ phát triển còn rất chênh lệch giữa các quốc gia thành viên.",
+    "sự bất đồng quan điểm giữa các thành viên cũ và mới hiện nay.",
+    "sự tương đồng về văn hóa, xã hội giữa các quốc gia thành viên."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Thách thức lớn nhất mà tổ chức ASEAN đang phải đối mặt giải quyết là trình độ phát triển còn rất chênh lệch giữa các quốc gia thành viên."
+    ],
+    "final": "trình độ phát triển còn rất chênh lệch giữa các quốc gia thành viên."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 13"
+  },
+  {
+   "id": "lgh-dia11-1-14",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Vị trí địa lí đã tạo điều kiện cho hầu hết các nước Đông Nam Á có lợi thế để phát triển ngành",
+   "choices": [
+    "công nghiệp.",
+    "nông nghiệp.",
+    "kinh tế biển.",
+    "du lịch – dịch vụ."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Hầu hết các quốc gia khu vực Đông Nam Á (ngoại trừ Lào) giáp biển với nguồn tài nguyên dồi dào, vị trí này giúp các quốc gia trong khu vực phát triển ngành kinh tế biển."
+    ],
+    "final": "kinh tế biển."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 14"
+  },
+  {
+   "id": "lgh-dia11-1-15",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Các nước Đông Nam Á có nhiều loại khoáng sản vì",
+   "choices": [
+    "Nằm trong vùng nhiệt đới gió mùa.",
+    "Có nhiều kiểu, dạng địa hình, khí hậu.",
+    "Nằm trong vành đai sinh khoáng.",
+    "Nằm kề sát vành đai lửa Thái Bình Dương."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Các nước Đông Nam Á có nhiều loại khoáng sản vì nằm trong vành đai sinh khoáng"
+    ],
+    "final": "Nằm trong vành đai sinh khoáng."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 15"
+  },
+  {
+   "id": "lgh-dia11-1-16",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Phong tục tập quán, sinh hoạt văn hóa của người dân có nhiều nét tương đồng là một trong những điều kiện thuận lợi để các nước Đông Nam Á",
+   "choices": [
+    "hợp tác cùng phát triển.",
+    "phát triển du lịch.",
+    "ổn định chính trị.",
+    "hội nhập kinh tế."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Phong tục tập quán, sinh hoạt văn hóa của người dân có nhiều nét tương đồng là một trong những điều kiện thuận lợi để các nước Đông Nam Á hợp tác và cùng phát triển"
+    ],
+    "final": "hợp tác cùng phát triển."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 16"
+  },
+  {
+   "id": "lgh-dia11-1-17",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Quốc gia có quy mô GDP lớn nhất khu vực Tây Nam Á hiện nay là",
+   "choices": [
+    "A- rập Xê – út.",
+    "Ca – ta.",
+    "Cô – oét.",
+    "Ô – man."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Quốc gia có quy mô GDP lớn nhất khu vực Tây Nam Á hiện nay là A- rập Xê – út."
+    ],
+    "final": "A- rập Xê – út."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 17"
+  },
+  {
+   "id": "lgh-dia11-1-18",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Trong thế kỉ XX, nhiều quốc gia Tây Nam Á chuyển dịch cơ cấu kinh tế theo hướng",
+   "choices": [
+    "sản xuất nông nghiệp và hàng thủ công.",
+    "phát triển công nghiệp dầu khí.",
+    "phát triển nền kinh tế tri thức.",
+    "công nghiệp hóa, hiện đại hóa."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Trong thế kỉ XX, nhiều quốc gia Tây Nam Á chuyển dịch cơ cấu kinh tế theo hướng phát triển công nghiệp dầu khí"
+    ],
+    "final": "phát triển công nghiệp dầu khí."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 18"
+  },
+  {
+   "id": "lgh-dia11-1-19",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Các nước có nền kinh tế phát triển ở Tây Nam Á, đẩy mạnh phát triển nông nghiệp theo hướng",
+   "choices": [
+    "chuyên môn hóa.",
+    "đa canh.",
+    "công nghệ cao.",
+    "liên kết."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Các nước có nền kinh tế phát triển ở Tây Nam Á, đẩy mạnh phát triển nông nghiệp theo hướng công nghệ cao."
+    ],
+    "final": "công nghệ cao."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 19"
+  },
+  {
+   "id": "lgh-dia11-1-20",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ngành công nghiệp và dịch vụ hiện nay ở khu vực Tây Nam Á đóng góp vào cơ cấu GDP hơn",
+   "choices": [
+    "60%.",
+    "70%.",
+    "80%.",
+    "90%."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ngành công nghiệp và dịch vụ đóng vai trò then chốt và đóng góp lớn vào quy mô GDP của nhiều quốc gia khu vực Tây Nam Á, hiện nay ở khu vực Tây Nam Á đóng góp vào cơ cấu GDP hơn 80%"
+    ],
+    "final": "80%."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 20"
+  },
+  {
+   "id": "lgh-dia11-1-21",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Tình trạng đói nghèo ở khu vực Tây Nam Á và Trung Á chủ yếu là do",
+   "choices": [
+    "Thiếu hụt nguồn lao động",
+    "Chiến tranh, xung đột tôn giáo",
+    "Sự khắc nghiệt của tự nhiên",
+    "Thiên tai xảy ra thường xuyên"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Tình trạng đói nghèo ở khu vực Tây Nam Á và Trung Á chủ yếu là do chiến tranh, xung đột tôn giáo."
+    ],
+    "final": "Chiến tranh, xung đột tôn giáo"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 21"
+  },
+  {
+   "id": "lgh-dia11-1-22",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ý nào biểu hiện rõ nhất vị trí chiến lược của khu vực Tây Nam Á?",
+   "choices": [
+    "Giáp với nhiều biển và đại dương.",
+    "Nằm ở ngã ba của ba châu lục.",
+    "Có đường chí tuyến chạy qua.",
+    "Nằm ở khu vực khí hậu nhiệt đới."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Khu vực Tây Nam Á nằm ở ngã ba của ba châu lục châu Á, châu Âu và châu Phi; vị trí này mang tính chiến lược."
+    ],
+    "final": "Nằm ở ngã ba của ba châu lục."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 22"
+  },
+  {
+   "id": "lgh-dia11-1-23",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ngoài phần đất ở trung tâm Bắc Mĩ có diện tích hơn 8 triệu km2, Hoa Kì còn bao gồm",
+   "choices": [
+    "Bán đảo A-la-xca và quần đảo Ha-oai",
+    "Quần đảo Ha-oai và quần đảo Ăng-ti Lớn.",
+    "Quần đảo Ăng-ti Lớn và quần đảo Ăng-ti Nhỏ",
+    "Quần đảo Ăng-ti Nhỏ và bán đảo A-la-xca."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ngoài phần đất ở trung tâm Bắc Mĩ có diện tích hơn 8 triệu km2, Hoa Kì còn bao gồm: Bán đảo A-la-xca và quần đảo Ha-oai."
+    ],
+    "final": "Bán đảo A-la-xca và quần đảo Ha-oai"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 23"
+  },
+  {
+   "id": "lgh-dia11-1-24",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Vùng phía Tây Hoa Kỳ chủ yếu có khí hậu",
+   "choices": [
+    "Cận nhiệt đới và hoang mạc.",
+    "Cận nhiệt đới và bán hoang mạc",
+    "Cận nhiệt đới và ôn đới hải dương",
+    "Hoang mạc và bán hoang mạc"
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Vùng phía Tây Hoa Kỳ chủ yếu có khí hậu hoang mạc và bán hoang mạc"
+    ],
+    "final": "Hoang mạc và bán hoang mạc"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 24"
+  },
+  {
+   "id": "lgh-dia11-1-25",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ngành công nghiệp luyện kim đen của Hoa Kỳ phân bố chủ yếu ở",
+   "choices": [
+    "vùng ven biển phía Tây",
+    "vùng Đông Bắc",
+    "vùng ven vịnh Mêhicô",
+    "vùng phía Nam"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ngành công nghiệp luyện kim đen của Hoa Kỳ phân bố chủ yếu ở vùng Đông Bắc"
+    ],
+    "final": "vùng Đông Bắc"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 25"
+  },
+  {
+   "id": "lgh-dia11-1-26",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Lợi ích to lớn do người nhập cư mang đến cho Hoa Kì là",
+   "choices": [
+    "Nguồn lao động có trình độ cao",
+    "Nguồn đầu tư vốn lớn",
+    "Làm phong phú thêm nền văn hóa",
+    "Làm đa dạng về chủng tộc"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Lợi ích to lớn do người nhập cư mang đến cho Hoa Kì là nguồn lao động có trình độ cao."
+    ],
+    "final": "Nguồn lao động có trình độ cao"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 26"
+  },
+  {
+   "id": "lgh-dia11-1-27",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ý nào sau đây không đúng về thuận lợi chủ yếu để phát triển kinh tế của Hoa Kì?",
+   "choices": [
+    "Tài nguyên thiên nhiên giàu có.",
+    "Nguồn lao động kĩ thuật dồi dào.",
+    "Nền kinh tế không bị chiến tranh tàn phá.",
+    "Phát triển từ một nước tư bản lâu đời."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Phát triển từ một nước tư bản lâu đời không phải là thuận lợi để phát triển kinh tế Hoa Kì."
+    ],
+    "final": "Phát triển từ một nước tư bản lâu đời."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 27"
+  },
+  {
+   "id": "lgh-dia11-1-28",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Phát biểu nào sau đây đúng với ngành công nghiệp của Hoa Kì?",
+   "choices": [
+    "Tỉ trọng giá trị sản lượng công nghiệp trong GDP cao và tăng nhanh.",
+    "Công nghiệp khai khoáng chiếm hầu hết giá trị hàng hóa xuất khẩu.",
+    "Công nghiệp tạo nguồn hàng xuất khẩu chủ yếu trong nền kinh tế.",
+    "Các trung tâm công nghiệp lớn tập trung ở ven Thái Bình Dương."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đáp án A sai vì ngành công nghiệp chiếm tỉ trọng nhỏ trong cơ cấu GDP và có xu hướng giảm (thông tin bảng 19.2 SGK KNTT&CS tr.89.)",
+     "Đáp án B sai vì ngành công nghiệp chế biến chế tạo chiếm hấu hết giá trị hàng hóa xuất khẩu, không phải công nghiệp khai khoáng.",
+     "Đáp án C đúng.",
+     "Đáp án D sai vì cuối thế kỉ XX, có sự dịch chuyển dần sản xuất công nghiệp về phía Nam và ven biển Thái Bình Dương, tạo thành vành đai mặt trời."
+    ],
+    "final": "Công nghiệp tạo nguồn hàng xuất khẩu chủ yếu trong nền kinh tế."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 1, câu 28"
+  },
+  {
+   "id": "lgh-dia11-2-1",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Sự kiện nào sau đây lần đầu tiên xảy ra và có tác động đến số lượng thành viên của Liên minh châu Âu?",
+   "choices": [
+    "Người dân Pháp đã ra khỏi EU.",
+    "Người dân Anh đã ra khỏi EU.",
+    "Người dân Hà Lan đã ra khỏi EU.",
+    "Các nước châu Á gia nhập EU."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Sự kiện Brexit (Anh rời khỏi Liên minh châu Âu) đã tác động đến số lượng thành viên châu Âu."
+    ],
+    "final": "Người dân Anh đã ra khỏi EU."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 2, câu 1"
+  },
+  {
+   "id": "lgh-dia11-2-2",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Trở ngại lớn nhất đối với việc phát triển của Liên minh châu Âu là sự khác biệt về",
+   "choices": [
+    "chính trị, xã hội.",
+    "trình độ văn hóa.",
+    "ngôn ngữ, tôn giáo.",
+    "trình độ phát triển."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Trở ngại lớn nhất đối với việc phát triển của Liên minh châu Âu là sự khác biệt về trình độ phát triển giữa các quốc gia trong khu vực."
+    ],
+    "final": "trình độ phát triển."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 2, câu 2"
+  },
+  {
+   "id": "lgh-dia11-2-3",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Đường hầm giao thông dưới biển nối Anh với châu Âu lục địa nằm trên biển nào sau đây?",
+   "choices": [
+    "Biển Bắc.",
+    "Biển Măng-sơ.",
+    "Biển Ban-tích.",
+    "Biển Ti-rê-nê."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đường hầm giao thông dưới biển nối Anh với châu Âu lục địa nằm tại eo biển Măng – sơ (Manche)"
+    ],
+    "final": "Biển Măng-sơ."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 2, câu 3"
+  },
+  {
+   "id": "lgh-dia11-2-4",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Một chiếc tàu hỏa của Tây Ban Nha được bán sang Thụy Điển không phải chịu thuế nằm trong tự do lưu thông nào sau đây?",
+   "choices": [
+    "Tự do di chuyển.",
+    "Tự do lưu thông dịch vụ.",
+    "Tự do lưu thông hàng hóa.",
+    "Tự do lưu thông tiền vốn."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Một chiếc tàu hỏa của Tây Ban Nha được bán sang Thụy Điển không phải chịu thuế nằm trong tự do lưu thông hàng hóa."
+    ],
+    "final": "Tự do lưu thông hàng hóa."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 2, câu 4"
+  },
+  {
+   "id": "lgh-dia11-2-5",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Trụ cột của Liên minh châu Âu không phải là",
+   "choices": [
+    "Hội đồng Bộ trưởng châu Âu.",
+    "Cộng đồng châu Âu.",
+    "Chính sách đối ngoại và an ninh chung.",
+    "Hợp tác về tư pháp và nội vụ."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Hội đồng Bộ trương châu Âu là một trong các cơ quan trong thể chế hoạt động của EU"
+    ],
+    "final": "Hội đồng Bộ trưởng châu Âu."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 2, câu 5"
+  },
+  {
+   "id": "lgh-dia11-2-6",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Do vị trí kề sát vành đai lửa Thái Bình Dương, nên ở Đông Nam Á thường xảy ra",
+   "choices": [
+    "bão.",
+    "lũ lụt.",
+    "hạn hán.",
+    "động đất."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Do vị trí kề sát vành đai lửa Thái Bình Dương, nên ở Đông Nam Á thường xảy ra động đất"
+    ],
+    "final": "động đất."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 2, câu 6"
+  },
+  {
+   "id": "lgh-dia11-2-7",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Do nằm trong khu vực hoạt động của áp thấp nhiệt đới, nên ở Đông Nam Á thường xảy ra",
+   "choices": [
+    "bão.",
+    "động đất.",
+    "núi lửa.",
+    "sóng thần."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Hiện nay, khu vực Đông Nam Á có xu hưởng giảm tỉ suất sinh và tăng tỉ suất tử Câu 10: Khu vực Đông Nam Á không nằm ở vị trí cầu nối giữa",
+     "A. lục địa Á - Âu với lục địa Ô-xtrây-li-a.",
+     "B. Ô-xtrây-li-a với các nước Đông Á.",
+     "C. Thái Bình Dương và Ấn Độ Dương.",
+     "D. Thái Bình Dương và Đại Tây Dương.",
+     "Phương pháp Xác định vị trí địa lí và các bộ phận lãnh thổ tiếp giáp với khu vực Đông Nam Á.",
+     "Lời giải Đông Nam Á là cầu nối giữa hai đại dương lớn là Thái Bình Dương và Ấn Độ Dương  Khu vực Đông Nam á không năm ở vị trí cầu nối giữa Thái Bình Dương và Đại Tây Dương.",
+     "Câu 11: Về tự nhiên, có thể xem Đông Nam Á gồm hai bộ phận",
+     "A. lục địa và biển đảo.",
+     "B. đảo và quần đảo.",
+     "C. lục địa và biển.",
+     "D. biển và các đảo.",
+     "Phương pháp Xác định cơ cấu lãnh thổ của khu vực Đông Nam Á.",
+     "Lời giải Về tự nhiên, có thể xem Đông Nam Á gồm hai bộ phận lục địa và hải đảo Câu 12: Những vùng đồng bằng trồng lúa nước không phải là nơi nuôi nhiều"
+    ],
+    "final": "bão."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 2, câu 7"
+  },
+  {
+   "id": "lgh-dia11-4-1",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Phát biểu nào sau đây không đúng về mục tiêu của Liên minh châu Âu (EU)?",
+   "choices": [
+    "Thúc đẩy sự tự do lưu thông.",
+    "Xây dựng liên minh quân sự.",
+    "Tăng cường hợp tác, liên kết.",
+    "Duy trì nền hòa bình, an ninh."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Thúc đẩy sự tự do lưu thông: Đây là một trong những mục tiêu quan trọng của EU, thể hiện qua việc loại bỏ các rào cản đối với việc di chuyển của người dân, hàng hóa, dịch vụ và vốn giữa các quốc gia thành viên.",
+     "- Phương án B. Xây dựng liên minh quân sự: EU không có mục tiêu xây dựng một liên minh quân sự riêng biệt để đối đầu với các tổ chức quân sự khác. An ninh của các quốc gia thành viên EU vẫn phụ thuộc lớn vào NATO.",
+     "- Phương án C. Tăng cường hợp tác, liên kết: Đây là mục tiêu cốt lõi của EU, thể hiện qua việc thiết lập các chính sách chung trong nhiều lĩnh vực như kinh tế, thương mại, nông nghiệp, và môi trường.",
+     "- Phương án D. Duy trì nền hòa bình, an ninh: EU đã đóng vai trò quan trọng trong việc duy trì hòa bình và an ninh ở châu Âu thông qua việc giải quyết các xung đột và thúc đẩy hợp tác giữa các quốc gia.",
+     "Vậy đáp án không đúng là: B. Xây dựng liên minh quân sự."
+    ],
+    "final": "Xây dựng liên minh quân sự."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 1"
+  },
+  {
+   "id": "lgh-dia11-4-2",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Khu vực Mỹ Latinh có",
+   "choices": [
+    "gia tăng dân số rất nhỏ, dân già.",
+    "dân số ít, cơ cấu dân số rất già.",
+    "gia tăng dân số rất cao, dân trẻ.",
+    "dân số đông, cơ cấu dân số trẻ."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. gia tăng dân số rất nhỏ, dân già: Mỹ Latinh có mức gia tăng dân số tương đối cao so với các nước phát triển, và cơ cấu dân số không phải là già.",
+     "- Phương án B. dân số ít, cơ cấu dân số rất già: Dân số Mỹ Latinh khá đông và cơ cấu dân số trẻ.",
+     "- Phương án C. gia tăng dân số rất cao, dân trẻ: Mức gia tăng dân số của Mỹ Latinh không phải là rất cao, mà chỉ ở mức trung bình so với thế giới.",
+     "- Phương án D. dân số đông, cơ cấu dân số trẻ: Đây là đặc điểm phù hợp với khu vực Mỹ Latinh. Dân số khu vực này khá đông và có cơ cấu dân số trẻ.",
+     "Vậy đáp án đúng là: D. dân số đông, cơ cấu dân số trẻ."
+    ],
+    "final": "dân số đông, cơ cấu dân số trẻ."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 2"
+  },
+  {
+   "id": "lgh-dia11-4-3",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ngành chiếm tỉ trọng cao nhất trong cơ cấu kinh tế của khu vực Mỹ Latinh là",
+   "choices": [
+    "nông nghiệp.",
+    "xây dựng.",
+    "công nghiệp.",
+    "dịch vụ."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. nông nghiệp. Nông nghiệp có vai trò quan trọng nhưng không phải là ngành chiếm tỉ trọng cao nhất.",
+     "- Phương án B. xây dựng. Xây dựng không phải là ngành kinh tế chủ đạo của khu vực.",
+     "- Phương án C. công nghiệp. Công nghiệp đang phát triển nhưng vẫn còn hạn chế so với các khu vực khác trên thế giới.",
+     "- Phương án D. dịch vụ. Dịch vụ là ngành chiếm tỉ trọng cao nhất trong cơ cấu kinh tế của khu vực Mỹ Latinh, bao gồm các hoạt động như du lịch, tài chính, ngân hàng, và các dịch vụ công cộng.",
+     "Vậy đáp án đúng là: D. dịch vụ."
+    ],
+    "final": "dịch vụ."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 3"
+  },
+  {
+   "id": "lgh-dia11-4-4",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ngành công nghiệp nào không phải là thế mạnh của khu vực Đông Nam Á?",
+   "choices": [
+    "Chế biến thực phẩm.",
+    "Hàng không – vũ trụ.",
+    "Khai thác khoáng sản.",
+    "Điện tử - tin học."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Chế biến thực phẩm: Đông Nam Á là một khu vực nông nghiệp trù phú, sản xuất nhiều loại nông sản và thủy sản. Do đó, công nghiệp chế biến thực phẩm là một thế mạnh của khu vực này.",
+     "- Phương án B. Hàng không – vũ trụ: Ngành công nghiệp hàng không vũ trụ đòi hỏi trình độ khoa học kỹ thuật và đầu tư lớn, hiện chưa phải là thế mạnh của các nước Đông Nam Á.",
+     "- Phương án C. Khai thác khoáng sản: Đông Nam Á có nguồn tài nguyên khoáng sản phong phú như dầu mỏ, khí đốt, than, thiếc,... Khai thác khoáng sản là một ngành quan trọng của khu vực.",
+     "- Phương án D. Điện tử - tin học: Một số quốc gia Đông Nam Á như Singapore, Malaysia, Thái Lan có ngành công nghiệp điện tử - tin học phát triển, thu hút đầu tư nước ngoài và tham gia vào chuỗi giá trị toàn cầu.",
+     "=> Vậy đáp án B. Hàng không - vũ trụ là ngành công nghiệp không phải là thế mạnh của khu vực Đông Nam Á."
+    ],
+    "final": "Hàng không – vũ trụ."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 4"
+  },
+  {
+   "id": "lgh-dia11-4-5",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ngành chiếm tỉ trọng lớn về giá trị sản xuất trong cơ cấu nông nghiệp ở nhiều các nước Đông Nam Á là",
+   "choices": [
+    "dịch vụ.",
+    "thủy sản.",
+    "trồng trọt.",
+    "chăn nuôi."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. dịch vụ: Dịch vụ không thuộc cơ cấu nông nghiệp.",
+     "- Phương án B. thủy sản: Thủy sản là một bộ phận quan trọng, nhưng không chiếm tỉ trọng lớn nhất trong cơ cấu nông nghiệp ở hầu hết các nước.",
+     "- Phương án C. trồng trọt: Trồng trọt, đặc biệt là trồng lúa gạo và các cây công nghiệp, là ngành chiếm tỉ trọng lớn nhất trong cơ cấu nông nghiệp của nhiều nước Đông Nam Á.",
+     "- Phương án D. chăn nuôi: Chăn nuôi có vai trò nhất định, nhưng thường không chiếm tỉ trọng lớn như trồng trọt.",
+     "Vậy đáp án đúng là: C. trồng trọt."
+    ],
+    "final": "trồng trọt."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 5"
+  },
+  {
+   "id": "lgh-dia11-4-6",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cơ quan nào của EU kiểm tra các quyết định của các Ủy ban Liên minh Châu Âu?",
+   "choices": [
+    "Ủy ban châu Âu.",
+    "Hội đồng bộ trưởng châu Âu.",
+    "Nghị viện châu Âu.",
+    "Hội đồng châu Âu."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Ủy ban châu Âu: Là cơ quan hành pháp của EU, đề xuất luật và thực thi các chính sách.",
+     "- Phương án B. Hội đồng Bộ trưởng châu Âu: Đại diện cho chính phủ các quốc gia thành viên, cùng với Nghị viện châu Âu thông qua luật pháp.",
+     "- Phương án C. Nghị viện châu Âu: Cơ quan lập pháp được bầu trực tiếp bởi công dân EU, có vai trò giám sát và kiểm tra các cơ quan khác của EU.",
+     "- Phương án D. Hội đồng châu Âu: Tập hợp các nguyên thủ quốc gia hoặc người đứng đầu chính phủ của các quốc gia thành viên EU, đưa ra định hướng chính trị chung cho EU.",
+     "Vậy đáp án đúng C. Nghị viện châu Âu, là cơ quan có chức năng kiểm tra các quyết định của Ủy ban châu Âu."
+    ],
+    "final": "Nghị viện châu Âu."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 6"
+  },
+  {
+   "id": "lgh-dia11-4-7",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Nền nông nghiệp Đông Nam Á có tính chất",
+   "choices": [
+    "cận nhiệt đới.",
+    "ôn đới.",
+    "nhiệt đới.",
+    "xích đạo."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A: Cận nhiệt đới. Không hoàn toàn chính xác vì chỉ một phần nhỏ của khu vực Đông Nam Á có khí hậu cận nhiệt đới.",
+     "- Phương án B: Ôn đới. Loại trừ vì Đông Nam Á không nằm trong vùng khí hậu ôn đới.",
+     "- Phương án C: Nhiệt đới. Đây là đáp án chính xác vì phần lớn khu vực Đông Nam Á nằm trong vùng khí hậu nhiệt đới.",
+     "- Phương án D: Xích đạo. Không hoàn toàn chính xác vì không phải toàn bộ khu vực Đông Nam Á đều có khí hậu xích đạo.",
+     "Vậy đáp án đúng là: C. nhiệt đới. Đông Nam Á nằm trong vùng khí hậu nhiệt đới, có một phần nhỏ kéo dài đến vùng cận nhiệt đới."
+    ],
+    "final": "nhiệt đới."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 7"
+  },
+  {
+   "id": "lgh-dia11-4-8",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Hoạt động dịch vụ nào đóng vai trò then chốt đối với tất cả các nước khu vực Đông Nam Á?",
+   "choices": [
+    "Du lịch.",
+    "Giao thông vận tải.",
+    "Ngoại thương.",
+    "Tài chính ngân hàng."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ngoại thương là hoạt động dịch vụ góp phần thúc đẩy tăng trưởng kinh tế, tạo việc làm và thu hút đầu tư nước ngoài. Hầu hết các nước Đông Nam Á đều có nền kinh tế mở và phụ thuộc nhiều vào hoạt động ngoại thương.",
+     "=> Đáp án đúng là C. Ngoại thương."
+    ],
+    "final": "Ngoại thương."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 8"
+  },
+  {
+   "id": "lgh-dia11-4-9",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cơ cấu kinh tế ở các nước Đông Nam Á hiện nay có sự chuyển dịch rõ rệt theo hướng",
+   "choices": [
+    "công nghiệp hóa, hiện đại hóa, một số quốc gia đang chú trọng phát triển nền kinh tế tri thức.",
+    "nông, lâm, ngư nghiệp tăng; công nghiệp - xây dựng giảm, dịch vụ tăng.",
+    "nông, lâm, ngư nghiệp tăng; công nghiệp - xây dựng tăng; dịch vụ biến động.",
+    "công nghiệp - xây dựng tăng; nông, lâm, ngư nghiệp giảm, dịch vụ giảm."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. công nghiệp hóa, hiện đại hóa, một số quốc gia đang chú trọng phát triển nền kinh tế tri thức. Cơ cấu kinh tế ở các nước Đông Nam Á hiện nay có sự chuyển dịch rõ rệt theo hướng công nghiệp hóa, hiện đại hóa. Một số quốc gia như Singapore, Malaysia, Thái Lan đang chú trọng phát triển nền kinh tế tri thức. Đây là đáp án đúng.",
+     "- Phương án B. nông, lâm, ngư nghiệp tăng; công nghiệp - xây dựng giảm, dịch vụ tăng: Các nước Đông Nam Á đang có xu hướng giảm tỉ trọng của nông, lâm, ngư nghiệp. Đây là phương án sai.",
+     "- Phương án C. nông, lâm, ngư nghiệp tăng; công nghiệp - xây dựng tăng; dịch vụ biến động: Nông, lâm, ngư nghiệp đang giảm tỉ trọng trong cơ cấu kinh tế. Đây là phương án sai.",
+     "- Phương án D. công nghiệp - xây dựng tăng; nông, lâm, ngư nghiệp giảm, dịch vụ giảm. Sai ở ý dịch vụ có xu hướng tăng lên chứ không phải giảm."
+    ],
+    "final": "công nghiệp hóa, hiện đại hóa, một số quốc gia đang chú trọng phát triển nền kinh tế tri thức."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 9"
+  },
+  {
+   "id": "lgh-dia11-4-10",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Phát biểu nào sau đây không đúng với thương mại của Liên minh châu Âu (EU)?",
+   "choices": [
+    "EU là bạn hàng lớn của một số nước đang phát triển.",
+    "Hạn chế thực hiện hoạt động tự do buôn bán thế giới.",
+    "Kinh tế các nước phụ thuộc nhiều vào xuất, nhập khẩu.",
+    "Các nước đã bỏ hàng rào thuế quan buôn bán với nhau."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. EU là bạn hàng lớn của một số nước đang phát triển: EU là một trong những đối tác thương mại lớn nhất của nhiều quốc gia đang phát triển, thông qua các hiệp định thương mại và chương trình hỗ trợ phát triển. Đây là phát biểu đúng.",
+     "- Phương án B. Hạn chế thực hiện hoạt động tự do buôn bán thế giới: EU là một trong những tổ chức tiên phong trong việc thúc đẩy tự do thương mại trên thế giới, thông qua việc ký kết các hiệp định thương mại tự do (FTA) với nhiều quốc gia và khu vực trên thế giới. Đây là một phát biểu không đúng.",
+     "- Phương án C. Kinh tế các nước phụ thuộc nhiều vào xuất, nhập khẩu: Các quốc gia thành viên EU có nền kinh tế mở và phụ thuộc lớn vào hoạt động xuất nhập khẩu để duy trì tăng trưởng kinh tế. Đây là phát biểu đúng."
+    ],
+    "final": "Hạn chế thực hiện hoạt động tự do buôn bán thế giới."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 10"
+  },
+  {
+   "id": "lgh-dia11-4-11",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Đầu tư của EU tập trung nhiều vào lĩnh vực nào sau đây?",
+   "choices": [
+    "Bất động sản, du lịch và ngân hàng.",
+    "Công nghiệp khai khoáng và chế biến, chế tạo.",
+    "Dịch vụ, khai thác dầu khí và chế tạo.",
+    "Nông nghiệp, lâm nghiệp và thủy sản."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Bất động sản, du lịch và ngân hàng: Đây là các lĩnh vực quan trọng, nhưng không phải là lĩnh vực đầu tư tập trung chính của EU.",
+     "- Phương án B. Công nghiệp khai khoáng và chế biến, chế tạo: Khai khoáng không phải là thế mạnh của EU do nguồn tài nguyên hạn chế. EU có đầu tư mạnh vào công nghiệp chế biến và chế tạo, đặc biệt là các ngành công nghệ cao.",
+     "- Phương án C. Dịch vụ, khai thác dầu khí và chế tạo: Dịch vụ là khu vực kinh tế lớn nhất của EU. EU có đầu tư mạnh vào công nghiệp chế biến và chế tạo, đặc biệt là các ngành công nghệ cao. Tuy nhiên, khai thác dầu khí không phải là ngành công nghiệp trọng điểm của EU do trữ lượng dầu khí hạn chế.",
+     "- Phương án D. Nông nghiệp, lâm nghiệp và thủy sản: Các ngành này quan trọng nhưng chiếm tỉ trọng nhỏ trong cơ cấu kinh tế EU."
+    ],
+    "final": "Dịch vụ, khai thác dầu khí và chế tạo."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 11"
+  },
+  {
+   "id": "lgh-dia11-4-12",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Quốc gia nào sau đây đứng đầu Đông Nam Á về diện tích trồng hồ tiêu?",
+   "choices": [
+    "Việt Nam.",
+    "In-đô-nê-xi-a.",
+    "Thái Lan.",
+    "Ma-lai-xi-a."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Việt Nam: Là quốc gia có sản lượng và diện tích trồng hồ tiêu rất lớn, thường đứng đầu thế giới về xuất khẩu hồ tiêu.",
+     "- Phương án B. In-đô-nê-xi-a: Cũng là một quốc gia sản xuất hồ tiêu lớn, nhưng diện tích trồng và sản lượng không bằng Việt Nam.",
+     "- Phương án C. Thái Lan: Sản xuất hồ tiêu nhưng không phải là nổi bật so với các quốc gia khác trong khu vực.",
+     "- Phương án D. Ma-lai-xi-a: Có diện tích trồng hồ tiêu nhất định, nhưng tương tự như Thái Lan, không nổi bật.",
+     "Vậy đáp án đúng là A. Việt Nam."
+    ],
+    "final": "Việt Nam."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 4, câu 12"
+  },
+  {
+   "id": "lgh-dia11-5-1",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Khí hậu Tây Nam Á chủ yếu mang tính chất",
+   "choices": [
+    "nóng khô.",
+    "lạnh ẩm.",
+    "nóng ẩm",
+    "lạnh khô."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Khu vực nằm ở khu vực có vĩ độ thấp, trong đới khí hậu cận nhiệt và đới khí hậu nhiệt đới, chịu ảnh hưởng của áp cao cận chí tuyến, nên có khí hậu nóng và khô hạn. Đây là đặc điểm nổi bật của khu vực Tây Nam Á.",
+     "=> Chọn đáp án A. nóng khô."
+    ],
+    "final": "nóng khô."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 1"
+  },
+  {
+   "id": "lgh-dia11-5-2",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Mỹ La-tinh là khu vực có tỉ lệ dân thành thị",
+   "choices": [
+    "thấp nhưng tăng nhanh.",
+    "cao và tăng nhanh.",
+    "cao và tăng chậm.",
+    "rất cao và tăng chậm."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Mỹ La-tinh là khu vực có tỉ lệ dân thành thị cao (khoảng 80% dân số sống ở đô thị) và tốc độ tăng trưởng dân số thành thị đang chậm lại so với giai đoạn trước."
+    ],
+    "final": "cao và tăng chậm."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 2"
+  },
+  {
+   "id": "lgh-dia11-5-3",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Công nghiệp chế biến thực phẩm của Đông Nam Á phát triển dựa trên các thế mạnh chủ yếu nào sau đây?",
+   "choices": [
+    "Nguồn lao động rất dồi dào và cơ sở vật chất kĩ thuật tốt.",
+    "Nguồn lao động dồi dào và cơ sở hạ tầng khá hiện đại.",
+    "Nguồn vốn đầu tư nhiều và thị trường tiêu thụ rộng lớn.",
+    "Nguồn nguyên liệu phong phú và thị trường tiêu thụ rộng."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Công nghiệp chế biến thực phẩm của Đông Nam Á phát triển dựa trên các thế mạnh về nguồn nguyên liệu phong phú và thị trường tiêu thụ rộng:",
+     "- Đông Nam Á có nguồn nguyên liệu phong phú từ nông, lâm, thủy sản vì điều kiện tự nhiên thuận lợi, khí hậu nhiệt đới ẩm nên có sự đa dạng về sinh vật.",
+     "- Thị trường tiêu thụ rộng là thế mạnh do dân số đông và nhu cầu xuất khẩu."
+    ],
+    "final": "Nguồn nguyên liệu phong phú và thị trường tiêu thụ rộng."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 3"
+  },
+  {
+   "id": "lgh-dia11-5-4",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Liên minh châu Âu (EU) đứng đầu thế giới về tỉ trọng",
+   "choices": [
+    "xuất khẩu của thế giới.",
+    "viện trợ phát triển thế giới.",
+    "tiêu thụ năng lượng thế giới.",
+    "sản xuất ô tô trên thế giới."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "EU là một trung tâm thương mại lớn trên thế giới. EU hội nhập sâu rộng vào thị trường toàn cầu và trở thành đối tác thương mại hàng đầu của 80 quốc gia. Các hoạt động thương mại của EU tác động đến thị trường toàn cầu là xuất nhập khẩu hàng hóa và dịch vụ, mua sắm công và quyền sở hữu trí tuệ.",
+     "=> Năm 2021, trị giá xuất khẩu hàng hóa và dịch vụ của EU cao nhất thế giới, chiếm 31% trị giá toàn cầu."
+    ],
+    "final": "xuất khẩu của thế giới."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 4"
+  },
+  {
+   "id": "lgh-dia11-5-5",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Nguyên nhân sâu xa gây nên tình trạng mất ổn định ở khu vực Tây Nam Á là",
+   "choices": [
+    "sự phức tạp của thành phần sắc tộc, tôn giáo.",
+    "sự tranh giành đất đai và tài nguyên nước.",
+    "nguồn dầu mỏ và vị trí chiến lược về chính trị.",
+    "vị trí địa chính trị và lịch sử khai thác lâu đời."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Nguyên nhân sâu xa gây nên tình trạng mất ổn định ở khu vực Tây Nam Á là nguồn dầu mỏ và vị trí chiến lược về chính trị. Đây là nguyên nhân sâu xa dẫn đến nhiều cuộc xung đột trong lịch sử. Tây Nam Á có trữ lượng dầu mỏ khổng lồ, khiến các quốc gia trên thế giới đặc biệt quan tâm và tranh giành ảnh hưởng. Vị trí của khu vực này còn là ngã tư giữa ba châu lục Á, Âu, Phi, có tầm quan trọng chiến lược lớn."
+    ],
+    "final": "nguồn dầu mỏ và vị trí chiến lược về chính trị."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 5"
+  },
+  {
+   "id": "lgh-dia11-5-6",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cán cân xuất – nhập khẩu của ASEAN đạt giá trị dương là biểu hiện thành tựu về mặt",
+   "choices": [
+    "văn hóa.",
+    "kinh tế.",
+    "xã hội.",
+    "chính trị."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Cán cân xuất – nhập khẩu là sự so sánh giữa giá trị hàng hóa và dịch vụ mà một quốc gia hoặc khu vực xuất khẩu (bán ra nước ngoài) so với giá trị hàng hóa và dịch vụ mà quốc gia hoặc khu vực đó nhập khẩu (mua từ nước ngoài). Khi cán cân này đạt giá trị dương, nghĩa là giá trị xuất khẩu lớn hơn giá trị nhập khẩu, cho thấy khu vực đó đang có lợi thế trong thương mại quốc tế.",
+     "=> Vậy, cán cân xuất – nhập khẩu của ASEAN đạt giá trị dương là biểu hiện thành tựu về mặt kinh tế."
+    ],
+    "final": "kinh tế."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 6"
+  },
+  {
+   "id": "lgh-dia11-5-7",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Các quốc gia nào sau đây không thuộc Đông Nam Á biển đảo?",
+   "choices": [
+    "Bru-nây, Phi-lip-pin.",
+    "Xin-ga-po, Ma-lai-xi-a.",
+    "Cam-pu-chia, Việt Nam.",
+    "In-đô-nê-xi-a, Đông-Ti-mo."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đông Nam Á biển đảo bao gồm các quốc gia nằm trên các đảo và quần đảo, có đặc điểm địa lý chủ yếu là biển và đảo. Các quốc gia này bao gồm: In-đô-nê-xi-a, Phi-lip-pin, Ma-lai-xi-a, Xin-ga-po, Bru-nây và Đông-Ti-mo.",
+     "=> Các quốc gia Cam-pu-chia và Việt Nam không thuộc Đông Nam Á biển đảo."
+    ],
+    "final": "Cam-pu-chia, Việt Nam."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 7"
+  },
+  {
+   "id": "lgh-dia11-5-8",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Hoa Kỳ là quốc gia rộng lớn nằm ở",
+   "choices": [
+    "Ca-ri-bê.",
+    "Trung Mĩ.",
+    "Nam Mĩ.",
+    "Bắc Mỹ."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Hoa Kỳ là một quốc gia rộng lớn bao gồm phần lãnh thổ trung tâm Bắc Mỹ, bản đảo A-la-xca và quần đảo Ha-oai.",
+     "=> Lãnh thổ Hoa Kỳ phần lớn nằm ở trung tâm Bắc Mỹ."
+    ],
+    "final": "Bắc Mỹ."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 8"
+  },
+  {
+   "id": "lgh-dia11-5-9",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Hoạt động dịch vụ nào sau đây trở thành ngành mũi nhọn của nhiều nước Đông Nam Á?",
+   "choices": [
+    "Du lịch.",
+    "Ngoại thương.",
+    "Nông nghiệp.",
+    "Công nghiệp."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đông Nam Á có nhiều tiềm năng phát triển du lịch như tài nguyên du lịch tự nhiên (khí hậu nhiệt đới, bờ biển dài, nhiều đảo, vịnh đẹp,...) và tài nguyên du lịch nhân văn (di tích lịch sử, lễ hội truyền thống, văn hóa đặc sắc,...). Du lịch đã trở thành ngành kinh tế mũi nhọn của nhiều nước trong khu vực, đóng góp đáng kể vào GDP và tạo việc làm.",
+     "=> Chọn đáp án A. Du lịch."
+    ],
+    "final": "Du lịch."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 9"
+  },
+  {
+   "id": "lgh-dia11-5-10",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Phát biểu nào sau đây không đúng về đồng tiền chung châu Âu (đồng ơ-rô)?",
+   "choices": [
+    "Có vị trí cao trong giao dịch quốc tế.",
+    "Tất cả các thành viên EU đều sử dụng.",
+    "Tác động đến tiền tệ các nước khác.",
+    "Đồng tiền dự trữ chính thức quốc tế."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Có vị trí cao trong giao dịch quốc tế. Đồng Euro là một trong những đồng tiền được giao dịch nhiều nhất trên thế giới, có vị trí quan trọng trong các giao dịch quốc tế.",
+     "- Phương án B. Tất cả các thành viên EU đều sử dụng. Không phải tất cả các thành viên của Liên minh châu Âu (EU) đều sử dụng đồng Euro. Một số quốc gia thành viên vẫn giữ đồng tiền riêng của họ. Ví dụ: Thụy Điển, Đan Mạch, Ba Lan, Cộng hòa Séc, Hungary, Romania, Bulgaria, Croatia. Đây là phương án không chính xác.",
+     "- Phương án C. Tác động đến tiền tệ các nước khác. Vì Euro là một đồng tiền mạnh và được sử dụng rộng rãi, nó có tác động đến tiền tệ của các quốc gia khác, đặc biệt là trong khu vực châu Âu và các đối tác thương mại."
+    ],
+    "final": "Tất cả các thành viên EU đều sử dụng."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 10"
+  },
+  {
+   "id": "lgh-dia11-5-11",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Phần lớn lãnh thổ Hoa Kỳ nằm trong vành đai khí hậu",
+   "choices": [
+    "nhiệt đới.",
+    "hàn đới.",
+    "xích đạo.",
+    "ôn đới."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Khí hậu Hoa Kỳ có sự phân hóa đa dạng thành nhiều đới, kiểu khí hậu khác nhau.",
+     "- Phần lãnh thổ phía Bắc chủ yếu nằm trong đới khí hậu ôn đới với hai kiểu khí hậu chính là ôn đới lục địa và ôn đới hải dương.",
+     "- Phần lãnh thổ phía Nam chủ yếu nằm trong đới khí hậu cận nhiệt, với hai kiểu khí hậu chính là cận nhiệt địa trung hải và cận nhiệt hải dương.",
+     "- Ở các vùng núi cao, khí hậu có sự phân hóa theo độ cao.",
+     "- A-la-xca có khí hậu cận cực, Ha-oai có khí hậu nhiệt đới.",
+     "=> Phần lớn lãnh thổ Hoa Kỳ nằm trong vành đai khí hậu ôn đới."
+    ],
+    "final": "ôn đới."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 11"
+  },
+  {
+   "id": "lgh-dia11-5-12",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Vấn đề cần quan tâm hàng đầu trong phát triển trồng trọt ở Tây Nam Á là",
+   "choices": [
+    "tìm thị trường tiêu thụ ổn định.",
+    "cải tạo đất trồng tăng độ phì.",
+    "giải quyết vấn đề nước tưới.",
+    "tạo giống mới năng suất cao."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Tây Nam Á có khí hậu khô hạn, lượng mưa ít và không đồng đều, gây khó khăn cho sản xuất nông nghiệp. Nguồn nước mặt và nước ngầm hạn chế, dẫn đến tình trạng thiếu nước tưới trầm trọng. Vì vậy, vấn đề cần quan tâm hàng đầu trong phát triển trồng trọt ở Tây Nam Á là giải quyết vấn đề nước tưới."
+    ],
+    "final": "giải quyết vấn đề nước tưới."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 5, câu 12"
+  },
+  {
+   "id": "lgh-dia11-6-1",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Phát biểu nào sau đây không đúng về biểu hiện của toàn cầu hóa kinh tế?",
+   "choices": [
+    "Hình thành nhiều tổ chức kinh tế toàn cầu.",
+    "Giao dịch thương mại quốc tế tăng nhanh.",
+    "Các tiêu chuẩn toàn cầu bị hạn chế áp dụng.",
+    "Các công ty đa quốc gia có vai trò quan trọng."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Hình thành nhiều tổ chức kinh tế toàn cầu: Đây là một biểu hiện rõ ràng của toàn cầu hóa kinh tế. Các tổ chức như WTO, IMF, WB... ngày càng có vai trò quan trọng.",
+     "- Phương án B. Giao dịch thương mại quốc tế tăng nhanh: Toàn cầu hóa thúc đẩy tự do hóa thương mại, loại bỏ các rào cản, làm cho giao dịch thương mại giữa các quốc gia tăng lên.",
+     "- Phương án C. Các tiêu chuẩn toàn cầu bị hạn chế áp dụng: Toàn cầu hóa kinh tế thúc đẩy việc áp dụng các tiêu chuẩn chung trên toàn cầu, ví dụ như các tiêu chuẩn về chất lượng sản phẩm, môi trường...",
+     "- Phương án D. Các công ty đa quốc gia có vai trò quan trọng: Các công ty đa quốc gia là động lực quan trọng của toàn cầu hóa kinh tế, chúng đầu tư, sản xuất và kinh doanh trên phạm vi toàn cầu.",
+     "Vậy, đáp án không đúng là: C. Các tiêu chuẩn toàn cầu bị hạn chế áp dụng."
+    ],
+    "final": "Các tiêu chuẩn toàn cầu bị hạn chế áp dụng."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 1"
+  },
+  {
+   "id": "lgh-dia11-6-2",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Sự ra đời của tổ chức nào sau đây là biểu hiện của khu vực hóa kinh tế?",
+   "choices": [
+    "Ngân hàng thế giới (WB).",
+    "Tổ chức Thương mại thế giới (WTO).",
+    "Liên minh châu Âu (EU).",
+    "Quỹ Tiền tệ Quốc tế (IMF)."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Ngân hàng Thế giới (WB): Là một tổ chức tài chính quốc tế cung cấp các khoản vay và viện trợ cho các quốc gia đang phát triển. WB không phải là một biểu hiện của khu vực hóa kinh tế mà là một tổ chức toàn cầu.",
+     "- Phương án B. Tổ chức Thương mại Thế giới (WTO): Là một tổ chức quốc tế quy định các quy tắc thương mại giữa các quốc gia trên thế giới. WTO thúc đẩy tự do thương mại trên phạm vi toàn cầu, không phải khu vực hóa kinh tế.",
+     "- Phương án C. Liên minh Châu Âu (EU): Là một liên minh kinh tế và chính trị giữa các quốc gia thành viên châu Âu. EU là một ví dụ điển hình của khu vực hóa kinh tế, với thị trường chung, chính sách thương mại chung, và thậm chí cả tiền tệ chung."
+    ],
+    "final": "Liên minh châu Âu (EU)."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 2"
+  },
+  {
+   "id": "lgh-dia11-6-3",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ảnh hưởng tiêu cực của toàn cầu hoá kinh tế đến các nước trên thế giới là",
+   "choices": [
+    "gia tăng sự phụ thuộc lẫn nhau về kinh tế giữa các nước.",
+    "tăng cường chuyên môn hoá và phân công lao động quốc tế.",
+    "thúc đẩy các nước cải thiện môi trường đầu tư và kinh doanh.",
+    "gia tăng các nguồn lực bên ngoài cho phát triển kinh tế - xã hội."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Gia tăng sự phụ thuộc lẫn nhau về kinh tế giữa các nước: Đây là tác động tiêu cực của toàn cầu hóa kinh tế vì khi một nước phụ thuộc quá nhiều vào một nước khác về kinh tế, bất kỳ sự gián đoạn nào ở một nước cũng có thể gây ra những tác động tiêu cực lan rộng sang các nước khác.",
+     "Ví dụ như khủng hoảng tài chính hay thiên tai ở một quốc gia có thể ảnh hưởng đến nền kinh tế các nước khác.",
+     "- Phương án B. Tăng cường chuyên môn hoá và phân công lao động quốc tế: Đây là tác động tích cực vì nó giúp các quốc gia tận dụng được lợi thế so sánh của mình để phát triển kinh tế một cách hiệu quả.",
+     "- Phương án C. Thúc đẩy các nước cải thiện môi trường đầu tư và kinh doanh: Đây cũng là tác động tích cực, vì khi môi trường đầu tư và kinh doanh được cải thiện, hiệu quả kinh tế sẽ tăng."
+    ],
+    "final": "gia tăng sự phụ thuộc lẫn nhau về kinh tế giữa các nước."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 3"
+  },
+  {
+   "id": "lgh-dia11-6-4",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Duy trì hòa bình và an ninh thế giới là mục tiêu hoạt động của tổ chức nào sau đây?",
+   "choices": [
+    "Liên hợp quốc.",
+    "Tổ chức thương mại thế giới.",
+    "Quỹ Tiền tệ Quốc tế.",
+    "Diễn đàn Hợp tác Kinh tế châu Á – Thái Bình Dương."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Mục tiêu chính của Liên hợp quốc là duy trì hòa bình và an ninh quốc tế, phát triển quan hệ hữu nghị giữa các quốc gia, hợp tác quốc tế để giải quyết các vấn đề kinh tế, xã hội, văn hóa và nhân đạo."
+    ],
+    "final": "Liên hợp quốc."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 4"
+  },
+  {
+   "id": "lgh-dia11-6-5",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Vấn đề nào sau đây là vấn đề an ninh truyền thống?",
+   "choices": [
+    "An ninh năng lượng.",
+    "An ninh nguồn nước.",
+    "Chiến tranh cục bộ.",
+    "An ninh lương thực."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "An ninh truyền thống thường đề cập đến các mối đe dọa quân sự và chính trị giữa các quốc gia, như chiến tranh, xung đột biên giới, và các vấn đề liên quan đến chủ quyền lãnh thổ.",
+     "Phân tích các phương án:",
+     "- Phương án A. An ninh năng lượng: Đây là một vấn đề an ninh phi truyền thống, liên quan đến việc đảm bảo nguồn cung năng lượng ổn định và bền vững.",
+     "- Phương án B. An ninh nguồn nước: Đây là vấn đề an ninh phi truyền thống, liên quan đến việc bảo vệ và sử dụng hiệu quả nguồn nước.",
+     "- Phương án C. Chiến tranh cục bộ: Đây là một hình thức xung đột quân sự giới hạn về quy mô, mục tiêu và phạm vi địa lý. Nó là một mối đe dọa trực tiếp đến an ninh quốc gia và khu vực, thuộc phạm trù an ninh truyền thống.",
+     "- Phương án D. An ninh lương thực: Đây là vấn đề đảm bảo đủ lương thực cho người dân, thuộc phạm trù an ninh phi truyền thống.",
+     "Vậy, đáp án đúng là C. Chiến tranh cục bộ."
+    ],
+    "final": "Chiến tranh cục bộ."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 5"
+  },
+  {
+   "id": "lgh-dia11-6-6",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Vai trò to lớn của Tổ chức Thương mại thế giới là",
+   "choices": [
+    "thúc đẩy sự hợp tác tiền tệ quốc tế.",
+    "đảm bảo sự ổn định về tài chính.",
+    "thúc đẩy tự do hóa thương mại.",
+    "giải quyết xung đột giữa các nước."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Vai trò to lớn của Tổ chức Thương mại Thế giới (WTO) là thúc đẩy tự do hóa thương mại trên phạm vi toàn cầu. WTO tạo ra một sân chơi thương mại bình đẳng, minh bạch và dựa trên luật lệ, giúp giảm thiểu các rào cản thương mại, thúc đẩy tăng trưởng kinh tế và tạo việc làm."
+    ],
+    "final": "thúc đẩy tự do hóa thương mại."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 6"
+  },
+  {
+   "id": "lgh-dia11-6-7",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Khu vực Mỹ La-tinh không tiếp giáp với đại dương nào sau đây?",
+   "choices": [
+    "Thái Bình Dương.",
+    "Ấn Độ Dương.",
+    "Đại Tây Dương.",
+    "Nam Đại Dương."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "×Vị trí địa lí khu vực Mỹ La-tinh:",
+     "- Nằm hoàn toàn ở bán cầu Tây.",
+     "- Từ khoảng 33°B đến 54°N.",
+     "- Phía Bắc giáp Hoa Kỳ.",
+     "- Tiếp giáp với Thái Bình Dương, Đại Tây Dương và Nam Đại Dương.",
+     "=> Khu vực Mỹ La-tinh không tiếp giáp với Ấn Độ Dương."
+    ],
+    "final": "Ấn Độ Dương."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 7"
+  },
+  {
+   "id": "lgh-dia11-6-8",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Đồng bằng nào sau đây ở Mỹ La-tinh có diện tích rừng nhiệt đới rộng nhất thế giới?",
+   "choices": [
+    "Pam-pa.",
+    "La Pla-ta.",
+    "A-ma-dôn.",
+    "La-nốt."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đồng bằng Amazon là đồng bằng lớn nhất ở Nam Mỹ, bao phủ phần lớn khu vực lưu vực sông Amazon. Đây là nơi có rừng mưa nhiệt đới Amazon, khu rừng nhiệt đới lớn nhất thế giới."
+    ],
+    "final": "A-ma-dôn."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 8"
+  },
+  {
+   "id": "lgh-dia11-6-9",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Việt Nam không phải thành viên của tổ chức nào sau đây?",
+   "choices": [
+    "Liên minh châu Âu (EU).",
+    "Hiệp hội các quốc gia Đông Nam Á (ASEAN).",
+    "Liên hợp quốc (UN).",
+    "Tổ chức Thương mại Thế giới (WTO)."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Phương án A. Liên minh châu Âu (EU): Đây là liên minh giữa các quốc gia châu Âu nhằm thiết lập một hệ thống kinh tế, tiền tệ và chính trị liên kết hơn giữa các nước thành viên châu Âu. Việt Nam không phải là một quốc gia châu Âu nên không thể là thành viên của EU. Đây chính là đáp án đúng của câu hỏi.",
+     "- Phương án B. Hiệp hội các quốc gia Đông Nam Á (ASEAN): Việt Nam chính thức gia nhập ASEAN vào năm 1995 nên Việt Nam là thành viên của tổ chức này.",
+     "- Phương án C. Liên hợp quốc (UN): Việt Nam đã gia nhập Liên hợp quốc kể từ năm 1977, do đó Việt Nam là thành viên chính thức.",
+     "- Phương án D. Tổ chức Thương mại Thế giới (WTO): Việt Nam đã trở thành thành viên chính thức của WTO vào năm 2007, vì thế Việt Nam là thành viên của tổ chức này."
+    ],
+    "final": "Liên minh châu Âu (EU)."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 9"
+  },
+  {
+   "id": "lgh-dia11-6-10",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Khu vực Mỹ La-tinh có nền văn hoá độc đáo chủ yếu là do",
+   "choices": [
+    "sự kết hợp giữa văn hoá bản địa và văn hoá các chủng tộc di cư.",
+    "có lịch sử khai thác lâu đời với nền văn minh bản địa phát triển.",
+    "dân số đông, diện tích lãnh thổ rộng, điều kiện tự nhiên đa dạng.",
+    "tỉ lệ dân thành thị rất cao, chịu ảnh hưởng lớn từ văn hoá Hoa Kì."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Văn hóa Mỹ La-tinh là sự pha trộn độc đáo của nhiều yếu tố, trong đó quan trọng nhất là sự kết hợp giữa văn hóa bản địa (của người Inca, Maya, Aztec...) và văn hóa của các chủng tộc di cư, đặc biệt là người châu Âu (Tây Ban Nha, Bồ Đào Nha) và người châu Phi (do chế độ nô lệ). Sự kết hợp này tạo nên một bản sắc văn hóa riêng biệt, thể hiện qua ngôn ngữ, tôn giáo, nghệ thuật, âm nhạc, và nhiều khía cạnh khác của đời sống.",
+     "=> Chọn đáp A."
+    ],
+    "final": "sự kết hợp giữa văn hoá bản địa và văn hoá các chủng tộc di cư."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 10"
+  },
+  {
+   "id": "lgh-dia11-6-11",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Quốc gia nào sau đây đã rời khỏi Liên minh châu Âu?",
+   "choices": [
+    "Anh.",
+    "Pháp.",
+    "Đức.",
+    "I-ta-li-a."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Anh đã chính thức rời khỏi Liên minh châu Âu (EU) vào ngày 31 tháng 1 năm 2020."
+    ],
+    "final": "Anh."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 11"
+  },
+  {
+   "id": "lgh-dia11-6-12",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cơ quan quyền lực cao nhất của EU hiện nay là",
+   "choices": [
+    "Nghị viện châu Âu.",
+    "Uỷ ban châu Âu.",
+    "Toà án châu Âu.",
+    "Hội đồng châu Âu."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "- Theo Hiệp ước Ma-xtrích, bốn cơ quan thể chế ra quyết định chính và điều hành EU là:",
+     "+ Hội đồng châu Âu",
+     "+ Nghị viện châu Âu",
+     "+ Uỷ ban Liên minh châu Âu (nay là Uỷ ban châu Âu)",
+     "+ Hội đồng Bộ trưởng EU (nay là Hội đồng Liên minh châu Âu) => Hội đồng châu Âu là cơ quan quyền lực cao nhất của EU, gồm 27 nguyên thủ các nước thành viên, giải quyết các vấn đề quan trọng nhất."
+    ],
+    "final": "Hội đồng châu Âu."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 12"
+  },
+  {
+   "id": "lgh-dia11-6-13",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Các nước ở khu vực Đông Nam Á xuất khẩu gạo nhiều nhất là",
+   "choices": [
+    "Việt Nam, In-đô-nê-xi-a.",
+    "In-đô-nê-xi-a, Thái Lan.",
+    "Thái Lan, Việt Nam.",
+    "Việt Nam, Phi-líp-pin."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Thái Lan và Việt Nam là hai trong số các nước xuất khẩu gạo lớn nhất trên thế giới. Sản lượng và chất lượng gạo của cả hai nước đều rất cao, phục vụ nhu cầu tiêu dùng trong nước và xuất khẩu."
+    ],
+    "final": "Thái Lan, Việt Nam."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 13"
+  },
+  {
+   "id": "lgh-dia11-6-14",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Quốc gia nào sau đây ở khu vực Đông Nam Á không tiếp giáp với biển?",
+   "choices": [
+    "Lào.",
+    "Mi-an-ma.",
+    "Thái Lan.",
+    "Bru-nây."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Lào quốc gia nằm hoàn toàn trên đất liền và là quốc gia duy nhất ở Đông Nam Á không có đường bờ biển."
+    ],
+    "final": "Lào."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 14"
+  },
+  {
+   "id": "lgh-dia11-6-15",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Khu vực Đông Nam Á có thế mạnh để phát triển nền nông nghiệp",
+   "choices": [
+    "nhiệt đới.",
+    "hàn đới.",
+    "ôn đới.",
+    "cận nhiệt đới."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đông Nam Á nằm trong khu vực nhiệt đới, có khí hậu nóng ẩm, mưa nhiều, rất thuận lợi cho phát triển nền nông nghiệp nhiệt đới. Các loại cây trồng và vật nuôi nhiệt đới có giá trị kinh tế cao, mang lại nguồn thu lớn cho khu vực."
+    ],
+    "final": "nhiệt đới."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 15"
+  },
+  {
+   "id": "lgh-dia11-6-16",
+   "subject": "geography",
+   "topic": "Học kỳ 1 · Đề số 6",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Quốc gia nào sau đây mới được kết nạp vào ASEAN năm 2025?",
+   "choices": [
+    "Đông Ti-mo.",
+    "Mi-an-ma.",
+    "Cam-pu-chia.",
+    "Bru-nây."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ngày 26/10/2025 Đông Ti-mo chính thức được kết nạp vào ASEAN, đánh dấu lần mở rộng đầu tiên của khối kể từ thập niên 1990. Tại Hội nghị cấp cao ASEAN tổ chức ở thủ đô Kuala Lumpur (Malaysia), lãnh đạo của các quốc gia thành viên đã ký văn kiện kết nạp Đông Ti-mo, quốc gia trẻ nhất châu Á, vào ASEAN. Đây là thành quả Đông Ti-mo đạt được sau 14 năm nỗ lực vận động, theo Reuters."
+    ],
+    "final": "Đông Ti-mo."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Địa lí 11, học kỳ 1, đề số 6, câu 16"
+  },
+  {
+   "id": "lgh-sinh11-1-1",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Lực đóng vai trò chính trong quá trình vận chuyển nước ở thân là gì?",
+   "choices": [
+    "Lực liên kết giữa các phân tử nước.",
+    "Lực bám của các phân tử nước với thành mạch gỗ",
+    "Lực hút do thoát hơi nước ở lá",
+    "Lực đẩy của áp suất rễ"
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Lực đóng vai trò chính trong quá trình vận chuyển nước ở thân là lực hút do thoát hơi nước ở lá."
+    ],
+    "final": "Lực hút do thoát hơi nước ở lá"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 1"
+  },
+  {
+   "id": "lgh-sinh11-1-2",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ở thực vật, nguyên tố dinh dưỡng khoáng thiết yếu nào sau đây là nguyên tố đại lượng?",
+   "choices": [
+    "Cacbon",
+    "Sắt",
+    "Mangan",
+    "Bo"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ở thực vật, nguyên tố dinh dưỡng khoáng cacbon là nguyên tố đại lượng"
+    ],
+    "final": "Cacbon"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 2"
+  },
+  {
+   "id": "lgh-sinh11-1-3",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Bào quan thực hiện nhiệm vụ quang hợp của cây là",
+   "choices": [
+    "Ti thể",
+    "Lục lạp",
+    "Ribosome",
+    "Bộ máy Golgi"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Bào quan thực hiện nhiệm vụ quang hợp của cây là lục lạp"
+    ],
+    "final": "Lục lạp"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 3"
+  },
+  {
+   "id": "lgh-sinh11-1-4",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Hô hấp sáng xảy ra với sự tham gia của những bào quan nào dưới đây? (1) Lysosome (2) Ribosome (3) Lục lạp (4) Peroxisome (5) Ti thể (6) Bộ máy Golgi",
+   "choices": [
+    "(3), (4) và (5)",
+    "(1), (4) và (5)",
+    "(2), (3) và (6)",
+    "(1),(4) và (6)"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Các bào quan tham gia hô hấp sáng là: (3), (4) và (5)"
+    ],
+    "final": "(3), (4) và (5)"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 4"
+  },
+  {
+   "id": "lgh-sinh11-1-5",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ở thực vật sống trên cạn, nước và ion khoáng được hấp thụ chủ yếu bởi cơ quan nào sau đây?",
+   "choices": [
+    "Thân",
+    "Hoa",
+    "Lá",
+    "Rễ"
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ở thực vật sống trên cạn, nước và ion khoáng được hấp thụ chủ yếu bởi rễ"
+    ],
+    "final": "Rễ"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 5"
+  },
+  {
+   "id": "lgh-sinh11-1-6",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ở thực vật, nguyên tố dinh dưỡng khoáng thiết yếu nào sau đây là nguyên tố vi lượng?",
+   "choices": [
+    "Oxi",
+    "Cacbon",
+    "Mangan",
+    "Hidro"
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ở thực vật, nguyên tố dinh dưỡng khoáng mangan là nguyên tố vi lượng"
+    ],
+    "final": "Mangan"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 6"
+  },
+  {
+   "id": "lgh-sinh11-1-7",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cơ quan quang hợp của cây là:",
+   "choices": [
+    "Rễ",
+    "Hoa",
+    "Thân",
+    "Lá"
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Cơ quan quang hợp của cây là lá"
+    ],
+    "final": "Lá"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 7"
+  },
+  {
+   "id": "lgh-sinh11-1-8",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Khi nói về quang hợp, phát biểu nào sau đây đúng?",
+   "choices": [
+    "Quang hợp là sử dụng ánh sáng để phân giải chất hữu cơ",
+    "Một trong các sản phẩm của quang hợp là khí O2.",
+    "Trong quang hợp, cây hấp thụ O2 để tổng hợp chất hữu cơ",
+    "Nguyên liệu của quang hợp là nước và O2."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Khi nói về quang hợp, phát biểu: Một trong các sản phẩm của quang hợp là khí O2 là đúng"
+    ],
+    "final": "Một trong các sản phẩm của quang hợp là khí O2."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 8"
+  },
+  {
+   "id": "lgh-sinh11-1-9",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Carotenoid có nhiều ở",
+   "choices": [
+    "Lá xanh",
+    "Lá xà lách",
+    "Củ cà rốt",
+    "Củ khoai mì"
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Carotenoid có nhiều ở củ cà rốt"
+    ],
+    "final": "Củ cà rốt"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 9"
+  },
+  {
+   "id": "lgh-sinh11-1-10",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Sắc tố nào sau đây tham gia trực tiếp vào chuyển hoá quang năng thành năng lượng trong sản phẩm quang hợp ở cây xanh?",
+   "choices": [
+    "Diệp lục b",
+    "Diệp lục a",
+    "Diệp lục a, b",
+    "Diệp lục a, b và carotenoid"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Diệp lục a tham gia trực tiếp vào chuyển hoá quang năng thành năng lượng trong sản phẩm quang hợp ở cây xanh"
+    ],
+    "final": "Diệp lục a"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 10"
+  },
+  {
+   "id": "lgh-sinh11-1-11",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ở thực vật, trong thành phần của phospholipid không thể thiếu nguyên tố nào sau đây?",
+   "choices": [
+    "Magie",
+    "Phospho",
+    "Clo",
+    "Đồng"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ở thực vật, trong thành phần của phospholipid không thể thiếu nguyên tố photpho"
+    ],
+    "final": "Phospho"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 11"
+  },
+  {
+   "id": "lgh-sinh11-1-12",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 1",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ở thực vật sống trên cạn, loại tế bào nào sau đây điều tiết quá trình thoát hơi nước ở lá?",
+   "choices": [
+    "Tế bào mạch rây",
+    "Tế bào khí khổng",
+    "Tế bào mô giậu",
+    "Tế bào mạch gỗ"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ở thực vật sống trên cạn, loại tế bào nào sau đây điều tiết quá trình thoát hơi nước ở lá là tế bào khí khổng"
+    ],
+    "final": "Tế bào khí khổng"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 1, câu 12"
+  },
+  {
+   "id": "lgh-sinh11-2-1",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Bào quan giữ vai trò quan trọng nhất trong quá trình hô hấp của tế bào là",
+   "choices": [
+    "lạp thể.",
+    "ti thể.",
+    "bộ máy gôngi.",
+    "ribôxôm."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Bào quan giữ vai trò quan trọng nhất trong quá trình hô hấp của tế bào là ti thể."
+    ],
+    "final": "ti thể."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 1"
+  },
+  {
+   "id": "lgh-sinh11-2-2",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Pha sáng của quang hợp diễn ra ở",
+   "choices": [
+    "chất nền của lục lạp.",
+    "chất nền của ti thể.",
+    "màng tilacoit của lục lạp.",
+    "màng ti thể."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Pha sáng của quang hợp diễn ra ở màng tilacoit của lục lạp."
+    ],
+    "final": "màng tilacoit của lục lạp."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 2"
+  },
+  {
+   "id": "lgh-sinh11-2-5",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "ATP là một phân tử quan trọng trong trao đổi chất vì",
+   "choices": [
+    "nó có các liên kết photphat cao năng dễ bị phá vỡ để giải phóng năng lượng.",
+    "các liên kết photphat cao năng dễ hình thành nhưng không dễ phá huỷ.",
+    "nó dễ dàng thu được từ môi trường ngoài cơ thể.",
+    "nó vô cùng bền vững và mang nhiều năng lượng."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "ATP là đồng tiền năng lượng của tế bào: Trong cấu trúc phân tử ATP có 3 gốc photphat liên kết với 1 phân tử đường ribôzơ bởi 3 mối liên kết cộng hoá trị giàu năng lượng. Trong 3 mối liên kết cao năng đó thì liên kết thứ 3 và thứ 2 (tính từ đường pentozo) mang nhiều năng lượng nhưng lại có năng lượng hoạt hoá thấp nên dễ dàng bị phá vỡ và giải phóng năng lượng cung cấp cho các hoạt động sống của tế bào."
+    ],
+    "final": "nó có các liên kết photphat cao năng dễ bị phá vỡ để giải phóng năng lượng."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 5"
+  },
+  {
+   "id": "lgh-sinh11-2-6",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Khi enzim xúc tác phản ứng, cơ chất liên kết với",
+   "choices": [
+    "cofactơ.",
+    "protein.",
+    "coenzyme.",
+    "trung tâm hoạt động."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Khi enzim xúc tác phản ứng, cơ chất liên kết với trung tâm hoạt động."
+    ],
+    "final": "trung tâm hoạt động."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 6"
+  },
+  {
+   "id": "lgh-sinh11-2-7",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Iod tác dụng với tinh bột sẽ tạo phức hợp màu gì",
+   "choices": [
+    "màu xanh tím.",
+    "Màu đỏ gạch",
+    "Màu tím",
+    "Màu hồng"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Iod tác dụng với tinh bột sẽ tạo phức hợp màu gì màu xanh tím."
+    ],
+    "final": "màu xanh tím."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 7"
+  },
+  {
+   "id": "lgh-sinh11-2-9",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Dựa vào kiến thức bài thực hành: vận chuyển các chất qua màng sinh chất, hãy chỉ ra nhận định sai",
+   "choices": [
+    "Khoai tây được nấu chín sẽ khó bị ngấm sắc tố hơn khoai tây sống",
+    "Nước muối nồng độ cao hút nước ra khỏi tế bào thực vật",
+    "Nước muối nồng độ cao hút nước ra khỏi tế bào niêm mạc miệng",
+    "Tế bào thực vật xảy ra hiện tượng co nguyên sinh khi trong môi trường ưu trương"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Khoai tây được nấu chín sẽ khó bị ngấm sắc tố hơn khoai tây sống"
+    ],
+    "final": "Khoai tây được nấu chín sẽ khó bị ngấm sắc tố hơn khoai tây sống"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 9"
+  },
+  {
+   "id": "lgh-sinh11-2-10",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Trong nước bọt có chứa enzyme thủy phân tinh bột thành đường là",
+   "choices": [
+    "Trypsinogen",
+    "amilaza",
+    "Saccaraza",
+    "Pepsinogen"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Trong nước bọt có chứa enzyme thủy phân tinh bột thành đường là amilaza"
+    ],
+    "final": "amilaza"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 10"
+  },
+  {
+   "id": "lgh-sinh11-2-11",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Nếu bón quá nhiều phân cho cây sẽ làm cho",
+   "choices": [
+    "cây phát triển mạnh, dễ bị nhiễm bệnh.",
+    "làm cho cây héo, chết.",
+    "làm cho cây chậm phát triển.",
+    "làm cho cây không thể phát triển được."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Nếu bón quá nhiều phân cho cây sẽ làm cho cây héo, chết."
+    ],
+    "final": "làm cho cây héo, chết."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 11"
+  },
+  {
+   "id": "lgh-sinh11-2-12",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 2",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Các phân tử có kích thước lớn không thể lọt qua các lỗ màng thì tế bào đã thực hiện hình thức",
+   "choices": [
+    "vận chuyển chủ động.",
+    "ẩm bào.",
+    "thực bào.",
+    "ẩm bào và thực bào."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Những phân tử kích thước lớn không lọt qua được lỗ màng thì tế bào sẽ thực hiện hình thức vận chuyển bằng các ẩm bào hoặc thực bào."
+    ],
+    "final": "ẩm bào và thực bào."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 2, câu 12"
+  },
+  {
+   "id": "lgh-sinh11-3-1",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cây khoai môn năng suất kinh tế là bộ phận nào?",
+   "choices": [
+    "Lá",
+    "Rễ",
+    "Hạt",
+    "Củ"
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Cây khoai môn năng suất kinh tế là ở củ"
+    ],
+    "final": "Củ"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 1"
+  },
+  {
+   "id": "lgh-sinh11-3-2",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Chức năng nào sau đây không đúng với răng của thú ăn thịt?",
+   "choices": [
+    "Răng nanh cắm và giữ mồi.",
+    "Răng trước hàm và răng ăn thịt lớn cắt thịt thành những mảnh nhỏ.",
+    "Răng cửa giữ thức ăn.",
+    "Răng cửa gặm và lấy thức ăn ra khỏi xương"
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Chức năng không đúng với răng của thú ăn thịt: Răng cửa giữ thức ăn."
+    ],
+    "final": "Răng cửa giữ thức ăn."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 2"
+  },
+  {
+   "id": "lgh-sinh11-3-3",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Nhóm thực vật C3 được phân bố như thế nào?",
+   "choices": [
+    "Sống ở vùng nhiệt đới",
+    "Sống ở vùng sa mạc.",
+    "Chỉ sống ở vùng ôn đới và á nhiệt đới.",
+    "Phân bố rộng rãi trên thế giới, chủ yếu ở vùng ôn đới và á nhiệt đới."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Nhóm thực vật C3 được phân bố rộng rãi trên thế giới, chủ yếu ở vùng ôn đới và á nhiệt đới."
+    ],
+    "final": "Phân bố rộng rãi trên thế giới, chủ yếu ở vùng ôn đới và á nhiệt đới."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 3"
+  },
+  {
+   "id": "lgh-sinh11-3-4",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Đặc điểm hình thái của lá giúp hấp thụ nhiều tia sáng là:",
+   "choices": [
+    "diện tích bề mặt lớn",
+    "có lục lạp",
+    "có hệ gân lá",
+    "có khí khổng"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đặc điểm hình thái của lá giúp hấp thụ nhiều tia sáng là lá có diện tích bề mặt lớn."
+    ],
+    "final": "diện tích bề mặt lớn"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 4"
+  },
+  {
+   "id": "lgh-sinh11-3-5",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Khi lá cây bị vàng, đưa vào gốc hoặc phun lên lá ion nào sau đây thì lá cây sẽ xanh lại?",
+   "choices": [
+    "Fe3+",
+    "Mg2+",
+    "Ca2+",
+    "Na+"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Bón magie sẽ giúp lá cây xanh lại, vì cây bị thiếu magie – thành phần của diệp lục làm cho diệp lục không tổng hợp được → lá bị vàng"
+    ],
+    "final": "Mg2+"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 5"
+  },
+  {
+   "id": "lgh-sinh11-3-6",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Cây hấp thụ nitơ ở dạng nào dưới đây?",
+   "choices": [
+    "NH4 + và NO3 –",
+    "NH4 + và NO2 –",
+    "N2 và NH3",
+    "N2 và NO3."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Cây hấp thụ nitơ ở dạng: NH4 + và NO3 –"
+    ],
+    "final": "NH4 + và NO3 –"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 6"
+  },
+  {
+   "id": "lgh-sinh11-3-7",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Thành phần chủ yếu của dịch mạch gỗ là:",
+   "choices": [
+    "các chất hữu cơ",
+    "nước và các ion khoáng.",
+    "glucozơ và tinh bột.",
+    "các chất dự trữ."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Thành phần chủ yếu của dịch mạch gỗ là: nước và các ion khoáng."
+    ],
+    "final": "nước và các ion khoáng."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 7"
+  },
+  {
+   "id": "lgh-sinh11-3-8",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ở thủy tức, thức ăn được tiêu hóa bằng hình thức nào dưới đây?",
+   "choices": [
+    "Tiêu hóa nội bào.",
+    "Một số tiêu hóa nội bào, còn lại tiêu hóa ngoại bào.",
+    "Vừa tiêu hóa nội bào và vừa tiêu hóa ngoại bào.",
+    "Tiêu hóa ngoại bào."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ở thủy tức, thức ăn vừa được tiêu hóa nội bào và vừa tiêu hóa ngoại bào."
+    ],
+    "final": "Vừa tiêu hóa nội bào và vừa tiêu hóa ngoại bào."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 8"
+  },
+  {
+   "id": "lgh-sinh11-3-9",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ở thực vật, bào quan nào sau đây thực hiện chức năng hô hấp chính?",
+   "choices": [
+    "Không bào",
+    "Ty thể",
+    "Peroxisome",
+    "Lục lạp"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Bào quan thực hiện chức năng hô hấp là ti thể"
+    ],
+    "final": "Ty thể"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 9"
+  },
+  {
+   "id": "lgh-sinh11-3-10",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Nguyên tố nào sau đây là nguyên tố vi lượng?",
+   "choices": [
+    "Sắt",
+    "Nito",
+    "Canxi",
+    "Lưu huỳnh"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Nguyên tố vi lượng là Sắt"
+    ],
+    "final": "Sắt"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 10"
+  },
+  {
+   "id": "lgh-sinh11-3-12",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 3",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Nhóm thực vật chỉ có một loại tế bào làm nhiệm vụ quang hợp là:",
+   "choices": [
+    "TVC3 và TVCAM.",
+    "TVC3 và TVC4",
+    "TVC4 và TVCAM",
+    "Chỉ có TV CAM."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Nhóm thực vật chỉ có một loại tế bào làm nhiệm vụ quang hợp là: TVC3 và TVCAM."
+    ],
+    "final": "TVC3 và TVCAM."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 3, câu 12"
+  },
+  {
+   "id": "lgh-sinh11-4-2",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Hãy cho biết đâu là nội dung nghiên cứu của lĩnh vực động vật học trong ngành Sinh học?",
+   "choices": [
+    "nghiên cứu về di truyền và biến dị ở các loài sinh vật",
+    "nghiên cứu về cơ sở phân tử của các cơ chế di truyền cũng như các hoạt động sống của tế bào",
+    "nghiên cứu về cấu tạo và các hoạt động sống của tế bào",
+    "nghiên cứu về hình thái, giải phẫu, sinh lí, phân loại và hành vi của động vật cũng như vai trò và tác hại của chúng đối với tự nhiên và con người."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Động vật học nghiên cứu về hình thái, giải phẫu, sinh lí, phân loại, hành vi và vai trò của động vật."
+    ],
+    "final": "nghiên cứu về hình thái, giải phẫu, sinh lí, phân loại và hành vi của động vật cũng như vai trò và tác hại của chúng đối với tự nhiên và con người."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 2"
+  },
+  {
+   "id": "lgh-sinh11-4-3",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Bước 1 của phương pháp làm việc trong phòng thí nghiệm là gì?",
+   "choices": [
+    "Báo cáo kết quả thí nghiệm",
+    "Vệ sinh dụng cụ, phòng thí nghiệm",
+    "Chuẩn bị các thiết bị, dụng cụ, hóa chất và mẫu vật để làm thí nghiệm.",
+    "Tiến hành các thí nghiệm theo đúng quy trình và thu thập dữ liệu từ kết quả thí nghiệm"
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Bước 1 của phương pháp làm việc trong phòng thí nghiệm là: Chuẩn bị các thiết bị, dụng cụ, hóa chất và mẫu vật để làm thí nghiệm."
+    ],
+    "final": "Chuẩn bị các thiết bị, dụng cụ, hóa chất và mẫu vật để làm thí nghiệm."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 3"
+  },
+  {
+   "id": "lgh-sinh11-4-5",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Nước có tính phân cực do",
+   "choices": [
+    "cấu tạo từ oxi và hidro.",
+    "electron của hidro yếu.",
+    "2 đầu có tích điện trái dấu.",
+    "các liên kết hidro luôn bền vững."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Oxygen hút electron mạnh hơn hydrogen nên phân tử nước có hai đầu tích điện trái dấu."
+    ],
+    "final": "2 đầu có tích điện trái dấu."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 5"
+  },
+  {
+   "id": "lgh-sinh11-4-6",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Đường mía (saccarozơ) là loại đường đôi được cấu tạo bởi",
+   "choices": [
+    "hai phân tử glucozơ.",
+    "một phân tử glucozơ và một phân tử fructozơ.",
+    "hai phân tử fructozơ.",
+    "một phân tử glucozơ và một phân tử galactose."
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đường mía (saccarozơ) là loại đường đôi được cấu tạo bởi một phân tử glucozơ và một phân tử fructozơ."
+    ],
+    "final": "một phân tử glucozơ và một phân tử fructozơ."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 6"
+  },
+  {
+   "id": "lgh-sinh11-4-7",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Quang hợp chỉ được thực hiện ở",
+   "choices": [
+    "tảo, thực vật, động vật.",
+    "tảo, thực vật, nấm.",
+    "tảo, thực vật và một số vi khuẩn.",
+    "tảo, nấm và một số vi khuẩn."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Quang hợp chỉ được thực hiện ở tảo, thực vật và một số vi khuẩn."
+    ],
+    "final": "tảo, thực vật và một số vi khuẩn."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 7"
+  },
+  {
+   "id": "lgh-sinh11-4-8",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Các loại protein khác nhau được phân biệt nhau bởi",
+   "choices": [
+    "số lượng, thành phần và trật tự sắp xếp các axit amin.",
+    "số lượng, thành phần axit amin và cấu trúc không gian.",
+    "số lượng, thành phần, trật tự sắp xếp các axit amin và cấu trúc không gian.",
+    "số lượng, trật tự sắp xếp các axit amin và cấu trúc không gian."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Protein phân biệt nhau bởi số lượng, thành phần, trật tự sắp xếp amino acid và cấu trúc không gian."
+    ],
+    "final": "số lượng, thành phần, trật tự sắp xếp các axit amin và cấu trúc không gian."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 8"
+  },
+  {
+   "id": "lgh-sinh11-4-9",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Trong cơ thể sống các chất có đặc tính chung kị nước như",
+   "choices": [
+    "tinh bột, glucozơ, mỡ, fructozơ.",
+    "mỡ, xenlulozơ, photpholipit, tinh bột.",
+    "sắc tố, vitamin, steroit, photpholipit, mỡ.",
+    "Vitamin, steroid, glucozo, cacbohidrat."
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Sắc tố, vitamin (nhóm tan trong dầu), steroid, phospholipid và mỡ đều thuộc nhóm lipid, có tính kị nước."
+    ],
+    "final": "sắc tố, vitamin, steroit, photpholipit, mỡ."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 9"
+  },
+  {
+   "id": "lgh-sinh11-4-10",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Vùng nhân của tế bào nhân sơ chứa 1 phân tử",
+   "choices": [
+    "ADN dạng vòng",
+    "mARN dạng vòng.",
+    "tARN dạng vòng.",
+    "rARN dạng vòng."
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Vùng nhân của tế bào nhân sơ chứa một phân tử DNA dạng vòng."
+    ],
+    "final": "ADN dạng vòng"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 10"
+  },
+  {
+   "id": "lgh-sinh11-4-11",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Vai trò cơ bản nhất của tế bào chất là",
+   "choices": [
+    "nơi chứa đựng tất cả thông tin di truyền của tế bào.",
+    "bảo vệ nhân.",
+    "nơi thực hiện trao đổi chất trực tiếp của tế bào với môi trường.",
+    "nơi diễn ra mọi hoạt động sống của tế bào."
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Tế bào chất là nơi diễn ra mọi hoạt động sống của tế bào."
+    ],
+    "final": "nơi diễn ra mọi hoạt động sống của tế bào."
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 11"
+  },
+  {
+   "id": "lgh-sinh11-4-12",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 4",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Tế bào chất ở sinh vật nhân thực chứa",
+   "choices": [
+    "các bào quan không có màng bao bọc.",
+    "chỉ chứa ribosome và nhân tế bào.",
+    "chứa bào tương và nhân tế bào.",
+    "hệ thống nội màng, các bào quan có màng bao bọc và khung xương tế bào"
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Tế bào chất của tế bào nhân thực có hệ thống nội màng, các bào quan có màng bao bọc và khung xương tế bào."
+    ],
+    "final": "hệ thống nội màng, các bào quan có màng bao bọc và khung xương tế bào"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 4, câu 12"
+  },
+  {
+   "id": "lgh-sinh11-5-4",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Giai đoạn quang hợp thực sự tạo nên C6H12O6 sao ở cây mía là:",
+   "choices": [
+    "Quang phân li nước",
+    "Chu trình Canvin",
+    "Pha sáng",
+    "Pha tối"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Giai đoạn quang hợp thực sự tạo nên C6H12O6 sao ở cây mía là: Chu trình Canvin"
+    ],
+    "final": "Chu trình Canvin"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 4"
+  },
+  {
+   "id": "lgh-sinh11-5-5",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Biện pháp kỹ thuật để tăng diện tích lá là",
+   "choices": [
+    "Tưới nhiều nước và bón nhiều nguyên tố vi lượng cho cây",
+    "Bón nhiều phân bón giúp bộ lá phát triển",
+    "Bón phân, tưới nước hợp lý, thực hiện kỹ thuật chăm sóc phù hợp với loại và giống cây trồng",
+    "Sử dụng kĩ thuật chăm sóc hợp lý đối với từng loài, giống cây trồng"
+   ],
+   "answer": "c",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Biện pháp kỹ thuật để tăng diện tích lá là: Bón phân, tưới nước hợp lý, thực hiện kỹ thuật chăm sóc phù hợp với loại và giống cây trồng"
+    ],
+    "final": "Bón phân, tưới nước hợp lý, thực hiện kỹ thuật chăm sóc phù hợp với loại và giống cây trồng"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 5"
+  },
+  {
+   "id": "lgh-sinh11-5-6",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Đai Caspari có vai trò",
+   "choices": [
+    "Điều chỉnh dòng vận chuyển các chất đi vào trung trụ",
+    "Như một màng lọc để lọc các chất trước khi đi vào trung trụ",
+    "Hấp thụ các chất có lợi cho tế bào",
+    "Chuyển hóa các chất không tan thành ion, từ đó các chất này khuếch tán được vào tế bào"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Đai Caspari có vai trò: Điều chỉnh dòng vận chuyển các chất đi vào trung trụ"
+    ],
+    "final": "Điều chỉnh dòng vận chuyển các chất đi vào trung trụ"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 6"
+  },
+  {
+   "id": "lgh-sinh11-5-7",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Nhiệt độ ảnh hưởng đến quang hợp chủ yếu thông qua",
+   "choices": [
+    "Sự khuếch tán của CO2 vào lá cây",
+    "Các phản ứng enzim trong quang hợp",
+    "Sự hấp thụ ánh sáng của diệp lục",
+    "Quá trình quang phân li nước"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Nhiệt độ ảnh hưởng đến quang hợp chủ yếu thông qua: Các phản ứng enzim trong quang hợp"
+    ],
+    "final": "Các phản ứng enzim trong quang hợp"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 7"
+  },
+  {
+   "id": "lgh-sinh11-5-8",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Thỏ thải ra hai loại phân, một loại có màu đen, một loại có màu xanh. Thỏ thích ăn loại phân có màu xanh vì",
+   "choices": [
+    "Đó là loại phân đã tiêu hóa kỹ",
+    "Để bổ sung nguồn đạm từ vi sinh vật",
+    "Màu xanh là màu của thực vật còn sót lại.",
+    "Đó là do tập tính của loài"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Phân có màu xanh là phân tiêu hoá lần đầu còn xác của thực vật và vi sinh vật đường ruột chưa được tiêu hoá;thỏ thường ăn lại loại phân này nhằm bổ sung nguồn đạm từ vi sinh vật.",
+     "Phân có màu đen đã qua hệ tiêu hoá lần thứ hai, thỏ không ăn lại loại phân này."
+    ],
+    "final": "Để bổ sung nguồn đạm từ vi sinh vật"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 8"
+  },
+  {
+   "id": "lgh-sinh11-5-9",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Điều không đúng khi nhận xét, chim là động vật hô hấp hiệu quả nhất là",
+   "choices": [
+    "Phổi và hệ thống túi khí chiếm một thể tích rất lớn khi hoạt động bay",
+    "Có hệ thống túi khí phân nhánh tới các tế bào",
+    "Có đủ các đặc điểm của bề mặt trao đổi khí",
+    "Phổi rất phát triển"
+   ],
+   "answer": "b",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Chim là động vật hô hấp hiệu quả nhất là có hệ thống túi khí phân nhánh tới các tế bào."
+    ],
+    "final": "Có hệ thống túi khí phân nhánh tới các tế bào"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 9"
+  },
+  {
+   "id": "lgh-sinh11-5-10",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Điều không đúng khi đề cập vấn đề vận tốc máu và tương quan của nó với huyết áp và tổng diện tích mạch là",
+   "choices": [
+    "Khi tổng diện tích mạch lớn, huyết áp sẽ cao và vận tốc máu sẽ lớn",
+    "Hệ mạch càng đi xa tim, huyết áp càng giảm",
+    "Máu chảy nhanh nhất trong động mạch và nhỏ nhất trong mao mạch",
+    "Máu vận chuyển từ nơi có huyết áp cao đến nơi có huyết áp thấp"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Điều không đúng khi đề cập vấn đề vận tốc máu và tương quan của nó với huyết áp và tổng diện tích mạch là khi tổng diện tích mạch lớn, huyết áp sẽ cao và vận tốc máu sẽ lớn"
+    ],
+    "final": "Khi tổng diện tích mạch lớn, huyết áp sẽ cao và vận tốc máu sẽ lớn"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 10"
+  },
+  {
+   "id": "lgh-sinh11-5-11",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Tuần hoàn kín tiến hóa hơn tuần hoàn hở ở điểm nào sau đây? 1. Cấu tạo hệ tim mạch phức tạp và hoàn chỉnh 2. Tốc độ máu chảy nhanh hơn 3. Điều hòa và phân phối máu đến các cơ quan nhanh hơn Phương án trả lời đúng là:",
+   "choices": [
+    "1 và 2",
+    "2 và 3",
+    "1",
+    "1, 2 và 3"
+   ],
+   "answer": "d",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Tuần hoàn kín tiến hóa hơn tuần hoàn hở ở điểm:",
+     "1. Cấu tạo hệ tim mạch phức tạp và hoàn chỉnh 2. Tốc độ máu chảy nhanh hơn 3. Điều hòa và phân phối máu đến các cơ quan nhanh hơn"
+    ],
+    "final": "1, 2 và 3"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 11"
+  },
+  {
+   "id": "lgh-sinh11-5-12",
+   "subject": "biology",
+   "topic": "Học kỳ 1 · Đề số 5",
+   "grade": 11,
+   "difficulty": 2,
+   "type": "single",
+   "prompt": "Ống tiêu hóa của động vật ăn thực vật dài hơn của động vật ăn thịt vì thức ăn của chúng",
+   "choices": [
+    "Khó tiêu hóa hơn, khó hấp thụ, nghèo dinh dưỡng",
+    "Đầy đủ chất dinh dưỡng hơn",
+    "Dễ tiêu hóa hơn",
+    "Dễ hấp thụ"
+   ],
+   "answer": "a",
+   "hints": [],
+   "solution": {
+    "steps": [
+     "Ống tiêu hóa của động vật ăn thực vật dài hơn của động vật ăn thịt vì thức ăn của chúng: khó tiêu hóa hơn, khó hấp thụ, nghèo dinh dưỡng"
+    ],
+    "final": "Khó tiêu hóa hơn, khó hấp thụ, nghèo dinh dưỡng"
+   },
+   "tags": [
+    "hk1"
+   ],
+   "source": "Loigiaihay.com, Sinh học 11, học kỳ 1, đề số 5, câu 12"
+  }
+ ]
 }
