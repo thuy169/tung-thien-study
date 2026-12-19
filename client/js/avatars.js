@@ -7,6 +7,7 @@
 // Animation: idle, walk/run, sit, jump, holding / dribbling / shooting a ball, emotes.
 import * as THREE from 'three';
 import { buildTray } from './food.js';
+import { NOEL } from './noel-config.js';
 
 export const EMOTES = { wave: '👋', thumbs: '👍', think: '🤔', party: '🎉', clap: '👏', question: '❓' };
 export const EMOTE_KEYS = ['wave', 'thumbs', 'think', 'party', 'clap', 'question'];
@@ -90,6 +91,27 @@ function emoteTexture(key) {
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+// ------------------------------------------------------------------ Santa hat (also worn by the shopkeepers)
+const hatMats = {};
+/** Red (or green) hat with a white fur brim, folded tip and pompom. Origin = centre of the head. */
+export function noelHat(color = 0xc62828, k = 1) {
+  const g = new THREE.Group(), cloth = hatMats[color] || (hatMats[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide })), fur = hatMats.fur || (hatMats.fur = new THREE.MeshStandardMaterial({ color: 0xf8f6f0, roughness: 1 }));
+  const geo = hatMats.geo || (hatMats.geo = (() => {
+    const c = new THREE.ConeGeometry(0.128, 0.3, 22, 9, true), p = c.attributes.position;
+    for (let i = 0; i < p.count; i++) {   // bend the tip over to the side and back
+      const t = (p.getY(i) + 0.15) / 0.3, f = t * t;
+      p.setXYZ(i, p.getX(i) + f * 0.11, 0.17 * Math.sin(t * 2.0) , p.getZ(i) * (1 - 0.05 * t) + f * 0.07);
+    }
+    c.computeVertexNormals(); return c;
+  })());
+  const add = (ge, m, x, y, z) => { const o = new THREE.Mesh(ge, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  add(geo, cloth, 0, 0.07, 0.012);
+  const brim = add(hatMats.brim || (hatMats.brim = new THREE.TorusGeometry(0.122, 0.027, 10, 26)), fur, 0, 0.072, 0.01); brim.rotation.x = Math.PI / 2;
+  add(hatMats.pom || (hatMats.pom = new THREE.SphereGeometry(0.038, 12, 9)), fur, 0.115, 0.07 + 0.155, 0.085);
+  g.scale.setScalar(k);
+  return g;
 }
 
 // ------------------------------------------------------------------ body proportions (metres)
@@ -194,6 +216,8 @@ export class Avatar {
       return { thigh, knee, ankle };
     });
 
+    if (adult?.noel) this.dressNoel(adult.noel, skin);
+    else if (NOEL && !adult?.cap) { const g = noelHat(0xc62828); g.position.set(0, 0.085, 0.004); this.head.add(g); }   // everybody wears a Santa hat at Christmas
     if (showLabel) { this.label = labelSprite(name, color); this.label.position.y = 1.9; this.root.add(this.label); }
     this.emote = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
     this.emote.visible = false; this.emote.position.y = 2.25; this.root.add(this.emote);
@@ -231,6 +255,52 @@ export class Avatar {
       cord.rotation.set(Math.PI / 2 + 0.75, 0, Math.PI);
       mesh(boxGeo(0.055, 0.075, 0.006), std(0xffffff, 0.4), this.spine, 0, 0.3, -0.118);
       mesh(boxGeo(0.045, 0.014, 0.007), std(0x1d4fbf, 0.4), this.spine, 0, 0.325, -0.119);
+    }
+  }
+
+  /** Christmas clothes: hat or antlers, scarf, coat with white fur trim; santa = belly, beard, boots. */
+  dressNoel(n) {
+    const fur = std(0xf8f6f0, 1), dark = std(0x17181b, 0.5), gold = std(0xe3b341, 0.3, { metalness: 0.7 });
+    if (n.hat) { const g = noelHat(n.hat); g.position.set(0, 0.085, 0.004); this.head.add(g); }
+    if (n.antlers) {
+      const brown = std(0x6b4423, 0.8), band = mesh(geo('antBand', () => new THREE.TorusGeometry(0.13, 0.01, 6, 24, Math.PI)), std(0xc62828, 0.6), this.head, 0, 0.085, 0.01); void band;
+      for (const s of [-1, 1]) {
+        const g = new THREE.Group(); g.position.set(s * 0.06, 0.2, 0.01); g.rotation.z = -s * 0.35; this.head.add(g);
+        mesh(capsuleGeo(0.011, 0.15), brown, g, 0, 0.08, 0);
+        const t1 = mesh(capsuleGeo(0.009, 0.06), brown, g, s * 0.028, 0.09, 0); t1.rotation.z = -s * 0.9; const t2 = mesh(capsuleGeo(0.009, 0.05), brown, g, -s * 0.02, 0.13, 0); t2.rotation.z = s * 0.8;
+      }
+      mesh(sphereGeo(0.02), std(0xd62828, 0.35), this.head, 0, 0.068, -0.12);   // red nose
+    }
+    if (n.scarf) {
+      const m = std(n.scarf, 0.95), s = mesh(geo('scarf', () => new THREE.TorusGeometry(0.07, 0.032, 8, 22)), m, this.spine, 0, 0.49, 0); s.rotation.x = Math.PI / 2 - 0.12;
+      const e = mesh(boxGeo(0.06, 0.24, 0.022), m, this.spine, 0.05, 0.36, -0.118); e.rotation.z = 0.08;
+      for (let i = 0; i < 3; i++) mesh(boxGeo(0.061, 0.014, 0.024), fur, this.spine, 0.047 + i * 0.002, 0.265 + i * 0.03, -0.118).rotation.z = 0.08;
+    }
+    if (n.coat) {
+      const shirt = std(this.adult.shirt, 0.66);
+      const skirt = mesh(tubeGeo(0.145, 0.175, 0.2), std(this.adult.shirt, 0.66, { side: THREE.DoubleSide }), this.hips, 0, -0.04, 0); skirt.scale.z = 0.82; void shirt;
+      const hem = mesh(geo('hem', () => new THREE.TorusGeometry(0.174, 0.024, 8, 26)), fur, this.hips, 0, -0.14, 0); hem.rotation.x = Math.PI / 2; hem.scale.y = 0.82;
+      mesh(boxGeo(0.045, 0.42, 0.02), fur, this.spine, 0, 0.24, -0.108);
+      for (const a of this.arms) { const c = mesh(geo('cuff', () => new THREE.TorusGeometry(0.046, 0.018, 8, 18)), fur, a.elbow, 0, -FORE + 0.005, 0); c.rotation.x = Math.PI / 2; }
+      const bl = mesh(geo('nbelt', () => new THREE.TorusGeometry(0.152, 0.02, 8, 28)), dark, this.hips, 0, 0.075, 0); bl.rotation.x = Math.PI / 2; bl.scale.y = 0.78;
+      mesh(boxGeo(0.06, 0.05, 0.015), gold, this.hips, 0, 0.075, -0.137);
+    }
+    if (n.santa) {
+      const red = std(this.adult.shirt, 0.66);
+      const belly = mesh(sphereGeo(0.205), red, this.spine, 0, 0.13, -0.035); belly.scale.set(1, 0.95, 0.9);
+      const strip = mesh(geo('bellyStrip', () => new THREE.TorusGeometry(0.2, 0.02, 8, 20, 1.5)), fur, this.spine, 0, 0.13, -0.03); strip.rotation.set(0, Math.PI / 2, 0); strip.rotation.z = -0.75;
+      const bb = mesh(geo('bellyBelt', () => new THREE.TorusGeometry(0.203, 0.024, 8, 32)), dark, this.spine, 0, 0.09, -0.035); bb.rotation.x = Math.PI / 2; bb.scale.y = 0.9;
+      mesh(boxGeo(0.085, 0.07, 0.02), gold, this.spine, 0, 0.09, -0.23);
+      // beard, moustache and eyebrows
+      const bd = mesh(sphereGeo(0.085), fur, this.head, 0, -0.015, -0.06); bd.scale.set(1.12, 1.15, 0.72);
+      const b2 = mesh(sphereGeo(0.06), fur, this.head, 0, -0.1, -0.075); b2.scale.set(1.05, 1.5, 0.65);
+      for (const s of [-1, 1]) {
+        const mo = mesh(sphereGeo(0.03), fur, this.head, s * 0.032, 0.05, -0.117); mo.scale.set(1.35, 0.55, 0.6); mo.rotation.z = -s * 0.3;
+        const eb = mesh(sphereGeo(0.018), fur, this.head, s * 0.042, 0.128, -0.104); eb.scale.set(1.3, 0.45, 0.5);
+        const sb = mesh(sphereGeo(0.045), fur, this.head, s * 0.085, 0.03, -0.03); sb.scale.set(0.7, 1.5, 0.9);
+      }
+      mesh(sphereGeo(0.019), std(0xe59a86, 0.6), this.head, 0, 0.072, -0.12);
+      for (const l of this.legs) { mesh(tubeGeo(0.072, 0.066, 0.2), dark, l.knee, 0, -SHIN + 0.1, 0); const c = mesh(geo('bootFur', () => new THREE.TorusGeometry(0.07, 0.018, 8, 18)), fur, l.knee, 0, -SHIN + 0.2, 0); c.rotation.x = Math.PI / 2; }
     }
   }
 
@@ -332,7 +402,7 @@ export class Avatar {
     if (!items && this.holding === 'tray') this.holding = null;
   }
   /** Short "release" animation after a throw / shot. */
-  shoot() { this.shootT = 0.45; }
+  shoot(one = false) { this.shootT = 0.45; this.shootOne = one; }
 
   /** Network target. */
   setState(x, y, z, ry, sit, seats, air = 0) {
@@ -458,7 +528,7 @@ export class Avatar {
     if (this.shootT > 0) {
       this.shootT -= dt;
       const k = Math.min(1, this.shootT / 0.45);
-      for (const a of this.arms) { a.sh.rotation.set(2.6 * k + 0.4 * (1 - k), 0, -a.side * 0.15); a.elbow.rotation.x = 0.25; }
+      for (const a of this.shootOne ? [R] : this.arms) { a.sh.rotation.set(2.6 * k + 0.4 * (1 - k), 0, -a.side * 0.15); a.elbow.rotation.x = 0.25; }
     }
 
     if (this.chatT > 0) {

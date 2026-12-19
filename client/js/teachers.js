@@ -82,7 +82,7 @@ export function openTeacherChat(e, ctx) {
     </div>
     <form class="tc-input"><input maxlength="600" placeholder="Hỏi ${esc(me)} bất cứ điều gì về ${esc(t.subject)}… (vd: ${t.id === 'toan' ? 'x^2-5x+6=0' : t.id === 'hoa' ? 'khối lượng mol H2SO4' : 'giải thích giúp em…'})">
       ${hasRec ? '<button type="button" class="tc-mic" title="Nói bằng giọng (micro)">🎤</button>' : ''}<button class="btn primary">Gửi</button></form>
-    <div class="tc-foot"><span>${ctx.ai ? '🤖 Trả lời bằng AI (Claude) trên máy chủ trường' : '📚 Trả lời theo sổ tay của giáo viên (máy chủ chưa bật AI)'}</span>
+    <div class="tc-foot"><span>${ctx.ai ? '🤖 Câu trả lời do AI (Gemini) viết, không phải giáo viên thật, có thể sai. Đừng nhập thông tin cá nhân.' : '📚 Trả lời theo sổ tay của giáo viên (máy chủ chưa bật AI)'}</span>
       <label><input type="checkbox" class="tc-speak" ${speakOn ? 'checked' : ''}> 🔊 Đọc to câu trả lời</label></div>`;
   const log = body.querySelector('.tc-log'), inp = body.querySelector('input:not([type])');
   const add = (who, html, cls = '') => {

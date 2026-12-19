@@ -25,6 +25,8 @@ import { openShop } from './shops.js';
 import { Traffic } from './traffic.js';
 import { Teachers, openTeacherChat } from './teachers.js';
 import { Voice } from './voice.js';
+import { NOEL } from './noel-config.js';
+import { Noel, openSanta } from './noel.js';
 import { openPhone, Calls, PHONES } from './phone.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,7 +39,7 @@ const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadT
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ------------------------------------------------------------------ state
-let traffic = null, teachers = null, voice = null, calls = null;
+let traffic = null, teachers = null, voice = null, calls = null, noel = null;
 const asks = new Map(); let askId = 0;
 const S = {
   wall: [],
@@ -74,8 +76,9 @@ async function boot() {
   player = new Player(gfx.camera, gfx.canvas, world);
   traffic = new Traffic(gfx.scene);
   teachers = new Teachers(gfx.scene, world);
+  if (NOEL) { progress(86, 'Trang trí Noel, rắc tuyết…'); await nextFrame(); noel = new Noel({ renderer: gfx.renderer, scene: gfx.scene, world, quality: settings.quality }); document.body.classList.add('noel'); }
   refreshWall();
-  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, get teachers() { return teachers; }, get voice() { return voice; }, get calls() { return calls; }, world, gfx };
+  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, get teachers() { return teachers; }, get voice() { return voice; }, get calls() { return calls; }, get noel() { return noel; }, throwSnow, world, gfx };
   player.sensitivity = settings.sensitivity;
   player.thirdPerson = settings.thirdPerson;
   audio = new AudioEngine(); audio.volume = settings.volume;
@@ -154,7 +157,7 @@ function normaliseSafe(s) { try { return normaliseServerUrl(s); } catch { return
 
 function applyQuality(q) {
   settings.quality = q; saveSettings(settings);
-  gfx.setQuality(q); lighting.setQuality(q); lighting.setPixelScale(gfx.pixelRatio);
+  gfx.setQuality(q); lighting.setQuality(q); lighting.setPixelScale(gfx.pixelRatio); noel?.setQuality(q);
   $('menuQuality').value = q; $('setQuality').value = q;
 }
 function applyLighting(p) {
@@ -267,6 +270,9 @@ function bindNet(n) {
     const d = Math.hypot(p.x - player.pos.x, p.y - player.pos.y, p.z - player.pos.z);
     if (d < 25) playNote(audio, k, note, (v || 0.8) * Math.max(0, 1 - d / 25) ** 1.5);
   });
+  n.on('snow', ({ id, p, v }) => {
+    noel?.throwBall(new THREE.Vector3(...p), new THREE.Vector3(...v), id); S.players.get(id)?.avatar?.shoot(true);
+  });
   n.on('emote', ({ id, e }) => {
     if (id === S.me) localAvatar.showEmote(e);
     else S.players.get(id)?.avatar?.showEmote(e);
@@ -358,6 +364,7 @@ function setupHud() {
   $('settingsBtn').onclick = () => openModal('settingsModal');
   $('micBtn').onclick = () => toggleMic();
   $('phoneBtn').onclick = () => openPhoneUI();
+  $('snowHint').classList.toggle('hidden', !NOEL);
   $('closeStudy').onclick = () => closeStudy(true);
   $('closeDrawer').onclick = () => closeDrawer(true);
   $('openNotesBtn').onclick = () => (S.drawerOpen ? closeDrawer() : openDrawer());
@@ -393,6 +400,7 @@ function setupHud() {
     if (anyPanelOpen()) return;
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyQ') dropBall();
+    if (e.code === 'KeyF') throwSnow();
     if (e.code === 'KeyV') { player.thirdPerson = !player.thirdPerson; settings.thirdPerson = player.thirdPerson; saveSettings(settings); $('setThird').checked = player.thirdPerson; }
     const m = e.code.match(/^Digit([1-6])$/);
     if (m) sendEmote(EMOTE_KEYS[Number(m[1]) - 1]);
@@ -543,17 +551,17 @@ function openActivity(a) {
 function computerCtx() {
   return {
     packs: [S.localPackText], roomPack: S.pack, grade: settings.grade, audio, toast, onClose: () => { updateControlState(); player.lock(); }, onOpen: () => updateControlState(),
-    ...claudeCtx(),
+    ...geminiCtx(),
   };
 }
-function claudeCtx() {
+function geminiCtx() {
   return {
     ai: () => !!S.ai && !!net, name: () => settings.name || '',
-    // Claude app: resolves { text, sources } | { err } (err: 'off' | 'busy' | 'fail' | 'empty' | 'timeout' | 'offline')
-    askClaude: (hist) => new Promise((resolve) => {
+    // Gemini app: resolves { text, sources } | { err } (err: 'off' | 'busy' | 'fail' | 'empty' | 'timeout' | 'offline')
+    askGemini: (hist) => new Promise((resolve) => {
       if (!net) return resolve({ err: 'offline' });
       const rid = ++askId; asks.set(rid, (text, m) => resolve(text ? { text, sources: m?.sources || [] } : { err: m?.err || 'empty' }));
-      net.send('ask', { rid, mode: 'claude', hist });
+      net.send('ask', { rid, mode: 'app', hist });
       setTimeout(() => { if (asks.has(rid)) { asks.delete(rid); resolve({ err: 'timeout' }); } }, 300000);
     }),
   };
@@ -597,6 +605,41 @@ function updateCharge(dt) {
     bar.classList.toggle('good', good);
     bar.querySelector('.pw-label').textContent = good ? 'THẢ RA NGAY!' : 'Lực ném rổ – thả khi vào vùng xanh';
   } else { zone.style.display = 'none'; bar.classList.remove('good'); bar.querySelector('.pw-label').textContent = 'Lực chuyền bóng'; }
+}
+// ---- Noel: snowball fight (F)
+let snowAt = 0; const snowScore = { hit: 0, taken: 0 };
+function throwSnow() {
+  if (!noel || !S.inRoom) return;
+  if (player.ride || player.seat >= 0 || player.bike || player.tray || player.holdBall >= 0) { toast('❄️ Cần đứng và rảnh tay mới nặn được bóng tuyết.'); return; }
+  if (world.indoor(player.pos.x, player.pos.y, player.pos.z) || noel.roofed(player.pos.x, player.pos.z)) { toast('❄️ Trong nhà không có tuyết – ra sân rồi ném nhé!'); return; }
+  const now = performance.now(); if (now - snowAt < 450) return; snowAt = now;
+  const f = player.forward(), c = Math.cos(player.pitch), v = new THREE.Vector3(f.x * c * 17, Math.sin(player.pitch) * 17 + 2.4, f.z * c * 17);
+  const p = new THREE.Vector3(player.pos.x + f.x * 0.45 - f.z * 0.18, player.pos.y + 1.45, player.pos.z + f.z * 0.45 + f.x * 0.18);
+  localAvatar.shoot(true); audio.tone(300, 0.12, { vol: 0.05, type: 'triangle', slide: 0.5 });
+  noel.throwBall(p, v, S.me);
+  net?.send('snow', { p: p.toArray().map(x => +x.toFixed(3)), v: v.toArray().map(x => +x.toFixed(3)) });
+}
+let jingleT = 4;
+function updateNoel(dt) {
+  if (!noel) return;
+  noel.update(dt, { camera: gfx.camera, me: S.inRoom ? player.pos : null, pixelHeight: gfx.renderer.domElement.height, night: settings.lighting === 'evening' });
+  if (!S.inRoom) return;
+  const targets = noel.npcTargets();
+  targets.push({ id: S.me, me: true, pos: player.pos, h: 1.65, name: 'bạn' });
+  for (const p of S.players.values()) if (p.avatar && p.id !== S.me) targets.push({ id: p.id, pos: p.avatar.root.position, h: 1.65, name: p.name });
+  noel.updateSnowballs(dt, targets, (ball, t) => {
+    if (t.me) {
+      snowScore.taken++; const who = S.players.get(ball.by)?.name;
+      const o = $('snowHit'); o.classList.remove('on'); void o.offsetWidth; o.classList.add('on');
+      toast(`❄️ <b>${esc(who || 'Ai đó')}</b> ném trúng bạn! Nhấn F để ném lại.`);
+    } else if (ball.by === S.me) {
+      snowScore.hit++; audio.pop(); toast(`🎯 Trúng <b>${esc(t.name)}</b>! (${snowScore.hit} lần trúng)`, 'ok');
+    }
+    if (t.npc) noel.react(t);
+  }, (pos) => { const d = pos.distanceTo(player.pos); if (d < 25) audio.snow(1 - d / 25); });
+  // soft music near the big tree
+  jingleT -= dt;
+  if (jingleT <= 0) { const d = Math.hypot(player.pos.x - noel.big.x, player.pos.z - noel.big.z); if (d < 22) { audio.jingle(1 - d / 26); jingleT = 26; } else jingleT = 2; }
 }
 /** Hitchhiking: climb into the nearest car / the 89 bus, or get out of it. */
 function getInCar(v) {
@@ -646,6 +689,9 @@ function interact() {
   if (it.type === 'bike') { if (player.holdBall >= 0) dropBall(); player.bike = true; player.bikeBoost = S.bikeBoost || 1; audio.pop(); toast('🚲 Đã lấy xe đạp! W để đạp, Shift để đạp nhanh, E để xuống xe. Nhớ đi đúng phần đường bên phải nhé.', 'ok', 6000); }
   if (it.type === 'shop') { openShop(it.shop, shopCtx()); updateControlState(); }
   if (it.type === 'teacher') openTeacher(it.tid);
+  if (it.type === 'santa') {
+    openSanta(actCtx({ onGift: () => { audio.correct(); noel.santa.showChat('Quà của em đây! Ho ho ho! 🎁'); }, onAnswer: (ok) => (ok ? audio.correct() : audio.wrong()) })); updateControlState();
+  }
   if (it.type === 'map') openMap();
 }
 
@@ -657,7 +703,7 @@ function teacherCtx(extra = {}) {
     ask: (t, hist) => new Promise((resolve) => {
       if (!net) return resolve(null);
       const rid = ++askId; asks.set(rid, resolve);
-      net.send('ask', { rid, tid: t.id, sub: t.subject, title: t.title, name: t.name, hist });
+      net.send('ask', { rid, tid: t.id, sub: t.subject, title: t.title, hist });
       setTimeout(() => { if (asks.has(rid)) { asks.delete(rid); resolve(null); } }, 120000);
     }),
     ...extra,
@@ -697,7 +743,7 @@ function openPhoneUI() {
     callTeacher: (tid) => openTeacher(tid, true),
     snapshot: () => { try { gfx.renderer.render(gfx.scene, gfx.camera); return gfx.canvas.toDataURL('image/jpeg', 0.9); } catch { return ''; } },
     voice: { get mic() { return !!voice?.mic; }, get supported() { return !!voice?.supported; } },
-    toggleMic, ...claudeCtx(),
+    toggleMic, ...geminiCtx(),
   });
   openPhone(phoneCtx); updateControlState(); void PHONES;
 }
@@ -896,6 +942,7 @@ function loop() {
   traffic?.update(dt, Date.now() / 1000, S.inRoom && !player.airborne ? player : null, audio);
   if (player.ride && Math.abs(traffic.ridePose()?.along ?? 0) > 262) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
   lighting.update(dt, gfx.camera.position);
+  updateNoel(dt);
 
   if (S.inRoom) {
     player.update(dt);
@@ -912,7 +959,7 @@ function loop() {
     updateEating(dt); localAvatar.eating = !!S.eating;
     if (player.enabled && player.seat >= 0) {
       const seat = world.seats[player.seat];
-      prompt.querySelector('span').textContent = S.eating ? 'Đang ăn… 😋' : player.tray?.length ? 'Ăn cơm bằng đũa  ·  di chuyển để đứng dậy' : seat?.pc ? 'Dùng máy tính – hỏi Claude AI, tra cứu bài tập  ·  di chuyển để đứng dậy' : seat?.act ? ({ chem: 'Làm thí nghiệm Hóa học', phys: 'Làm thí nghiệm Vật lý', bio: 'Soi kính hiển vi', paint: 'Vẽ tranh', robot: 'Lập trình robot' }[seat.act] || 'Sử dụng') + '  ·  di chuyển để đứng dậy' : 'Đứng dậy (hoặc di chuyển)';
+      prompt.querySelector('span').textContent = S.eating ? 'Đang ăn… 😋' : player.tray?.length ? 'Ăn cơm bằng đũa  ·  di chuyển để đứng dậy' : seat?.pc ? 'Dùng máy tính – hỏi Gemini AI, tra cứu bài tập  ·  di chuyển để đứng dậy' : seat?.act ? ({ chem: 'Làm thí nghiệm Hóa học', phys: 'Làm thí nghiệm Vật lý', bio: 'Soi kính hiển vi', paint: 'Vẽ tranh', robot: 'Lập trình robot' }[seat.act] || 'Sử dụng') + '  ·  di chuyển để đứng dậy' : 'Đứng dậy (hoặc di chuyển)';
       prompt.classList.remove('hidden');
     }
     else if (player.enabled && player.tray) { prompt.querySelector('span').textContent = (currentInteract ? currentInteract.label + '  ·  ' : '') + (player.tray.length ? 'Cầm khay: ngồi vào bàn để ăn' : 'Khay trống: mang tới chỗ Trả khay') + '  ·  Q trả khay'; prompt.classList.remove('hidden'); }

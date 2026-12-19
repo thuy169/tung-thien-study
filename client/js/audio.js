@@ -100,6 +100,21 @@ export class AudioEngine {
   bounce(vol = 1) { this.tone(95, 0.09, { vol: 0.13 * vol, type: 'sine', slide: 0.6 }); this.tone(420, 0.02, { vol: 0.02 * vol, type: 'triangle' }); }
   honk(moto = false) { const f = moto ? 520 : 390; this.tone(f, 0.18, { vol: 0.07, type: 'square' }); this.tone(f * 1.26, 0.18, { vol: 0.05, type: 'square' }); this.tone(f, 0.22, { vol: 0.07, type: 'square', delay: 0.26 }); this.tone(f * 1.26, 0.22, { vol: 0.05, type: 'square', delay: 0.26 }); }
   whistle() { this.tone(2400, 0.25, { vol: 0.06, type: 'sine' }); this.tone(2600, 0.5, { vol: 0.06, type: 'sine', delay: 0.3 }); }
+  /** Snowball hitting something: short soft noise burst. */
+  snow(vol = 1) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    src.buffer = this.whiteBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.18);
+    g.gain.setValueAtTime(0.28 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    src.connect(f).connect(g).connect(this.master); src.start(t, Math.random() * 0.7, 0.22);
+  }
+  /** Jingle Bells refrain (1857, public domain) on little bells. */
+  jingle(vol = 1) {
+    const E = 659.3, G = 784, C = 523.3, D = 587.3, F = 698.5; let t = 0;
+    for (const [f, d] of [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 4], [F, 1], [F, 1], [F, 1.5], [F, 0.5], [F, 1], [E, 1], [E, 1], [E, 0.5], [E, 0.5], [E, 1], [D, 1], [D, 1], [E, 1], [D, 2], [G, 2]]) {
+      this.tone(f, 0.7, { vol: 0.05 * vol, type: 'triangle', delay: t }); this.tone(f * 3, 0.25, { vol: 0.012 * vol, delay: t }); t += d * 0.24;
+    }
+  }
   step() {
     if (!this.ctx) return;
     const ctx = this.ctx, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();

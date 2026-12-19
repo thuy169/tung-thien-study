@@ -678,7 +678,7 @@ export class World {
     b.prism(M.grass, land, -1.2, 0, { tile: 3, bottom: false });
     // water
     const wn = T.waterNormalTexture();
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: 0x2f5a5c, roughness: 0.08, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.4 }));
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ name: 'water', color: 0x2f5a5c, roughness: 0.08, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.4 }));
     water.rotation.x = -Math.PI / 2; water.position.y = -0.55; water.receiveShadow = true;
     this.root.add(water);
     this.animated.push((dt, t) => { wn.offset.set(t * 0.004, t * 0.006); });
@@ -719,6 +719,7 @@ export class World {
    */
   shopInterior(S, { w, P, box, ry, pm, signMat, FOOD, mats }) {
     const b = this.b, ROOM = 7, CEIL = 3.15, G_SHOP = 3.8;
+    const front = { id: S.id, w, P, ry }; (this.shopFronts ||= []).push(front);   // used by the seasonal decorations (noel.js)
     const lit = (hex, k = 0.35) => pm(hex, 0.85, 0, { emissive: new THREE.Color(hex).multiplyScalar(k).getHex(), emissiveIntensity: 1 });
     const wallM = lit('#f3eee4', 0.28), floorM = pm('#d9d2c3', 0.55), ceilM = lit('#fbfaf6', 0.35);
     const tube = pm('#ffffff', 0.3, 0, { emissive: 0xfff8e8, emissiveIntensity: 1.4 });
@@ -782,6 +783,7 @@ export class World {
       geo(pm('#1b1512', 0.8), new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, 1.3), cu, 1.71, cv + 0.79);
       for (const s of [-1, 1]) box(skin, 0.1, 0.42, 0.1, cu + s * 0.26, 1.18, cv + 0.62);
       coll(cu - 0.3, cu + 0.3, cv + 0.55, cv + 0.95, 1.8);
+      front.keeper = [...P(cu, cv + 0.75), this.shopFronts.length]; front.counter = { u: cu, v: cv, w: cw };
     };
     const shelfWall = (u, v0, v1, levels = 4, item = 'box', pool = 'groc') => {   // shelf against a side wall, full of goods
       const len = v1 - v0, vc = (v0 + v1) / 2, uu = u < w / 2 ? u + 0.24 : u - 0.24;
@@ -994,6 +996,7 @@ export class World {
         box(fac, w, H, 0.12, w / 2, H / 2, 0, 2);
       }
       if (!shopDef) {
+        (this.homeFronts ||= []).push({ w, P, ry });
         // a family home: sliding iron gate, wooden door behind, house number
         box(doorMat, w - 1.0, G - 1.0, 0.06, w / 2, (G - 1.0) / 2, -0.04);
         for (let u = 0.35; u < w - 0.3; u += 0.12) box(gateMat, 0.025, 2.3, 0.03, u, 1.2, -0.12);
@@ -1839,7 +1842,7 @@ export class World {
       for (const lx of [-0.4, 0.4]) {
         const [ox, oz] = rotY(lx, 0.55, sy), [x, z] = f.p(u, v);
         this.inst.place('chairBlue', x + ox, y, z + oz, sy);
-        this.seatAt(x + ox, y, z + oz, sy, 0.46, 'Ngồi vào máy tính – Claude AI, tra cứu bài tập').pc = true;
+        this.seatAt(x + ox, y, z + oz, sy, 0.46, 'Ngồi vào máy tính – Gemini AI, tra cứu bài tập').pc = true;
       }
     }
     // teacher station (PC + printer), server rack, rules poster

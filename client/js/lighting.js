@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { dustSpriteTexture } from './textures.js';
+import { NOEL } from './noel-config.js';
 
 export const PRESETS = {
   golden: {
@@ -107,7 +108,7 @@ export class Lighting {
     this.scene.environmentIntensity = p.envI;
     this.renderer.toneMappingExposure = p.exposure;
     this.sun.color.set(p.sunColor); this.sun.intensity = p.sunI; this.sun.visible = p.sunI > 0;
-    this.hemi.color.set(p.hemiSky); this.hemi.groundColor.set(p.hemiGround); this.hemi.intensity = p.hemiI;
+    this.hemi.color.set(p.hemiSky); this.hemi.groundColor.set(p.hemiGround); this.hemi.intensity = NOEL && p.lamps ? p.hemiI * 4 : p.hemiI;   // snow brightens the night
     this.world.tubeMaterial.emissiveIntensity = p.tube;
     this.world.lampMaterial.emissiveIntensity = p.lamps * 6;
     for (const sc of this.world.screens) sc.mat.emissiveIntensity = p.lamps ? 0.7 : 0.85;

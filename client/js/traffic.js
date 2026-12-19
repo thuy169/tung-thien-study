@@ -3,6 +3,7 @@
 // so every player sees the same cars in the same place without any network traffic.
 // They stop (and honk) for anyone standing in their lane – cross at the zebra crossing in front of the gate.
 import * as THREE from 'three';
+import { NOEL } from './noel-config.js';
 
 const ROAD_LEN = 560;                 // each road runs from -280 to +280
 // lanes: road axis ('z' = east road along z at x≈86, 'x' = north road along x at z≈-78), direction, lateral offset
@@ -14,7 +15,7 @@ const LANES = [
 ];
 const CAR_COLORS = [0xffffff, 0xc62828, 0x1e3a8a, 0x111111, 0x9e9e9e, 0x2e7d32, 0xf9a825, 0x6d4c41, 0x0277bd];
 const MOTO_COLORS = [0xc62828, 0x111111, 0x1565c0, 0xf5f5f5, 0x8e24aa, 0x2e7d32, 0xef6c00];
-const SHIRTS = [0x1565c0, 0xfafafa, 0xc62828, 0x2e7d32, 0xf9a825, 0x5d4037, 0x7b1fa2];
+const SHIRTS = NOEL ? [0xc62828, 0xb71c1c, 0x1b6b3a, 0xd32f2f, 0xf5f2ea, 0x176b4d, 0x8e1b1b] : [0x1565c0, 0xfafafa, 0xc62828, 0x2e7d32, 0xf9a825, 0x5d4037, 0x7b1fa2];
 
 const geoCache = {};
 const G = (k, f) => geoCache[k] || (geoCache[k] = f());
@@ -45,6 +46,10 @@ function makeCar(color, type) {
   }
   part(g, box(W * 0.6, 0.12, 0.04), M(0x111111, 0.5), 0, 0.45, -L / 2 - 0.01);        // grille
   part(g, box(0.5, 0.12, 0.02), M(0xffffff, 0.4), 0, 0.5, L / 2 + 0.02);               // plate
+  if (NOEL) {   // a wreath on the grille
+    const wr = part(g, G('cwr', () => new THREE.TorusGeometry(0.13, 0.045, 7, 18)), M(0x1b5e33, 0.95, 0), 0, 0.62, -L / 2 - 0.05); void wr;
+    part(g, box(0.12, 0.07, 0.04), M(0xc62828, 0.6, 0), 0, 0.49, -L / 2 - 0.09);
+  }
   if (type === 'taxi') part(g, box(0.5, 0.16, 0.22), M(0xffeb3b, 0.4, 0, { emissive: 0x806000, emissiveIntensity: 0.4 }), 0, 0.35 + H + cabH + 0.14, 0.2);
   const wheels = [];
   for (const x of [-W / 2 + 0.05, W / 2 - 0.05]) for (const z of [-L / 2 + 0.8, L / 2 - 0.8]) wheels.push(wheel(g, 0.34, 0.24, x, 0.34, z));
@@ -77,8 +82,15 @@ function makeMoto(color, shirt, helmet, passenger) {
     const r = new THREE.Group(); r.position.set(0, 0, z); g.add(r);
     const skin = M(0xe0ac83, 0.6), pants = M(0x263238, 0.8);
     part(r, box(0.36, 0.5, 0.24), M(sh, 0.7), 0, 1.18, 0).rotation.x = lean;
-    part(r, G('helmet', () => new THREE.SphereGeometry(0.15, 14, 10)), M(hel, 0.3, 0.2), 0, 1.58, -0.04);
+    part(r, G('helmet', () => new THREE.SphereGeometry(0.15, 14, 10)), M(NOEL ? 0xc62828 : hel, 0.3, 0.2), 0, 1.58, -0.04);
     part(r, box(0.17, 0.08, 0.02), M(0x222222, 0.1, 0.5), 0, 1.56, -0.18);
+    if (NOEL) {   // red helmet with a fur band and pompom, white trim on the coat
+      const fur = M(0xf8f6f0, 1, 0);
+      const band = part(r, G('nband', () => new THREE.TorusGeometry(0.145, 0.028, 8, 22)), fur, 0, 1.6, -0.04); band.rotation.x = Math.PI / 2;
+      part(r, G('npom', () => new THREE.SphereGeometry(0.045, 10, 8)), fur, 0, 1.75, 0);
+      part(r, box(0.38, 0.07, 0.26), fur, 0, 0.95, 0.02); part(r, box(0.06, 0.48, 0.02), fur, 0, 1.18, -0.13).rotation.x = lean;
+      part(r, box(0.26, 0.08, 0.26), M(sh === 0xf5f2ea ? 0xc62828 : 0xf2efe6, 0.95, 0), 0, 1.42, 0);
+    }
     for (const sx of [-0.12, 0.12]) {
       const th = part(r, box(0.13, 0.13, 0.45), pants, sx, 0.9, -0.15);
       part(r, box(0.11, 0.42, 0.12), pants, sx, 0.66, -0.36);
