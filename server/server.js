@@ -92,6 +92,9 @@ function broadcastAll(msg) {
 // Without it the client falls back to its built-in tutor (tutor.js).
 const GEMINI_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+// when a model is overloaded or out of quota the next one answers; it is tried again after 3 minutes
+const GEMINI_MODELS = [...new Set([GEMINI_MODEL, 'gemini-3.6-flash', 'gemini-3.5-flash-lite'])];
+const modelRest = new Map();
 const GEMINI_URL = process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const ai = !!GEMINI_KEY;
 if (ai) console.log('AI: Gemini on –', GEMINI_MODEL);
@@ -115,12 +118,26 @@ function aiPrompt(hist, turns, chars) {
 /** → { text } | { blocked: true } | null; throws Error with .status */
 async function askGemini(system, input, level) {
   if (!input) return null;
+  const now = Date.now(), ready = GEMINI_MODELS.filter(m => (modelRest.get(m) || 0) < now);
+  let err = null;
+  for (const model of ready.length ? ready : GEMINI_MODELS) {
+    try { const r = await callGemini(model, system, input, level); if (r) return r; }
+    catch (e) {
+      err = e; console.warn('AI error –', model, e.status || '', e.message);
+      if (e.status === 401 || e.status === 403) break;          // bad key: no other model will help
+      modelRest.set(model, Date.now() + 180000);
+    }
+  }
+  if (err) throw err;
+  return null;
+}
+async function callGemini(model, system, input, level) {
   const r = await fetch(GEMINI_URL, {
-    method: 'POST', signal: AbortSignal.timeout(100000),
+    method: 'POST', signal: AbortSignal.timeout(32000),
     headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json', 'Api-Revision': '2026-05-20' },
     body: JSON.stringify({
-      model: GEMINI_MODEL, store: false, system_instruction: system + STUDENT_RULES, input,
-      generation_config: { max_output_tokens: 8000, thinking_level: level }, safety_settings: SAFETY,
+      model, store: false, system_instruction: system + STUDENT_RULES, input,
+      generation_config: { max_output_tokens: 8000, ...(model === GEMINI_MODEL ? { thinking_level: level } : {}) }, safety_settings: SAFETY,
     }),
   });
   const raw = await r.json().catch(() => null), j = Array.isArray(raw) ? raw[0] : raw;
@@ -493,7 +510,7 @@ wss.on('connection', (ws) => {
         player.askTimes.push(now); aiCount++;
         (m.mode === 'app' ? askAssistant(m) : askTeacher(m))
           .then(a => send(ws, a ? { t: 'answer', rid, text: a.text } : { t: 'answer', rid, err: 'empty' }))
-          .catch(e => { console.warn('AI error –', e.status || '', e.message); send(ws, { t: 'answer', rid, err: e.status === 429 ? 'busy' : 'fail' }); });
+          .catch(e => { send(ws, { t: 'answer', rid, err: e.status === 429 ? 'busy' : 'fail' }); });
         break;
       }
       case 'sig': {
