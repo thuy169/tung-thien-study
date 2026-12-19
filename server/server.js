@@ -87,91 +87,70 @@ function broadcastAll(msg) {
   for (const r of rooms.values()) for (const p of r.players.values()) if (p.ws.readyState === 1) p.ws.send(data);
 }
 
-// ---------------------------------------------------------------- Giáo viên AI (tùy chọn)
-// Set ANTHROPIC_API_KEY on the host to let the teachers answer any question with Claude.
+// ---------------------------------------------------------------- Trợ lý AI: Gemini (tùy chọn)
+// Set GEMINI_API_KEY on the host to let the teachers and the Gemini app answer any question.
 // Without it the client falls back to its built-in tutor (tutor.js).
-let ai = null;
-if (process.env.ANTHROPIC_API_KEY) {
-  try { const { default: Anthropic } = await import('@anthropic-ai/sdk'); ai = new Anthropic({ timeout: 45000, maxRetries: 1 }); console.log('Teachers: AI answers on'); }
-  catch (e) { console.warn('Teachers: @anthropic-ai/sdk not installed –', e.message); }
-}
+const GEMINI_KEY = (process.env.GEMINI_API_KEY || '').trim();
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const GEMINI_URL = process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const ai = !!GEMINI_KEY;
+if (ai) console.log('AI: Gemini on –', GEMINI_MODEL);
 const AI_DAILY = Number(process.env.AI_DAILY_LIMIT) || 2000;
 let aiDay = '', aiCount = 0;
+const AI_BLOCKED = new Set(['safety', 'jailbreak', 'prohibited_content', 'blocklist']);
+const SAFETY = ['harassment', 'hate_speech', 'sexually_explicit', 'dangerous_content', 'jailbreak'].map(type => ({ type, threshold: 'block_low_and_above' }));
+const STUDENT_RULES = `
+- Người dùng là học sinh THPT, có thể dưới 18 tuổi: từ chối nhẹ nhàng nội dung không phù hợp lứa tuổi. Nếu em nói về việc tự làm hại bản thân, bị bạo lực hay xâm hại, hãy động viên em báo ngay người lớn tin cậy và gọi Tổng đài Quốc gia Bảo vệ trẻ em 111.
+- Không hỏi và không nhắc lại thông tin cá nhân của học sinh (họ tên, số điện thoại, địa chỉ, mật khẩu).
+- Nếu được hỏi, luôn nói thật rằng bạn là AI (Gemini của Google), không phải người thật.`;
+
+/** Chat history → one prompt. Sent whole each time with store:false, so Google keeps no conversation state. */
+function aiPrompt(hist, turns, chars) {
+  const list = (Array.isArray(hist) ? hist : []).slice(-turns)
+    .map(h => ({ me: h?.role !== 'assistant', text: String(h?.content ?? '').slice(0, chars).trim() })).filter(h => h.text);
+  const last = list.pop();
+  if (!last?.me) return null;
+  return list.length ? `Cuộc trò chuyện trước đó:\n\n${list.map(h => (h.me ? 'Học sinh: ' : 'Bạn: ') + h.text).join('\n\n')}\n\n---\nTin nhắn mới của học sinh (hãy trả lời tin này):\n${last.text}` : last.text;
+}
+/** → { text } | { blocked: true } | null; throws Error with .status */
+async function askGemini(system, input, level) {
+  if (!input) return null;
+  const r = await fetch(GEMINI_URL, {
+    method: 'POST', signal: AbortSignal.timeout(100000),
+    headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json', 'Api-Revision': '2026-05-20' },
+    body: JSON.stringify({
+      model: GEMINI_MODEL, store: false, system_instruction: system + STUDENT_RULES, input,
+      generation_config: { max_output_tokens: 8000, thinking_level: level }, safety_settings: SAFETY,
+    }),
+  });
+  const raw = await r.json().catch(() => null), j = Array.isArray(raw) ? raw[0] : raw;
+  if (!r.ok || j?.error) {
+    if (AI_BLOCKED.has(j?.error?.code)) return { blocked: true };
+    throw Object.assign(new Error(String(j?.error?.message || 'HTTP error').slice(0, 200)), { status: r.status });
+  }
+  const text = (j?.steps || []).filter(x => x.type === 'model_output').flatMap(x => x.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim();
+  return text ? { text } : null;
+}
 async function askTeacher(m) {
-  const clip = (v, n) => String(v ?? '').slice(0, n);
   const who = m.title === 'Thầy' ? 'thầy' : 'cô';
-  const system = `Bạn là ${who} giáo dạy môn ${clip(m.sub, 60)}${m.name ? ' tên ' + clip(m.name, 40) : ''} ở trường THPT Tùng Thiện (thị xã Sơn Tây, Hà Nội), đang trò chuyện với một học sinh THPT trong game học tập 3D của trường.
+  const system = `Bạn là trợ lý AI đóng vai ${who} giáo dạy môn ${String(m.sub ?? '').slice(0, 60)} ở trường THPT Tùng Thiện (Sơn Tây, Hà Nội), đang trò chuyện với một học sinh trong game học tập 3D của trường.
 - Luôn trả lời bằng tiếng Việt (môn Tiếng Anh thì được xen tiếng Anh), xưng ${who}, gọi học sinh là em; giọng thân thiện, kiên nhẫn, khích lệ.
 - Khi em hỏi bài: giảng từng bước ngắn gọn, giải thích vì sao, rồi gợi ý em tự làm câu tương tự. Với bài tập về nhà, hướng dẫn cách làm chứ không chỉ đưa đáp số.
-- Em có thể hỏi bất cứ điều gì: bài của môn ${who} dạy, bài của môn khác, kiến thức chung, kỹ năng sống, định hướng nghề nghiệp… ${who[0].toUpperCase() + who.slice(1)} đều trả lời đầy đủ, chính xác như một người hiểu biết rộng; không từ chối chỉ vì câu hỏi ngoài môn.
-- Câu hỏi đơn giản thì trả lời ngắn gọn; bài tập hay câu hỏi cần giải thích thì trình bày đủ các bước. Dùng **in đậm** và gạch đầu dòng khi cần, không dùng tiêu đề markdown; công thức viết bằng LaTeX trong dấu $...$.
-- Từ chối nhẹ nhàng nội dung không phù hợp với học sinh.`;
-  // history: alternating user / assistant turns, last one from the student
-  const msgs = [];
-  for (const h of (Array.isArray(m.hist) ? m.hist : []).slice(-12)) {
-    const role = h?.role === 'assistant' ? 'assistant' : 'user', content = clip(h?.content, 4000).trim();
-    if (!content) continue;
-    if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + content;
-    else msgs.push({ role, content });
-  }
-  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
-  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return null;
-  const r = await ai.beta.messages.create({
-    model: 'claude-opus-5-5', max_tokens: 6000,
-    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-    output_config: { effort: 'low' },
-    system, messages: msgs,
-  });
-  if (r.stop_reason === 'refusal') return `Câu này ${who} không trả lời được em ạ. Mình hỏi chuyện khác nhé!`;
-  return r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim() || null;
+- Em có thể hỏi bài của môn khác hoặc kiến thức chung; vẫn trả lời đầy đủ, không từ chối chỉ vì câu hỏi ngoài môn.
+- Câu hỏi đơn giản thì trả lời ngắn gọn. Dùng **in đậm** và gạch đầu dòng khi cần, không dùng tiêu đề markdown; công thức viết bằng LaTeX trong dấu $...$.`;
+  const r = await askGemini(system, aiPrompt(m.hist, 12, 4000), 'low');
+  return r?.blocked ? { text: `Câu này ${who} không trả lời được em ạ. Mình hỏi chuyện khác nhé!` } : r;
 }
-
-// Claude app on the IT-room computers: a general assistant for looking things up and doing homework.
-// Uses web search when the organization allows it; falls back to answering without it.
-const CLAUDE_SYSTEM = `Bạn là Claude, trợ lý AI do Anthropic phát triển, đang chạy trên máy tính phòng Tin học của trường THPT Tùng Thiện (Sơn Tây, Hà Nội) trong game học tập 3D. Người dùng là học sinh THPT.
-- Trả lời bằng tiếng Việt, trừ khi học sinh viết bằng ngôn ngữ khác hoặc hỏi về tiếng Anh.
-- Giúp tra cứu kiến thức, giải thích khái niệm, giải bài tập mọi môn theo chương trình GDPT 2018, viết và sửa văn, lập trình (Python, C++, Pascal…), lập dàn ý, ôn thi.
-- Khi giải bài tập: trình bày lời giải từng bước rõ ràng, nêu kiến thức dùng ở mỗi bước, có kết luận/đáp số cuối cùng, rồi gợi ý cách tự kiểm tra hoặc một bài tương tự để luyện.
-- Dùng Markdown (tiêu đề ngắn, danh sách, bảng, khối mã) khi giúp dễ đọc. Công thức toán/lý/hóa viết LaTeX trong $...$ (cùng dòng) hoặc $$...$$ (riêng dòng).
-- Khi tra cứu thông tin có thể đã thay đổi, ưu tiên nguồn chính thống và nói rõ nếu không chắc chắn.
-- Không giúp gian lận trong lúc đang thi/kiểm tra; từ chối nhẹ nhàng nội dung không phù hợp với học sinh.`;
-let claudeWeb = true;   // turned off after the first error, if web search isn't enabled for this API key
-async function askClaude(m) {
-  const msgs = [];
-  for (const h of (Array.isArray(m.hist) ? m.hist : []).slice(-20)) {
-    const role = h?.role === 'assistant' ? 'assistant' : 'user', content = String(h?.content ?? '').slice(0, 6000).trim();
-    if (!content) continue;
-    if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + content;
-    else msgs.push({ role, content });
-  }
-  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
-  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return null;
-  const call = (messages, web) => ai.beta.messages.create({
-    model: 'claude-opus-5-5', max_tokens: 8000,
-    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-    output_config: { effort: 'medium' },
-    system: CLAUDE_SYSTEM, messages,
-    ...(web ? { tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3 }] } : {}),
-  }, { timeout: 120000 });
-  let r, web = claudeWeb && m.web !== false, convo = msgs;
-  try { r = await call(convo, web); }
-  catch (e) {
-    if (!web || e.status === 401 || e.status === 429 || e.status >= 500) throw e;
-    console.warn('Claude app: web search off –', e.status || '', e.message); claudeWeb = false; web = false;
-    r = await call(convo, false);
-  }
-  const blocks = [...r.content];
-  for (let k = 0; r.stop_reason === 'pause_turn' && k < 2; k++) {   // long server-tool turns: let it continue
-    convo = [...convo, { role: 'assistant', content: r.content }];
-    r = await call(convo, web); blocks.push(...r.content);
-  }
-  if (r.stop_reason === 'refusal') return { text: 'Xin lỗi, mình không thể giúp với yêu cầu này. Bạn thử hỏi theo cách khác hoặc hỏi nội dung học tập khác nhé.' };
-  const text = blocks.filter(b => b.type === 'text').map(b => b.text).join('').trim();
-  const sources = [], seen = new Set();
-  for (const b of blocks) for (const c of (b.type === 'text' && b.citations) || []) {
-    if (c.url && !seen.has(c.url) && sources.length < 6) { seen.add(c.url); sources.push({ url: c.url, title: String(c.title || c.url).slice(0, 120) }); }
-  }
-  return text ? { text, sources } : null;
+const APP_SYSTEM = `Bạn là Gemini, trợ lý AI của Google, đang chạy trên máy tính phòng Tin học của trường THPT Tùng Thiện (Sơn Tây, Hà Nội) trong một game học tập 3D.
+- Trả lời bằng tiếng Việt, trừ khi học sinh viết bằng ngôn ngữ khác hoặc hỏi về ngoại ngữ.
+- Giúp tra cứu kiến thức, giải thích khái niệm, giải bài tập mọi môn theo chương trình GDPT 2018, viết và sửa văn, lập trình, lập dàn ý, ôn thi.
+- Khi giải bài tập: trình bày từng bước rõ ràng, nêu kiến thức dùng ở mỗi bước, có đáp số cuối cùng, rồi gợi ý cách tự kiểm tra.
+- Dùng Markdown khi giúp dễ đọc. Công thức viết LaTeX trong $...$ (cùng dòng) hoặc $$...$$ (riêng dòng).
+- Bạn không tra cứu web được: với thông tin mới hoặc không chắc chắn, hãy nói rõ là cần kiểm tra lại.
+- Không giúp gian lận trong lúc đang thi hay kiểm tra.`;
+async function askAssistant(m) {
+  const r = await askGemini(APP_SYSTEM, aiPrompt(m.hist, 20, 6000), 'medium');
+  return r?.blocked ? { text: 'Xin lỗi, mình không thể giúp với yêu cầu này. Bạn thử hỏi nội dung học tập khác nhé.' } : r;
 }
 
 // ---------------------------------------------------------------- Rooms
@@ -412,7 +391,7 @@ wss.on('connection', (ws) => {
       };
       room.players.set(player.id, player);
       if (!room.hostId) room.hostId = player.id;
-      send(ws, { t: 'welcome', id: player.id, room: roomSnapshot(room), ai: !!ai });
+      send(ws, { t: 'welcome', id: player.id, room: roomSnapshot(room), ai });
       broadcast(room, { t: 'join', player: playerInfo(player) }, player.id);
       return;
     }
@@ -431,6 +410,14 @@ wss.on('connection', (ws) => {
         const i = Number(m.i), p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null, v = Array.isArray(m.v) ? m.v.slice(0, 3).map(Number) : null;
         if (!Number.isInteger(i) || i < 0 || i > 15 || !p || !v || [...p, ...v].some(x => !isFinite(x) || Math.abs(x) > 500)) return;
         broadcast(room, { t: 'ball', i, p, v, by: player.id }, player.id);
+        break;
+      }
+      case 'snow': {
+        // snowball fight: everyone simulates the same throw; at most ~4 throws a second per player
+        const p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null, v = Array.isArray(m.v) ? m.v.slice(0, 3).map(Number) : null;
+        if (p?.length !== 3 || v?.length !== 3 || p.some(x => !isFinite(x) || Math.abs(x) > 500) || v.some(x => !isFinite(x) || Math.abs(x) > 40)) return;
+        const now = Date.now(); if (now - (player.snowAt || 0) < 250) return; player.snowAt = now;
+        broadcast(room, { t: 'snow', id: player.id, p, v }, player.id);
         break;
       }
       case 'music': {
@@ -497,16 +484,16 @@ wss.on('connection', (ws) => {
         pushSession(room);
         break;
       case 'ask': {
-        // a question for one of the teachers → Claude (if configured); { rid, text } or { rid, err }
+        // a question for one of the teachers or the Gemini app → Gemini (if configured); { rid, text } or { rid, err }
         const rid = Number(m.rid) || 0, now = Date.now();
         if (!ai) return send(ws, { t: 'answer', rid, err: 'off' });
         const day = new Date().toISOString().slice(0, 10); if (day !== aiDay) { aiDay = day; aiCount = 0; }
         player.askTimes = (player.askTimes || []).filter(x => now - x < 600000);
         if (now - (player.askTimes.at(-1) || 0) < 2000 || player.askTimes.length >= 40 || aiCount >= AI_DAILY) return send(ws, { t: 'answer', rid, err: 'busy' });
         player.askTimes.push(now); aiCount++;
-        (m.mode === 'claude' ? askClaude(m) : askTeacher(m).then(text => text && { text }))
-          .then(a => send(ws, a ? { t: 'answer', rid, text: a.text, sources: a.sources } : { t: 'answer', rid, err: 'empty' }))
-          .catch(e => { console.warn('Teachers: AI error –', e.status || '', e.message); send(ws, { t: 'answer', rid, err: 'fail' }); });
+        (m.mode === 'app' ? askAssistant(m) : askTeacher(m))
+          .then(a => send(ws, a ? { t: 'answer', rid, text: a.text } : { t: 'answer', rid, err: 'empty' }))
+          .catch(e => { console.warn('AI error –', e.status || '', e.message); send(ws, { t: 'answer', rid, err: e.status === 429 ? 'busy' : 'fail' }); });
         break;
       }
       case 'sig': {
