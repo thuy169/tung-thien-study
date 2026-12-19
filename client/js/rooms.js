@@ -137,6 +137,7 @@ export function openInstrument(kind, ctx) {
   inst.flash = flash;
   body.onpointerdown = (e) => {
     const b = e.target.closest('[data-n],[data-chord],[data-song],[data-beat]'); if (!b) return;
+    if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);   // a finger may slide over several strings
     if (b.dataset.song !== undefined) { playSong(); return; }
     if (b.dataset.beat !== undefined) { playBeat(); return; }
     if (b.dataset.chord) { strum(b.dataset.chord); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 160); return; }

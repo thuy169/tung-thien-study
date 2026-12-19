@@ -161,6 +161,15 @@ export function keepAfloat(p, r = 1.15) {
 }
 
 const angle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
+const WATER_POLY = LAKE.map(([x, z]) => [x === 77 ? 78 : x, z]);
+/** Open water at this point (not the landing, not the island)? People must never stand there. */
+export function inWater(x, z) {
+  if (z < 69 && x > -116) return false;
+  if (DECKS.some(([x0, x1, z0, z1]) => x >= x0 - 0.05 && x <= x1 + 0.05 && z >= z0 - 2.2 && z <= z1 + 0.05)) return false;
+  if (Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND.r) return false;
+  let c = false; for (let i = 0, j = WATER_POLY.length - 1; i < WATER_POLY.length; j = i++) { const [xi, zi] = WATER_POLY[i], [xj, zj] = WATER_POLY[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; }
+  return c;
+}
 export class Boats {
   constructor(scene) {
     this.root = new THREE.Group(); scene.add(this.root);

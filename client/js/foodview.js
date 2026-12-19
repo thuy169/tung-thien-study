@@ -49,7 +49,7 @@ export class FoodView {
     }
     this.root.quaternion.copy(cam.quaternion); const k = this.k, sip = Math.sin(this.t * 7.8) * 0.006 * k, bob = player.moving ? Math.sin(player.bob) * 0.008 : 0;
     this.items.forEach((g, i) => {
-      const e = i ? 0 : k, s = g.userData.s;
+      const e = i ? 0 : k, s = g.userData.s * Math.min(1, 0.25 + cam.aspect);
       g.position.set(s * (0.2 - 0.17 * e), -0.185 + 0.075 * e + bob + (i ? 0 : sip), -0.4 + 0.16 * e); g.rotation.set(0.12 + e * 0.75, s * 0.15 * (1 - e), 0);
     });
   }

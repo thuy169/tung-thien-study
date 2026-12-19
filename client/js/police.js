@@ -1,6 +1,7 @@
 // Traffic police on the streets outside the school: cycling on the wrong side or walking in the roadway is
 // whistled at first; whoever goes on is followed by motorbike, stopped, and has to answer a question on traffic rules.
 // Each player has their own officer (nothing is sent over the network).
+import { fresh, unseen } from './npc-questions.js';
 import { Avatar } from './avatars.js';
 import { makePoliceBike } from './traffic.js';
 import { modal, show } from './rooms.js';
@@ -106,9 +107,9 @@ export class Police {
     player.yaw = Math.atan2(-(m.root.position.x - player.pos.x), -(m.root.position.z - player.pos.z)); player.pitch = -0.05;
     ctx.fine(FINE); ctx.audio.whistle(); const el = this.box = modal('policeModal', 'Công an giao thông', '👮 Mời em dừng xe!'), body = el.querySelector('.act-body');
     if (!player.bike) el.querySelector('h2').textContent = '👮 Em đứng lại đã!';
-    const order = LAW.map((_, i) => i).sort(() => Math.random() - 0.5); order.push(this.what === 'wheelie' ? LAW.findIndex(l => l[0].includes('bốc đầu')) : this.what === 'bike' ? 0 : 1);
+    const id = (l) => 'l:' + l[0], about = [LAW[this.what === 'wheelie' ? LAW.findIndex(l => l[0].includes('bốc đầu')) : this.what === 'bike' ? 0 : 1]];   // first time: about what just happened
     const ask = (intro) => {
-      const [q, opts, ok, why] = LAW[order.pop() ?? 0];
+      const [q, opts, ok, why] = fresh(unseen(about, id) ? about : LAW, id);
       body.innerHTML = `<div class="santa-box"><p>${intro}</p><p class="muted">Biên bản phạt: −500.000đ</p><h3>${q}</h3></div><div class="santa-opts">${opts.map((o, i) => `<button class="btn" data-i="${i}">${o}</button>`).join('')}</div>`;
       for (const b of body.querySelectorAll('[data-i]')) b.onclick = () => {
         const right = +b.dataset.i === ok; if (right) ctx.audio.correct(); else ctx.audio.wrong();

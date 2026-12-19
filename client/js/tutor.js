@@ -1,5 +1,6 @@
 // Bộ "não" của giáo viên khi máy chủ chưa bật AI: trò chuyện, giải toán (phương trình bậc 1–2, biểu thức),
 // tính khối lượng mol, tra kiến thức theo môn, tìm bài có lời giải trong bộ đề, ra bài cho học sinh.
+import { EXTRA, fresh, unseen } from './npc-questions.js';
 import { teacherCall } from './teachers-data.js';
 
 export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
@@ -332,16 +333,18 @@ const QUIZ = {
   gdqp: [{ prompt: 'Khi sơ cứu vết thương chảy máu, việc đầu tiên là', choices: ['Ép trực tiếp lên vết thương để cầm máu', 'Rửa bằng xà phòng', 'Bôi thuốc mỡ', 'Để yên cho máu tự cầm'], answer: 0, why: 'Cầm máu bằng ép trực tiếp, băng ép, rồi chuyển đến cơ sở y tế.' }],
   hdtn: [{ prompt: 'Phương pháp Pomodoro là học', choices: ['25 phút, nghỉ 5 phút', '2 tiếng liền', 'Chỉ học buổi tối', 'Học khi nào thích'], answer: 0, why: 'Chia khối 25 phút giúp tập trung tốt hơn.' }],
 };
-export function quizFor(t, questions) {
-  const pq = subjectQuestions(questions, t.id).filter(q => q.choices?.length);
-  if (pq.length && Math.random() < 0.7) {
-    const q = pq[Math.floor(Math.random() * pq.length)];
-    const ai = q.choices.findIndex(c => (c.id ?? '') === q.answer);
-    return { prompt: q.prompt, choices: q.choices.map(c => c.text ?? c), answer: ai, why: solutionText({ ...q, prompt: '' }).trim() };
+export const quizFor = (t, questions) => npcQuestion([QUIZ[t.id] ? t.id : 'toan'], questions);
+/** A question that nobody has asked yet about one of these subjects: from the exam pack or the character's own list. */
+export function npcQuestion(topics, questions) {
+  const own = topics.flatMap(id => [...(QUIZ[id] || []), ...(EXTRA[id] || []).map(([prompt, a, b, c, d, why]) => ({ prompt, choices: [a, b, c, d], answer: 0, why }))]), ownId = (q) => 'b:' + q.prompt;
+  const pack = topics.flatMap(id => subjectQuestions(questions, id)).filter(q => q.type === 'single' && q.choices?.length), packId = (q) => 'p:' + q.id;
+  if (pack.length && (!own.length || !unseen(own, ownId) || (unseen(pack, packId) && Math.random() < 0.65))) {
+    const q = fresh(pack, packId), ai = q.choices.findIndex(c => (c.id ?? '') === q.answer);
+    return { prompt: q.prompt, choices: q.choices.map(c => c.text ?? c), answer: ai, why: solutionText({ ...q, prompt: '' }).trim(), difficulty: q.difficulty, type: q.type };
   }
-  const list = QUIZ[t.id] || QUIZ.toan, q = list[Math.floor(Math.random() * list.length)];
+  const q = fresh(own, ownId);
   // shuffle choices
   const order = q.choices.map((_, i) => i).sort(() => Math.random() - 0.5);
-  return { prompt: q.prompt, choices: order.map(i => q.choices[i]), answer: order.indexOf(q.answer), why: q.why };
+  return { prompt: q.prompt, choices: order.map(i => q.choices[i]), answer: order.indexOf(q.answer), why: q.why, difficulty: 1, type: 'single' };
 }
 export const tipFor = (t) => pick(TIPS[t.id] || TIPS.toan);

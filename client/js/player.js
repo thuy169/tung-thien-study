@@ -1,6 +1,7 @@
 // Local player: first/third person controller with simple AABB collision, stepping and sitting.
 import * as THREE from 'three';
 import { FY } from './world.js';
+import { inWater, DOCK } from './boats.js';
 
 const RADIUS = 0.28, EYE = 1.5, SEATED_EYE = 0.72;
 
@@ -26,6 +27,7 @@ export class Player {
     this.holdBall = -1;          // index of the ball held in the hands (-1 = none)
     this.tray = null;            // canteen tray: list of food ids, or null
     this.airborne = false; this.vy = 0;
+    this.joy = null; this.touch = false;   // phones: thumb stick { x, z, m }, and no mouse to lock
     this.camera.rotation.order = 'YXZ';
 
     document.addEventListener('keydown', (e) => { if (!isTyping(e)) this.keys.add(e.code); });
@@ -48,7 +50,7 @@ export class Player {
 
   get locked() { return document.pointerLockElement === this.canvas; }
   lock() {
-    if (this.locked || !this.canvas.requestPointerLock) return;
+    if (this.touch || this.locked || !this.canvas.requestPointerLock) return;
     // raw (unaccelerated) mouse input where supported, plain lock otherwise
     let p;
     try { p = this.canvas.requestPointerLock({ unadjustedMovement: true }); } catch { p = null; }
@@ -79,9 +81,21 @@ export class Player {
     let pick = tries[0];
     for (const t of tries) {
       const p = s.pos.clone().add(t);
-      if (!this.world.coll.pointBlocked(p.x, s.pos.y + 0.9, p.z, RADIUS)) { pick = t; break; }
+      if (!this.world.coll.pointBlocked(p.x, s.pos.y + 0.9, p.z, RADIUS) && !inWater(p.x, p.z)) { pick = t; break; }
     }
     this.pos.copy(s.pos).add(pick);
+  }
+
+  /** Can somebody step from here by (dx, dz)? Checks the way there too: a railing is thinner than one step. */
+  stepFree(dx, dz) {
+    for (const k of [0.25, 0.5, 0.75, 1]) if (this.world.coll.pointBlocked(this.pos.x + dx * k, this.pos.y + 0.9, this.pos.z + dz * k, k === 1 ? RADIUS : 0.06)) return false;
+    return !inWater(this.pos.x + dx, this.pos.z + dz);
+  }
+  /** Nobody walks on the lake: undo the part of a move that leads onto the water. */
+  keepDry(x, z) {
+    const p = this.pos; if (!inWater(p.x, p.z)) return;
+    if (inWater(x, z)) { p.set(DOCK.x, 0.12, DOCK.z0 + 4); this.vel.set(0, 0, 0); this.onWet?.(); }   // was already out there: back to the landing
+    else if (!inWater(p.x, z)) p.z = z; else if (!inWater(x, p.z)) p.x = x; else { p.x = x; p.z = z; }
   }
 
   teleport(x, y, z, yaw) { this.onTeleport?.(); if (this.ride) { this.ride = null; this.onLeaveRide?.(); } this.seat = -1; this.ground = false; this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; if (yaw !== undefined) this.yaw = yaw; }
@@ -101,6 +115,7 @@ export class Player {
       if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
       if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
     }
+    const joy = this.enabled && this.joy; if (joy) { mx = joy.x; mz = joy.z; }
     if (this.seat >= 0 && (mx || mz)) this.stand();
     if (this.ground && (mx || mz || (this.enabled && k.has('Space')))) this.ground = false;
     const rolling = Math.hypot(this.vel.x, this.vel.z);
@@ -113,7 +128,7 @@ export class Player {
       const wish = new THREE.Vector3().addScaledVector(fwd, mz).addScaledVector(right, mx);
       if (wish.lengthSq() > 0) wish.normalize();
       const shift = k.has('ShiftLeft') || k.has('ShiftRight');
-      const speed = this.bike ? (shift ? 8.5 : 6.2) * this.bikeBoost : (shift ? 4.3 : 2.3) * (this.walkBoost || 1);
+      const speed = this.bike ? (shift ? 8.5 : 6.2) * this.bikeBoost : (shift ? 4.3 : 2.3 * (joy ? joy.m : 1)) * (this.walkBoost || 1);
       const accel = this.bike ? (wish.lengthSq() > 0 ? 2.6 : 1.8) : wish.lengthSq() > 0 ? 12 : 10;
       this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, accel * dt);
@@ -121,9 +136,10 @@ export class Player {
       // sub-steps of ≤ 6 cm so a low frame rate can never tunnel through a thin wall
       const stepLen = Math.hypot(this.vel.x, this.vel.z) * dt, n = Math.max(1, Math.ceil(stepLen / 0.06));
       for (let i = 0; i < n; i++) {
+        const ox = this.pos.x, oz = this.pos.z;
         this.pos.x += (this.vel.x * dt) / n;
         this.pos.z += (this.vel.z * dt) / n;
-        this.collide();
+        this.collide(); this.keepDry(ox, oz);
       }
       // slide along walls: drop the velocity part that pushes into what we hit
       const realX = dt > 0 ? (this.pos.x - before.x) / dt : 0, realZ = dt > 0 ? (this.pos.z - before.z) / dt : 0;

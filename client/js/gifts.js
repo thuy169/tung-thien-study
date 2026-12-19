@@ -1,6 +1,7 @@
 // Santa's presents: earned with a right answer, kept in the gift bag (saved on this computer) and really usable:
 // worn (friends see them), eaten at a table, or switched on for an effect.
 import { modal, show } from './rooms.js';
+import { fresh } from './npc-questions.js';
 import { foodThumb } from './foodart.js';
 import { renderRich } from './mathtext.js';
 import { isCorrect, answerKey, describeAnswer } from '../shared/questionSchema.js';
@@ -52,15 +53,13 @@ export function giveGift(settings) {
 }
 
 // ------------------------------------------------------------------ windows
-let order = [];
 function nextQuestion(ctx) {
   const list = Math.random() < 0.4 ? (ctx.questions?.() || []).filter(q => q.type === 'single' && q.choices?.length) : [];
   if (list.length) {
-    const q = list[Math.floor(Math.random() * list.length)];
+    const q = fresh(list, x => 'p:' + x.id);
     return { q, html: renderRich(q.prompt), opts: q.choices.map(c => renderRich(c.text)), right: (i) => isCorrect(q, answerKey(q, q.choices[i].id)), answer: renderRich(describeAnswer(q)), why: (q.solution?.steps || []).map(renderRich).join('<br>') };
   }
-  if (!order.length) order = RIDDLES.map((_, i) => i).sort(() => Math.random() - 0.5);
-  const [q, opts, ok, why] = RIDDLES[order.pop()];
+  const [q, opts, ok, why] = fresh(RIDDLES, r => 'r:' + r[0]);
   return { html: `<h3>${esc(q)}</h3>`, opts: opts.map(esc), right: (i) => i === ok, answer: esc(opts[ok]), why: esc(why) };
 }
 const picture = (id) => (GIFTS[id].kind === 'food' ? `<img src="${foodThumb(id)}" alt="">` : GIFTS[id].ic);

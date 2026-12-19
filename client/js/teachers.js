@@ -5,6 +5,7 @@ import { Avatar } from './avatars.js';
 import { TEACHERS, teacherLabel, teacherCall, shortSubject } from './teachers-data.js';
 import { localReply, quizFor, tipFor } from './tutor.js';
 import { modal, show } from './rooms.js';
+import { isTouch } from './touch.js';
 import { renderRich } from './mathtext.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -146,6 +147,6 @@ export function openTeacherChat(e, ctx) {
     rec.start();
   };
   show(el, { ...ctx, onClose: () => { speechSynthesis?.cancel(); rec?.abort?.(); ctx.onClose?.(); } });
-  setTimeout(() => inp.focus(), 50);
+  if (!isTouch) setTimeout(() => inp.focus(), 50);   // on a phone the keyboard would cover the conversation
 }
 export { TEACHERS };

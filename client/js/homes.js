@@ -2,7 +2,7 @@
 // Nội thất mỗi nhà là một khối duy nhất (màu theo đỉnh), chỉ dựng khi người chơi đến gần nên không làm nặng máy.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { answerKey, isCorrect, describeAnswer } from '../shared/questionSchema.js';
+import { npcQuestion } from './tutor.js';
 import { renderRich } from './mathtext.js';
 import { modal, show } from './rooms.js';
 import { Avatar } from './avatars.js';
@@ -209,6 +209,28 @@ export class HomeInteriors {
 // ------------------------------------------------------------------ talking to the host
 const SNACKS = [['tea', 'banana'], ['orange', 'tea'], ['snack', 'oj'], ['yogurt', 'water'], ['che', 'tea']];
 const MEALS = [['rice', 'porkegg', 'spinach', 'pumpkin', 'orange'], ['rice', 'fish', 'choy', 'sour', 'banana'], ['friedrice', 'cucumber', 'seaweed', 'tea'], ['rice', 'ribs', 'cabbage', 'sweetleaf', 'melon']];
+/** What each family likes to ask about. */
+const TOPICS = { pc: ['tin', 'toan'], piano: ['amnhac'], paint: ['mythuat'], circuit: ['ly', 'congnghe'], book: ['van', 'su'], cook: ['hoa'], lab: ['sinh'], guitar: ['anh', 'dia'] };
+/** One question in the window `body`, with money for a right answer. */
+function askIn(body, ctx, topics, you, back) {
+  const q = npcQuestion(topics, ctx.questions());
+  body.innerHTML = `<div class="santa-box">${renderRich(q.prompt)}</div><div class="santa-opts">${q.choices.map((c, i) => `<button class="btn" data-c="${i}">${renderRich(c)}</button>`).join('')}</div>`;
+  for (const b of body.querySelectorAll('[data-c]')) b.onclick = () => {
+    const ok = +b.dataset.c === q.answer; if (ok) { ctx.audio?.correct?.(); ctx.reward?.(q); } else ctx.audio?.wrong?.();
+    body.innerHTML = `<div class="santa-box"><h3>${ok ? `🎉 Giỏi lắm ${you}!` : 'Chưa đúng rồi.'}</h3><p>Đáp án: ${renderRich(q.choices[q.answer])}</p>${q.why ? renderRich(q.why) : ''}</div><div class="santa-acts"><button class="btn primary" data-more>Câu khác</button><button class="btn" data-back>Quay lại</button></div>`;
+    body.querySelector('[data-more]').onclick = () => askIn(body, ctx, topics, you, back); body.querySelector('[data-back]').onclick = back;
+  };
+}
+/** Somebody in the street (noel.js): p = { job, topics, hello }. */
+export function openPed(p, ctx) {
+  const el = modal('pedModal', 'NGƯỜI ĐI ĐƯỜNG', p.job), body = el.querySelector('.act-body'), you = /^(Cô|Chú|Bác)/.test(p.job) ? 'cháu' : 'em';
+  const close = () => { el.classList.add('hidden'); ctx.onClose?.(); };
+  const home = () => {
+    body.innerHTML = `<div class="santa-box"><p>“${esc(p.hello)}”</p></div><div class="santa-acts"><button class="btn primary" data-quiz>🧠 Trả lời câu đố</button><button class="btn" data-bye>👋 Chào tạm biệt</button></div>`;
+    body.querySelector('[data-quiz]').onclick = () => askIn(body, ctx, p.topics, you, home); body.querySelector('[data-bye]').onclick = close;
+  };
+  home(); show(el, ctx);
+}
 /** ctx: actCtx + { eat(items, host), questions(), use(home) } */
 export function openHome(h, ctx) {
   const t = h.theme, el = modal('homeModal', `SỐ NHÀ ${h.no} · ${t.title}`, h.name.charAt(0).toUpperCase() + h.name.slice(1)), body = el.querySelector('.act-body');
@@ -222,16 +244,6 @@ export function openHome(h, ctx) {
     body.querySelector('[data-quiz]').onclick = quiz;
     body.querySelector('[data-talk]').onclick = () => { ctx.audio?.click?.(); home(t.talk[line++ % t.talk.length]); };
   };
-  const quiz = () => {
-    const list = ctx.questions().filter(q => q.type === 'single' && q.choices?.length);
-    if (!list.length) { home(`Hôm nay ${t.who} chưa nghĩ ra câu nào, để hôm khác nhé!`); return; }
-    const q = any(list);
-    body.innerHTML = `<div class="santa-box">${renderRich(q.prompt)}</div><div class="santa-opts">${q.choices.map(c => `<button class="btn" data-c="${esc(c.id)}">${renderRich(c.text)}</button>`).join('')}</div>`;
-    for (const b of body.querySelectorAll('[data-c]')) b.onclick = () => {
-      const ok = isCorrect(q, answerKey(q, b.dataset.c)); if (ok) { ctx.audio?.correct?.(); ctx.reward?.(q); } else ctx.audio?.wrong?.();
-      body.innerHTML = `<div class="santa-box"><h3>${ok ? `🎉 Giỏi lắm ${you}!` : 'Chưa đúng rồi.'}</h3><p>Đáp án: ${renderRich(describeAnswer(q))}</p>${(q.solution?.steps || []).map(s => `<p>${renderRich(s)}</p>`).join('')}</div><div class="santa-acts"><button class="btn primary" data-more>Câu khác</button><button class="btn" data-back>Quay lại</button></div>`;
-      body.querySelector('[data-more]').onclick = quiz; body.querySelector('[data-back]').onclick = () => home(t.hello);
-    };
-  };
+  const quiz = () => askIn(body, ctx, TOPICS[t.id] || ['van'], you, () => home(t.hello));
   home(t.hello); show(el, ctx);
 }

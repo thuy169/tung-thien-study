@@ -56,7 +56,8 @@ export class Graphics {
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    // upright phones: widen the view, otherwise only a narrow strip would be visible
+    this.camera.aspect = w / h; this.camera.fov = w < h ? Math.min(90, Math.max(72, 2 * Math.atan(Math.tan(0.45) / (w / h)) * 180 / Math.PI)) : 72; this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     if (this.composer) { this.composer.setPixelRatio(this.pixelRatio); this.composer.setSize(w, h); }
   }

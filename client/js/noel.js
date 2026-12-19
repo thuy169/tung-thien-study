@@ -1,5 +1,6 @@
 // Sự kiện Noel: tuyết rơi, tuyết phủ, cây thông, trang trí hàng quán, người đi đường, ông già Noel, ném bóng tuyết.
 // Bật / tắt theo mùa trong noel-config.js – không đụng tới dữ liệu của trường gốc.
+import { PEDS } from './npc-questions.js';
 import * as THREE from 'three';
 import { Builder } from './kit.js';
 import { Avatar } from './avatars.js';
@@ -384,7 +385,7 @@ export class Noel {
     this.walkers = [E, E2, WS, E, E2, NS, E2, E, WS, E2, NS, E].map((L, i) => {
       const av = new Avatar('noel-ped-' + i, '#ffffff', { showLabel: false, adult: { lanyard: false, scale: 0.98 + (i % 4) * 0.035, ...OUTFITS[i % OUTFITS.length] } });
       this.scene.add(av.root);
-      return { av, L, off: i * 37.3, speed: 1.05 + (i % 5) * 0.11, say: i * 1.7, pause: 0 };
+      return { av, L, info: PEDS[i % PEDS.length], lag: 0, off: i * 37.3, speed: 1.05 + (i % 5) * 0.11, say: i * 1.7, pause: 0 };
     });
     // Santa Claus next to the big tree, with his sack of presents
     const s = this.santa = new Avatar('Ông già Noel', '#e53935', { adult: { girl: false, shirt: 0xc21f1f, pants: 0xb71c1c, hair: 'short', hairColor: '#f4f4f2', glasses: true, lanyard: false, scale: 1.2, noel: { hat: 0xc21f1f, coat: true, santa: true } } });
@@ -400,7 +401,8 @@ export class Noel {
   }
   updatePeople(dt, time, me) {
     for (const w of this.walkers) {
-      const L = w.L, len = L.a1 - L.a0, u = ((time * w.speed + w.off * 5) % (2 * len) + 2 * len) % (2 * len), fwd = u < len, a = L.a0 + (fwd ? u : 2 * len - u);
+      if (w === this.talking) { w.lag += dt; w.av.targetRy = me ? Math.atan2(-(me.x - w.av.root.position.x), -(me.z - w.av.root.position.z)) : w.av.targetRy; w.av.updateRemote(dt); continue; }   // stands still while talking
+      const L = w.L, len = L.a1 - L.a0, u = (((time - w.lag) * w.speed + w.off * 5) % (2 * len) + 2 * len) % (2 * len), fwd = u < len, a = L.a0 + (fwd ? u : 2 * len - u);
       const c = L.c + (fwd ? -0.2 : 0.2) * (L.axis === 'z' ? 1 : -1), x = L.axis === 'z' ? c : a, z = L.axis === 'z' ? a : c;
       const d = me ? Math.hypot(me.x - x, me.z - z) : 40;
       w.av.root.visible = d < 75; w.pos = w.av.root.position;
@@ -409,7 +411,7 @@ export class Noel {
       if (!w.av.hasTarget) { w.av.root.position.copy(w.av.target); w.av.hasTarget = true; }
       if (d > 80) { w.av.root.position.copy(w.av.target); continue; }
       w.say -= dt;
-      if (d < 4 && w.say <= 0) { w.av.showChat(WISHES[Math.floor(Math.random() * WISHES.length)]); if (Math.random() < 0.6) w.av.showEmote('wave'); w.say = 25 + Math.random() * 20; }
+      if (d < 4 && w.say <= 0) { w.av.showChat(Math.random() < 0.5 ? w.info.hello : WISHES[Math.floor(Math.random() * WISHES.length)]); if (Math.random() < 0.6) w.av.showEmote('wave'); w.say = 25 + Math.random() * 20; }
       w.av.updateRemote(dt);
     }
     const s = this.santa, p = this.santaPos, d = me ? Math.hypot(me.x - p.x, me.z - p.z) : 99;
@@ -452,6 +454,12 @@ export class Noel {
     this.puffs = this.puffs.filter((f) => { f.t -= dt; f.v.y -= 7 * dt; f.p.addScaledVector(f.v, dt); return f.t > 0; });
     this.puffs.forEach((f, i) => this.puffMesh.setMatrixAt(i, m4.compose(f.p, q, sc.setScalar(f.s * Math.min(1, f.t * 3)))));
     this.puffMesh.count = this.puffs.length; this.puffMesh.instanceMatrix.needsUpdate = true;
+  }
+  /** Somebody in the street close enough to talk to. */
+  nearWalker(pos, fwd) {
+    let best = null, bd = 2.6;
+    for (const w of this.walkers) { if (!w.av.root.visible) continue; const p = w.av.root.position, dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(p.y - pos.y) < 1 && (d < 0.6 || (dx * fwd.x + dz * fwd.z) / d > 0.3)) { bd = d; best = w; } }
+    return best && { type: 'ped', walker: best, pos: best.av.root.position, label: `Nói chuyện với ${best.info.job.charAt(0).toLowerCase() + best.info.job.slice(1)}` };
   }
   /** Santa and the pedestrians can be hit as well. */
   npcTargets() {
