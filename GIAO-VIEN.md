@@ -8,6 +8,9 @@ Mở `client/js/teachers-data.js`, điền tên vào trường `name` của từ
 ```
 Đổi `title` giữa `'Cô'` / `'Thầy'` thì nhớ đổi luôn `girl: true/false` trong `look` để trang phục khớp.
 
+## Google trong game
+Ứng dụng 🌐 Google có trên máy tính phòng Tin học và điện thoại, không cần key. Kết quả Google mở ở thẻ mới (đã bật SafeSearch); phần “Xem nhanh” lấy từ Wikipedia tiếng Việt.
+
 ## 2. Gemini AI trong game (giáo viên, máy tính phòng Tin học, điện thoại)
 Khi đã bật, Gemini trả lời ở: **giáo viên** (nhấn E), **máy tính phòng Tin học** (ứng dụng ✦ Gemini) và **điện thoại** (ứng dụng ✦ Gemini).
 Chưa bật: giáo viên vẫn giải phương trình bậc 1–2, tính khối lượng mol, tra kiến thức, ra bài trắc nghiệm (file `client/js/tutor.js`).
