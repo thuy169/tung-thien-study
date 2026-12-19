@@ -3,10 +3,10 @@
   "pack": {
     "id": "tt-khoi-10",
     "title": "Ôn tập Khối 10",
-    "author": "Tùng Thiện Study (mẫu)",
-    "description": "Bộ đề Khối 10. Thêm câu hỏi của bạn vào mảng questions của file này (nhớ ghi grade: 10).",
+    "author": "Tùng Thiện Study",
+    "description": "Bộ đề Khối 10, gồm 100 câu collocation và bài luyện tập Tiếng Anh do giáo viên soạn. Thêm câu hỏi của bạn vào mảng questions của file này (nhớ ghi grade: 10).",
     "language": "vi",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "subjects": [
     {
@@ -120,6 +120,2900 @@
           "Thành xây bằng đá ong, một nét đặc trưng của vùng Sơn Tây."
         ],
         "final": "Vua Minh Mạng"
+      }
+    },
+    {
+      "id": "eng-col-001",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "The heavy storm ______ much damage to the small village yesterday.",
+      "choices": [
+        "did",
+        "made",
+        "had",
+        "took"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: gây thiệt hại cho."
+      ],
+      "solution": {
+        "steps": [
+          "**do damage to**: gây thiệt hại cho."
+        ],
+        "final": "did"
+      }
+    },
+    {
+      "id": "eng-col-002",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "She is responsible for ______ the household chores every evening.",
+      "choices": [
+        "making",
+        "having",
+        "taking",
+        "doing"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: làm việc nhà."
+      ],
+      "solution": {
+        "steps": [
+          "**do the household chores**: làm việc nhà."
+        ],
+        "final": "doing"
+      }
+    },
+    {
+      "id": "eng-col-003",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Could you ______ me a favour and give me a lift to the airport?",
+      "choices": [
+        "make",
+        "have",
+        "do",
+        "pay"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: giúp ai một việc."
+      ],
+      "solution": {
+        "steps": [
+          "**do sb a favour**: giúp ai một việc."
+        ],
+        "final": "do"
+      }
+    },
+    {
+      "id": "eng-col-004",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Jack ______ exercises on a daily basis to keep fit.",
+      "choices": [
+        "makes",
+        "does",
+        "has",
+        "takes"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tập thể dục."
+      ],
+      "solution": {
+        "steps": [
+          "**do exercises**: tập thể dục."
+        ],
+        "final": "does"
+      }
+    },
+    {
+      "id": "eng-col-005",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Lucy is in the kitchen ______ the washing-up after dinner.",
+      "choices": [
+        "making",
+        "doing",
+        "having",
+        "putting"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: rửa bát."
+      ],
+      "solution": {
+        "steps": [
+          "**do the washing-up**: rửa bát."
+        ],
+        "final": "doing"
+      }
+    },
+    {
+      "id": "eng-col-006",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "We expect to ______ business with your company in the near future.",
+      "choices": [
+        "do",
+        "make",
+        "have",
+        "take"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: làm ăn với."
+      ],
+      "solution": {
+        "steps": [
+          "**do business with**: làm ăn với."
+        ],
+        "final": "do"
+      }
+    },
+    {
+      "id": "eng-col-007",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Reading books ______ wonders for your overall creativity and memory.",
+      "choices": [
+        "makes",
+        "has",
+        "pays",
+        "does"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: có tác dụng tuyệt vời với."
+      ],
+      "solution": {
+        "steps": [
+          "**do wonders for**: có tác dụng tuyệt vời với."
+        ],
+        "final": "does"
+      }
+    },
+    {
+      "id": "eng-col-008",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Staying up too late can ______ harm to your physical and mental health.",
+      "choices": [
+        "make",
+        "have",
+        "do",
+        "take"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: gây hại cho."
+      ],
+      "solution": {
+        "steps": [
+          "**do harm to**: gây hại cho."
+        ],
+        "final": "do"
+      }
+    },
+    {
+      "id": "eng-col-009",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "She ______ an appointment with her doctor for next Tuesday morning.",
+      "choices": [
+        "did",
+        "paid",
+        "made",
+        "took"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đặt lịch hẹn."
+      ],
+      "solution": {
+        "steps": [
+          "**make an appointment**: đặt lịch hẹn."
+        ],
+        "final": "made"
+      }
+    },
+    {
+      "id": "eng-col-010",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Repainting the living room has really ______ a great improvement.",
+      "choices": [
+        "done",
+        "made",
+        "had",
+        "taken"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tạo ra sự cải thiện."
+      ],
+      "solution": {
+        "steps": [
+          "**make an improvement**: tạo ra sự cải thiện."
+        ],
+        "final": "made"
+      }
+    },
+    {
+      "id": "eng-col-011",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "I'm prepared to ______ an exception in this special case.",
+      "choices": [
+        "make",
+        "do",
+        "have",
+        "take"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: cho phép một ngoại lệ."
+      ],
+      "solution": {
+        "steps": [
+          "**make an exception**: cho phép một ngoại lệ."
+        ],
+        "final": "make"
+      }
+    },
+    {
+      "id": "eng-col-012",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "She started to ______ a complaint about her new English teacher.",
+      "choices": [
+        "do",
+        "have",
+        "take",
+        "make"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: phàn nàn, khiếu nại."
+      ],
+      "solution": {
+        "steps": [
+          "**make a complaint**: phàn nàn, khiếu nại."
+        ],
+        "final": "make"
+      }
+    },
+    {
+      "id": "eng-col-013",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Don't forget to ______ your bed before leaving for school!",
+      "choices": [
+        "do",
+        "have",
+        "prepare",
+        "make"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: dọn giường."
+      ],
+      "solution": {
+        "steps": [
+          "**make your bed**: dọn giường."
+        ],
+        "final": "make"
+      }
+    },
+    {
+      "id": "eng-col-014",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "I have to ______ a choice between these two top universities.",
+      "choices": [
+        "do",
+        "have",
+        "make",
+        "take"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: lựa chọn."
+      ],
+      "solution": {
+        "steps": [
+          "**make a choice**: lựa chọn."
+        ],
+        "final": "make"
+      }
+    },
+    {
+      "id": "eng-col-015",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "She makes a big ______ from selling her old vintage clothes.",
+      "choices": [
+        "favor",
+        "profit",
+        "progress",
+        "damage"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: kiếm lời."
+      ],
+      "solution": {
+        "steps": [
+          "**make a profit**: kiếm lời."
+        ],
+        "final": "profit"
+      }
+    },
+    {
+      "id": "eng-col-016",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "It's high time you ______ up your mind and made a decision.",
+      "choices": [
+        "made",
+        "did",
+        "took",
+        "had"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: quyết định."
+      ],
+      "solution": {
+        "steps": [
+          "**make up one's mind**: quyết định. Sau \"It's high time\" dùng quá khứ đơn."
+        ],
+        "final": "made"
+      }
+    },
+    {
+      "id": "eng-col-017",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "The local authority has made an ______ to contain the spread of the virus.",
+      "choices": [
+        "effort",
+        "experiment",
+        "exercise",
+        "effect"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: nỗ lực làm gì."
+      ],
+      "solution": {
+        "steps": [
+          "**make an effort to do sth**: nỗ lực làm gì."
+        ],
+        "final": "effort"
+      }
+    },
+    {
+      "id": "eng-col-018",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Susan likes to ______ a long hot bath every evening after work.",
+      "choices": [
+        "do",
+        "make",
+        "put",
+        "have"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tắm bồn."
+      ],
+      "solution": {
+        "steps": [
+          "**have a bath**: tắm bồn."
+        ],
+        "final": "have"
+      }
+    },
+    {
+      "id": "eng-col-019",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Children in remote areas don't have ______ to high-speed Internet.",
+      "choices": [
+        "passion",
+        "difficulty",
+        "access",
+        "relationship"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: được tiếp cận, sử dụng."
+      ],
+      "solution": {
+        "steps": [
+          "**have access to**: được tiếp cận, sử dụng."
+        ],
+        "final": "access"
+      }
+    },
+    {
+      "id": "eng-col-020",
+      "subject": "english",
+      "topic": "Collocation: do, make, have",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "She always has ______ in solving complex mathematics questions.",
+      "choices": [
+        "row",
+        "difficulty",
+        "temper",
+        "exception"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: gặp khó khăn khi làm gì."
+      ],
+      "solution": {
+        "steps": [
+          "**have difficulty (in) doing sth**: gặp khó khăn khi làm gì."
+        ],
+        "final": "difficulty"
+      }
+    },
+    {
+      "id": "eng-col-021",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "We must ______ action immediately to stop the spread of the disease.",
+      "choices": [
+        "do",
+        "take",
+        "make",
+        "pay"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: hành động."
+      ],
+      "solution": {
+        "steps": [
+          "**take action**: hành động."
+        ],
+        "final": "take"
+      }
+    },
+    {
+      "id": "eng-col-022",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Students should ______ full advantage of the university library resources.",
+      "choices": [
+        "take",
+        "make",
+        "have",
+        "put"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tận dụng."
+      ],
+      "solution": {
+        "steps": [
+          "**take advantage of**: tận dụng."
+        ],
+        "final": "take"
+      }
+    },
+    {
+      "id": "eng-col-023",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Young people are encouraged to ______ part in outdoor community activities.",
+      "choices": [
+        "make",
+        "do",
+        "pay",
+        "take"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tham gia."
+      ],
+      "solution": {
+        "steps": [
+          "**take part in**: tham gia."
+        ],
+        "final": "take"
+      }
+    },
+    {
+      "id": "eng-col-024",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Michael took great ______ in his handcrafted wooden products.",
+      "choices": [
+        "effort",
+        "profit",
+        "pride",
+        "damage"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tự hào về."
+      ],
+      "solution": {
+        "steps": [
+          "**take pride in**: tự hào về."
+        ],
+        "final": "pride"
+      }
+    },
+    {
+      "id": "eng-col-025",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "It is very important to take stricter ______ to fight against crime.",
+      "choices": [
+        "attempts",
+        "demands",
+        "measures",
+        "exceptions"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: thực hiện các biện pháp."
+      ],
+      "solution": {
+        "steps": [
+          "**take measures**: thực hiện các biện pháp."
+        ],
+        "final": "measures"
+      }
+    },
+    {
+      "id": "eng-col-026",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "You should take all necessary ______ to avoid getting infected.",
+      "choices": [
+        "choices",
+        "precautions",
+        "complaints",
+        "favors"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: phòng ngừa."
+      ],
+      "solution": {
+        "steps": [
+          "**take precautions**: phòng ngừa."
+        ],
+        "final": "precautions"
+      }
+    },
+    {
+      "id": "eng-col-027",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Please ______ a seat and wait for the doctor to call your name.",
+      "choices": [
+        "take",
+        "make",
+        "put",
+        "do"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: ngồi xuống."
+      ],
+      "solution": {
+        "steps": [
+          "**take a seat**: ngồi xuống."
+        ],
+        "final": "take"
+      }
+    },
+    {
+      "id": "eng-col-028",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Going out alone at midnight meant he was taking a huge ______.",
+      "choices": [
+        "harm",
+        "damage",
+        "fault",
+        "risk"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: mạo hiểm."
+      ],
+      "solution": {
+        "steps": [
+          "**take a risk**: mạo hiểm."
+        ],
+        "final": "risk"
+      }
+    },
+    {
+      "id": "eng-col-029",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "You are an adult now, so you must ______ responsibility for your actions.",
+      "choices": [
+        "make",
+        "do",
+        "pay",
+        "take"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: chịu trách nhiệm về."
+      ],
+      "solution": {
+        "steps": [
+          "**take responsibility for**: chịu trách nhiệm về."
+        ],
+        "final": "take"
+      }
+    },
+    {
+      "id": "eng-col-030",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "The reporter ______ detailed notes throughout the two-hour interview.",
+      "choices": [
+        "did",
+        "paid",
+        "took",
+        "had"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: ghi chép."
+      ],
+      "solution": {
+        "steps": [
+          "**take notes**: ghi chép."
+        ],
+        "final": "took"
+      }
+    },
+    {
+      "id": "eng-col-031",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "The annual international conference ______ place in Ha Nam province last year.",
+      "choices": [
+        "made",
+        "took",
+        "had",
+        "did"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: diễn ra."
+      ],
+      "solution": {
+        "steps": [
+          "**take place**: diễn ra."
+        ],
+        "final": "took"
+      }
+    },
+    {
+      "id": "eng-col-032",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "He takes a keen ______ in singing and composing pop songs.",
+      "choices": [
+        "interest",
+        "passion",
+        "effort",
+        "attention"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: quan tâm, hứng thú với."
+      ],
+      "solution": {
+        "steps": [
+          "**take an interest in**: quan tâm, hứng thú với."
+        ],
+        "final": "interest"
+      }
+    },
+    {
+      "id": "eng-col-033",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "We need to take several crucial factors into ______ before deciding.",
+      "choices": [
+        "consideration",
+        "exception",
+        "complaint",
+        "improvement"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: xem xét, tính đến."
+      ],
+      "solution": {
+        "steps": [
+          "**take sth into consideration**: xem xét, tính đến."
+        ],
+        "final": "consideration"
+      }
+    },
+    {
+      "id": "eng-col-034",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "Don't take any ______ of what he says; it is all complete nonsense.",
+      "choices": [
+        "care",
+        "advice",
+        "favor",
+        "notice"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: để ý đến."
+      ],
+      "solution": {
+        "steps": [
+          "**take notice of**: để ý đến."
+        ],
+        "final": "notice"
+      }
+    },
+    {
+      "id": "eng-col-035",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "His mother unhesitatingly put the ______ on me for the broken vase.",
+      "choices": [
+        "tax",
+        "pressure",
+        "blame",
+        "harm"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đổ lỗi cho."
+      ],
+      "solution": {
+        "steps": [
+          "**put the blame on**: đổ lỗi cho."
+        ],
+        "final": "blame"
+      }
+    },
+    {
+      "id": "eng-col-036",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "The government decided to put a higher ______ on imported alcohol.",
+      "choices": [
+        "blame",
+        "tax",
+        "cost",
+        "fine"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đánh thuế lên."
+      ],
+      "solution": {
+        "steps": [
+          "**put a tax on**: đánh thuế lên."
+        ],
+        "final": "tax"
+      }
+    },
+    {
+      "id": "eng-col-037",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "My parents never put any ______ on me regarding my school grades.",
+      "choices": [
+        "demand",
+        "pressure",
+        "attention",
+        "effort"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: gây áp lực cho."
+      ],
+      "solution": {
+        "steps": [
+          "**put pressure on**: gây áp lực cho."
+        ],
+        "final": "pressure"
+      }
+    },
+    {
+      "id": "eng-col-038",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "She is determined to put her new business ideas into ______ soon.",
+      "choices": [
+        "practice",
+        "interest",
+        "favour",
+        "blame"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: áp dụng vào thực tế."
+      ],
+      "solution": {
+        "steps": [
+          "**put sth into practice**: áp dụng vào thực tế."
+        ],
+        "final": "practice"
+      }
+    },
+    {
+      "id": "eng-col-039",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "If I had more free time, I would ______ a visit to the local zoo.",
+      "choices": [
+        "take",
+        "do",
+        "give",
+        "pay"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: ghé thăm."
+      ],
+      "solution": {
+        "steps": [
+          "**pay a visit to**: ghé thăm."
+        ],
+        "final": "pay"
+      }
+    },
+    {
+      "id": "eng-col-040",
+      "subject": "english",
+      "topic": "Collocation: take, put, pay",
+      "grade": 10,
+      "difficulty": 1,
+      "type": "single",
+      "prompt": "My boyfriend paid me a sweet ______ on my new dress.",
+      "choices": [
+        "comment",
+        "respect",
+        "compliment",
+        "notice"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: khen ai."
+      ],
+      "solution": {
+        "steps": [
+          "**pay sb a compliment**: khen ai."
+        ],
+        "final": "compliment"
+      }
+    },
+    {
+      "id": "eng-col-041",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "The new environmental protection law will ______ into effect from July.",
+      "choices": [
+        "break",
+        "get",
+        "come",
+        "take"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: có hiệu lực."
+      ],
+      "solution": {
+        "steps": [
+          "**come into effect**: có hiệu lực."
+        ],
+        "final": "come"
+      }
+    },
+    {
+      "id": "eng-col-042",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "When the new economic policy comes into ______, more job opportunities will open up.",
+      "choices": [
+        "attack",
+        "effect",
+        "end",
+        "fire"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: có hiệu lực."
+      ],
+      "solution": {
+        "steps": [
+          "**come into effect**: có hiệu lực."
+        ],
+        "final": "effect"
+      }
+    },
+    {
+      "id": "eng-col-043",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "The company president came under ______ for closing down three factories.",
+      "choices": [
+        "fire",
+        "effect",
+        "end",
+        "blame"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: bị chỉ trích dữ dội."
+      ],
+      "solution": {
+        "steps": [
+          "**come under fire**: bị chỉ trích dữ dội."
+        ],
+        "final": "fire"
+      }
+    },
+    {
+      "id": "eng-col-044",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "The long and exhausting music concert is about to come to an ______.",
+      "choices": [
+        "effect",
+        "aim",
+        "impact",
+        "end"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: kết thúc."
+      ],
+      "solution": {
+        "steps": [
+          "**come to an end**: kết thúc."
+        ],
+        "final": "end"
+      }
+    },
+    {
+      "id": "eng-col-045",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "He ran the 100-meter sprint in 9.79 seconds and ______ the world record.",
+      "choices": [
+        "caught",
+        "achieved",
+        "gained",
+        "smashed"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: phá kỷ lục."
+      ],
+      "solution": {
+        "steps": [
+          "**smash / break a record**: phá kỷ lục."
+        ],
+        "final": "smashed"
+      }
+    },
+    {
+      "id": "eng-col-046",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "It takes a lot of willpower and discipline to ______ a bad habit.",
+      "choices": [
+        "destroy",
+        "cancel",
+        "break",
+        "harm"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: bỏ một thói quen."
+      ],
+      "solution": {
+        "steps": [
+          "**break a habit**: bỏ một thói quen."
+        ],
+        "final": "break"
+      }
+    },
+    {
+      "id": "eng-col-047",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "He is unreliable because he always ______ his promises.",
+      "choices": [
+        "ruins",
+        "breaks",
+        "misses",
+        "loses"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: thất hứa."
+      ],
+      "solution": {
+        "steps": [
+          "**break a promise**: thất hứa."
+        ],
+        "final": "breaks"
+      }
+    },
+    {
+      "id": "eng-col-048",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "He knowingly broke the ______, so he was sentenced to two years in prison.",
+      "choices": [
+        "law",
+        "rule",
+        "order",
+        "code"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: phạm pháp."
+      ],
+      "solution": {
+        "steps": [
+          "**break the law**: phạm pháp. Bị phạt tù nên phải là \"law\"."
+        ],
+        "final": "law"
+      }
+    },
+    {
+      "id": "eng-col-049",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "She really broke her mother's ______ when she decided to leave home.",
+      "choices": [
+        "heart",
+        "mind",
+        "soul",
+        "head"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: làm ai đau lòng."
+      ],
+      "solution": {
+        "steps": [
+          "**break sb's heart**: làm ai đau lòng."
+        ],
+        "final": "heart"
+      }
+    },
+    {
+      "id": "eng-col-050",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "After paying all manufacturing and travel costs, the company barely broke ______.",
+      "choices": [
+        "equal",
+        "level",
+        "flat",
+        "even"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: hòa vốn."
+      ],
+      "solution": {
+        "steps": [
+          "**break even**: hòa vốn."
+        ],
+        "final": "even"
+      }
+    },
+    {
+      "id": "eng-col-051",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Her parents got ______ when she was only five years old.",
+      "choices": [
+        "divorce",
+        "broken",
+        "divorced",
+        "single"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: ly hôn."
+      ],
+      "solution": {
+        "steps": [
+          "**get divorced**: ly hôn."
+        ],
+        "final": "divorced"
+      }
+    },
+    {
+      "id": "eng-col-052",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "He was extremely happy when he got a ______ at a multinational corporation.",
+      "choices": [
+        "work",
+        "job",
+        "career",
+        "duty"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: có việc làm."
+      ],
+      "solution": {
+        "steps": [
+          "**get a job**: có việc làm. \"work\" không đếm được nên không đi với \"a\"."
+        ],
+        "final": "job"
+      }
+    },
+    {
+      "id": "eng-col-053",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "You need to get ______ from your supervisor before leaving early.",
+      "choices": [
+        "admission",
+        "permission",
+        "promise",
+        "suggestion"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: được cho phép."
+      ],
+      "solution": {
+        "steps": [
+          "**get permission**: được cho phép."
+        ],
+        "final": "permission"
+      }
+    },
+    {
+      "id": "eng-col-054",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "If I don't get a ______ soon, I will start searching for another job.",
+      "choices": [
+        "promotion",
+        "recovery",
+        "fortune",
+        "profit"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: được thăng chức."
+      ],
+      "solution": {
+        "steps": [
+          "**get a promotion**: được thăng chức."
+        ],
+        "final": "promotion"
+      }
+    },
+    {
+      "id": "eng-col-055",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "She got ______ from her firm because she had made a critical mistake.",
+      "choices": [
+        "hired",
+        "break",
+        "retired",
+        "fired"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: bị sa thải."
+      ],
+      "solution": {
+        "steps": [
+          "**get fired**: bị sa thải."
+        ],
+        "final": "fired"
+      }
+    },
+    {
+      "id": "eng-col-056",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "You had better get ______ quickly; Henry will arrive here in ten minutes.",
+      "choices": [
+        "wear",
+        "prepare",
+        "dressed",
+        "fit"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: mặc quần áo."
+      ],
+      "solution": {
+        "steps": [
+          "**get dressed**: mặc quần áo."
+        ],
+        "final": "dressed"
+      }
+    },
+    {
+      "id": "eng-col-057",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "We lost our bearings and got ______ while hiking in the dense forest.",
+      "choices": [
+        "missed",
+        "away",
+        "lost",
+        "wrong"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: bị lạc."
+      ],
+      "solution": {
+        "steps": [
+          "**get lost**: bị lạc."
+        ],
+        "final": "lost"
+      }
+    },
+    {
+      "id": "eng-col-058",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Mr. Bush got a university ______ in Town Planning back in 1989.",
+      "choices": [
+        "paper",
+        "degree",
+        "license",
+        "course"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: lấy bằng đại học."
+      ],
+      "solution": {
+        "steps": [
+          "**get a degree**: lấy bằng đại học."
+        ],
+        "final": "degree"
+      }
+    },
+    {
+      "id": "eng-col-059",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "The government's controversial decision came under heavy ______ by the local citizens.",
+      "choices": [
+        "criticism",
+        "blame",
+        "harm",
+        "fault"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: bị chỉ trích."
+      ],
+      "solution": {
+        "steps": [
+          "**come under criticism**: bị chỉ trích."
+        ],
+        "final": "criticism"
+      }
+    },
+    {
+      "id": "eng-col-060",
+      "subject": "english",
+      "topic": "Collocation: come, break, get",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "He suffered a fall while playing football and broke a ______ in his wrist.",
+      "choices": [
+        "joint",
+        "leg",
+        "arm",
+        "bone"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: gãy xương."
+      ],
+      "solution": {
+        "steps": [
+          "**break a bone**: gãy xương."
+        ],
+        "final": "bone"
+      }
+    },
+    {
+      "id": "eng-col-061",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "He ______ the virus two weeks ago, but he is now making a speedy recovery.",
+      "choices": [
+        "achieved",
+        "granted",
+        "posed",
+        "contracted"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: nhiễm vi-rút."
+      ],
+      "solution": {
+        "steps": [
+          "**contract a virus**: nhiễm vi-rút."
+        ],
+        "final": "contracted"
+      }
+    },
+    {
+      "id": "eng-col-062",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Using this modern automation technique can help your factory ______ energy.",
+      "choices": [
+        "keep",
+        "do",
+        "save",
+        "hold"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tiết kiệm năng lượng."
+      ],
+      "solution": {
+        "steps": [
+          "**save energy**: tiết kiệm năng lượng."
+        ],
+        "final": "save"
+      }
+    },
+    {
+      "id": "eng-col-063",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Official permission has been ______ for constructing new buildings near the river.",
+      "choices": [
+        "taken",
+        "granted",
+        "made",
+        "done"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: cấp phép."
+      ],
+      "solution": {
+        "steps": [
+          "**grant permission**: cấp phép."
+        ],
+        "final": "granted"
+      }
+    },
+    {
+      "id": "eng-col-064",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Despite her excellent grades, she failed to ______ admission to her dream university.",
+      "choices": [
+        "gain",
+        "achieve",
+        "contract",
+        "catch"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: được nhận vào."
+      ],
+      "solution": {
+        "steps": [
+          "**gain admission to**: được nhận vào."
+        ],
+        "final": "gain"
+      }
+    },
+    {
+      "id": "eng-col-065",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Living in a heavily polluted area ______ a serious threat to public health.",
+      "choices": [
+        "poses",
+        "places",
+        "causes",
+        "makes"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: gây ra mối đe dọa cho."
+      ],
+      "solution": {
+        "steps": [
+          "**pose a threat to**: gây ra mối đe dọa cho."
+        ],
+        "final": "poses"
+      }
+    },
+    {
+      "id": "eng-col-066",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "It is crucial for the school management to ______ the problem of bullying immediately.",
+      "choices": [
+        "pose",
+        "make",
+        "commit",
+        "address"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: giải quyết vấn đề."
+      ],
+      "solution": {
+        "steps": [
+          "**address a problem**: giải quyết vấn đề."
+        ],
+        "final": "address"
+      }
+    },
+    {
+      "id": "eng-col-067",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "By the age of thirty, he had ______ all his ambitious career goals.",
+      "choices": [
+        "contracted",
+        "arrested",
+        "achieved",
+        "posed"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đạt mục tiêu."
+      ],
+      "solution": {
+        "steps": [
+          "**achieve a goal**: đạt mục tiêu."
+        ],
+        "final": "achieved"
+      }
+    },
+    {
+      "id": "eng-col-068",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Almost every parent hopes that their children will ______ success in life.",
+      "choices": [
+        "do",
+        "achieve",
+        "take",
+        "make"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đạt được thành công."
+      ],
+      "solution": {
+        "steps": [
+          "**achieve success**: đạt được thành công."
+        ],
+        "final": "achieve"
+      }
+    },
+    {
+      "id": "eng-col-069",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "The indigenous tribe was determined to ______ their traditional culture and language.",
+      "choices": [
+        "reserve",
+        "preserve",
+        "deserve",
+        "hold"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: gìn giữ văn hóa."
+      ],
+      "solution": {
+        "steps": [
+          "**preserve culture**: gìn giữ văn hóa."
+        ],
+        "final": "preserve"
+      }
+    },
+    {
+      "id": "eng-col-070",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "She was so overwhelmed with joy that she was unable to ______ her excitement.",
+      "choices": [
+        "contain",
+        "arrest",
+        "hold",
+        "prevent"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: kìm nén sự phấn khích."
+      ],
+      "solution": {
+        "steps": [
+          "**contain one's excitement**: kìm nén sự phấn khích."
+        ],
+        "final": "contain"
+      }
+    },
+    {
+      "id": "eng-col-071",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Health authorities are taking urgent actions to ______ the spread of the infectious disease.",
+      "choices": [
+        "make",
+        "pay",
+        "catch",
+        "stop"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: ngăn sự lây lan của."
+      ],
+      "solution": {
+        "steps": [
+          "**stop the spread of**: ngăn sự lây lan của."
+        ],
+        "final": "stop"
+      }
+    },
+    {
+      "id": "eng-col-072",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Donnie sat quietly beside his mother, doing a crossword ______.",
+      "choices": [
+        "game",
+        "quiz",
+        "puzzle",
+        "question"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: giải ô chữ."
+      ],
+      "solution": {
+        "steps": [
+          "**do a crossword puzzle**: giải ô chữ."
+        ],
+        "final": "puzzle"
+      }
+    },
+    {
+      "id": "eng-col-073",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "As a director, he makes huge ______ on his actors during rehearsal.",
+      "choices": [
+        "commands",
+        "requests",
+        "demands",
+        "complaints"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đòi hỏi nhiều ở."
+      ],
+      "solution": {
+        "steps": [
+          "**make demands on**: đòi hỏi nhiều ở."
+        ],
+        "final": "demands"
+      }
+    },
+    {
+      "id": "eng-col-074",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "She makes a ______ of keeping all her shopping receipts for accounting.",
+      "choices": [
+        "decision",
+        "point",
+        "speech",
+        "mark"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: luôn chú ý làm gì."
+      ],
+      "solution": {
+        "steps": [
+          "**make a point of doing sth**: luôn chú ý làm gì."
+        ],
+        "final": "point"
+      }
+    },
+    {
+      "id": "eng-col-075",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "We could make a ______ by investing early in that technology startup.",
+      "choices": [
+        "fortune",
+        "money",
+        "cash",
+        "wealth"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: kiếm được rất nhiều tiền."
+      ],
+      "solution": {
+        "steps": [
+          "**make a fortune**: kiếm được rất nhiều tiền."
+        ],
+        "final": "fortune"
+      }
+    },
+    {
+      "id": "eng-col-076",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "His inspirational speech didn't ______ any sense to the confused audience.",
+      "choices": [
+        "do",
+        "have",
+        "give",
+        "make"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: có nghĩa, dễ hiểu."
+      ],
+      "solution": {
+        "steps": [
+          "**make sense**: có nghĩa, dễ hiểu."
+        ],
+        "final": "make"
+      }
+    },
+    {
+      "id": "eng-col-077",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "These environmental measures will make a great ______ to protecting wildlife.",
+      "choices": [
+        "attraction",
+        "distinction",
+        "distribution",
+        "contribution"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đóng góp vào."
+      ],
+      "solution": {
+        "steps": [
+          "**make a contribution to**: đóng góp vào."
+        ],
+        "final": "contribution"
+      }
+    },
+    {
+      "id": "eng-col-078",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "I had an awful ______ last night about being chased by a monster.",
+      "choices": [
+        "sleep",
+        "vision",
+        "dream",
+        "fantasy"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: mơ về."
+      ],
+      "solution": {
+        "steps": [
+          "**have a dream about**: mơ về."
+        ],
+        "final": "dream"
+      }
+    },
+    {
+      "id": "eng-col-079",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Lien was allowed to take four months off work by reason of ______ a baby.",
+      "choices": [
+        "doing",
+        "having",
+        "making",
+        "taking"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: sinh con."
+      ],
+      "solution": {
+        "steps": [
+          "**have a baby**: sinh con."
+        ],
+        "final": "having"
+      }
+    },
+    {
+      "id": "eng-col-080",
+      "subject": "english",
+      "topic": "Collocation: thông dụng",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Lien has maintained a ______ diet to keep her body in good shape.",
+      "choices": [
+        "balanced",
+        "equal",
+        "stable",
+        "regular"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: chế độ ăn cân bằng."
+      ],
+      "solution": {
+        "steps": [
+          "**a balanced diet**: chế độ ăn cân bằng."
+        ],
+        "final": "balanced"
+      }
+    },
+    {
+      "id": "eng-col-081",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "The government decided to ______ pressure on companies to reduce carbon emissions.",
+      "choices": [
+        "put",
+        "make",
+        "do",
+        "pay"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: gây áp lực lên."
+      ],
+      "solution": {
+        "steps": [
+          "**put pressure on**: gây áp lực lên."
+        ],
+        "final": "put"
+      }
+    },
+    {
+      "id": "eng-col-082",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "You must ______ your duty for your country in times of national emergency.",
+      "choices": [
+        "make",
+        "take",
+        "pay",
+        "do"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: làm nghĩa vụ."
+      ],
+      "solution": {
+        "steps": [
+          "**do one's duty**: làm nghĩa vụ."
+        ],
+        "final": "do"
+      }
+    },
+    {
+      "id": "eng-col-083",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "I'll ______ a deal with you: you clean the garage and I'll lend you my car tonight.",
+      "choices": [
+        "pay",
+        "have",
+        "make",
+        "take"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: thỏa thuận."
+      ],
+      "solution": {
+        "steps": [
+          "**make a deal**: thỏa thuận."
+        ],
+        "final": "make"
+      }
+    },
+    {
+      "id": "eng-col-084",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "Karen is naturally outgoing and very good at ______ new friends.",
+      "choices": [
+        "doing",
+        "making",
+        "having",
+        "taking"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: kết bạn."
+      ],
+      "solution": {
+        "steps": [
+          "**make friends**: kết bạn."
+        ],
+        "final": "making"
+      }
+    },
+    {
+      "id": "eng-col-085",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "James ______ a big fuss about the cold meal served at the restaurant.",
+      "choices": [
+        "did",
+        "made",
+        "had",
+        "took"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: làm ầm lên về."
+      ],
+      "solution": {
+        "steps": [
+          "**make a fuss about**: làm ầm lên về."
+        ],
+        "final": "made"
+      }
+    },
+    {
+      "id": "eng-col-086",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "Her father made a modest ______ by farming on a small plot of land.",
+      "choices": [
+        "living",
+        "life",
+        "job",
+        "career"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: kiếm sống."
+      ],
+      "solution": {
+        "steps": [
+          "**make a living**: kiếm sống."
+        ],
+        "final": "living"
+      }
+    },
+    {
+      "id": "eng-col-087",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "My father has made a full ______ from his recent heart operation.",
+      "choices": [
+        "improvement",
+        "health",
+        "cure",
+        "recovery"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: hồi phục hoàn toàn."
+      ],
+      "solution": {
+        "steps": [
+          "**make a full recovery**: hồi phục hoàn toàn."
+        ],
+        "final": "recovery"
+      }
+    },
+    {
+      "id": "eng-col-088",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "That life-changing incident made a huge ______ to my whole future.",
+      "choices": [
+        "choice",
+        "progress",
+        "difference",
+        "result"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tạo ra thay đổi lớn với."
+      ],
+      "solution": {
+        "steps": [
+          "**make a difference to**: tạo ra thay đổi lớn với."
+        ],
+        "final": "difference"
+      }
+    },
+    {
+      "id": "eng-col-089",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "The naughty children made ______ of the old lady's unusual hairstyle.",
+      "choices": [
+        "joke",
+        "laugh",
+        "fun",
+        "game"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: chế giễu."
+      ],
+      "solution": {
+        "steps": [
+          "**make fun of**: chế giễu."
+        ],
+        "final": "fun"
+      }
+    },
+    {
+      "id": "eng-col-090",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "Thomas made an eloquent ______ about climate change at the international summit.",
+      "choices": [
+        "talk",
+        "speech",
+        "lecture",
+        "debate"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: phát biểu."
+      ],
+      "solution": {
+        "steps": [
+          "**make a speech**: phát biểu. \"talk\" và \"lecture\" đi với \"give\"."
+        ],
+        "final": "speech"
+      }
+    },
+    {
+      "id": "eng-col-091",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "She has a very bad ______ and easily gets angry over minor issues.",
+      "choices": [
+        "temper",
+        "mood",
+        "mind",
+        "anger"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: nóng tính."
+      ],
+      "solution": {
+        "steps": [
+          "**have a bad temper**: nóng tính."
+        ],
+        "final": "temper"
+      }
+    },
+    {
+      "id": "eng-col-092",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "I've had a deep ______ for English literature ever since I was a child.",
+      "choices": [
+        "hobby",
+        "interest",
+        "wish",
+        "passion"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đam mê."
+      ],
+      "solution": {
+        "steps": [
+          "**have a passion for**: đam mê. \"interest\" đi với \"in\"."
+        ],
+        "final": "passion"
+      }
+    },
+    {
+      "id": "eng-col-093",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "The Covid-19 pandemic has had a negative ______ on teenagers' mental health.",
+      "choices": [
+        "damage",
+        "harm",
+        "change",
+        "impact"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: có tác động đến."
+      ],
+      "solution": {
+        "steps": [
+          "**have an impact on**: có tác động đến."
+        ],
+        "final": "impact"
+      }
+    },
+    {
+      "id": "eng-col-094",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "She had a fierce ______ with her older sister about inheritance yesterday.",
+      "choices": [
+        "temper",
+        "complaint",
+        "argument",
+        "pressure"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: cãi nhau với."
+      ],
+      "solution": {
+        "steps": [
+          "**have an argument with**: cãi nhau với."
+        ],
+        "final": "argument"
+      }
+    },
+    {
+      "id": "eng-col-095",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "We should take full ______ of modern digital technology in education.",
+      "choices": [
+        "use",
+        "advantage",
+        "profit",
+        "effect"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: tận dụng triệt để."
+      ],
+      "solution": {
+        "steps": [
+          "**take full advantage of**: tận dụng triệt để. \"use\" đi với \"make\": make full use of."
+        ],
+        "final": "advantage"
+      }
+    },
+    {
+      "id": "eng-col-096",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "The two business partners take ______ to drive the delivery truck on long journeys.",
+      "choices": [
+        "turns",
+        "parts",
+        "roles",
+        "times"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: thay phiên nhau làm gì."
+      ],
+      "solution": {
+        "steps": [
+          "**take turns to do sth**: thay phiên nhau làm gì."
+        ],
+        "final": "turns"
+      }
+    },
+    {
+      "id": "eng-col-097",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "We were extremely fortunate to escape unharmed when the house fire took ______.",
+      "choices": [
+        "hold",
+        "part",
+        "turn",
+        "off"
+      ],
+      "answer": "a",
+      "hints": [
+        "Nghĩa của cụm cần tìm: (lửa) bén và lan mạnh."
+      ],
+      "solution": {
+        "steps": [
+          "**take hold**: (lửa) bén và lan mạnh."
+        ],
+        "final": "hold"
+      }
+    },
+    {
+      "id": "eng-col-098",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "If you feel stressed, taking a peaceful ______ in the park can help you relax.",
+      "choices": [
+        "game",
+        "sport",
+        "play",
+        "walk"
+      ],
+      "answer": "d",
+      "hints": [
+        "Nghĩa của cụm cần tìm: đi dạo."
+      ],
+      "solution": {
+        "steps": [
+          "**take a walk**: đi dạo."
+        ],
+        "final": "walk"
+      }
+    },
+    {
+      "id": "eng-col-099",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "Our team managed to take the ______ early in the match and won 3-1.",
+      "choices": [
+        "top",
+        "head",
+        "lead",
+        "place"
+      ],
+      "answer": "c",
+      "hints": [
+        "Nghĩa của cụm cần tìm: vươn lên dẫn trước."
+      ],
+      "solution": {
+        "steps": [
+          "**take the lead**: vươn lên dẫn trước."
+        ],
+        "final": "lead"
+      }
+    },
+    {
+      "id": "eng-col-100",
+      "subject": "english",
+      "topic": "Collocation: tổng hợp nâng cao",
+      "grade": 10,
+      "difficulty": 3,
+      "type": "single",
+      "prompt": "Several foreign aid workers were taken ______ by rebel groups during the conflict.",
+      "choices": [
+        "custody",
+        "hostage",
+        "control",
+        "slave"
+      ],
+      "answer": "b",
+      "hints": [
+        "Nghĩa của cụm cần tìm: bắt ai làm con tin."
+      ],
+      "solution": {
+        "steps": [
+          "**take sb hostage**: bắt ai làm con tin."
+        ],
+        "final": "hostage"
+      }
+    },
+    {
+      "id": "eng-t10-01",
+      "subject": "english",
+      "topic": "Từ vựng – ngữ pháp",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "The charity announced that all ______ collected during the month-long appeal would be used to build a new community center.",
+      "choices": [
+        "decorations",
+        "donations",
+        "performances",
+        "benefits"
+      ],
+      "answer": "b",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "donations: tiền, đồ quyên góp. Từ khóa \"charity\", \"collected\"."
+        ],
+        "final": "donations"
+      }
+    },
+    {
+      "id": "eng-t10-02",
+      "subject": "english",
+      "topic": "Từ vựng – ngữ pháp",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "I felt ______ before the trip to Ha Giang because I didn't know much about the place.",
+      "choices": [
+        "confused",
+        "confusing",
+        "grateful",
+        "confident"
+      ],
+      "answer": "a",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Nói về cảm xúc của người thì dùng tính từ đuôi -ed: confused (bối rối)."
+        ],
+        "final": "confused"
+      }
+    },
+    {
+      "id": "eng-t10-03",
+      "subject": "english",
+      "topic": "Từ vựng – ngữ pháp",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "The studio requested that the director meet with the new executive ______ before finalizing the cast list for the upcoming film.",
+      "choices": [
+        "productive",
+        "produce",
+        "production",
+        "producer"
+      ],
+      "answer": "d",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Cần danh từ chỉ người: executive producer (giám đốc sản xuất)."
+        ],
+        "final": "producer"
+      }
+    },
+    {
+      "id": "eng-t10-04",
+      "subject": "english",
+      "topic": "Từ vựng – ngữ pháp",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "We would have missed our flight if my friend hadn't managed ______ a shortcut through the busy city traffic.",
+      "choices": [
+        "to finding",
+        "finding",
+        "to find",
+        "find"
+      ],
+      "answer": "c",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Cấu trúc manage to do sth: xoay xở làm được gì."
+        ],
+        "final": "to find"
+      }
+    },
+    {
+      "id": "eng-t10-05",
+      "subject": "english",
+      "topic": "Từ vựng – ngữ pháp",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "A panel of expert ______ will select the winner from a pool of over two hundred international applicants.",
+      "choices": [
+        "donators",
+        "participants",
+        "judges",
+        "contestants"
+      ],
+      "answer": "c",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "a panel of judges: ban giám khảo, những người chọn ra người thắng."
+        ],
+        "final": "judges"
+      }
+    },
+    {
+      "id": "eng-t10-06",
+      "subject": "english",
+      "topic": "Từ vựng – ngữ pháp",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "The charity currently has an urgent need for ______ with specific skills in web design and social media management.",
+      "choices": [
+        "voluntary",
+        "volunteers",
+        "volunteer",
+        "voluntarily"
+      ],
+      "answer": "b",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Sau giới từ \"for\" cần danh từ. \"volunteer\" đếm được, không có mạo từ nên dùng số nhiều."
+        ],
+        "final": "volunteers"
+      }
+    },
+    {
+      "id": "eng-t10-07",
+      "subject": "english",
+      "topic": "Thì và dạng động từ",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "text",
+      "prompt": "Give the correct tense or form of the verb in brackets.\n\nWhile the researchers (analyze) ______ the data, they discovered a completely new pattern in the results.",
+      "answer": [
+        "were analyzing",
+        "were analysing"
+      ],
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Hành động đang diễn ra (while) thì hành động khác xen vào: dùng quá khứ tiếp diễn."
+        ],
+        "final": "were analyzing"
+      }
+    },
+    {
+      "id": "eng-t10-08",
+      "subject": "english",
+      "topic": "Thì và dạng động từ",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "text",
+      "prompt": "Give the correct tense or form of the verb in brackets.\n\nI believe that solar power, due to its abundance and sustainability, (become) ______ the main energy of the future.",
+      "answer": [
+        "will become"
+      ],
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Dự đoán về tương lai theo ý kiến cá nhân (I believe): dùng tương lai đơn."
+        ],
+        "final": "will become"
+      }
+    },
+    {
+      "id": "eng-t10-09",
+      "subject": "english",
+      "topic": "Thì và dạng động từ",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "text",
+      "prompt": "Give the correct tense or form of the verb in brackets.\n\nShe currently looks upset because she (have) ______ a difficult time at work, mainly because of a demanding project deadline.",
+      "answer": [
+        "is having",
+        "'s having",
+        "’s having"
+      ],
+      "hints": [],
+      "solution": {
+        "steps": [
+          "\"have a difficult time\" là hành động đang diễn ra ở hiện tại (currently): dùng hiện tại tiếp diễn."
+        ],
+        "final": "is having"
+      }
+    },
+    {
+      "id": "eng-t10-10",
+      "subject": "english",
+      "topic": "Thì và dạng động từ",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "text",
+      "prompt": "Give the correct tense or form of the verb in brackets.\n\nThe government should not hesitate (implement) ______ stricter environmental policies if it means protecting the planet for future generations.",
+      "answer": [
+        "to implement"
+      ],
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Cấu trúc hesitate to do sth: do dự khi làm gì."
+        ],
+        "final": "to implement"
+      }
+    },
+    {
+      "id": "eng-t10-27",
+      "subject": "english",
+      "topic": "Viết lại câu",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "text",
+      "prompt": "Complete the new sentence so that it means the same as the given one.\n\nThe students are cleaning the school playground this morning.\n→ The school playground ______ this morning by the students.",
+      "answer": [
+        "is being cleaned"
+      ],
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Bị động của hiện tại tiếp diễn: am/is/are + being + V3."
+        ],
+        "final": "is being cleaned"
+      }
+    },
+    {
+      "id": "eng-t10-28",
+      "subject": "english",
+      "topic": "Viết lại câu",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "text",
+      "prompt": "Complete the new sentence so that it means the same as the given one.\n\n\"Don't forget to turn off all the household appliances when they are not in use.\"\n→ He reminded me ______ the household appliances when they are not in use.",
+      "answer": [
+        "to turn off",
+        "to turn off all"
+      ],
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Cấu trúc remind sb to do sth: nhắc ai làm gì."
+        ],
+        "final": "to turn off"
+      }
+    },
+    {
+      "id": "eng-t10-21",
+      "subject": "english",
+      "topic": "Sắp xếp câu",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Choose the best arrangement to make a coherent exchange or text.\n\na. Tom: You should change your daily habits. For example, you should take shorter showers.\nb. Jane: Thank you. That's a good idea.\nc. Jane: I want to reduce my carbon footprint. What should I do?",
+      "choices": [
+        "c-a-b",
+        "c-b-a",
+        "a-b-c",
+        "a-c-b"
+      ],
+      "answer": "a",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Jane hỏi (c), Tom khuyên (a), Jane cảm ơn (b)."
+        ],
+        "final": "c-a-b"
+      }
+    },
+    {
+      "id": "eng-t10-22",
+      "subject": "english",
+      "topic": "Sắp xếp câu",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Choose the best arrangement to make a coherent exchange or text.\n\na. Secondly, reading stories stimulates your imagination and allows you to experience different lives and cultures without leaving your home.\nb. Firstly, it helps you expand your vocabulary and understand grammar better by seeing how language is used in context.\nc. Reading books is an excellent way to relax and improve your general knowledge at the same time.\nd. Furthermore, spending time with a good book can reduce stress and help improve your concentration skills.\ne. In conclusion, reading is a valuable habit that keeps your mind active and healthy.",
+      "choices": [
+        "c-d-a-b-e",
+        "a-d-b-c-e",
+        "a-c-b-e-d",
+        "c-b-a-d-e"
+      ],
+      "answer": "d",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Câu chủ đề (c), rồi Firstly (b), Secondly (a), Furthermore (d), In conclusion (e)."
+        ],
+        "final": "c-b-a-d-e"
+      }
+    },
+    {
+      "id": "eng-t10-23",
+      "subject": "english",
+      "topic": "Sắp xếp câu",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Choose the best arrangement to make a coherent exchange or text.\n\nDear Mr. Smith,\na. I heard about this opportunity in a public announcement last Monday.\nb. I am interested in your community development projects because I really care about the life of people in the community and want to offer my services to you.\nc. I am writing to apply for a volunteer position at the local center for community development.\nd. I look forward to hearing from you.\ne. I am always available for an interview on any weekday after 4.30 p.m. or at weekends.\nYours sincerely,",
+      "choices": [
+        "c-b-a-d-e",
+        "b-a-c-d-e",
+        "b-c-d-a-e",
+        "c-a-b-e-d"
+      ],
+      "answer": "d",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Lý do viết thư (c), biết tin từ đâu (a), vì sao quan tâm (b), lịch phỏng vấn (e), lời kết (d)."
+        ],
+        "final": "c-a-b-e-d"
+      }
+    },
+    {
+      "id": "eng-t10-24",
+      "subject": "english",
+      "topic": "Sắp xếp câu",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Choose the best arrangement to make a coherent exchange or text.\n\nHi Mom,\na. Hope you're having a wonderful week too!\nb. I'll call you later this week to chat properly and tell you all about it.\nc. Everything is going well here, and I'm having a really nice day today, even though I'm a bit busy.\nd. Just wanted to send a quick email to say I'm thinking of you!\ne. I'm looking forward to the weekend and finally getting some rest.\nLots of love,",
+      "choices": [
+        "a-d-c-b-e",
+        "a-e-d-b-c",
+        "d-c-e-b-a",
+        "d-a-b-c-e"
+      ],
+      "answer": "c",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Lý do viết (d), tình hình hiện tại (c), mong cuối tuần (e), hẹn gọi điện (b), lời chúc cuối thư (a)."
+        ],
+        "final": "d-c-e-b-a"
+      }
+    },
+    {
+      "id": "eng-t10-25",
+      "subject": "english",
+      "topic": "Sắp xếp câu",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Choose the best arrangement to make a coherent exchange or text.\n\na. First, doing housework helps children develop some important life skills such as doing the laundry, cleaning the house or taking care of others.\nb. They will certainly need those skills in their lives later, when they start their own families.\nc. I think children should do housework for a number of reasons.\nd. Second, children can learn to take responsibility when they do housework. They know that they have to do something even though they don't like to do it.\ne. In conclusion, doing housework is really good for children and I believe that they should do it.",
+      "choices": [
+        "e-c-a-b-d",
+        "c-a-b-d-e",
+        "e-a-c-b-d",
+        "c-e-a-b-d"
+      ],
+      "answer": "b",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Câu chủ đề (c), First (a), \"those skills\" nối tiếp (a) nên là (b), Second (d), In conclusion (e)."
+        ],
+        "final": "c-a-b-d-e"
+      }
+    },
+    {
+      "id": "eng-t10-26",
+      "subject": "english",
+      "topic": "Sắp xếp câu",
+      "grade": 10,
+      "difficulty": 2,
+      "type": "single",
+      "prompt": "Choose the best arrangement to make a coherent exchange or text.\n\na. Ann: Yes, I'd love to. How about going to a music show? Many famous artists are going to perform there.\nb. Mai: Sounds great!\nc. Mai: No, I don't. Shall we do something together?\nd. Ann: Do you have any plans for this Saturday evening?",
+      "choices": [
+        "d-c-a-b",
+        "a-c-b-d",
+        "c-a-b-d",
+        "c-d-b-a"
+      ],
+      "answer": "a",
+      "hints": [],
+      "solution": {
+        "steps": [
+          "Ann hỏi kế hoạch (d), Mai trả lời và rủ (c), Ann đồng ý và gợi ý (a), Mai tán thành (b)."
+        ],
+        "final": "d-c-a-b"
       }
     }
   ]
