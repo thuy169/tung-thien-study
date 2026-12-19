@@ -16,7 +16,6 @@
     "dist": "node scripts/vendor.mjs && electron-builder --win nsis --x64"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.21.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {

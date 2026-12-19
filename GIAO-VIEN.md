@@ -8,24 +8,19 @@ Mở `client/js/teachers-data.js`, điền tên vào trường `name` của từ
 ```
 Đổi `title` giữa `'Cô'` / `'Thầy'` thì nhớ đổi luôn `girl: true/false` trong `look` để trang phục khớp.
 
-## 2. Claude AI trong game (giáo viên, máy tính phòng Tin học, điện thoại)
-Khi đã bật (bước dưới), Claude trả lời ở mọi nơi:
-- **Giáo viên**: nhấn E để trò chuyện, hỏi bất cứ điều gì (cả ngoài môn).
-- **Máy tính phòng Tin học**: ngồi vào máy, mở ứng dụng **✳ Claude** (mở sẵn) – hỏi đáp, giải bài từng bước, viết văn, lập trình,
-  hiện công thức, bảng, mã nguồn; có lịch sử trò chuyện; tự tra cứu web nếu tài khoản API cho phép (kèm nguồn).
-- **Điện thoại**: ứng dụng **✳ Claude** trên màn hình chính (dùng chung lịch sử với máy tính).
+## 2. Gemini AI trong game (giáo viên, máy tính phòng Tin học, điện thoại)
+Khi đã bật, Gemini trả lời ở: **giáo viên** (nhấn E), **máy tính phòng Tin học** (ứng dụng ✦ Gemini) và **điện thoại** (ứng dụng ✦ Gemini).
+Chưa bật: giáo viên vẫn giải phương trình bậc 1–2, tính khối lượng mol, tra kiến thức, ra bài trắc nghiệm (file `client/js/tutor.js`).
 
-## Cách bật Claude
-Không cấu hình gì: giáo viên vẫn trò chuyện, giải phương trình bậc 1–2, tính khối lượng mol, tra kiến thức theo môn,
-tìm bài có lời giải trong bộ đề và ra bài trắc nghiệm (file `client/js/tutor.js`).
+Cách bật:
+1. Người từ 18 tuổi trở lên tạo API key ở https://aistudio.google.com (mục API keys).
+2. Trên Render → service **tung-thien-study** → **Environment** → thêm biến `GEMINI_API_KEY` = key vừa tạo → Save.
+3. (Tùy chọn) `GEMINI_MODEL` = tên mô hình (mặc định `gemini-3.8-flash`); `AI_DAILY_LIMIT` = số câu hỏi tối đa mỗi ngày (mặc định 2000).
 
-Muốn giáo viên trả lời **mọi câu hỏi** (bằng Claude):
-1. Tạo API key ở https://platform.claude.com (mục API keys) và nạp credit.
-2. Trên Render → service **tung-thien-study** → **Environment** → thêm biến `ANTHROPIC_API_KEY` = key vừa tạo → Save (Render tự khởi động lại).
-3. (Tùy chọn) `AI_DAILY_LIMIT` = số câu hỏi tối đa mỗi ngày cho cả trường (mặc định 2000).
-
-Mỗi học sinh hỏi tối đa 1 câu / 2 giây và 40 câu / 10 phút. Không bao giờ đưa key lên GitHub.
-
+Lưu ý:
+- Điều khoản Gemini API không cho dùng trong ứng dụng hướng tới hoặc nhiều khả năng có người dưới 18 tuổi dùng. Google có thể khóa key.
+- Gói miễn phí: Google dùng câu hỏi để cải thiện sản phẩm và có thể cho người đọc. Gói trả phí thì không dùng để cải thiện sản phẩm.
+- Mỗi học sinh hỏi tối đa 1 câu / 2 giây và 40 câu / 10 phút. Không bao giờ đưa key lên GitHub.
 ## 3. Điện thoại và micro
 - Mua điện thoại ở cửa hàng **Điện thoại** trên phố trước cổng → nhấn **P** để mở máy: gọi bạn đang online (gọi bằng giọng nói), gọi giáo viên (hỏi bài), máy tính, máy ảnh, đồng hồ.
 - Nhấn **B** để bật/tắt micro: người trong khoảng 30 m nghe được bạn, càng xa càng nhỏ.
