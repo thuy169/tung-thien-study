@@ -524,6 +524,17 @@ wss.on('connection', (ws) => {
         send(to.ws, { t: 'sig', from: player.id, k, d, ch: String(m.ch || '').slice(0, 8) });
         break;
       }
+      case 'give': {
+        // game money from one wallet to another: the giver's wallet is charged only after the 'gave' reply
+        const to = room.players.get(Number(m.to)), n = Number(m.n), now = Date.now();
+        if (!to || to.id === player.id || to.ws.readyState !== 1) return send(ws, { t: 'gave', err: 'Bạn đó vừa rời trường, tiền vẫn ở trong ví của bạn.' });
+        if (!Number.isInteger(n) || n < 1000 || n > 100000000) return send(ws, { t: 'gave', err: 'Số tiền phải từ 1.000đ đến 100.000.000đ.' });
+        if (now - (player.gaveAt || 0) < 1000) return send(ws, { t: 'gave', err: 'Đợi một giây rồi cho tiếp nhé.' });
+        player.gaveAt = now;
+        send(to.ws, { t: 'money', from: player.id, n });
+        send(ws, { t: 'gave', to: to.id, n });
+        break;
+      }
       case 'mic': {
         const on = !!m.on; if (player.mic === on) return; player.mic = on;
         broadcast(room, { t: 'mic', id: player.id, on }, player.id);
