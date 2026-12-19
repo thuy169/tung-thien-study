@@ -688,6 +688,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .santa-ic { font-size: 54px; line-height: 1.2; }
 .santa-acts, .santa-opts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .santa-opts { flex-direction: column; }
+.santa-ic img { width: 96px; height: 96px; }
+.bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.bag-it { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 10px; text-align: center; border: 1px solid rgba(128, 140, 160, .35); border-radius: 12px; }
+.bag-it small { flex: 1; opacity: .8; line-height: 1.4; }
+.bag-it.none { opacity: .5; }
+.bag-it.on { border-color: #2e9e5b; box-shadow: inset 0 0 0 1px #2e9e5b; }
+.bag-ic { font-size: 38px; line-height: 52px; height: 52px; }
+.bag-ic img { width: 52px; height: 52px; }
 
 /* ---------------- Google app (IT-room computers + phone) */
 #ggHost { flex: 1; min-height: 0; }
