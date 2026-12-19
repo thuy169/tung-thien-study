@@ -65,7 +65,7 @@
       <div id="menuError" class="error"></div>
       <div class="controls-help">
         <b>Điều khiển:</b> WASD di chuyển · Shift chạy · Chuột nhìn · <kbd>E</kbd> tương tác/ngồi · <kbd>Tab</kbd> bảng học tập ·
-        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>B</kbd> bật/tắt micro · <kbd>P</kbd> điện thoại · <kbd>F</kbd> ném bóng tuyết (mùa Noel) · <kbd>Esc</kbd> nhả chuột
+        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>C</kbd> ngồi tại chỗ · <kbd>R</kbd> bốc đầu xe đạp · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>B</kbd> bật/tắt micro · <kbd>P</kbd> điện thoại · <kbd>F</kbd> ném bóng tuyết (mùa Noel) · <kbd>Esc</kbd> nhả chuột
       </div>
     </div>
   </div>
@@ -80,6 +80,7 @@
       </div>
       <div class="tb-center glass" id="timerBox"><span id="timerLabel">THỜI GIAN</span><b id="timer">--:--</b></div>
       <div class="tb-right glass pill-row">
+        <span class="stat" title="Tiền trong game: trả lời đúng để kiếm thêm"><small>Ví tiền</small><b id="money">0đ</b></span>
         <span class="stat"><small>Điểm</small><b id="score">0</b></span>
         <span class="stat"><small>Chuỗi</small><b id="streak">0</b></span>
         <span class="stat"><small>Chính xác</small><b id="accuracy">–</b></span>
@@ -97,7 +98,7 @@
       <span><kbd>E</kbd> Tương tác</span><span><kbd>Tab</kbd> Bảng học tập</span><span><kbd>N</kbd> Ghi chú</span>
       <span><kbd>1</kbd>👋 <kbd>2</kbd>👍 <kbd>3</kbd>🤔 <kbd>4</kbd>🎉 <kbd>5</kbd>👏 <kbd>6</kbd>❓</span><span><kbd>Space</kbd> Nhảy</span><span><kbd>V</kbd> Góc nhìn</span><span><kbd>M</kbd> Bản đồ</span>
       <span id="snowHint" class="hidden"><kbd>F</kbd> Ném tuyết</span>
-      <button id="micBtn" class="link mic-btn" title="Bật/tắt micro nói chuyện với người ở gần (B)">🔇 Micro (B)</button><button id="phoneBtn" class="link" title="Mở điện thoại (P)">📱 Điện thoại (P)</button><button id="bagBtn" class="link" title="Mở túi quà Noel (G)">🎁 Túi quà (G)</button>
+      <button id="micBtn" class="link mic-btn" title="Bật/tắt micro nói chuyện với người ở gần (B)">🔇 Micro (B)</button><button id="phoneBtn" class="link" title="Mở điện thoại (P)">📱 Điện thoại (P)</button><button id="sitBtn" class="link" title="Ngồi xuống tại chỗ / đứng dậy (C)">🧘 Ngồi (C)</button><button id="wheelieBtn" class="link hidden" title="Giữ phím R khi đang đạp xe để bốc đầu">🚲 Bốc đầu (R)</button><button id="bagBtn" class="link" title="Mở túi quà Noel (G)">🎁 Túi quà (G)</button>
       <button id="settingsBtn" class="link">⚙ Cài đặt</button><button id="leaveBtn" class="link danger">Rời trường</button>
     </div>
     <div id="fps" class="fps hidden"></div>
@@ -235,7 +236,7 @@
           <div id="foodTray" class="food-tray"></div>
           <div id="foodSummary" class="food-summary"></div>
           <div class="row gap"><button class="btn" id="foodClear">Bỏ chọn</button><button class="btn primary grow" id="foodTake">🍱 Lấy khay</button></div>
-          <div class="muted small">Cầm khay ra bàn, ngồi xuống và nhấn <kbd>E</kbd> để ăn. Ăn xong mang khay tới chỗ <b>Trả khay</b>.</div>
+          <div class="muted small">Nhấn <kbd>E</kbd> để ăn ở bất kỳ đâu, <kbd>C</kbd> để ngồi xuống tại chỗ. Ăn xong mang khay tới chỗ <b>Trả khay</b>.</div>
         </aside>
       </div>
     </div>
