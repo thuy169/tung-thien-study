@@ -120,7 +120,7 @@ export function openTeacherChat(e, ctx) {
       if (d.dataset.done) return; d.dataset.done = 1;
       const i = Number(b.dataset.i), ok = i === q.answer;
       d.querySelectorAll('.tc-choices button').forEach((x, j) => x.classList.add(j === q.answer ? 'right' : j === i ? 'wrong' : 'dim'));
-      ok ? ctx.audio?.correct?.() : ctx.audio?.wrong?.();
+      if (ok) { ctx.audio?.correct?.(); ctx.reward?.(q); } else ctx.audio?.wrong?.();
       teacherSays((ok ? `Chính xác! Giỏi lắm em. ` : `Chưa đúng rồi, đáp án là ${String.fromCharCode(65 + q.answer)}. `) + (q.why ? '\n\n' + q.why : ''), { keep: false });
     });
   }

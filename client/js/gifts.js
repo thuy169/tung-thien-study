@@ -17,7 +17,7 @@ export const GIFTS = {
   gloves: { ic: '🧤', name: 'Găng tay len', kind: 'power', text: 'Ném bóng tuyết xa hơn và nhanh hơn.' },
   boots: { ic: '🥾', name: 'Giày đi tuyết', kind: 'power', text: 'Đi bộ và chạy nhanh hơn 20%.' },
   bell: { ic: '🔔', name: 'Chuông xe đạp', kind: 'power', text: 'Gắn vào xe đạp, đạp nhanh hơn 20%.' },
-  gingerbread: { ic: '🍪', name: 'Bánh quy gừng', kind: 'food', n: 3, text: '3 chiếc. Ngồi xuống ghế rồi nhấn E để ăn.' },
+  gingerbread: { ic: '🍪', name: 'Bánh quy gừng', kind: 'food', n: 3, text: '3 chiếc. Cầm trên tay, giữ chuột trái để ăn.' },
   cocoa: { ic: '☕', name: 'Ca cao nóng', kind: 'food', n: 3, text: '3 cốc. Uống cho ấm rồi học tiếp.' },
   candycane: { ic: '🍭', name: 'Kẹo gậy Noel', kind: 'food', n: 3, text: '3 chiếc, vị bạc hà.' },
 };
@@ -57,7 +57,7 @@ function nextQuestion(ctx) {
   const list = Math.random() < 0.4 ? (ctx.questions?.() || []).filter(q => q.type === 'single' && q.choices?.length) : [];
   if (list.length) {
     const q = list[Math.floor(Math.random() * list.length)];
-    return { html: renderRich(q.prompt), opts: q.choices.map(c => renderRich(c.text)), right: (i) => isCorrect(q, answerKey(q, q.choices[i].id)), answer: renderRich(describeAnswer(q)), why: (q.solution?.steps || []).map(renderRich).join('<br>') };
+    return { q, html: renderRich(q.prompt), opts: q.choices.map(c => renderRich(c.text)), right: (i) => isCorrect(q, answerKey(q, q.choices[i].id)), answer: renderRich(describeAnswer(q)), why: (q.solution?.steps || []).map(renderRich).join('<br>') };
   }
   if (!order.length) order = RIDDLES.map((_, i) => i).sort(() => Math.random() - 0.5);
   const [q, opts, ok, why] = RIDDLES[order.pop()];
@@ -77,7 +77,7 @@ export function openSanta(ctx) {
     body.innerHTML = `<div class="santa-box">${q.html}</div><div class="santa-opts">${q.opts.map((o, i) => `<button class="btn" data-i="${i}">${o}</button>`).join('')}</div>`;
     for (const b of body.querySelectorAll('[data-i]')) b.onclick = () => {
       if (!q.right(+b.dataset.i)) { ctx.onWrong(); home(`<div class="santa-ic">🤔</div><h3>Chưa đúng, nên chưa có quà</h3><p>Đáp án: <b>${q.answer}</b></p><p>${q.why}</p><p>Thử câu khác nhé!</p>`); return; }
-      const id = ctx.onRight(), g = GIFTS[id];
+      const id = ctx.onRight(), g = GIFTS[id]; ctx.reward?.(q.q || { difficulty: 1, type: 'boolean' });
       body.innerHTML = `<div class="santa-box"><div class="santa-ic">${picture(id)}</div><h3>Đúng rồi! Em được tặng: ${g.name}</h3><p>${g.text}</p><p class="muted">${q.why}</p></div><div class="santa-acts"><button class="btn primary" data-use>${label(id, ctx)}</button><button class="btn" data-q>🧠 Câu tiếp theo</button><button class="btn" data-bag>🎁 Túi quà</button></div>`;
       body.querySelector('[data-use]').onclick = () => { ctx.use(id); if (g.kind === 'food') { el.classList.add('hidden'); ctx.onClose?.(); } else body.querySelector('[data-use]').textContent = label(id, ctx); };
       body.querySelector('[data-q]').onclick = quiz;

@@ -7,6 +7,7 @@ import { modal, show } from './rooms.js';
 
 // pedestrian crossings: [road axis, position along it] – painted by world.js
 export const CROSSINGS = [['z', 0], ['z', -50], ['z', 45], ['x', 30], ['x', -45]];
+const FINE = 500000;   // game money, taken from the wallet at every arrest
 const POST = { x: 78.7, z: -13, yaw: -Math.PI / 2 };
 const LAW = [
   ['Xe đạp phải đi ở phía nào của đường hai chiều?', ['Bên phải theo chiều đi của mình', 'Bên trái theo chiều đi của mình', 'Giữa đường'], 0, 'Ở Việt Nam mọi xe đi bên phải theo chiều đi của mình, đúng làn và đúng phần đường quy định.'],
@@ -17,6 +18,7 @@ const LAW = [
   ['Đi xe đạp điện, xe máy điện có phải đội mũ bảo hiểm không?', ['Không cần', 'Chỉ khi đi xa', 'Có, và phải cài quai đúng cách'], 2, 'Người lái và người ngồi sau đều phải đội mũ bảo hiểm và cài quai đúng quy cách.'],
   ['Học sinh đủ 16 tuổi, chưa đủ 18 tuổi được lái loại xe nào?', ['Xe máy 110 cm³', 'Xe gắn máy dưới 50 cm³ hoặc xe máy điện công suất nhỏ', 'Ô tô con'], 1, 'Đủ 16 tuổi được lái xe gắn máy; từ đủ 18 tuổi và có bằng lái mới được lái xe mô tô.'],
   ['Việc nào bị cấm khi đi xe đạp?', ['Buông cả hai tay', 'Bấm chuông', 'Đi chậm sát lề phải'], 0, 'Buông cả hai tay, kéo đẩy xe khác, dùng ô hay điện thoại khi đang đi đều rất nguy hiểm và bị cấm.'],
+  ['Vì sao không được bốc đầu, đi xe bằng một bánh trên đường?', ['Vì tốn sức', 'Vì dễ ngã, không phanh và lái được, và luật cấm', 'Vì làm mòn lốp sau'], 1, 'Đi xe bằng một bánh rất dễ mất lái, gây tai nạn cho mình và người khác. Luật giao thông cấm và có xử phạt.'],
   ['Gặp tai nạn có người bị thương, gọi cấp cứu số nào?', ['113', '114', '115'], 2, '115 là cấp cứu y tế, 113 là công an, 114 là cứu hỏa và cứu nạn.'],
 ];
 
@@ -40,6 +42,7 @@ export class Police {
   /** What is the player doing wrong? null when everything is fine. */
   offence(player) {
     const p = player.pos, v = player.vel; if (player.ride || player.seat >= 0 || p.y > 0.6) return null;
+    if (player.wheelie) return inStreet(p) ? 'wheelie' : null;
     const e = onEast(p), n = onNorth(p); if (!e && !n) return null;
     if (player.bike) {
       const along = e ? v.z : v.x, across = e ? v.x : v.z, lat = e ? p.x - 86 : p.z + 78;
@@ -53,15 +56,16 @@ export class Police {
   update(dt, player, ctx) {
     const p = player.pos; this.t += dt; this.immune = Math.max(0, this.immune - dt);
     this.man.animate(dt, 0); this.man.root.rotation.y = this.man.ry;
-    const what = this.immune > 0 ? null : this.offence(player);
+    const off = this.offence(player), what = this.immune > (off === 'wheelie' ? 10 : 0) ? null : off;
     if (what) { this.bad += dt; this.calm = 0; } else { this.calm += dt; if (this.calm > 2) this.bad = Math.max(0, this.bad - dt); if (this.calm > 8 && this.state !== 'chase') this.level = 0; }
     if (this.state !== 'chase' && this.state !== 'caught') {
-      if (this.level === 0 && this.bad > (what === 'bike' ? 1.6 : 4)) {
+      if (what === 'wheelie') {   // no warning for this one
+        if (this.bad > 0.7) { this.begin(what, p, ctx); ctx.toast('🚨 <b>Bốc đầu xe ngoài đường à?</b> Công an giao thông đang đuổi theo bạn!', '', 6000); }
+      } else if (this.level === 0 && this.bad > (what === 'bike' ? 1.6 : 4)) {
         this.level = 1; this.bad = 0; ctx.audio.whistle(); if (Math.hypot(p.x - this.man.root.position.x, p.z - this.man.root.position.z) < 40) this.man.showChat(what === 'bike' ? 'Này em, đi sai làn rồi!' : 'Em ơi, lên vỉa hè đi!');
         ctx.toast(what === 'bike' ? '👮 <b>Tuýt!</b> Bạn đang đạp xe <b>sai làn / ngược chiều</b>. Sang nửa đường <b>bên phải</b> ngay!' : '👮 <b>Tuýt!</b> Đừng đi dưới lòng đường. Lên <b>vỉa hè</b> hoặc sang đường ở <b>vạch kẻ</b>!', '', 6000);
       } else if (this.level === 1 && this.bad > 4) {
-        this.level = 2; this.state = 'chase'; this.t = 0; this.v = 3; this.what = what || 'walk'; ctx.audio.whistle();
-        const d = Math.hypot(p.x - this.x, p.z - this.z); if (d > 70) { const e = onEast(p); if (e) { this.x = 86; this.z = p.z - Math.sign(p.z - POST.z || 1) * 60; } else { this.z = -78; this.x = Math.min(84, p.x + 60); } }
+        this.begin(what || 'walk', p, ctx);
         ctx.toast('🚨 <b>Công an giao thông đuổi theo bạn!</b> Dừng lại, hoặc về đúng phần đường… mà muộn rồi đấy.', '', 6000);
       }
     }
@@ -71,6 +75,10 @@ export class Police {
     } else if (this.state === 'caught' && this.box?.classList.contains('hidden')) this.release(ctx, '👮 Lần này chú nhắc nhở thôi. Nhớ đi đúng luật nhé!');
     const on = this.state === 'chase' && Math.sin(this.t * 14) > 0; this.bike.lamp.emissiveIntensity = on ? 3 : this.state === 'chase' ? 0.3 : 0.1;
     this.place();
+  }
+  begin(what, p, ctx) {
+    this.level = 2; this.state = 'chase'; this.t = 0; this.v = 3; this.what = what; ctx.audio.whistle();
+    const d = Math.hypot(p.x - this.x, p.z - this.z); if (d > 70) { const e = onEast(p); if (e) { this.x = 86; this.z = p.z - Math.sign(p.z - POST.z || 1) * 60; } else { this.z = -78; this.x = Math.min(84, p.x + 60); } }
   }
   /** Ride toward a point, round the street corner when needed. Returns the distance left. */
   drive(dt, tx, tz, max) {
@@ -93,22 +101,22 @@ export class Police {
     if (d < 2.6) this.arrest(player, ctx);
   }
   arrest(player, ctx) {
-    this.state = 'caught'; player.vel.set(0, 0, 0);
+    this.state = 'caught'; player.vel.set(0, 0, 0); player.wheelieKey = player.wheelie = false; player.wheelieUntil = 0;
     const a = Math.atan2(player.pos.x - this.x, player.pos.z - this.z), m = this.man; m.root.position.set(this.x + Math.cos(a) * 0.8, 0, this.z - Math.sin(a) * 0.8); m.ry = Math.atan2(-(player.pos.x - m.root.position.x), -(player.pos.z - m.root.position.z));
     player.yaw = Math.atan2(-(m.root.position.x - player.pos.x), -(m.root.position.z - player.pos.z)); player.pitch = -0.05;
-    ctx.audio.whistle(); const el = this.box = modal('policeModal', 'Công an giao thông', '👮 Mời em dừng xe!'), body = el.querySelector('.act-body');
+    ctx.fine(FINE); ctx.audio.whistle(); const el = this.box = modal('policeModal', 'Công an giao thông', '👮 Mời em dừng xe!'), body = el.querySelector('.act-body');
     if (!player.bike) el.querySelector('h2').textContent = '👮 Em đứng lại đã!';
-    const order = LAW.map((_, i) => i).sort(() => Math.random() - 0.5); if (this.what === 'bike') order.push(0); else order.push(1);
+    const order = LAW.map((_, i) => i).sort(() => Math.random() - 0.5); order.push(this.what === 'wheelie' ? LAW.findIndex(l => l[0].includes('bốc đầu')) : this.what === 'bike' ? 0 : 1);
     const ask = (intro) => {
       const [q, opts, ok, why] = LAW[order.pop() ?? 0];
-      body.innerHTML = `<div class="santa-box"><p>${intro}</p><h3>${q}</h3></div><div class="santa-opts">${opts.map((o, i) => `<button class="btn" data-i="${i}">${o}</button>`).join('')}</div>`;
+      body.innerHTML = `<div class="santa-box"><p>${intro}</p><p class="muted">Biên bản phạt: −500.000đ</p><h3>${q}</h3></div><div class="santa-opts">${opts.map((o, i) => `<button class="btn" data-i="${i}">${o}</button>`).join('')}</div>`;
       for (const b of body.querySelectorAll('[data-i]')) b.onclick = () => {
         const right = +b.dataset.i === ok; if (right) ctx.audio.correct(); else ctx.audio.wrong();
         body.innerHTML = `<div class="santa-box"><div class="santa-ic">${right ? '✅' : '📋'}</div><h3>${right ? 'Đúng rồi!' : 'Chưa đúng: ' + opts[ok]}</h3><p>${why}</p></div><div class="santa-acts"><button class="btn primary" data-n>${right ? 'Cảm ơn chú, cháu đi đúng ạ' : 'Trả lời câu khác'}</button></div>`;
         body.querySelector('[data-n]').onclick = () => { if (right) { el.classList.add('hidden'); ctx.onClose(); this.release(ctx, '👮 Được rồi, đi cẩn thận nhé! Nhớ: <b>đi bên phải</b>, sang đường ở <b>vạch kẻ</b>.'); } else ask('Câu này nữa nhé:'); };
       };
     };
-    ask(this.what === 'bike' ? 'Em vừa đạp xe sai làn, rất nguy hiểm. Trả lời đúng một câu về luật giao thông thì chú cho đi.' : 'Em vừa đi bộ giữa lòng đường, rất nguy hiểm. Trả lời đúng một câu về luật giao thông thì chú cho đi.');
+    ask(this.what === 'wheelie' ? 'Em vừa bốc đầu xe giữa đường, ngã một cái là nguy hiểm tính mạng. Trả lời đúng một câu về luật giao thông thì chú cho đi.' : this.what === 'bike' ? 'Em vừa đạp xe sai làn, rất nguy hiểm. Trả lời đúng một câu về luật giao thông thì chú cho đi.' : 'Em vừa đi bộ giữa lòng đường, rất nguy hiểm. Trả lời đúng một câu về luật giao thông thì chú cho đi.');
     show(el, ctx);
   }
   release(ctx, text) { this.state = 'back'; this.level = 0; this.bad = 0; this.immune = 15; ctx.toast(text, 'ok', 5000); }

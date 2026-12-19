@@ -5,7 +5,7 @@
 //
 // Animation: idle, walk/run, sit, jump, holding / dribbling / shooting a ball, emotes.
 import * as THREE from 'three';
-import { buildTray } from './food.js';
+import { buildTray, buildHeld, setHeldLevel } from './food.js';
 import * as B from './body.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOEL } from './noel-config.js';
@@ -140,6 +140,39 @@ export function bakeFigure(av, add) {
   }); void skin;
 }
 
+/** A city bicycle: { g, wheels, crank }. Also used for the bikes that riders leave standing around (bikes.js). */
+export function makeBicycle(color) {
+  const g = new THREE.Group(), frame = std(new THREE.Color(color).getHex(), 0.4), dark = std(0x222222, 0.5), metal = std(0xb8bcc2, 0.3);
+  const wheels = [-0.52, 0.52].map(z => {
+    const w = new THREE.Group(); w.position.set(0, 0.34, z); g.add(w);
+    const tyre = mesh(geo('bikeTyre', () => new THREE.TorusGeometry(0.322, 0.018, 12, 44)), dark, w); tyre.rotation.y = Math.PI / 2;
+    const rim = mesh(geo('bikeRim', () => new THREE.TorusGeometry(0.302, 0.009, 8, 44)), metal, w); rim.rotation.y = Math.PI / 2;
+    mesh(geo('bikeSpokes', () => { const l = []; for (let i = 0; i < 24; i++) l.push(new THREE.CylinderGeometry(0.0014, 0.0014, 0.3, 5).translate(0, 0.15, 0).rotateX((i * Math.PI) / 12).translate(i % 2 ? 0.02 : -0.02, 0, 0)); l.push(new THREE.CylinderGeometry(0.018, 0.018, 0.07, 14).rotateZ(Math.PI / 2)); return mergeGeometries(l); }), metal, w);
+    const fender = mesh(geo('bikeFender', () => new THREE.TorusGeometry(0.352, 0.02, 6, 30, 2.5)), metal, g, 0, 0.34, z); fender.rotation.set(0, Math.PI / 2, 0); fender.scale.z = 1.4; fender.rotation.x = z > 0 ? 0 : 0.35;
+    return w;
+  });
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const pipe = (m, r, ...p) => mesh(geo('bk' + r + p.map(q => q.toArray().join('_')).join('|'), () => new THREE.TubeGeometry(p.length > 2 ? new THREE.CatmullRomCurve3(p) : new THREE.LineCurve3(...p), p.length > 2 ? 20 : 1, r, 10)), m, g);
+  const bb = V(0, 0.33, 0.05), seatT = V(0, 0.8, 0.22), headT = V(0, 0.86, -0.36), headB = V(0, 0.7, -0.405), ax = 0.052;
+  pipe(frame, 0.019, bb, seatT); pipe(frame, 0.021, headB, bb); pipe(frame, 0.018, V(0, 0.8, -0.378), V(0, 0.62, -0.1), V(0, 0.56, 0.135)); pipe(frame, 0.024, headT, headB);
+  for (const s of [-1, 1]) { pipe(frame, 0.01, V(s * 0.02, 0.33, 0.06), V(s * ax, 0.34, 0.52)); pipe(frame, 0.009, V(s * 0.015, 0.74, 0.2), V(s * ax, 0.34, 0.52)); pipe(frame, 0.012, V(s * 0.03, 0.69, -0.41), V(s * ax, 0.5, -0.46), V(s * ax, 0.34, -0.52)); }
+  pipe(metal, 0.013, seatT, V(0, 0.87, 0.245)); pipe(metal, 0.013, headT, V(0, 0.97, -0.335));
+  pipe(metal, 0.011, V(-0.27, 0.985, -0.3), V(-0.2, 1.0, -0.4), V(0, 0.97, -0.345), V(0.2, 1.0, -0.4), V(0.27, 0.985, -0.3));
+  for (const s of [-1, 1]) pipe(dark, 0.017, V(s * 0.275, 0.983, -0.29), V(s * 0.222, 0.996, -0.375));
+  const sad = mesh(geo('bikeSaddle', () => { const q = new THREE.SphereGeometry(0.5, 20, 14), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) * 0.27, t = THREE.MathUtils.smoothstep(z, -0.12, 0.1); p.setXYZ(i, p.getX(i) * (0.055 + 0.13 * t), p.getY(i) * 0.06 + t * 0.012, z); } q.computeVertexNormals(); return q; }), dark, g, 0, 0.885, 0.23); void sad;
+  // basket, lamp, bell, carrier, chain guard, stand
+  const wire = std(0x8d949b, 0.4, { metalness: 0.6 });
+  for (let i = 0; i < 5; i++) { const y = 0.66 + i * 0.05, a = 0.12 + i * 0.008, b = 0.085 + i * 0.007; pipe(wire, 0.0035, V(-a, y, -0.53 - b), V(a, y, -0.53 - b)); pipe(wire, 0.0035, V(-a, y, -0.53 + b), V(a, y, -0.53 + b)); for (const s of [-1, 1]) pipe(wire, 0.0035, V(s * a, y, -0.53 - b), V(s * a, y, -0.53 + b)); }
+  for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) pipe(wire, 0.002, V(i * 0.029, 0.66, -0.53 + s * 0.085), V(i * 0.038, 0.86, -0.53 + s * 0.113));
+  for (let i = -3; i <= 3; i++) { pipe(wire, 0.002, V(i * 0.038, 0.66, -0.615), V(i * 0.038, 0.66, -0.445)); for (const s of [-1, 1]) pipe(wire, 0.002, V(s * 0.12, 0.66, -0.53 + i * 0.027), V(s * 0.152, 0.86, -0.53 + i * 0.036)); }
+  for (const s of [-1, 0, 1]) pipe(metal, 0.006, V(s * 0.05, 0.725, 0.3), V(s * 0.05, 0.725, 0.66)); for (const s of [-1, 1]) pipe(metal, 0.005, V(s * 0.05, 0.725, 0.62), V(s * ax, 0.34, 0.52));
+  mesh(geo('bikeLamp', () => new THREE.SphereGeometry(0.036, 16, 12)), std(0xfff2b0, 0.3), g, 0, 0.6, -0.5); pipe(dark, 0.005, V(0.05, 0.3, 0.12), V(0.05, 0.3, 0.5)); pipe(dark, 0.005, V(0.05, 0.4, 0.06), V(0.05, 0.37, 0.5));
+  const crank = new THREE.Group(); crank.position.copy(bb); g.add(crank);
+  mesh(geo('bikeRing', () => new THREE.TorusGeometry(0.075, 0.006, 6, 28).rotateY(Math.PI / 2)), metal, crank, 0.05, 0, 0);
+  for (const sx of [-1, 1]) { mesh(boxGeo(0.014, 0.17, 0.022), metal, crank, sx * 0.068, sx * 0.08, 0); mesh(boxGeo(0.085, 0.018, 0.06), dark, crank, sx * 0.115, sx * 0.16, 0); }
+  return { g, wheels, crank };
+}
+
 export class Avatar {
   /**
    * adult (teachers): { girl, shirt, pants, aodai (tunic colour → áo dài), glasses, tie, cap, track, whistle, hair, scale }
@@ -152,7 +185,7 @@ export class Avatar {
     const skinHex = SKINS[(h >>> 1) % SKINS.length], skin = std(skinHex, 0.58);
     const shirtHex = adult ? adult.aodai || adult.shirt || 0xdfe9f5 : 0xf6f7f9;
     const shirt = std(shirtHex, 0.82), pantsHex = adult ? adult.pants ?? (adult.aodai ? 0xf4f2ec : 0x2b2f38) : 0x1e2747, pants = std(pantsHex, 0.86);
-    const skirtGirl = girl && !adult, noel = adult?.noel;
+    const skirtGirl = this.skirt = girl && !adult, noel = adult?.noel;
     this.packMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
 
     // skeleton: the groups below are the bones
@@ -345,36 +378,8 @@ export class Avatar {
   setBike(on) {
     on = !!on;
     if (on === !!this.bikeMesh) return;
-    if (this.bikeMesh) { this.root.remove(this.bikeMesh); this.bikeMesh = null; return; }
-    const g = new THREE.Group(), frame = std(new THREE.Color(this.color).getHex(), 0.4), dark = std(0x222222, 0.5), metal = std(0xb8bcc2, 0.3);
-    this.bikeWheels = [-0.52, 0.52].map(z => {
-      const w = new THREE.Group(); w.position.set(0, 0.34, z); g.add(w);
-      const tyre = mesh(geo('bikeTyre', () => new THREE.TorusGeometry(0.322, 0.018, 12, 44)), dark, w); tyre.rotation.y = Math.PI / 2;
-      const rim = mesh(geo('bikeRim', () => new THREE.TorusGeometry(0.302, 0.009, 8, 44)), metal, w); rim.rotation.y = Math.PI / 2;
-      mesh(geo('bikeSpokes', () => { const l = []; for (let i = 0; i < 24; i++) l.push(new THREE.CylinderGeometry(0.0014, 0.0014, 0.3, 5).translate(0, 0.15, 0).rotateX((i * Math.PI) / 12).translate(i % 2 ? 0.02 : -0.02, 0, 0)); l.push(new THREE.CylinderGeometry(0.018, 0.018, 0.07, 14).rotateZ(Math.PI / 2)); return mergeGeometries(l); }), metal, w);
-      const fender = mesh(geo('bikeFender', () => new THREE.TorusGeometry(0.352, 0.02, 6, 30, 2.5)), metal, g, 0, 0.34, z); fender.rotation.set(0, Math.PI / 2, 0); fender.scale.z = 1.4; fender.rotation.x = z > 0 ? 0 : 0.35;
-      return w;
-    });
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    const pipe = (m, r, ...p) => mesh(geo('bk' + r + p.map(q => q.toArray().join('_')).join('|'), () => new THREE.TubeGeometry(p.length > 2 ? new THREE.CatmullRomCurve3(p) : new THREE.LineCurve3(...p), p.length > 2 ? 20 : 1, r, 10)), m, g);
-    const bb = V(0, 0.33, 0.05), seatT = V(0, 0.8, 0.22), headT = V(0, 0.86, -0.36), headB = V(0, 0.7, -0.405), ax = 0.052;
-    pipe(frame, 0.019, bb, seatT); pipe(frame, 0.021, headB, bb); pipe(frame, 0.018, V(0, 0.8, -0.378), V(0, 0.62, -0.1), V(0, 0.56, 0.135)); pipe(frame, 0.024, headT, headB);
-    for (const s of [-1, 1]) { pipe(frame, 0.01, V(s * 0.02, 0.33, 0.06), V(s * ax, 0.34, 0.52)); pipe(frame, 0.009, V(s * 0.015, 0.74, 0.2), V(s * ax, 0.34, 0.52)); pipe(frame, 0.012, V(s * 0.03, 0.69, -0.41), V(s * ax, 0.5, -0.46), V(s * ax, 0.34, -0.52)); }
-    pipe(metal, 0.013, seatT, V(0, 0.87, 0.245)); pipe(metal, 0.013, headT, V(0, 0.97, -0.335));
-    pipe(metal, 0.011, V(-0.27, 0.985, -0.3), V(-0.2, 1.0, -0.4), V(0, 0.97, -0.345), V(0.2, 1.0, -0.4), V(0.27, 0.985, -0.3));
-    for (const s of [-1, 1]) pipe(dark, 0.017, V(s * 0.275, 0.983, -0.29), V(s * 0.222, 0.996, -0.375));
-    const sad = mesh(geo('bikeSaddle', () => { const q = new THREE.SphereGeometry(0.5, 20, 14), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) * 0.27, t = THREE.MathUtils.smoothstep(z, -0.12, 0.1); p.setXYZ(i, p.getX(i) * (0.055 + 0.13 * t), p.getY(i) * 0.06 + t * 0.012, z); } q.computeVertexNormals(); return q; }), dark, g, 0, 0.885, 0.23); void sad;
-    // basket, lamp, bell, carrier, chain guard, stand
-    const wire = std(0x8d949b, 0.4, { metalness: 0.6 });
-    for (let i = 0; i < 5; i++) { const y = 0.66 + i * 0.05, a = 0.12 + i * 0.008, b = 0.085 + i * 0.007; pipe(wire, 0.0035, V(-a, y, -0.53 - b), V(a, y, -0.53 - b)); pipe(wire, 0.0035, V(-a, y, -0.53 + b), V(a, y, -0.53 + b)); for (const s of [-1, 1]) pipe(wire, 0.0035, V(s * a, y, -0.53 - b), V(s * a, y, -0.53 + b)); }
-    for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) pipe(wire, 0.002, V(i * 0.029, 0.66, -0.53 + s * 0.085), V(i * 0.038, 0.86, -0.53 + s * 0.113));
-    for (let i = -3; i <= 3; i++) { pipe(wire, 0.002, V(i * 0.038, 0.66, -0.615), V(i * 0.038, 0.66, -0.445)); for (const s of [-1, 1]) pipe(wire, 0.002, V(s * 0.12, 0.66, -0.53 + i * 0.027), V(s * 0.152, 0.86, -0.53 + i * 0.036)); }
-    for (const s of [-1, 0, 1]) pipe(metal, 0.006, V(s * 0.05, 0.725, 0.3), V(s * 0.05, 0.725, 0.66)); for (const s of [-1, 1]) pipe(metal, 0.005, V(s * 0.05, 0.725, 0.62), V(s * ax, 0.34, 0.52));
-    mesh(geo('bikeLamp', () => new THREE.SphereGeometry(0.036, 16, 12)), std(0xfff2b0, 0.3), g, 0, 0.6, -0.5); pipe(dark, 0.005, V(0.05, 0.3, 0.12), V(0.05, 0.3, 0.5)); pipe(dark, 0.005, V(0.05, 0.4, 0.06), V(0.05, 0.37, 0.5));
-    this.bikeCrank = new THREE.Group(); this.bikeCrank.position.copy(bb); g.add(this.bikeCrank);
-    mesh(geo('bikeRing', () => new THREE.TorusGeometry(0.075, 0.006, 6, 28).rotateY(Math.PI / 2)), metal, this.bikeCrank, 0.05, 0, 0);
-    for (const sx of [-1, 1]) { mesh(boxGeo(0.014, 0.17, 0.022), metal, this.bikeCrank, sx * 0.068, sx * 0.08, 0); mesh(boxGeo(0.085, 0.018, 0.06), dark, this.bikeCrank, sx * 0.115, sx * 0.16, 0); }
-    this.bikeMesh = g; this.root.add(g);
+    if (this.bikeMesh) { this.root.remove(this.bikeMesh); this.bikeMesh = null; this.wheelie = 0; return; }
+    const b = makeBicycle(this.color); this.bikeMesh = b.g; this.bikeWheels = b.wheels; this.bikeCrank = b.crank; this.root.add(b.g);
   }
 
   /** Hair styles: short, pony, buzz, bob, bun, long, spiky. */
@@ -410,14 +415,16 @@ export class Avatar {
   }
 
   /** Canteen tray in the hands (list of food ids), or null. Rebuilt only when the contents change. */
-  setTray(items) {
-    const key = items ? items.join(',') : '';
+  setTray(items, hand = false) {
+    hand = hand && !!items?.length; this.handFood = hand;
+    const key = (hand ? 'h:' : '') + (items ? items.join(',') : '');
     if (key === this.trayKey && (!!this.tray === !!items)) return;
     this.trayKey = key;
     if (this.tray) { this.root.remove(this.tray); this.tray = null; }
-    if (items) { this.tray = buildTray(items); this.root.add(this.tray); }
-    if (items && !this.holding) this.holding = 'tray';
-    if (!items && this.holding === 'tray') this.holding = null;
+    if (items && hand) { this.tray = new THREE.Group(); for (const id of items) this.tray.add(buildHeld(id)); this.root.add(this.tray); }
+    else if (items) { this.tray = buildTray(items); this.root.add(this.tray); }
+    if (items && !hand && !this.holding) this.holding = 'tray';
+    if ((!items || hand) && this.holding === 'tray') this.holding = null;
   }
   /** Short "release" animation after a throw / shot. */
   shoot(one = false) { this.shootT = 0.45; this.shootOne = one; }
@@ -426,7 +433,8 @@ export class Avatar {
   setState(x, y, z, ry, sit, seats, air = 0) {
     this.target.set(x, y, z); this.targetRy = ry;
     const seat = sit >= 0 ? seats[sit] : null;
-    this.sitting = !!seat; this.seatY = seat ? seat.seatY : 0;
+    this.ground = sit === -2;      // sitting on the ground, anywhere
+    this.sitting = !!seat || this.ground; this.seatY = seat ? seat.seatY : this.ground ? y + 0.08 : 0;
     this.air = !!air;
     if (!this.hasTarget) { this.root.position.copy(this.target); this.ry = ry; this.hasTarget = true; }
   }
@@ -446,7 +454,7 @@ export class Avatar {
 
   /** Drive directly from local player state. */
   updateLocal(dt, pos, yaw, moving, seat, air = false) {
-    this.sitting = !!seat; this.seatY = seat ? seat.seatY : 0; this.air = air;
+    this.sitting = !!seat; this.ground = !!seat?.ground; this.seatY = seat ? seat.seatY : 0; this.air = air;
     const before = this.root.position.clone();
     this.root.position.copy(pos);
     this.root.rotation.y = yaw;
@@ -474,8 +482,8 @@ export class Avatar {
     const [L, R] = this.arms;
     this.head.rotation.set(0, 0, 0);
     for (const a of this.arms) a.elbow.rotation.set(0, 0, 0);
-    for (const l of this.legs) l.ankle.rotation.set(0, 0, 0);
-    this.spine.rotation.set(0, 0, 0); this.hips.rotation.set(0, 0, 0); this.hips.position.x = 0; this.idleT = (this.idleT ?? Math.random() * 50) + dt;
+    for (const l of this.legs) { l.ankle.rotation.set(0, 0, 0); l.knee.rotation.set(0, 0, 0); }
+    this.spine.rotation.set(0, 0, 0); this.hips.rotation.set(0, 0, 0); this.hips.position.x = this.hips.position.z = 0; this.idleT = (this.idleT ?? Math.random() * 50) + dt;
     if (this.wasAir && !this.air && !this.sitting) this.landT = 0.3; this.wasAir = this.air;
 
     if (this.bikeMesh) {
@@ -491,12 +499,26 @@ export class Avatar {
         l.ankle.rotation.x = 0.25;
       });
       this.bikeCrank.rotation.x = -this.pedal;
-      for (const w of this.bikeWheels) w.rotation.x -= (s * dt) / 0.33;
+      this.bikeWheels.forEach((w, i) => { w.rotation.x -= ((s * dt) / 0.33) * (i === 0 && this.wheelie > 0.1 ? 0.4 : 1); });
+      // wheelie: bike and rider tip back together around the point where the rear tyre touches the ground
+      this.wheelie = (this.wheelie || 0) + ((this.wheelieOn ? 0.72 + Math.sin(this.idleT * 5) * 0.05 : 0) - (this.wheelie || 0)) * Math.min(1, dt * 6);
+      const a = this.wheelie, sa = Math.sin(a), ca = Math.cos(a), R0 = 0.52, hy = 0.9;
+      this.bikeMesh.rotation.x = a; this.bikeMesh.position.set(0, R0 * sa, R0 - R0 * ca);
+      this.hips.rotation.x = a; this.hips.position.y = hy * ca + R0 * sa; this.hips.position.z = R0 + hy * sa - R0 * ca;
+      this.spine.rotation.x += a * 0.2; this.head.rotation.x -= a * 0.75;
     } else if (this.sitting) {
       this.hips.position.y = this.seatY - this.root.position.y + 0.07;
       for (const l of this.legs) { l.thigh.rotation.set(Math.PI / 2, 0, 0); l.knee.rotation.x = -Math.PI / 2; }
       for (const a of this.arms) { a.sh.rotation.set(0.5, 0, -a.side * 0.12); a.elbow.rotation.x = 0.95; }
       this.spine.rotation.x = -0.04;
+      if (this.ground) {   // on the ground: cross-legged, or legs stretched out in a skirt
+        this.legs.forEach((l, i) => {
+          const sd = i ? 1 : -1;
+          if (this.skirt) { l.thigh.rotation.set(1.5, 0, 0); l.knee.rotation.x = -0.08; }
+          else { l.thigh.rotation.set(1.46 + i * 0.1, 0, sd * 0.88); l.knee.rotation.set(0, 0, -sd * (2.2 + i * 0.16)); }
+        });
+        this.spine.rotation.x = -0.1; for (const a of this.arms) { a.sh.rotation.set(0.55, 0, a.side * 0.1); a.elbow.rotation.x = 0.55; }
+      }
       if (this.boat) {   // pedalling the swan / rowing
         this.pedal = (this.pedal || 0) + dt * Math.min(s, 4) * (this.boat === 'row' ? 1.15 : 2.1);
         const on = Math.min(1, s * 1.5);
@@ -539,15 +561,10 @@ export class Avatar {
     }
 
     // tray: carried at the chest, or put down on the table in front when seated
-    if (this.tray) {
-      if (this.sitting) this.tray.position.set(0, this.seatY - this.root.position.y + 0.3, -0.42);
+    if (this.tray && !this.handFood) {
+      if (this.ground) this.tray.position.set(0, this.seatY - this.root.position.y + 0.14, -0.34);
+      else if (this.sitting) this.tray.position.set(0, this.seatY - this.root.position.y + 0.3, -0.42);
       else this.tray.position.set(0, 0.92 + (this.air ? 0.2 : 0), -0.33);
-      if (this.sitting && this.eating) {
-        this.eatPhase += dt * 2.2;
-        const k = (Math.sin(this.eatPhase * Math.PI) + 1) / 2;      // 0 = at the tray, 1 = at the mouth
-        R.sh.rotation.set(0.7 + k * 0.6, 0, 0.05); R.elbow.rotation.x = 1.0 + k * 1.3;
-        this.head.rotation.x = -0.26 + k * 0.2;
-      }
     }
     // ball handling overrides the arms
     if (this.holding && !this.sitting) {
@@ -560,6 +577,17 @@ export class Avatar {
         const lift = this.air ? 0.5 : 0;
         for (const a of this.arms) { a.sh.rotation.set(0.95 + lift, 0, -a.side * 0.3); a.elbow.rotation.x = 0.75; }
       }
+    }
+    if (this.tray && this.handFood && !this.bikeMesh) {   // a glass / some fruit in the hand: the arm goes up to the mouth while eating
+      this.lift = (this.lift || 0) + ((this.eating ? 1 : 0) - (this.lift || 0)) * Math.min(1, dt * 7);
+      const k = this.lift, two = this.tray.children.length > 1;
+      R.sh.rotation.set(0.42 + k * 0.55, 0, -0.05 - k * 0.22); R.elbow.rotation.set(1.2 + k * 0.95, 0, -k * 0.2); this.head.rotation.x += k * 0.12;
+      if (two) { L.sh.rotation.set(0.42, 0, 0.05); L.elbow.rotation.set(1.2, 0, 0); }
+    } else if (this.tray && this.eating && !this.handFood) {
+      this.eatPhase += dt * 2.2;
+      const k = (Math.sin(this.eatPhase * Math.PI) + 1) / 2;      // 0 = at the tray, 1 = at the mouth
+      R.sh.rotation.set(0.7 + k * 0.6, 0, 0.05); R.elbow.rotation.x = 1.0 + k * 1.3;
+      this.head.rotation.x = -0.26 + k * 0.2;
     }
     if (this.shootT > 0) {
       this.shootT -= dt;
@@ -595,11 +623,21 @@ export class Avatar {
       this.hips.position.y -= k * 0.16; this.spine.rotation.x -= k * 0.35; for (const l of this.legs) { l.thigh.rotation.x += k * 0.95; l.knee.rotation.x -= k * 1.7; l.ankle.rotation.x += k * 0.7; }
     }
     this.ease(dt);
+    if (this.tray && this.handFood) this.placeHeld();
   }
+  /** Food in the hand follows the palm but stays upright; it tips towards the mouth while drinking. */
+  placeHeld() {
+    this.tray.children.forEach((it, i) => {
+      const a = this.arms[i ? 0 : 1]; a.elbow.updateWorldMatrix(true, false);
+      this.root.worldToLocal(a.elbow.localToWorld(it.position.set(-a.side * 0.043, -0.29, 0)));
+      it.rotation.set(i ? 0 : (this.lift || 0) * 0.75, 0, 0);
+    });
+  }
+  setHeldLevel(l) { if (this.handFood && this.tray?.children[0]) setHeldLevel(this.tray.children[0], l); }
 
   /** Joints never jump: they follow the wanted pose softly, slowly right after a change of action, tightly during a steady one. */
   ease(dt) {
-    const mode = (this.bikeMesh ? 'b' : this.sitting ? 's' : this.air ? 'a' : 'g') + (this.emoteT > 0.35 ? this.emoteKey : '') + (this.holding || '') + (this.tray ? 't' : '') + (this.shootT > 0 ? 'x' : '');
+    const mode = (this.bikeMesh ? 'b' : this.ground ? 'f' : this.sitting ? 's' : this.air ? 'a' : 'g') + (this.emoteT > 0.35 ? this.emoteKey : '') + (this.holding || '') + (this.tray ? 't' : '') + (this.shootT > 0 ? 'x' : '');
     if (mode !== this.mode) { this.mode = mode; this.mix = 0; }
     this.mix = Math.min(1, this.mix + dt * 2.6);
     const quick = this.air || this.shootT > 0 || this.landT > 0, k = 1 - Math.exp(-dt * ((quick ? 16 : 8) + 30 * this.mix * this.mix));

@@ -14,9 +14,11 @@ import { loadSettings, saveSettings, defaultServerUrl, guessQuality } from './co
 import { validatePack } from '../shared/questionSchema.js';
 import { CampusMap } from './map.js';
 import { renderRich } from './mathtext.js';
-import { FOOD, FOOD_CATS, SET_MEALS, trayKcal, sanitizeTray } from './food.js';
+import { FOOD, FOOD_CATS, SET_MEALS, trayKcal, trayPrice, priceOf, sanitizeTray, isHandheld } from './food.js';
+import { ParkedBikes } from './bikes.js';
+import { FoodView } from './foodview.js';
 import { openComputer, openLabKit } from './computer.js';
-import { foodThumb } from './foodart.js';
+import { foodThumb, BITES } from './foodart.js';
 import { openMeal } from './meal.js';
 import { openInstrument, playNote, openRobot, openPrinter, openCircuit } from './rooms.js';
 import { openChemLab, openPhysLab, openBioLab } from './labs.js';
@@ -80,7 +82,7 @@ async function boot() {
   lighting.setPixelScale(gfx.pixelRatio);
   progress(80, 'Chuẩn bị nhân vật…'); await nextFrame();
   player = new Player(gfx.camera, gfx.canvas, world);
-  traffic = new Traffic(gfx.scene); boats = new Boats(gfx.scene); police = new Police(gfx.scene); boats.onBump = () => { audio.bounce?.(0.6); };
+  traffic = new Traffic(gfx.scene); boats = new Boats(gfx.scene); police = new Police(gfx.scene); bikes = new ParkedBikes(gfx.scene); foodView = new FoodView(gfx.scene); boats.onBump = () => { audio.bounce?.(0.6); };
   player.onLeaveRide = () => { traffic.riding = null; boats.mine = null; };
   player.onTeleport = () => police.stop();
   teachers = new Teachers(gfx.scene, world); homes = new HomeInteriors(world, gfx.scene);
@@ -217,7 +219,7 @@ function enterRoom(w) {
   scratch.net = net;
   scratch.setNotes(r.notes || []); scratch.setStrokes(r.strokes || []);
   $('menu').classList.add('hidden'); $('menuError').textContent = '';
-  $('hud').classList.remove('hidden');
+  $('hud').classList.remove('hidden'); showMoney();
   $('roomCode').textContent = r.code === 'CHUNG' ? 'Trường chung' : r.code;
   const me = S.players.get(S.me);
   gfx.scene.remove(localAvatar.root); localAvatar.dispose();
@@ -246,7 +248,7 @@ function leaveRoom(reason) {
   $('menuError').textContent = reason || '';
   localAvatar.root.visible = false;
   if (player.holdBall >= 0) { const b = world.balls[player.holdBall]; if (b) b.holder = null; player.holdBall = -1; }
-  player.tray = null; S.eating = null; localAvatar.setTray(null); player.bike = false; player.ride = null; if (traffic) traffic.riding = null; if (boats) boats.mine = null;
+  clearFood(); foodView.set(null); bikes.clear(); player.ground = false; player.bike = false; player.ride = null; if (traffic) traffic.riding = null; if (boats) boats.mine = null;
   for (const b of world.balls) if (b.holder) b.holder = null;
   player.unlock(); player.enabled = false; player.seat = -1;
 }
@@ -266,12 +268,15 @@ function bindNet(n) {
     for (const [id, x, y, z, ry, sit, , air, hb, tr, bk] of s) {
       if (id === S.me) continue;
       const p = S.players.get(id); if (!p?.avatar) continue;
-      p.avatar.setState(x, y, z, ry, sit, world.seats, air); p.avatar.setBike(bk === 1);
+      p.avatar.setState(x, y, z, ry, sit, world.seats, air);
+      const riding = bk === 1 || bk === 3;   // whoever gets off leaves the bike there for a minute; whoever gets on takes the one standing there
+      if (p.riding && !riding && bk === 0) bikes.park(p.avatar.root.position, p.avatar.ry, p.color); else if (!p.riding && riding) bikes.takeNear(x, z);
+      p.riding = riding; p.avatar.setBike(riding); p.avatar.wheelieOn = bk === 3;
       if (bk === 2) { p.avatar.sitting = true; p.avatar.seatY = y + 0.45; }   // riding in a car / bus
       p.avatar.boat = null; p.boat = 0; if (bk >= 10) boats.remote(p, bk, y);
       setRemoteHold(p, hb ?? -1);
-      p.avatar.setTray(tr ? sanitizeTray(tr.split(',')) : null);   // 'e,…' = carrying a tray (maybe empty)
-      p.avatar.eating = p.avatar.sitting && !!p.avatar.tray && p.avatar.trayKey !== '';
+      p.avatar.setTray(tr ? sanitizeTray(tr.split(',')) : null, !!tr && tr[0] === 'h');   // 'e,…' = carrying a tray (maybe empty), 'h,…' = food in the hand
+      p.avatar.eating = !!tr && /^(ee|hh),./.test(tr);                                     // doubled letter = eating right now
     }
   });
   n.on('music', ({ id, k, n: note, v }) => {
@@ -341,6 +346,24 @@ function addPlayer(p) {
   if (p.id !== S.me && p.state?.hb >= 0) setRemoteHold(entry, p.state.hb);
 }
 
+// ---- wallet (game money only): right answers earn it, shops and the canteen take it, the traffic police fine it
+const vnd = (n) => Math.round(n).toLocaleString('vi-VN') + 'đ';
+if (!Number.isFinite(settings.money)) settings.money = 100000;   // pocket money for a new student
+/** 10.000đ – 100.000đ depending on how hard the question is. */
+const rewardFor = (q) => { const base = [20000, 50000, 100000][Math.max(1, Math.min(3, Math.round(q?.difficulty || 1))) - 1]; return q?.type === 'boolean' ? base / 2 : base; };
+function showMoney(bump = false) {
+  const el = $('money'); el.textContent = vnd(settings.money); el.style.color = settings.money < 0 ? '#ff6b81' : '';
+  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+}
+function addMoney(n) { settings.money += n; saveSettings(settings); showMoney(true); }
+function reward(q) { const n = rewardFor(q); addMoney(n); toast(`💰 Trả lời đúng, được cộng <b>${vnd(n)}</b>. Ví: ${vnd(settings.money)}`, 'ok'); return n; }
+function pay(price, what) {
+  if (!(price > 0)) return true;
+  if (settings.money < price) { audio.wrong(); toast(`💸 Không đủ tiền mua <b>${esc(what)}</b>: cần ${vnd(price)}, ví có ${vnd(settings.money)}. Trả lời đúng câu hỏi (Tab) để kiếm thêm nhé!`, 'bad', 6000); return false; }
+  addMoney(-price); return true;
+}
+function fine(n) { addMoney(-n); toast(`👮 Bạn bị phạt <b>${vnd(n)}</b>. ${settings.money < 0 ? `Ví đang nợ ${vnd(-settings.money)}, trả lời đúng câu hỏi để trả nợ nhé.` : `Ví còn ${vnd(settings.money)}.`}`, 'bad', 7000); }
+
 function onSession(s) {
   const prev = S.session;
   S.session = s;
@@ -352,6 +375,7 @@ function onSession(s) {
   if (s?.status === 'reveal' && prev?.status === 'question') {
     if (s.revealed.correct) { audio.correct(); toast(`✔ Chính xác! +${s.revealed.gained} điểm`, 'ok'); }
     else { audio.wrong(); toast('✘ Chưa đúng – xem lời giải trên bảng', 'bad'); }
+    if (s.revealed.right?.includes(S.me)) reward(s.revealed);
   }
   if (s?.status === 'finished' && prev?.status !== 'finished') { audio.correct(); openStudy(); }
   refresh();
@@ -374,15 +398,20 @@ function setupHud() {
   $('settingsBtn').onclick = () => openModal('settingsModal');
   $('micBtn').onclick = () => toggleMic();
   $('phoneBtn').onclick = () => openPhoneUI(); $('bagBtn').onclick = () => openGiftBag();
+  $('sitBtn').onclick = () => { $('sitBtn').blur(); toggleSit(); }; $('wheelieBtn').onclick = () => { $('wheelieBtn').blur(); player.wheelieUntil = performance.now() + 4000; };
   $('snowHint').classList.toggle('hidden', !NOEL);
   $('closeStudy').onclick = () => closeStudy(true);
   $('closeDrawer').onclick = () => closeDrawer(true);
   $('openNotesBtn').onclick = () => (S.drawerOpen ? closeDrawer() : openDrawer());
   $('scene').addEventListener('click', () => { audio.init(); if (S.inRoom && !anyPanelOpen()) player.lock(); });
   document.addEventListener('pointerlockchange', updateControlState);
-  document.addEventListener('keyup', (e) => { if (e.code === 'KeyE') releaseCharge(); });
-  document.addEventListener('mousedown', (e) => { if (e.button === 0 && S.inRoom && document.pointerLockElement && !anyPanelOpen()) startCharge(); });
-  document.addEventListener('mouseup', (e) => { if (e.button === 0) releaseCharge(); });
+  document.addEventListener('keyup', (e) => { if (e.code === 'KeyE') releaseCharge(); if (e.code === 'KeyR') player.wheelieKey = false; });
+  window.addEventListener('blur', () => { mouseEat = false; player.wheelieKey = false; });
+  document.addEventListener('mousedown', (e) => { if (e.button !== 0 || !S.inRoom || anyPanelOpen()) return;
+    if (player.tray && player.hand) { if (document.pointerLockElement || e.target === $('scene')) mouseEat = true; }
+    else if (document.pointerLockElement) { if (player.tray?.length && !player.bike && !player.ride) startEating(); else startCharge(); }
+  });
+  document.addEventListener('mouseup', (e) => { if (e.button === 0) { mouseEat = false; releaseCharge(); } });
 
   document.addEventListener('keydown', (e) => {
     if (!S.inRoom) return;
@@ -411,6 +440,8 @@ function setupHud() {
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyQ') dropBall();
     if (e.code === 'KeyF') throwSnow();
+    if (e.code === 'KeyC') toggleSit();
+    if (e.code === 'KeyR' && player.bike) player.wheelieKey = true;
     if (e.code === 'KeyG') openGiftBag();
     if (e.code === 'KeyV') { player.thirdPerson = !player.thirdPerson; settings.thirdPerson = player.thirdPerson; saveSettings(settings); $('setThird').checked = player.thirdPerson; }
     const m = e.code.match(/^Digit([1-6])$/);
@@ -444,18 +475,18 @@ function sendEmote(key) {
   net?.send('emote', { e: key });
 }
 
-let currentInteract = null;
+let currentInteract = null, bikes = null, foodView = null;
 // ------------------------------------------------------------------ canteen: choose dishes, carry the tray, eat, return it
 let foodSel = [];
 function openFood() {
-  if (player.tray) { toast(player.tray.length ? 'Bạn đang cầm khay rồi – tìm bàn ngồi ăn nhé!' : 'Mang khay đi trả trước khi lấy suất mới.'); return; }
+  if (player.tray) { toast(player.tray.length ? player.hand ? 'Bạn đang cầm đồ ăn rồi – ăn nốt đã nhé (hoặc nhấn Q để cất).' : 'Bạn đang cầm khay rồi – nhấn E để ăn nhé!' : 'Mang khay đi trả trước khi lấy suất mới.'); return; }
   if (player.holdBall >= 0) dropBall();
   renderFood(); openModal('foodModal'); audio.click();
 }
 function renderFood() {
-  $('foodSets').innerHTML = SET_MEALS.map((m, i) => `<button data-set="${i}">${esc(m.name)} · ${trayKcal(m.items)} kcal</button>`).join('');
+  $('foodSets').innerHTML = SET_MEALS.map((m, i) => `<button data-set="${i}">${esc(m.name)} · ${vnd(trayPrice(m.items))}</button>`).join('');
   $('foodCats').innerHTML = FOOD_CATS.map(c => `<div class="food-cat"><h4>${esc(c.name)} <small>${c.hint}</small></h4><div class="food-items">${
-    Object.entries(FOOD).filter(([, f]) => f.cat === c.id && !f.shop).map(([id, f]) => `<button class="food-item ${foodSel.includes(id) ? 'on' : ''}" data-food="${id}"><img class="fimg" src="${foodThumb(id)}" alt=""><span class="nm">${esc(f.name)}</span><span class="kc">${f.kcal} kcal</span></button>`).join('')
+    Object.entries(FOOD).filter(([, f]) => f.cat === c.id && !f.shop).map(([id, f]) => `<button class="food-item ${foodSel.includes(id) ? 'on' : ''}" data-food="${id}"><img class="fimg" src="${foodThumb(id)}" alt=""><span class="nm">${esc(f.name)}</span><span class="kc">${f.kcal} kcal · ${vnd(priceOf(id))}</span></button>`).join('')
   }</div></div>`).join('');
   const slot = (cat, cls = cat) => { const ids = foodSel.filter(id => FOOD[id].cat === cat); return `<div class="slot ${cls} ${ids.length ? '' : 'empty'}">${ids.length ? ids.map(id => `<img class="fimg sm" title="${esc(FOOD[id].name)}" src="${foodThumb(id)}" alt="">`).join('') : esc(FOOD_CATS.find(c => c.id === cat).name)}</div>`; };
   $('foodTray').innerHTML = slot('base') + slot('main') + slot('veg') + slot('soup') + `<div class="slot ${foodSel.some(id => ['dessert', 'drink'].includes(FOOD[id].cat)) ? '' : 'empty'}">${foodSel.filter(id => ['dessert', 'drink'].includes(FOOD[id].cat)).map(id => `<img class="fimg sm" title="${esc(FOOD[id].name)}" src="${foodThumb(id)}" alt="">`).join('') || 'Tráng miệng<br>Đồ uống'}</div>`;
@@ -464,7 +495,7 @@ function renderFood() {
   $('foodSummary').innerHTML = `<b>${foodSel.length ? foodSel.map(id => esc(FOOD[id].name)).join(', ') : 'Chưa chọn món nào'}</b>
     <div class="kbar"><i style="width:${Math.min(100, k / 9)}%"></i></div>Năng lượng: <b>${k} kcal</b> ${k > 900 ? '(hơi nhiều!)' : k >= 550 ? '(vừa đủ bữa trưa)' : ''}<br>
     ${chk(has('base'), 'Tinh bột')} · ${chk(has('main'), 'Đạm')} · ${chk(has('veg'), 'Rau xanh')} · ${chk(has('soup'), 'Canh')}`;
-  $('foodTake').disabled = !has('base');
+  $('foodTake').disabled = !has('base'); $('foodTake').textContent = foodSel.length ? `🍱 Lấy khay – ${vnd(trayPrice(foodSel))}` : '🍱 Lấy khay';
 }
 function setupFood() {
   $('foodModal').addEventListener('click', (e) => {
@@ -479,18 +510,54 @@ function setupFood() {
   });
   $('foodClear').onclick = () => { foodSel = []; renderFood(); };
   $('foodTake').onclick = () => {
-    const items = sanitizeTray(foodSel); if (!items.some(id => FOOD[id].cat === 'base')) return;
-    player.tray = items; localAvatar.setTray(items);
+    const items = sanitizeTray(foodSel); if (!items.some(id => FOOD[id].cat === 'base') || !pay(trayPrice(items), 'suất ăn')) return;
+    const how = giveFood(items);
     $('foodModal').classList.add('hidden'); updateControlState(); player.lock();
-    audio.pop(); toast(`🍱 Đã lấy khay (${trayKcal(items)} kcal). Tìm bàn, ngồi xuống và nhấn <b>E</b> để ăn.`, 'ok', 5000);
+    audio.pop(); toast(`🍱 Đã lấy ${player.hand ? 'đồ ăn' : 'khay'} (${trayKcal(items)} kcal). ${how}`, 'ok', 6000);
   };
+}
+// ---- food in the hand (drinks, fruit, bread…) or on a tray: eaten anywhere, sitting, standing or walking
+let mouseEat = false; const handEat = { t: 0, left: 0, id: null, kcal: 0 };
+function giveFood(items) {
+  player.tray = items; player.hand = isHandheld(items); handEat.id = null; handEat.kcal = 0; mouseEat = false;
+  localAvatar.setTray(items.slice(), player.hand); foodView.set(items, player.hand, localAvatar);
+  return player.hand ? '<b>Giữ chuột trái</b> để ăn uống, vừa đi vừa ăn cũng được · <b>C</b> ngồi xuống.' : 'Nhấn <b>E</b> để ăn ngay tại chỗ · <b>C</b> ngồi xuống bất kỳ đâu.';
+}
+function clearFood() { player.tray = null; player.hand = false; player.eatingNow = false; S.eating = null; mouseEat = false; handEat.id = null; localAvatar.setTray(null); foodView.set(null); }
+function updateHandEat(dt) {
+  const on = mouseEat && player.hand && !!player.tray?.length && player.enabled && !player.bike && !player.ride;
+  if (on) {
+    const id = player.tray[0], total = BITES[FOOD[id].cat] || 3;
+    if (handEat.id !== id) { handEat.id = id; handEat.left = total; handEat.t = -0.35; }   // first the hand goes up
+    handEat.t += dt;
+    if (handEat.t >= 0.8) {
+      handEat.t = 0; handEat.left--; handEat.kcal += FOOD[id].kcal / total; audio.pop(); if (FOOD[id].cat === 'drink') audio.click();
+      if (handEat.left <= 0) {
+        const rest = player.tray.slice(1), k = Math.round(handEat.kcal);
+        if (rest.length) { player.tray = rest; handEat.id = null; localAvatar.setTray(rest.slice(), true); foodView.set(rest, true, localAvatar); toast(`Hết ${esc(FOOD[id].name.toLowerCase())} rồi, còn ${esc(FOOD[rest[0]].name.toLowerCase())}.`); }
+        else { clearFood(); toast(`😋 Hết ${esc(FOOD[id].name.toLowerCase())} rồi! Bạn đã nạp khoảng <b>${k} kcal</b>.`, 'ok'); }
+        return false;
+      }
+    }
+    const l = Math.max(0.03, (handEat.left - Math.max(0, handEat.t) / 0.8) / total); localAvatar.setHeldLevel(l); foodView.level(l);
+  }
+  return on;
+}
+function toggleSit() {
+  if (!S.inRoom || !player.enabled) return;
+  if (player.ride) { toast('Bạn đang ngồi trên xe / thuyền rồi.'); return; }
+  if (player.bike) { toast('🚲 Xuống xe (E) rồi mới ngồi được nhé.'); return; }
+  if (player.seat >= 0 || player.ground) { player.stand(); return; }
+  if (player.airborne) return;
+  if (player.holdBall >= 0) dropBall();
+  player.sitGround(); audio.click();
 }
 function startEating() {
   S.eating = { kcal: trayKcal(player.tray) };
   openMeal({
     tray: player.tray, audio,
     onBite: () => { localAvatar.bite?.(); },
-    onFinish: () => { localAvatar.setTray(player.tray.slice()); },
+    onFinish: () => { localAvatar.setTray(player.tray.slice()); foodView.set(player.tray, false); },
     onAllDone: (k) => { S.eating = null; toast(`🍽️ Ăn xong! Bạn đã nạp khoảng <b>${k} kcal</b>. Nhớ mang khay tới chỗ <b>Trả khay</b> nhé.`, 'ok', 6000); sendEmote('thumbs'); updateControlState(); player.lock(); },
     onEnd: () => { S.eating = null; },
     onOpen: () => updateControlState(),
@@ -498,15 +565,16 @@ function startEating() {
   });
 }
 function updateEating() {
-  if (S.eating && (player.seat < 0 || !player.tray)) S.eating = null;
-}function returnTray() {
+  if (S.eating && !player.tray) S.eating = null;
+}
+function returnTray() {
   if (!player.tray) { toast('Bạn không cầm khay nào.'); return; }
-  const left = player.tray.length;
-  player.tray = null; S.eating = null; localAvatar.setTray(null); audio.pop();
-  toast(left ? '🧺 Đã trả khay (còn thừa đồ ăn – lần sau lấy vừa đủ nhé!)' : '🧺 Cảm ơn bạn đã trả khay! 👍', 'ok');
+  const left = player.tray.length, hand = player.hand;
+  clearFood(); audio.pop();
+  toast(hand ? '🧺 Đã cất đồ ăn đi.' : left ? '🧺 Đã trả khay (còn thừa đồ ăn – lần sau lấy vừa đủ nhé!)' : '🧺 Cảm ơn bạn đã trả khay! 👍', 'ok');
 }
 function actCtx(extra = {}) {
-  return { audio, toast, onClose: () => { updateControlState(); player.lock(); }, onOpen: () => updateControlState(), ...extra };
+  return { audio, toast, reward, pay, fine, money: () => settings.money, onClose: () => { updateControlState(); player.lock(); }, onOpen: () => updateControlState(), ...extra };
 }
 // ---------------------------------------------------------------- phố cửa hàng
 function shopCtx() {
@@ -522,8 +590,8 @@ function shopCtx() {
     },
     eat: (items, title) => {
       const tray = sanitizeTray(items);
-      player.tray = tray; localAvatar.setTray(tray); audio.pop();
-      toast(`🛍️ Đã mua: <b>${esc(title)}</b>. Ngồi xuống ghế nhựa trước quán (hoặc ghế bất kỳ) rồi nhấn <b>E</b> để ăn.`, 'ok', 6000);
+      const how = giveFood(tray); audio.pop();
+      toast(`🛍️ Đã mua: <b>${esc(title)}</b>. ${how}`, 'ok', 6000);
     },
     notes: () => S.notesList || [],
     wall: () => S.wall,
@@ -621,7 +689,7 @@ function updateCharge(dt) {
 let snowAt = 0; const snowScore = { hit: 0, taken: 0 };
 function throwSnow() {
   if (!noel || !S.inRoom) return;
-  if (player.ride || player.seat >= 0 || player.bike || player.tray || player.holdBall >= 0) { toast('❄️ Cần đứng và rảnh tay mới nặn được bóng tuyết.'); return; }
+  if (player.ride || player.seat >= 0 || player.ground || player.bike || player.tray || player.holdBall >= 0) { toast('❄️ Cần đứng và rảnh tay mới nặn được bóng tuyết.'); return; }
   if (world.indoor(player.pos.x, player.pos.y, player.pos.z) || noel.roofed(player.pos.x, player.pos.z)) { toast('❄️ Trong nhà không có tuyết – ra sân rồi ném nhé!'); return; }
   const now = performance.now(); if (now - snowAt < (giftOn('gloves') ? 300 : 450)) return; snowAt = now;
   const f = player.forward(), c = Math.cos(player.pitch), pw = giftOn('gloves') ? 24 : 17, v = new THREE.Vector3(f.x * c * pw, Math.sin(player.pitch) * pw + 2.4, f.z * c * pw);
@@ -649,7 +717,7 @@ function updateNoel(dt) {
     if (t.npc) noel.react(t);
   }, (pos) => { tracks.splat(pos, world.heightAt(pos.x, pos.z, pos.y + 0.3)); const d = pos.distanceTo(player.pos); if (d < 25) audio.snow(1 - d / 25); });
   // footprints, tyre marks, traces of rolling balls
-  tracks.walk('me', player.pos, { air: player.airborne, bike: player.bike, still: player.seat >= 0 || !!player.ride });
+  tracks.walk('me', player.pos, { air: player.airborne, bike: player.bike, still: player.seat >= 0 || player.ground || !!player.ride });
   for (const p of S.players.values()) if (p.avatar && p.id !== S.me) { const a = p.avatar; tracks.walk(p.id, a.root.position, { air: !!a.air, bike: !!a.bikeMesh, still: a.sitting }); }
   if (police.state === 'chase' || police.state === 'back') tracks.walk('police', police.bike.g.position, { bike: true });
   for (const w of noel.walkers) if (w.av.root.visible) tracks.walk(w, w.av.root.position);
@@ -694,8 +762,8 @@ function giftCtx(extra = {}) {
       const g = GIFTS[id], bag = bagOf(settings); if (!bag.own[id]) return;
       if (g.kind === 'food') {
         if (player.tray || player.ride || player.bike || player.holdBall >= 0) { toast('Cần rảnh tay và đứng trên bờ mới lấy đồ ăn ra được nhé.'); return; }
-        bag.own[id]--; const tray = sanitizeTray([id]); player.tray = tray; localAvatar.setTray(tray); audio.pop();
-        toast(`${g.ic} Đã lấy <b>${g.name}</b> ra. Ngồi xuống ghế rồi nhấn <b>E</b> để ăn.`, 'ok', 6000);
+        bag.own[id]--; const how = giveFood(sanitizeTray([id])); audio.pop();
+        toast(`${g.ic} Đã lấy <b>${g.name}</b> ra. ${how}`, 'ok', 6000);
       } else if (g.kind === 'power') { bag.on[id] = !bag.on[id]; applyGifts(); audio.pop(); }
       else { const on = isOn(id); settings.look = { ...(settings.look || {}), [g.kind]: on ? (g.kind === 'hat' && NOEL ? '#c62828' : 'none') : g.value }; localAvatar.setLook(settings.look); net?.send('look', settings.look); audio.pop(); }
       saveSettings(settings);
@@ -703,18 +771,29 @@ function giftCtx(extra = {}) {
   });
 }
 function openGiftBag() { openBag(giftCtx()); updateControlState(); }
+function getOffBike() {
+  player.bike = false; player.wheelieKey = player.wheelie = false; player.wheelieUntil = 0; player.vel.set(0, 0, 0);
+  bikes.park(player.pos, player.yaw, S.players.get(S.me)?.color || '#5b8cff');
+  for (const s of [-1, 1]) {   // step off to the side that is free
+    const x = player.pos.x + s * Math.cos(player.yaw) * 0.6, z = player.pos.z - s * Math.sin(player.yaw) * 0.6;
+    if (!world.coll.pointBlocked(x, player.pos.y + 0.9, z, 0.28)) { player.pos.x = x; player.pos.z = z; break; }
+  }
+  audio.pop(); toast('🚲 Đã xuống xe. Xe dựng ở đây khoảng <b>1 phút</b>, quay lại nhấn <b>E</b> để đi tiếp. Quá giờ xe tự về nhà xe.', '', 6000);
+}
 function interact() {
   if (player.ride) { if (boats.mine) getOutOfBoat(); else getOutOfCar(); return; }
-  if (player.bike) { player.bike = false; audio.pop(); toast('🚲 Đã xuống xe. Ra nhà để xe học sinh nhấn E để lấy lại xe.'); return; }
+  if (player.bike) { getOffBike(); return; }
   if (player.seat >= 0) {
     const seat = world.seats[player.seat];
-    if (player.tray?.length && !S.eating) { startEating(); return; }
+    if (player.tray?.length && !player.hand && !S.eating) { startEating(); return; }
     if (seat?.pc) { openComputer(computerCtx()); return; }
     if (seat?.act) { openActivity(seat.act); return; }
     player.stand(); return;
   }
   if (player.holdBall >= 0) { if (!startCharge()) throwHeld(); return; }
   const it = currentInteract;
+  if (player.tray?.length && !player.hand && !S.eating && (!it || player.ground)) { startEating(); return; }
+  if (player.ground && !it) { player.stand(); return; }
   if (!it) { const car = player.seat < 0 && !player.tray ? traffic?.nearestRide(player.pos) : null; if (car) getInCar(car); else if (player.seat < 0 && !player.tray) { const b = boats.nearest(player.pos); if (b) getInBoat(b); } return; }
   if (it.type === 'seat') { player.sit(world.seats[it.index]); audio.click(); }
   if (it.type === 'board') openStudy();
@@ -737,7 +816,9 @@ function interact() {
   if (it.type === 'book') openBook();
   if (it.type === 'honor') openHonor();
   if (it.type === 'wall') openWallBoard();
-  if (it.type === 'bike') { if (player.holdBall >= 0) dropBall(); player.bike = true; applyGifts(); audio.pop(); toast('🚲 Đã lấy xe đạp! W để đạp, Shift để đạp nhanh, E để xuống xe. Nhớ đi đúng phần đường bên phải nhé.', 'ok', 6000); }
+  if (it.type === 'bike') { if (player.holdBall >= 0) dropBall(); if (player.tray) { toast('Ăn xong hoặc cất đồ ăn (Q) rồi mới đạp xe được nhé.'); return; }
+    if (it.parked) { if (!bikes.take(it.parked)) return; player.pos.x = it.parked.x; player.pos.z = it.parked.z; player.yaw = it.parked.yaw; }
+    player.ground = false; player.bike = true; applyGifts(); audio.pop(); toast('🚲 Đã lấy xe đạp! W để đạp, Shift đạp nhanh, giữ <b>R</b> để bốc đầu, E để xuống xe. Nhớ đi đúng phần đường bên phải nhé.', 'ok', 6000); }
   if (it.type === 'shop') { openShop(it.shop, shopCtx()); updateControlState(); }
   if (it.type === 'teacher') openTeacher(it.tid);
   if (it.type === 'home') { openHome(it.home, homeCtx()); updateControlState(); }
@@ -756,8 +837,8 @@ function homeCtx() {
     questions: packQuestions,
     eat: (items, host) => {
       if (player.tray) { toast('Bạn đang cầm khay rồi – ăn xong đã nhé (nhấn Q để cất khay).'); return; }
-      const tray = sanitizeTray(items); player.tray = tray; localAvatar.setTray(tray); audio.pop();
-      toast(`🍽️ <b>${esc(host)}</b> mời bạn. Ngồi xuống ghế sofa rồi nhấn <b>E</b> để ăn.`, 'ok', 6000);
+      const how = giveFood(sanitizeTray(items)); audio.pop();
+      toast(`🍽️ <b>${esc(host)}</b> mời bạn. ${how}`, 'ok', 6000);
     },
     // sit down at the family's desk (computer, easel, microscope) or pick up the instrument / book
     use: (h) => setTimeout(() => {
@@ -1013,11 +1094,11 @@ function loop() {
   boats.update(dt, Date.now() / 1000 % 1e5, player, S.inRoom ? S.players.values() : [], S.me);
   if (traffic.riding && player.ride && Math.abs(traffic.ridePose()?.along ?? 0) > 262) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
   lighting.update(dt, gfx.camera.position); viewer.copy(gfx.camera.position); pumpParts();
-  updateNoel(dt);
+  updateNoel(dt); bikes.update(dt);
 
   if (S.inRoom) {
     player.update(dt);
-    if (player.seat >= 0 && player.holdBall >= 0) dropBall();
+    if ((player.seat >= 0 || player.ground) && player.holdBall >= 0) dropBall();
     updateCharge(dt);
     police.update(dt, player, policeCtx ||= actCtx());
     teachers?.update(dt, player.pos); homes?.update(dt, player.pos);
@@ -1026,15 +1107,24 @@ function loop() {
       voice.update(performance.now(), player.pos, pos);
     }
     // interaction prompt
-    currentInteract = player.enabled && player.holdBall < 0 ? world.findInteractable(player.pos, player.forward(), player.seat) : null;
+    currentInteract = player.enabled && player.holdBall < 0 ? world.findInteractable(player.pos, player.forward(), player.seat) || (player.seat < 0 && !player.bike && !player.ride ? bikes.near(player.pos, player.forward()) : null) : null;
     const prompt = $('prompt');
-    updateEating(dt); localAvatar.eating = !!S.eating;
-    if (player.enabled && player.seat >= 0) {
-      const seat = world.seats[player.seat];
-      prompt.querySelector('span').textContent = S.eating ? 'Đang ăn… 😋' : player.tray?.length ? 'Ăn cơm bằng đũa  ·  di chuyển để đứng dậy' : seat?.pc ? 'Dùng máy tính – hỏi Gemini AI, tra cứu bài tập  ·  di chuyển để đứng dậy' : seat?.act ? ({ chem: 'Làm thí nghiệm Hóa học', phys: 'Làm thí nghiệm Vật lý', bio: 'Soi kính hiển vi', paint: 'Vẽ tranh', robot: 'Lập trình robot' }[seat.act] || 'Sử dụng') + '  ·  di chuyển để đứng dậy' : 'Đứng dậy (hoặc di chuyển)';
+    updateEating(dt); localAvatar.eating = player.eatingNow = updateHandEat(dt) || !!S.eating;
+    foodView.update(dt, gfx.camera, player, localAvatar.eating, !player.thirdPerson && !S.eating && !player.bike);
+    $('wheelieBtn').classList.toggle('hidden', !player.bike); $('sitBtn').textContent = player.seat >= 0 || player.ground ? '🧍 Đứng dậy (C)' : '🧘 Ngồi (C)';
+    const handTip = player.hand && !!player.tray?.length; prompt.querySelector('kbd').textContent = handTip && !player.bike ? 'Chuột trái' : 'E';
+    if (player.enabled && handTip && !player.ride && !player.bike) {
+      const f = FOOD[player.tray[0]], dr = f.cat === 'drink';
+      prompt.querySelector('span').textContent = (localAvatar.eating ? (dr ? 'Ực… ực… 😋 ' : 'Nhai… nhai… 😋 ') : `Giữ để ${dr ? 'uống' : 'ăn'} `) + f.name.toLowerCase() + (currentInteract || player.seat >= 0 ? '  ·  E ' + (currentInteract?.label || 'đứng dậy') : '') + '  ·  Q cất';
       prompt.classList.remove('hidden');
     }
-    else if (player.enabled && player.tray) { prompt.querySelector('span').textContent = (currentInteract ? currentInteract.label + '  ·  ' : '') + (player.tray.length ? 'Cầm khay: ngồi vào bàn để ăn' : 'Khay trống: mang tới chỗ Trả khay') + '  ·  Q trả khay'; prompt.classList.remove('hidden'); }
+    else if (player.enabled && player.seat >= 0) {
+      const seat = world.seats[player.seat];
+      prompt.querySelector('span').textContent = S.eating ? 'Đang ăn… 😋' : player.tray?.length ? 'Ăn bằng đũa  ·  di chuyển để đứng dậy' : seat?.pc ? 'Dùng máy tính – hỏi Gemini AI, tra cứu bài tập  ·  di chuyển để đứng dậy' : seat?.act ? ({ chem: 'Làm thí nghiệm Hóa học', phys: 'Làm thí nghiệm Vật lý', bio: 'Soi kính hiển vi', paint: 'Vẽ tranh', robot: 'Lập trình robot' }[seat.act] || 'Sử dụng') + '  ·  di chuyển để đứng dậy' : 'Đứng dậy (hoặc di chuyển)';
+      prompt.classList.remove('hidden');
+    }
+    else if (player.enabled && player.tray) { prompt.querySelector('span').textContent = (currentInteract ? currentInteract.label + '  ·  ' : '') + (player.tray.length ? (currentInteract && !player.ground ? 'Chuột trái: ăn tại chỗ' : 'Ăn tại chỗ') + (player.ground ? '' : '  ·  C ngồi xuống') : 'Khay trống: mang tới chỗ Trả khay') + '  ·  Q trả khay'; prompt.classList.remove('hidden'); }
+    else if (player.enabled && player.ground) { prompt.querySelector('span').textContent = currentInteract ? currentInteract.label + '  ·  C đứng dậy' : 'Đứng dậy (hoặc di chuyển)'; prompt.classList.remove('hidden'); }
     else if (player.enabled && player.holdBall >= 0) {
       const b = world.balls[player.holdBall];
       const what = b.kind === 'volley' ? 'Phát bóng' : world.hoopFor(player.pos, player.forward()) ? 'Ném rổ' : 'Chuyền bóng';
@@ -1046,15 +1136,15 @@ function loop() {
     else if (player.enabled && player.ride) { prompt.querySelector('span').textContent = boats.mine ? (boats.mine.role ? 'Đang ngồi thuyền cùng bạn' : boats.mine.b.row ? 'Đang chèo thuyền 🚣  ·  W/S chèo  ·  A/D lái' : 'Đang đạp vịt 🦢  ·  W/S đạp  ·  A/D lái') + '  ·  E lên bến' : (traffic.riding?.bus ? 'Đang đi xe buýt 🚌' : 'Đang đi nhờ ô tô 🚗') + '  ·  E xuống xe'; prompt.classList.remove('hidden'); }
     else if (player.enabled && !currentInteract && player.seat < 0 && !player.tray && traffic?.nearestRide(player.pos)) { prompt.querySelector('span').textContent = traffic.nearestRide(player.pos).bus ? 'Lên xe buýt 89 Sơn Tây' : 'Lên xe đi nhờ'; prompt.classList.remove('hidden'); }
     else if (player.enabled && !currentInteract && player.seat < 0 && !player.tray && !player.bike && boats.nearest(player.pos)) { const b = boats.nearest(player.pos); prompt.querySelector('span').textContent = b.drive ? `Ngồi thuyền cùng ${b.drive.name}` : b.row ? `Chèo ${b.name}` : `Đạp ${b.name}`; prompt.classList.remove('hidden'); }
-    else if (player.enabled && player.bike) { prompt.querySelector('span').textContent = 'Đang đạp xe 🚲  ·  E xuống xe  ·  Shift đạp nhanh'; prompt.classList.remove('hidden'); }
+    else if (player.enabled && player.bike) { prompt.querySelector('span').textContent = player.wheelie ? 'Đang bốc đầu! 🚲  ·  thả R để hạ xuống' : 'Xuống xe  ·  Shift đạp nhanh  ·  giữ R bốc đầu 🚲'; prompt.classList.remove('hidden'); }
     else if (currentInteract) { prompt.querySelector('span').textContent = currentInteract.label; prompt.classList.remove('hidden'); }
     else prompt.classList.add('hidden');
     // local avatar: drawn in third-person view, always animated (it also places the held ball)
     localAvatar.root.visible = player.thirdPerson;
     const wasDown = localAvatar.dribbling && Math.cos(localAvatar.dribble) > 0;
-    localAvatar.setBike(player.bike);
+    localAvatar.setBike(player.bike); localAvatar.wheelieOn = player.wheelie;
     const rp = player.ride ? player.ride() : null; localAvatar.boat = boats.mine && !boats.mine.role ? (boats.mine.b.row ? 'row' : 'pedal') : null;
-    localAvatar.updateLocal(dt, player.pos, rp ? rp.yaw : player.yaw, player.moving || !!boats.mine, player.seat >= 0 ? world.seats[player.seat] : rp, player.airborne);
+    localAvatar.updateLocal(dt, player.pos, rp ? rp.yaw : player.yaw, player.moving || !!boats.mine, player.ground ? { seatY: player.pos.y + 0.08, ground: true } : player.seat >= 0 ? world.seats[player.seat] : rp, player.airborne);
     if (player.holdBall >= 0) {
       world.holdAt(player.holdBall, 'me', localAvatar.holdPoint(_tmpV));
       // dribble sound each time the ball touches the floor
@@ -1071,7 +1161,7 @@ function loop() {
     if (netAccum > 1 / 15 && net) {
       netAccum = 0;
       const st = player.netState();
-      const key = st.p.map(v => v.toFixed(2)).join() + st.ry.toFixed(2) + st.sit + st.mv + st.air + st.hb + '|' + st.tr;
+      const key = st.p.map(v => v.toFixed(2)).join() + st.ry.toFixed(2) + st.sit + st.mv + st.air + st.hb + '|' + st.bk + '|' + st.tr;
       if (key !== lastSent) { lastSent = key; net.send('st', st); }
     }
     updateTimer();
@@ -1093,6 +1183,6 @@ function loop() {
 }
 
 // Debug handle (handy in devtools): window.TTS
-window.TTS = { S, act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
+window.TTS = { S, get bikes() { return bikes; }, get police() { return police; }, get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
 
 boot().catch((e) => { console.error(e); $('loadText').textContent = 'Lỗi khởi động: ' + e.message; });

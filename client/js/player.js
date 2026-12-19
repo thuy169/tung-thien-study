@@ -12,7 +12,10 @@ export class Player {
     this.yaw = 0; this.pitch = -0.05;
     this.keys = new Set();
     this.seat = -1;
+    this.ground = false;         // sitting on the ground (anywhere)
     this.bike = false; this.bikeBoost = 1;   // riding a bicycle from the bike shed
+    this.wheelieKey = false; this.wheelieUntil = 0; this.wheelie = false; this.tilt = 0;   // front wheel in the air
+    this.hand = false; this.eatingNow = false;   // tray: the food is held in the hand, without a tray
     this.thirdPerson = false;
     this.sensitivity = 1;
     this.enabled = false;      // movement allowed (false while panels are open)
@@ -56,13 +59,15 @@ export class Player {
   forward() { return new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
 
   sit(seat) {
-    this.seat = seat.index;
+    this.seat = seat.index; this.ground = false;
     this.pos.copy(seat.pos);
     this.yaw = seat.yaw; this.pitch = -0.12;
     this.seatY = seat.seatY;
     this.vel.set(0, 0, 0);
   }
+  sitGround() { this.ground = true; this.vel.set(0, 0, 0); this.moving = false; }
   stand() {
+    this.ground = false;
     if (this.seat < 0) return;
     const s = this.world.seats[this.seat];
     this.seat = -1;
@@ -79,7 +84,7 @@ export class Player {
     this.pos.copy(s.pos).add(pick);
   }
 
-  teleport(x, y, z, yaw) { this.onTeleport?.(); if (this.ride) { this.ride = null; this.onLeaveRide?.(); } this.seat = -1; this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; if (yaw !== undefined) this.yaw = yaw; }
+  teleport(x, y, z, yaw) { this.onTeleport?.(); if (this.ride) { this.ride = null; this.onLeaveRide?.(); } this.seat = -1; this.ground = false; this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; if (yaw !== undefined) this.yaw = yaw; }
 
   update(dt) {
     const k = this.keys;
@@ -97,8 +102,12 @@ export class Player {
       if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
     }
     if (this.seat >= 0 && (mx || mz)) this.stand();
+    if (this.ground && (mx || mz || (this.enabled && k.has('Space')))) this.ground = false;
+    const rolling = Math.hypot(this.vel.x, this.vel.z);
+    this.wheelie = this.bike && this.enabled && rolling > (this.wheelie ? 1 : 2) && (this.wheelieKey || performance.now() < this.wheelieUntil);
+    this.tilt += ((this.wheelie ? 1 : 0) - this.tilt) * Math.min(1, dt * 6);
 
-    if (this.seat < 0) {
+    if (this.seat < 0 && !this.ground) {
       const fwd = this.forward();
       const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
       const wish = new THREE.Vector3().addScaledVector(fwd, mz).addScaledVector(right, mx);
@@ -157,9 +166,9 @@ export class Player {
 
   updateCamera() {
     const cam = this.camera;
-    const eyeY = this.seat >= 0 ? this.seatY + SEATED_EYE : this.ride ? this.rideSeatY + SEATED_EYE : this.pos.y + EYE + (this.bike ? 0.12 : this.moving ? Math.sin(this.bob) * 0.025 : 0);
+    const eyeY = this.ground ? this.pos.y + 0.08 + SEATED_EYE : this.seat >= 0 ? this.seatY + SEATED_EYE : this.ride ? this.rideSeatY + SEATED_EYE : this.pos.y + EYE + (this.bike ? 0.12 + this.tilt * 0.12 : this.moving ? Math.sin(this.bob) * 0.025 : 0);
     const head = new THREE.Vector3(this.pos.x, eyeY, this.pos.z);
-    cam.rotation.set(this.pitch, this.yaw, 0);
+    cam.rotation.set(Math.min(1.5, this.pitch + (this.thirdPerson ? 0 : this.tilt * 0.3)), this.yaw, 0);
     if (!this.thirdPerson) { cam.position.copy(head); return; }
     const back = new THREE.Vector3(0, 0, 1).applyEuler(cam.rotation);
     const right = new THREE.Vector3(1, 0, 0).applyEuler(cam.rotation);
@@ -180,7 +189,7 @@ export class Player {
   }
 
   netState() {
-    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.ride && this.rideNow?.boat ? this.rideNow.yaw : this.yaw, sit: this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? 'e,' + this.tray.join(',') : '', bk: this.ride ? this.rideNow?.code || 2 : this.bike ? 1 : 0 };
+    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.ride && this.rideNow?.boat ? this.rideNow.yaw : this.yaw, sit: this.ground ? -2 : this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? (this.hand ? 'h' : 'e').repeat(this.eatingNow ? 2 : 1) + ',' + this.tray.join(',') : '', bk: this.ride ? this.rideNow?.code || 2 : this.bike ? (this.wheelie ? 3 : 1) : 0 };
   }
 }
 

@@ -228,7 +228,7 @@ export function openHome(h, ctx) {
     const q = any(list);
     body.innerHTML = `<div class="santa-box">${renderRich(q.prompt)}</div><div class="santa-opts">${q.choices.map(c => `<button class="btn" data-c="${esc(c.id)}">${renderRich(c.text)}</button>`).join('')}</div>`;
     for (const b of body.querySelectorAll('[data-c]')) b.onclick = () => {
-      const ok = isCorrect(q, answerKey(q, b.dataset.c)); if (ok) ctx.audio?.correct?.(); else ctx.audio?.wrong?.();
+      const ok = isCorrect(q, answerKey(q, b.dataset.c)); if (ok) { ctx.audio?.correct?.(); ctx.reward?.(q); } else ctx.audio?.wrong?.();
       body.innerHTML = `<div class="santa-box"><h3>${ok ? `🎉 Giỏi lắm ${you}!` : 'Chưa đúng rồi.'}</h3><p>Đáp án: ${renderRich(describeAnswer(q))}</p>${(q.solution?.steps || []).map(s => `<p>${renderRich(s)}</p>`).join('')}</div><div class="santa-acts"><button class="btn primary" data-more>Câu khác</button><button class="btn" data-back>Quay lại</button></div>`;
       body.querySelector('[data-more]').onclick = quiz; body.querySelector('[data-back]').onclick = () => home(t.hello);
     };

@@ -26,12 +26,12 @@ const vnd = (n) => n.toLocaleString('vi-VN') + 'đ';
 let C = null, body = null, el = null;
 /**
  * ctx: { eat(items, title), setLook(look), look(), print(title, html), notes(), wall(), questions(),
- *        snapshot(): dataURL, openBook(), openWall(), me: {name, color}, bikeService(), toast, audio, onOpen, onClose }
+ *        pay(price, what): bool, money(), snapshot(): dataURL, openBook(), openWall(), me: {name, color}, bikeService(), toast, audio, onOpen, onClose }
  */
 export function openShop(id, ctx) {
   const s = SHOPS.find(x => x.id === id); if (!s) return;
   C = ctx;
-  el = modal('shopModal', 'CỬA HÀNG · ' + s.desc, s.sign.charAt(0) + s.sign.slice(1).toLowerCase(), 'shop-modal');
+  el = modal('shopModal', `CỬA HÀNG · ${s.desc} · 💰 Ví: ${vnd(ctx.money())}`, s.sign.charAt(0) + s.sign.slice(1).toLowerCase(), 'shop-modal');
   body = el.querySelector('.act-body');
   body.className = 'act-body shop-body';
   body.style.setProperty('--shop', s.color);
@@ -54,12 +54,13 @@ function wireOpts(onChange) {
   });
 }
 const picks = (name) => [...body.querySelectorAll(`[data-g="${name}"] .on`)].map(b => Number(b.dataset.v));
-function eatNow(items, title) { close(); C.eat(items, title); }
+/** Pays from the wallet; stays in the shop when there is not enough. */
+function eatNow(items, title, price) { if (!C.pay(price, title)) return; close(); C.eat(items, title); }
 
 // ---------------------------------------------------------------- 1. Tạp hóa
 function taphoa() {
   const GOODS = [['snack', 6000], ['milk', 8000], ['oj', 12000], ['yogurt', 7000], ['banana', 5000], ['orange', 8000], ['water', 5000], ['tea', 3000]];
-  body.innerHTML = `<p class="muted small">Chọn tối đa 3 món, rồi ra ghế nhựa trước cửa ngồi ăn (E).</p>
+  body.innerHTML = `<p class="muted small">Chọn tối đa 3 món. Mua xong ăn ngay ở bất kỳ đâu.</p>
     <div class="sh-grid">${GOODS.map(([id, p]) => `<button class="sh-item" data-id="${id}"><img src="${foodThumb(id)}" alt=""><b>${esc(FOOD[id].name)}</b><span>${vnd(p)}</span></button>`).join('')}</div>
     <div class="sh-foot"><span class="sh-total">Chưa chọn món</span><button class="btn primary" data-buy disabled>Mua</button></div>`;
   const sel = [];
@@ -72,28 +73,28 @@ function taphoa() {
   body.querySelectorAll('.sh-item').forEach(b => b.onclick = () => {
     const i = sel.indexOf(b.dataset.id); if (i >= 0) sel.splice(i, 1); else if (sel.length < 3) sel.push(b.dataset.id); upd();
   });
-  body.querySelector('[data-buy]').onclick = () => eatNow(sel.slice(), 'Đồ tạp hóa');
+  body.querySelector('[data-buy]').onclick = () => eatNow(sel.slice(), 'Đồ tạp hóa', sel.reduce((a, id) => a + GOODS.find(g => g[0] === id)[1], 0));
 }
 
 // ---------------------------------------------------------------- 2. Photo copy
 function photo() {
   const me = C.me;
   body.innerHTML = `<div class="sh-cols">
-    <div><h4>🖨️ In tài liệu</h4>
+    <div><h4>🖨️ In tài liệu – 5.000đ/lần</h4>
       <button class="btn grow" data-p="quiz">In đề ôn tập (bộ câu hỏi hiện tại)</button>
       <button class="btn grow" data-p="notes">In ghi chú chung của trường</button>
       <button class="btn grow" data-p="wall">In bảng lưu bút</button>
       <p class="muted small">Máy in sẽ mở hộp thoại in của trình duyệt – có thể chọn “Lưu thành PDF”.</p></div>
-    <div><h4>🪪 Làm thẻ học sinh</h4>
+    <div><h4>🪪 Làm thẻ học sinh – 10.000đ</h4>
       <label class="sh-lab">Họ tên <input data-n value="${esc(me.name || '')}" maxlength="24"></label>
       <label class="sh-lab">Lớp <input data-c value="12A1" maxlength="8"></label>
       <canvas class="sh-card" width="640" height="400"></canvas>
       <button class="btn primary" data-dl>Tải thẻ (PNG)</button></div></div>`;
   body.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
-    const k = b.dataset.p;
+    const k = b.dataset.p, qs = k === 'quiz' ? C.questions() : [];
+    if (k === 'quiz' && !qs.length) return C.toast('Chưa có bộ câu hỏi để in.');
+    if (!C.pay(5000, 'In tài liệu')) return;
     if (k === 'quiz') {
-      const qs = C.questions();
-      if (!qs.length) return C.toast('Chưa có bộ câu hỏi để in.');
       C.print('Đề ôn tập', qs.map((q, i) => `<div class="q"><b>Câu ${i + 1}.</b> ${esc(q.prompt)}${(q.choices || []).length ? '<ol type="A">' + q.choices.map(c => `<li>${esc(c)}</li>`).join('') + '</ol>' : ''}</div>`).join(''));
     } else if (k === 'notes') {
       const ns = C.notes();
@@ -120,7 +121,7 @@ function photo() {
   };
   body.querySelectorAll('[data-n],[data-c]').forEach(i => { i.oninput = draw; i.onkeydown = e => e.stopPropagation(); });
   draw();
-  body.querySelector('[data-dl]').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'the-hoc-sinh.png'; a.click(); C.toast('🪪 Đã làm xong thẻ học sinh!', 'ok'); };
+  body.querySelector('[data-dl]').onclick = () => { if (!C.pay(10000, 'Làm thẻ học sinh')) return; const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'the-hoc-sinh.png'; a.click(); C.toast('🪪 Đã làm xong thẻ học sinh!', 'ok'); };
 }
 
 // ---------------------------------------------------------------- 3. Cơm bình dân
@@ -140,7 +141,7 @@ function com() {
     upd();
   }));
   upd();
-  body.querySelector('[data-buy]').onclick = () => eatNow(['rice', ...sel.main, ...sel.veg, ...sel.soup, 'tea'], 'Cơm bình dân');
+  body.querySelector('[data-buy]').onclick = () => eatNow(['rice', ...sel.main, ...sel.veg, ...sel.soup, 'tea'], 'Cơm bình dân', 25000 + Math.max(0, sel.main.length - 1) * 10000);
 }
 
 // ---------------------------------------------------------------- 4. Trà sữa
@@ -176,7 +177,7 @@ function trasua() {
   wireOpts(draw); draw();
   body.querySelector('[data-buy]').onclick = () => {
     const name = ['Trà sữa truyền thống', 'Trà sữa matcha', 'Trà sữa socola', 'Hồng trà sữa'][pick('kind')];
-    eatNow(['milktea'], `${name} size ${pick('size') ? 'L' : 'M'}, ${['0%', '30%', '50%', '70%', '100%'][pick('sugar')]} đường`);
+    eatNow(['milktea'], `${name} size ${pick('size') ? 'L' : 'M'}, ${['0%', '30%', '50%', '70%', '100%'][pick('sugar')]} đường`, (pick('size') ? 32000 : 25000) + picks('top').length * 5000);
   };
 }
 
@@ -212,7 +213,7 @@ function suaxe() {
     timers.push(requestAnimationFrame(loop));
   };
   loop();
-  body.querySelector('[data-done]').onclick = () => { C.bikeService(); close(); C.toast('🚲 Xe đạp đã được bảo dưỡng: đạp nhanh hơn 15%!', 'ok', 5000); };
+  body.querySelector('[data-done]').onclick = () => { if (!C.pay(20000, 'Bảo dưỡng xe đạp')) return; C.bikeService(); close(); C.toast('🚲 Xe đạp đã được bảo dưỡng: đạp nhanh hơn 15%!', 'ok', 5000); };
 }
 
 // ---------------------------------------------------------------- 6. Nhà thuốc
@@ -252,8 +253,8 @@ function vpp() {
     <h4>✏️ Đồ dùng học tập</h4><ul class="muted small"><li>Bút bi Thiên Long – 4.000đ</li><li>Vở kẻ ngang 200 trang – 18.000đ</li><li>Thước, ê-ke, compa – 25.000đ</li><li>Máy tính cầm tay – xem ở cửa hàng Điện thoại</li></ul></div></div>`;
   let pickC = cur;
   body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { pickC = b.dataset.c; body.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b)); });
-  body.querySelector('[data-buy]').onclick = () => { C.setLook({ pack: pickC }); C.toast('🎒 Đã đổi balo mới!', 'ok'); close(); };
-  body.querySelector('[data-note]').onclick = () => { close(); C.openWall(); };
+  body.querySelector('[data-buy]').onclick = () => { if (!C.pay(180000, 'Balo mới')) return; C.setLook({ pack: pickC }); C.toast('🎒 Đã đổi balo mới!', 'ok'); close(); };
+  body.querySelector('[data-note]').onclick = () => { if (!C.pay(10000, 'Giấy note')) return; close(); C.openWall(); };
 }
 
 // ---------------------------------------------------------------- 8. Bánh mì
@@ -263,9 +264,10 @@ function banhmi() {
     <h4>Thêm</h4><div class="sh-opts" data-g="add" data-multi>${['Dưa chuột', 'Rau mùi', 'Đồ chua', 'Tương ớt', 'Pate thêm (+3.000đ)'].map((t, i) => `<button class="${i < 3 ? 'on' : ''}" data-v="${i}">${t}</button>`).join('')}</div>
     <h4>Đồ uống kèm</h4>${opts('drink', ['Không', 'Trà đá', 'Sữa tươi'])}
     <div class="sh-foot"><span class="sh-total"></span><button class="btn primary" data-buy>Mua bánh mì</button></div>`;
-  const upd = () => { body.querySelector('.sh-total').textContent = 'Tổng: ' + vnd(FILL[pick('fill')][1] + (picks('add').includes(4) ? 3000 : 0) + [0, 3000, 8000][pick('drink')]); };
+  const total = () => FILL[pick('fill')][1] + (picks('add').includes(4) ? 3000 : 0) + [0, 3000, 8000][pick('drink')];
+  const upd = () => { body.querySelector('.sh-total').textContent = 'Tổng: ' + vnd(total()); };
   wireOpts(upd); upd();
-  body.querySelector('[data-buy]').onclick = () => eatNow(['banhmi', ...[[], ['tea'], ['milk']][pick('drink')]], 'Bánh mì ' + FILL[pick('fill')][0].toLowerCase());
+  body.querySelector('[data-buy]').onclick = () => eatNow(['banhmi', ...[[], ['tea'], ['milk']][pick('drink')]], 'Bánh mì ' + FILL[pick('fill')][0].toLowerCase(), total());
 }
 
 // ---------------------------------------------------------------- 9. Cắt tóc
@@ -276,13 +278,14 @@ function cattoc() {
   body.innerHTML = `<h4>✂️ Kiểu tóc – 40.000đ</h4>${opts('hair', HAIRS.map(h => h[1]), Math.max(0, HAIRS.findIndex(h => h[0] === L.hair)))}
     <h4>🎨 Màu tóc (nhuộm +60.000đ)</h4><div class="sh-swatch">${COLS.map(([c, n]) => `<button data-c="${c}" title="${n}" style="background:${c}" class="${c === L.hairColor ? 'on' : ''}"></button>`).join('')}</div>
     <p class="muted small">Xem thử trực tiếp trên nhân vật (nhấn V để đổi góc nhìn sau khi cắt). Nội quy trường: tóc gọn gàng, màu tự nhiên 😉</p>
-    <div class="sh-foot"><button class="btn" data-undo>Giữ kiểu cũ</button><button class="btn primary" data-buy>Cắt luôn!</button></div>`;
+    <div class="sh-foot"><span class="sh-total"></span><button class="btn" data-undo>Giữ kiểu cũ</button><button class="btn primary" data-buy>Cắt luôn!</button></div>`;
   let col = L.hairColor;
-  const preview = () => C.setLook({ hair: HAIRS[pick('hair')][0], hairColor: col }, true);
-  wireOpts(preview);
+  const cost = () => 40000 + (col !== L.hairColor ? 60000 : 0);
+  const preview = () => { C.setLook({ hair: HAIRS[pick('hair')][0], hairColor: col }, true); body.querySelector('.sh-total').textContent = 'Tổng: ' + vnd(cost()); };
+  wireOpts(preview); body.querySelector('.sh-total').textContent = 'Tổng: ' + vnd(cost());
   body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { col = b.dataset.c; body.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b)); preview(); });
   body.querySelector('[data-undo]').onclick = () => { C.setLook({ hair: L.hair, hairColor: L.hairColor }, true); close(); };
-  body.querySelector('[data-buy]').onclick = () => { C.setLook({ hair: HAIRS[pick('hair')][0], hairColor: col }); C.toast('💇 Kiểu tóc mới đẹp lắm!', 'ok'); close(); };
+  body.querySelector('[data-buy]').onclick = () => { if (!C.pay(cost(), 'Cắt tóc')) return; C.setLook({ hair: HAIRS[pick('hair')][0], hairColor: col }); C.toast('💇 Kiểu tóc mới đẹp lắm!', 'ok'); close(); };
 }
 
 // ---------------------------------------------------------------- 10. Phở bò
@@ -292,9 +295,10 @@ function pho() {
     <h4>Thêm</h4><div class="sh-opts" data-g="add" data-multi>${['Quẩy (+5.000đ)', 'Trứng chần (+5.000đ)', 'Hành trần', 'Chanh ớt'].map((t, i) => `<button class="${i > 1 ? 'on' : ''}" data-v="${i}">${t}</button>`).join('')}</div>
     <h4>Đồ uống</h4>${opts('drink', ['Trà đá', 'Nước cam', 'Không'])}
     <div class="sh-foot"><span class="sh-total"></span><button class="btn primary" data-buy>Gọi phở</button></div>`;
-  const upd = () => { const a = picks('add'); body.querySelector('.sh-total').textContent = 'Tổng: ' + vnd(KIND[pick('kind')][1] + (a.includes(0) ? 5000 : 0) + (a.includes(1) ? 5000 : 0) + [3000, 15000, 0][pick('drink')]); };
+  const total = () => { const a = picks('add'); return KIND[pick('kind')][1] + (a.includes(0) ? 5000 : 0) + (a.includes(1) ? 5000 : 0) + [3000, 15000, 0][pick('drink')]; };
+  const upd = () => { body.querySelector('.sh-total').textContent = 'Tổng: ' + vnd(total()); };
   wireOpts(upd); upd();
-  body.querySelector('[data-buy]').onclick = () => eatNow(['phobo', ...[['tea'], ['oj'], []][pick('drink')]], KIND[pick('kind')][0]);
+  body.querySelector('[data-buy]').onclick = () => eatNow(['phobo', ...[['tea'], ['oj'], []][pick('drink')]], KIND[pick('kind')][0], total());
 }
 
 // ---------------------------------------------------------------- 11. Điện thoại
@@ -304,6 +308,7 @@ function dienthoai() {
     body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
       const id = b.dataset.buy, p = PHONES.find(x => x.id === id);
       if (C.phone?.()?.id === id) { close(); C.openPhone(); return; }
+      if (!C.pay(p.price, p.name)) return;
       C.buyPhone(id); C.audio?.pop?.(); C.toast?.(`📱 Đã mua <b>${esc(p.name)}</b>! Nhấn <b>P</b> để mở máy, gọi điện cho bạn bè hoặc thầy cô.`, 'ok', 6000);
       draw();
     });

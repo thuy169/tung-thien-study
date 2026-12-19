@@ -69,6 +69,11 @@ export const SET_MEALS = [
   { name: 'Phở buổi sáng', items: ['pho', 'omelet', 'cucumber', 'yogurt', 'milk'] },
 ];
 
+/** Canteen prices (đồng). */
+const PRICE = { base: 10000, main: 12000, veg: 5000, soup: 4000, dessert: 6000, drink: 5000 };
+export const priceOf = (id) => PRICE[FOOD[id]?.cat] || 0;
+export const trayPrice = (items) => items.reduce((n, id) => n + priceOf(id), 0);
+
 export const trayKcal = (items) => items.reduce((n, id) => n + (FOOD[id]?.kcal || 0), 0);
 
 /** Keep only valid ids, respecting per-category limits (also used for network input). */
@@ -82,6 +87,9 @@ export function sanitizeTray(items) {
   }
   return out;
 }
+
+/** Things eaten straight from the hand (cups, boxes, fruit, bread): no tray needed. */
+export const isHandheld = (items) => items.length > 0 && items.length <= 2 && items.every(id => ['cup', 'box', 'fruit'].includes(FOOD[id]?.shape) || id === 'banhmi');
 
 // ---------------------------------------------------------------- 3D
 const mats = new Map();
@@ -109,7 +117,7 @@ const SLOT = { base: [-0.1, 0.06], main: [0.1, 0.07], veg: [0.1, -0.04], soup: [
 
 const texCache = new Map();
 const foodTex = (id) => {
-  if (!texCache.has(id)) { const t = new THREE.CanvasTexture(foodCanvas(id, 256)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(id, new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.05, roughness: 0.55, depthWrite: false })); }
+  if (!texCache.has(id)) { const t = new THREE.CanvasTexture(foodCanvas(id, 256)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(id, new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.05, roughness: 0.55, depthWrite: false, side: THREE.DoubleSide })); }
   return texCache.get(id);
 };
 const DECAL = new THREE.PlaneGeometry(1, 1);
@@ -154,11 +162,23 @@ export function buildTray(items) {
       else decal(0.12, 0.02);
     } else if (f.shape === 'cup') {
       if (id === 'yogurt') decal(0.11, 0.05), (() => { const c = new THREE.Mesh(G.liquid, mat('#f8f8f4', 0.4)); c.scale.set(1, 0.8, 1); c.position.y = 0.025; item.add(c); })();
-      else { const gl = new THREE.Mesh(G.glass, glassMat); gl.position.y = 0.045; item.add(gl); const lq = new THREE.Mesh(G.liquid, new THREE.MeshStandardMaterial({ color: LIQ[id] || f.color, transparent: true, opacity: id === 'water' ? 0.45 : 0.88, roughness: 0.15 })); lq.position.y = 0.032; item.add(lq); }
+      else { const gl = new THREE.Mesh(G.glass, glassMat); gl.position.y = 0.045; item.add(gl); const lq = new THREE.Mesh(G.liquid, new THREE.MeshStandardMaterial({ color: LIQ[id] || f.color, transparent: true, opacity: id === 'water' ? 0.45 : 0.88, roughness: 0.15 })); lq.position.y = 0.032; lq.userData.liquid = true; item.add(lq); }
     } else if (f.shape === 'box') { const c = new THREE.Mesh(G.box, mat(f.color, 0.6)); c.position.y = 0.043; item.add(c); const s = new THREE.Mesh(G.box, mat(f.accent, 0.6)); s.scale.set(1.02, 0.35, 1.02); s.position.y = 0.05; item.add(s); }
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   return g;
+}
+/** One thing out of a tray, to hold in the hand. Flat pictures (fruit, bread) lean towards whoever holds it. */
+export function buildHeld(id) {
+  const it = buildTray([id]).children.find(c => c.userData.food === id), g = new THREE.Group();
+  it.position.set(0, -0.04, 0); g.add(it);
+  if (['fruit', 'piece'].includes(FOOD[id].shape)) { it.position.set(0, 0, 0); it.rotation.x = 1.05; }
+  g.userData.food = id; return g;
+}
+/** How much is left (1 = untouched): the drink goes down in the glass, food gets smaller. */
+export function setHeldLevel(g, l) {
+  let liquid = null; g.traverse(o => { if (o.userData.liquid) liquid = o; });
+  if (liquid) { const k = Math.max(0.04, l); liquid.scale.y = k; liquid.position.y = 0.002 + 0.03 * k; } else if (FOOD[g.userData.food].shape !== 'box') g.scale.setScalar(0.55 + 0.45 * l);
 }
 /** Chalk-style menu board shown above the serving line. */
 export function menuBoardTexture() {
