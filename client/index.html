@@ -65,7 +65,7 @@
       <div id="menuError" class="error"></div>
       <div class="controls-help">
         <b>Điều khiển:</b> WASD di chuyển · Shift chạy · Chuột nhìn · <kbd>E</kbd> tương tác/ngồi · <kbd>Tab</kbd> bảng học tập ·
-        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>C</kbd> ngồi tại chỗ · <kbd>R</kbd> bốc đầu xe đạp · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>B</kbd> bật/tắt micro · <kbd>P</kbd> điện thoại · <kbd>F</kbd> ném bóng tuyết (mùa Noel) · <kbd>Esc</kbd> nhả chuột
+        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>C</kbd> ngồi tại chỗ · <kbd>R</kbd> bốc đầu xe đạp · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>B</kbd> bật/tắt micro · <kbd>P</kbd> điện thoại · <kbd>T</kbd> cho tiền · <kbd>F</kbd> ném bóng tuyết (mùa Noel) · <kbd>Esc</kbd> nhả chuột
       </div>
     </div>
   </div>
@@ -98,7 +98,7 @@
       <span><kbd>E</kbd> Tương tác</span><span><kbd>Tab</kbd> Bảng học tập</span><span><kbd>N</kbd> Ghi chú</span>
       <span><kbd>1</kbd>👋 <kbd>2</kbd>👍 <kbd>3</kbd>🤔 <kbd>4</kbd>🎉 <kbd>5</kbd>👏 <kbd>6</kbd>❓</span><span><kbd>Space</kbd> Nhảy</span><span><kbd>V</kbd> Góc nhìn</span><span><kbd>M</kbd> Bản đồ</span>
       <span id="snowHint" class="hidden"><kbd>F</kbd> Ném tuyết</span>
-      <button id="micBtn" class="link mic-btn" title="Bật/tắt micro nói chuyện với người ở gần (B)">🔇 Micro (B)</button><button id="phoneBtn" class="link" title="Mở điện thoại (P)">📱 Điện thoại (P)</button><button id="sitBtn" class="link" title="Ngồi xuống tại chỗ / đứng dậy (C)">🧘 Ngồi (C)</button><button id="wheelieBtn" class="link hidden" title="Giữ phím R khi đang đạp xe để bốc đầu">🚲 Bốc đầu (R)</button><button id="bagBtn" class="link" title="Mở túi quà Noel (G)">🎁 Túi quà (G)</button>
+      <button id="micBtn" class="link mic-btn" title="Bật/tắt micro nói chuyện với người ở gần (B)">🔇 Micro (B)</button><button id="phoneBtn" class="link" title="Mở điện thoại (P)">📱 Điện thoại (P)</button><button id="sitBtn" class="link" title="Ngồi xuống tại chỗ / đứng dậy (C)">🧘 Ngồi (C)</button><button id="wheelieBtn" class="link hidden" title="Giữ phím R khi đang đạp xe để bốc đầu">🚲 Bốc đầu (R)</button><button id="giveBtn" class="link" title="Cho người chơi khác tiền từ ví của bạn (T)">💸 Cho tiền (T)</button><button id="bagBtn" class="link" title="Mở túi quà Noel (G)">🎁 Túi quà (G)</button>
       <button id="settingsBtn" class="link">⚙ Cài đặt</button><button id="leaveBtn" class="link danger">Rời trường</button>
     </div>
     <div id="fps" class="fps hidden"></div>
@@ -245,6 +245,20 @@
     <div class="modal-card glass">
       <header class="panel-head"><div><div class="eyebrow" id="infoEyebrow">THÔNG TIN</div><h2 id="infoTitle">—</h2></div><button class="icon-btn" data-close>✕</button></header>
       <div id="infoBody" class="info-body"></div>
+    </div>
+  </div>
+
+  <!-- Give game money to another player -->
+  <div id="giveModal" class="modal hidden">
+    <div class="modal-card glass">
+      <header class="panel-head"><div><div class="eyebrow">VÍ CỦA BẠN · <span id="giveWallet"></span></div><h2>💸 Cho tiền</h2></div><button class="icon-btn" data-close>✕</button></header>
+      <div class="info-body" style="padding:16px 20px 20px">
+        <div class="field">Cho ai?<div id="giveWho" class="pills" style="margin-top:8px;max-height:180px;overflow:auto"></div></div>
+        <div class="field" style="margin-top:14px">Bao nhiêu?<div id="giveQuick" class="pills" style="margin:8px 0"></div>
+          <input id="giveAmount" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Hoặc nhập số tiền" aria-label="Số tiền"></div>
+        <div id="giveError" class="error"></div>
+        <button id="giveSend" class="btn primary" style="width:100%;margin-top:10px">Cho tiền</button>
+      </div>
     </div>
   </div>
 
