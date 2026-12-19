@@ -296,13 +296,14 @@ function resolveQuestion(room, reason) {
     st.score += gained;
   } else st.streak = 0;
   st.hintsUsed += s.hintsShown;
+  const right = [];   // players whose own answer was right (they earn game money)
   for (const [pid, v] of Object.entries(s.votes)) {
     const ps = s.playerStats[pid] || (s.playerStats[pid] = { name: room.players.get(Number(pid))?.name || '?', votes: 0, correct: 0 });
     ps.votes++;
-    if (isCorrect(q, v.key)) ps.correct++;
+    if (isCorrect(q, v.key)) { ps.correct++; right.push(Number(pid)); }
   }
   s.revealed = {
-    reason, teamAnswer: best ? best.raw : null, correct, gained,
+    reason, teamAnswer: best ? best.raw : null, correct, gained, right, difficulty: q.difficulty, type: q.type,
     answer: q.answer,
     answerText: describeAnswer(q), solution: q.solution, allHints: q.hints, source: q.source,
   };
@@ -418,7 +419,7 @@ wss.on('connection', (ws) => {
       case 'st': {
         const p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null;
         if (!p || p.some(v => !isFinite(v) || Math.abs(v) > 500)) return;
-        player.state = { p: p.map(v => Math.round(v * 100) / 100), ry: Math.round((Number(m.ry) || 0) * 1000) / 1000, sit: Number.isInteger(m.sit) ? m.sit : -1, mv: m.mv ? 1 : 0, air: m.air ? 1 : 0, hb: Number.isInteger(m.hb) && m.hb >= 0 && m.hb <= 15 ? m.hb : -1, tr: typeof m.tr === 'string' ? m.tr.replace(/[^a-z0-9,]/g, '').slice(0, 80) : '', bk: m.bk === 2 || (Number.isInteger(m.bk) && m.bk >= 10 && m.bk < 50) ? m.bk : m.bk ? 1 : 0 };   // bk: 1 = on a bicycle, 2 = passenger in a car / bus, 10 + n = steering boat n, 30 + n = passenger in boat n
+        player.state = { p: p.map(v => Math.round(v * 100) / 100), ry: Math.round((Number(m.ry) || 0) * 1000) / 1000, sit: Number.isInteger(m.sit) ? m.sit : -1, mv: m.mv ? 1 : 0, air: m.air ? 1 : 0, hb: Number.isInteger(m.hb) && m.hb >= 0 && m.hb <= 15 ? m.hb : -1, tr: typeof m.tr === 'string' ? m.tr.replace(/[^a-z0-9,]/g, '').slice(0, 80) : '', bk: m.bk === 2 || m.bk === 3 || (Number.isInteger(m.bk) && m.bk >= 10 && m.bk < 50) ? m.bk : m.bk ? 1 : 0 };   // bk: 1 = on a bicycle, 2 = passenger in a car / bus, 3 = doing a wheelie, 10 + n = steering boat n, 30 + n = passenger in boat n
         player.moved = true; room.dirty = true;
         break;
       }
