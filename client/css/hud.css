@@ -249,7 +249,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 #mapCanvas { flex: 1; min-width: 0; width: 100%; height: auto; border-radius: 14px; background: #2f5a5c; cursor: crosshair; }
 .map-side { width: 230px; display: flex; flex-direction: column; gap: 10px; }
 .map-places { display: flex; flex-direction: column; gap: 6px; overflow: auto; max-height: 64vh; }
-.map-places button { text-align: left; }
+.map-places { overflow-x: hidden; }
+.map-places button { text-align: left; white-space: normal; flex-shrink: 0; }
 
 .map-group { width: 100%; margin: 10px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent, #ffb347); }
 
