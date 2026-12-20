@@ -8,6 +8,7 @@ import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { validatePack, publicQuestion, answerKey, isCorrect, describeAnswer } from '../client/shared/questionSchema.js';
 
@@ -27,7 +28,18 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      return res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.players.size, 0) }));
+      return res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.players.size, 0), accounts: acc.store, accountsNote: acc.note || undefined }));
+    }
+    if (url.pathname === '/api/account') {
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST, OPTIONS', 'cache-control': 'no-store' };
+      if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
+      if (req.method !== 'POST') { res.writeHead(405, cors); return res.end(); }
+      const ip = String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '');
+      let r;
+      try { r = await accountApi(JSON.parse(await readBody(req, 24000)), ip); }
+      catch (e) { if (!e.status) console.warn('account:', e.message); r = [e.status || 500, e.status === 413 ? 'Dữ liệu quá lớn.' : e.status === 400 ? 'Yêu cầu không hợp lệ.' : 'Máy chủ đang bận, thử lại sau nhé.']; }
+      res.writeHead(r[0], { ...cors, 'content-type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify(typeof r[1] === 'string' ? { ok: false, msg: r[1] } : { ok: true, ...r[1] }));
     }
     let rel = decodeURIComponent(url.pathname);
     if (rel.endsWith('/')) rel += 'index.html';
@@ -82,6 +94,126 @@ function saveWall() {
     catch (e) { console.warn('wall save failed:', e.message); }
   }, 1500);
 }
+// ---------------------------------------------------------------- Tài khoản: ví tiền, trang phục, quà (theo tên đăng nhập)
+// One small JSON file per account: in a private Supabase Storage bucket when Supabase is set up (the server makes
+// the bucket itself), otherwise in data/accounts/. Passwords are kept only as salted scrypt hashes.
+const ACC_DIR = path.resolve(process.env.ACCOUNT_DIR || path.join(__dirname, '..', 'data', 'accounts'));
+const ACC_BUCKET = 'tts-accounts';
+const acc = { store: useSupabase ? 'supabase' : 'file', note: '', cache: new Map(), queue: new Map(), auth: 'both' };
+async function sbStore(method, p, body, extra = {}) {
+  const headers = { apikey: SB_KEY, ...extra }; if (acc.auth === 'both') headers.Authorization = `Bearer ${SB_KEY}`;
+  const r = await fetch(`${SB_URL}/storage/v1/${p}`, { method, headers, body }), text = await r.text();
+  let code = r.status; if (!r.ok) { try { code = Number(JSON.parse(text).statusCode) || code; } catch { /* not JSON */ } }
+  return { ok: r.ok, code, text };
+}
+const accReady = (async () => {
+  if (acc.store !== 'supabase') return;
+  let why = '';
+  for (const v of ['both', 'apikey']) {   // legacy keys want the Authorization header too, the new ones may not
+    try {
+      acc.auth = v;
+      const r = await sbStore('POST', 'bucket', JSON.stringify({ id: ACC_BUCKET, name: ACC_BUCKET, public: false }), { 'Content-Type': 'application/json' });
+      if (r.ok || r.code === 409 || /exist|duplicate/i.test(r.text)) { console.log('Accounts: Supabase storage ready'); return; }
+      why = `${r.code} ${r.text.slice(0, 120)}`;
+    } catch (e) { why = e.message; }
+  }
+  acc.store = 'file'; acc.note = 'supabase: ' + why.slice(0, 160); console.warn('Accounts: Supabase storage failed, using files –', why);
+})();
+const accFile = (k) => path.join(ACC_DIR, k + '.json');
+async function accRead(k) {
+  if (acc.store === 'supabase') {
+    const r = await sbStore('GET', `object/${ACC_BUCKET}/${k}.json?t=${Date.now()}`);
+    if (r.ok) return JSON.parse(r.text);
+    if (r.code === 404 || /not.?found/i.test(r.text)) return null;
+    throw new Error(`account read ${r.code}`);
+  }
+  try { return JSON.parse(await readFile(accFile(k), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+}
+/** create: only if there is no such account yet → false when the name is taken. */
+async function accWrite(k, rec, create = false) {
+  const body = JSON.stringify(rec);
+  if (acc.store === 'supabase') {
+    const r = await sbStore('POST', `object/${ACC_BUCKET}/${k}.json`, body, { 'Content-Type': 'application/json', 'cache-control': 'max-age=0', 'x-upsert': create ? 'false' : 'true' });
+    if (r.ok) return true;
+    if (create && (r.code === 409 || /exist|duplicate/i.test(r.text))) return false;
+    throw new Error(`account write ${r.code}`);
+  }
+  await mkdir(ACC_DIR, { recursive: true });
+  try { await writeFile(accFile(k), body, { flag: create ? 'wx' : 'w' }); return true; } catch (e) { if (create && e.code === 'EEXIST') return false; throw e; }
+}
+function accSet(k, rec) { acc.cache.delete(k); acc.cache.set(k, rec); if (acc.cache.size > 3000) acc.cache.delete(acc.cache.keys().next().value); }
+async function accGet(k) { if (acc.cache.has(k)) return acc.cache.get(k); const r = await accRead(k); accSet(k, r); return r; }
+/** One thing at a time per account. */
+function accLock(k, fn) {
+  const p = (acc.queue.get(k) || Promise.resolve()).then(fn, fn), tail = p.catch(() => {});
+  acc.queue.set(k, tail); tail.then(() => { if (acc.queue.get(k) === tail) acc.queue.delete(k); });
+  return p;
+}
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const scrypt = (pass, salt) => new Promise((res, rej) => crypto.scrypt(pass, salt, 32, (e, k) => (e ? rej(e) : res(k.toString('hex')))));
+const hits = new Map();
+const over = (key, max, ms) => { const h = hits.get(key); return !!h && Date.now() - h.t < ms && h.n >= max; };
+const hit = (key, ms) => { const h = hits.get(key), now = Date.now(); if (!h || now - h.t >= ms) hits.set(key, { t: now, n: 1 }); else h.n++; };
+setInterval(() => { const now = Date.now(); for (const [k, h] of hits) if (now - h.t > 3600000) hits.delete(k); }, 600000).unref();
+function readBody(req, max) {
+  return new Promise((res, rej) => {
+    let n = 0; const parts = [];
+    req.on('data', (c) => { n += c.length; if (n > max) { rej(Object.assign(new Error('too big'), { status: 413 })); req.destroy(); } else parts.push(c); });
+    req.on('end', () => res(Buffer.concat(parts).toString('utf8'))); req.on('error', rej);
+  });
+}
+/** What an account may hold: the wallet, the look, the wardrobe, Santa's presents and the phone. */
+function cleanData(d) {
+  const o = {}, m = Number(d?.money);
+  o.money = Number.isFinite(m) ? Math.max(-1e9, Math.min(1e11, Math.round(m))) : 100000;
+  for (const k of ['look', 'gifts', 'phone']) if (d?.[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) o[k] = d[k];
+  if (Array.isArray(d?.owned)) o.owned = [...new Set(d.owned.filter(x => typeof x === 'string' && x.length < 40))].slice(0, 200);
+  if (JSON.stringify(o).length > 12000) throw Object.assign(new Error('too big'), { status: 413 });
+  return o;
+}
+const BAD_LOGIN = 'Sai tên đăng nhập hoặc mật khẩu.';
+async function accountApi(m, ip) {
+  if (!m || typeof m !== 'object') throw Object.assign(new Error('bad'), { status: 400 });
+  await accReady;
+  const user = String(m.user || '').trim().toLowerCase(), op = m.op;
+  if (!/^[a-z0-9_.]{3,20}$/.test(user)) return [400, 'Tên đăng nhập gồm 3–20 ký tự: chữ không dấu, số, dấu _ hoặc dấu chấm.'];
+  if (op === 'register' || op === 'login') {
+    const pass = String(m.pass || '');
+    if (pass.length < 6 || pass.length > 72) return [400, 'Mật khẩu cần từ 6 đến 72 ký tự.'];
+    // a whole class may sit behind one school address, so the limits per address are generous
+    if (over(op + ip, op === 'register' ? 60 : 200, 3600000) || over('fail' + user, 8, 600000)) return [429, 'Thử quá nhiều lần rồi, đợi khoảng 10 phút rồi thử lại nhé.'];
+    hit(op + ip, 3600000);
+    return accLock(user, async () => {
+      const token = crypto.randomBytes(24).toString('base64url');
+      if (op === 'register') {
+        if (await accGet(user)) return [409, 'Tên đăng nhập này đã có người dùng, hãy chọn tên khác.'];
+        const salt = crypto.randomBytes(16).toString('hex');
+        const rec = { user, salt, hash: await scrypt(pass, salt), tokens: [sha(token)], data: cleanData(m.data), created: Date.now(), saved: Date.now() };
+        if (!(await accWrite(user, rec, true))) { acc.cache.delete(user); return [409, 'Tên đăng nhập này đã có người dùng, hãy chọn tên khác.']; }
+        accSet(user, rec);
+        return [200, { user, token, data: rec.data }];
+      }
+      const rec = await accGet(user), got = Buffer.from(await scrypt(pass, rec?.salt || 'none'), 'hex');
+      if (!rec || !crypto.timingSafeEqual(got, Buffer.from(rec.hash, 'hex'))) { hit('fail' + user, 600000); return [401, BAD_LOGIN]; }
+      rec.tokens = [...rec.tokens, sha(token)].slice(-5);   // signed in on up to five devices
+      await accWrite(user, rec);
+      return [200, { user, token, data: rec.data }];
+    });
+  }
+  if (op !== 'load' && op !== 'save' && op !== 'logout') return [400, 'Yêu cầu không hợp lệ.'];
+  return accLock(user, async () => {
+    const rec = await accGet(user), t = sha(m.token || '');
+    if (!rec || !rec.tokens.includes(t)) return [401, 'Phiên đăng nhập đã hết, hãy đăng nhập lại.'];
+    if (op === 'load') return [200, { data: rec.data, saved: rec.saved }];
+    if (op === 'logout') { rec.tokens = rec.tokens.filter(x => x !== t); await accWrite(user, rec); return [200, {}]; }
+    if (over('save' + user, 40, 60000)) return [429, 'Lưu quá nhanh, đợi một chút nhé.'];
+    hit('save' + user, 60000);
+    rec.data = cleanData(m.data); rec.saved = Date.now();
+    await accWrite(user, rec);
+    return [200, { saved: rec.saved }];
+  });
+}
+
 function broadcastAll(msg) {
   const data = JSON.stringify(msg);
   for (const r of rooms.values()) for (const p of r.players.values()) if (p.ws.readyState === 1) p.ws.send(data);
@@ -548,7 +680,11 @@ wss.on('connection', (ws) => {
         if (HAIRS.includes(m.hair)) l.hair = m.hair;
         if (hex(m.hairColor)) l.hairColor = m.hairColor;
         if (hex(m.pack)) l.pack = m.pack;
-        if (hex(m.hat) || m.hat === 'antlers' || m.hat === 'none') l.hat = m.hat;        // presents from Santa
+        if (hex(m.hat) || m.hat === 'antlers' || m.hat === 'none' || m.hat === 'nonla' || (typeof m.hat === 'string' && /^(cap|beanie):#[0-9a-f]{6}$/i.test(m.hat))) l.hat = m.hat;        // presents from Santa, hats from the clothes shop
+        if (hex(m.shirt)) l.shirt = m.shirt;
+        if (hex(m.pants)) l.pants = m.pants;
+        if (['default', 'white', 'black', 'navy', 'red', 'pink', 'green', 'yellow', 'brown'].includes(m.shoes)) l.shoes = m.shoes;
+        if (['none', 'round', 'sun'].includes(m.glasses)) l.glasses = m.glasses;
         if (hex(m.scarf) || m.scarf === 'none') l.scarf = m.scarf;
         player.look = l;
         broadcast(room, { t: 'look', id: player.id, look: l }, player.id);
