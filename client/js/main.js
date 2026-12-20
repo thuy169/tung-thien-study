@@ -1311,7 +1311,7 @@ function loop() {
     player.update(dt); jobs?.update(dt);
     if ((player.seat >= 0 || player.ground) && player.holdBall >= 0) dropBall();
     updateCharge(dt);
-    police.update(dt, player, policeCtx ||= actCtx());
+    police.region = town; police.update(dt, player, policeCtx ||= actCtx());
     teachers?.update(dt, player.pos); homes?.update(dt, player.pos);
     if (voice) {
       const pos = new Map(); for (const p of S.players.values()) if (p.avatar) pos.set(p.id, p.avatar.root.position);

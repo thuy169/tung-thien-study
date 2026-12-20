@@ -425,7 +425,7 @@ export class Avatar {
     if (kind === 'bike') { const b = makeBicycle(this.color); this.bikeMesh = b.g; this.bikeWheels = b.wheels; this.bikeCrank = b.crank; this.root.add(b.g); return; }
     // a motorbike or car of the player's own (see traffic.js): the avatar is the rider / driver
     const v = makeVehicle(kind); this.veh = v; this.bikeMesh = v.g; this.bikeWheels = v.wheels; this.bikeCrank = null;
-    if (v.car) v.g.position.set(0.4, 0, -0.2);
+    if (v.car) v.g.position.set(...v.off);
     this.root.add(v.g);
   }
 

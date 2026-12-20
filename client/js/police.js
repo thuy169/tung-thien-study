@@ -20,18 +20,39 @@ const LAW = [
   ['Học sinh đủ 16 tuổi, chưa đủ 18 tuổi được lái loại xe nào?', ['Xe máy 110 cm³', 'Xe gắn máy dưới 50 cm³ hoặc xe máy điện công suất nhỏ', 'Ô tô con'], 1, 'Đủ 16 tuổi được lái xe gắn máy; từ đủ 18 tuổi và có bằng lái mới được lái xe mô tô.'],
   ['Việc nào bị cấm khi đi xe đạp?', ['Buông cả hai tay', 'Bấm chuông', 'Đi chậm sát lề phải'], 0, 'Buông cả hai tay, kéo đẩy xe khác, dùng ô hay điện thoại khi đang đi đều rất nguy hiểm và bị cấm.'],
   ['Vì sao không được bốc đầu, đi xe bằng một bánh trên đường?', ['Vì tốn sức', 'Vì dễ ngã, không phanh và lái được, và luật cấm', 'Vì làm mòn lốp sau'], 1, 'Đi xe bằng một bánh rất dễ mất lái, gây tai nạn cho mình và người khác. Luật giao thông cấm và có xử phạt.'],
+  ['Trong khu đông dân cư, đường hai chiều không có dải phân cách, xe máy và ô tô được chạy tối đa bao nhiêu?', ['50 km/h', '80 km/h', '120 km/h'], 0, 'Trong khu đông dân cư: tối đa 50 km/h trên đường hai chiều không có dải phân cách, 60 km/h trên đường đôi hoặc đường một chiều có từ hai làn xe.'],
   ['Gặp tai nạn có người bị thương, gọi cấp cứu số nào?', ['113', '114', '115'], 2, '115 là cấp cứu y tế, 113 là công an, 114 là cứu hỏa và cứu nạn.'],
 ];
 
-const onEast = (p) => Math.abs(p.x - 86) < 5.9 && p.z > -71.5, onNorth = (p) => Math.abs(p.z + 78) < 5.9 && p.x < 79.5;
+const onEast = (p) => Math.abs(p.x - 86) < 5.9 && p.z > -71.5 && p.z < 300, onNorth = (p) => Math.abs(p.z + 78) < 5.9 && p.x < 79.5 && p.x > -300;
 const crossing = (p) => CROSSINGS.some(([a, c]) => (a === 'z' ? onEast(p) && Math.abs(p.z - c) < 3.6 : onNorth(p) && Math.abs(p.x - c) < 3.6));
-const inStreet = (p) => (p.x > 76.8 && p.x < 95) || (p.z < -68.8 && p.z > -87);
+const inStreet = (p) => Math.abs(p.x) < 300 && Math.abs(p.z) < 300 && ((p.x > 76.8 && p.x < 95) || (p.z < -68.8 && p.z > -87));
+const SPEED = 25;      // m/s = 90 km/h: faster than this on a street is an offence
+const NPOST = 14;      // officers shown at once, on the streets nearest to the player
+// the two streets beside the school: [x, z, yaw]
+const CAMPUS_POSTS = [[92.5, 60, 0], [92.5, -45, 0], [79.6, 120, Math.PI], [92.5, 190, 0], [20, -84.6, Math.PI / 2], [-70, -71.4, -Math.PI / 2], [-160, -84.6, Math.PI / 2], [-250, -71.4, -Math.PI / 2]];
+/** Where officers stand in one cell of the map: at the kerb of every street, about every 110 m. */
+function postsOf(c) {
+  const out = [];
+  for (const r of c.roads || []) {
+    if (r.k !== 'r' || r.w < 3.5) continue;
+    let acc = 0, next = 22;
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.5) { acc += L; continue; }
+      const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, e = r.w / 2 + 0.7;
+      for (; next <= acc + L; next += 110) { const s = next - acc, x = a[0] + dx * s - dz * e, z = a[1] + dz * s + dx * e; if (!c.insideHouse?.(x, z)) out.push([x, z, Math.atan2(-dx, -dz)]); }
+      acc += L;
+    }
+  }
+  return out;
+}
 
 export class Police {
   constructor(scene) {
     this.man = new Avatar('CSGT', '#c9a55a', { adult: { girl: false, shirt: 0xc8a661, pants: 0xc8a661, cap: 0xc8a661, whistle: true, hair: 'short', lanyard: false } });
     this.man.root.position.set(POST.x, 0.18, POST.z); this.man.ry = POST.yaw; scene.add(this.man.root);
     this.bike = makePoliceBike(); scene.add(this.bike.g);
+    this.posts = Array.from({ length: NPOST }, () => { const b = makePoliceBike(); b.g.visible = false; scene.add(b.g); return b; }); this.near = []; this.scan = 0; this.region = null;
     this.x = this.home.x; this.z = this.home.z; this.yaw = 0; this.v = 0;
     this.state = 'post'; this.bad = 0; this.level = 0; this.calm = 0; this.immune = 0; this.t = 0; this.place();
   }
@@ -40,11 +61,24 @@ export class Police {
     this.bike.g.position.set(this.x, this.state === 'post' ? 0.18 * (this.x < 80 ? 1 : 0) : 0, this.z); this.bike.g.rotation.y = this.yaw;
     const riding = this.state === 'chase' || this.state === 'back'; this.bike.rider.visible = riding; this.man.root.visible = this.state !== 'chase' && this.state !== 'back';
   }
+  /** On a street of the big map (outside the school's own ground)? */
+  road(p, pad = 0) { const R = this.region; if (!R?.ready || !R.has(p.x, p.z)) return false; const c = R.cells.get(Math.floor(p.x / R.C) + ',' + Math.floor(p.z / R.C)); return !!c && c.onRoad(p.x, p.z, pad); }
+  /** Officers on motorbikes at the kerb of the streets around the player. */
+  patrol(dt, p) {
+    this.scan -= dt; if (this.scan > 0) return; this.scan = 0.8;
+    const pts = Math.abs(p.x) < 420 && Math.abs(p.z) < 420 ? [...CAMPUS_POSTS] : [], R = this.region;
+    if (R?.ready) for (const c of R.cells.values()) { if (!c.ready) continue; for (const q of (c._posts ||= postsOf(c))) pts.push(q); }
+    for (const q of pts) q[3] = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2;
+    this.near = pts.sort((a, b) => a[3] - b[3]).slice(0, NPOST);
+    this.posts.forEach((b, i) => { const q = this.near[i]; b.g.visible = !!q; if (q) { b.g.position.set(q[0], 0, q[1]); b.g.rotation.y = q[2]; b.rider.visible = true; } });
+  }
   /** What is the player doing wrong? null when everything is fine. */
   offence(player) {
     const p = player.pos, v = player.vel; if (player.ride || player.seat >= 0 || p.y > 0.6) return null;
-    if (player.wheelie) return inStreet(p) ? 'wheelie' : null;
-    const e = onEast(p), n = onNorth(p); if (!e && !n) return null;
+    const out = this.road(p, 1), e = !out && onEast(p), n = !out && onNorth(p);
+    if (player.wheelie) return inStreet(p) || out ? 'wheelie' : null;
+    if (player.bike && player.vehSpeed && Math.hypot(v.x, v.z) > SPEED && (out || e || n)) return 'speed';
+    if (!e && !n) return null;
     if (player.bike) {
       const along = e ? v.z : v.x, across = e ? v.x : v.z, lat = e ? p.x - 86 : p.z + 78;
       if (Math.abs(along) < 1.2 || Math.abs(across) > Math.abs(along)) return null;
@@ -55,36 +89,42 @@ export class Police {
   }
   stop() { if (this.state === 'chase' || this.state === 'caught') { this.state = 'back'; this.place(); } this.bad = this.level = 0; }
   update(dt, player, ctx) {
-    const p = player.pos; this.t += dt; this.immune = Math.max(0, this.immune - dt);
+    const p = player.pos; this.t += dt; this.immune = Math.max(0, this.immune - dt); this.patrol(dt, p);
     this.man.animate(dt, 0); this.man.root.rotation.y = this.man.ry;
     const off = this.offence(player), what = this.immune > (off === 'wheelie' ? 10 : 0) ? null : off;
     if (what) { this.bad += dt; this.calm = 0; } else { this.calm += dt; if (this.calm > 2) this.bad = Math.max(0, this.bad - dt); if (this.calm > 8 && this.state !== 'chase') this.level = 0; }
     if (this.state !== 'chase' && this.state !== 'caught') {
       if (what === 'wheelie') {   // no warning for this one
         if (this.bad > 0.7) { this.begin(what, p, ctx); ctx.toast('🚨 <b>Bốc đầu xe ngoài đường à?</b> Công an giao thông đang đuổi theo bạn!', '', 6000); }
-      } else if (this.level === 0 && this.bad > (what === 'bike' ? 1.6 : 4)) {
-        this.level = 1; this.bad = 0; ctx.audio.whistle(); if (Math.hypot(p.x - this.man.root.position.x, p.z - this.man.root.position.z) < 40) this.man.showChat(what === 'bike' ? 'Này em, đi sai làn rồi!' : 'Em ơi, lên vỉa hè đi!');
-        ctx.toast(what === 'bike' ? '👮 <b>Tuýt!</b> Bạn đang đạp xe <b>sai làn / ngược chiều</b>. Sang nửa đường <b>bên phải</b> ngay!' : '👮 <b>Tuýt!</b> Đừng đi dưới lòng đường. Lên <b>vỉa hè</b> hoặc sang đường ở <b>vạch kẻ</b>!', '', 6000);
-      } else if (this.level === 1 && this.bad > 4) {
+      } else if (this.level === 0 && this.bad > (what === 'speed' ? 1 : what === 'bike' ? 1.6 : 4)) {
+        this.level = 1; this.bad = 0; ctx.audio.whistle(); if (Math.hypot(p.x - this.man.root.position.x, p.z - this.man.root.position.z) < 40) this.man.showChat(what === 'speed' ? 'Chạy chậm lại!' : what === 'bike' ? 'Này em, đi sai làn rồi!' : 'Em ơi, lên vỉa hè đi!');
+        ctx.toast(what === 'speed' ? '👮 <b>Tuýt!</b> Bạn đang chạy <b>quá 90 km/h</b> trong phố. Giảm tốc độ ngay!' : what === 'bike' ? '👮 <b>Tuýt!</b> Bạn đang đạp xe <b>sai làn / ngược chiều</b>. Sang nửa đường <b>bên phải</b> ngay!' : '👮 <b>Tuýt!</b> Đừng đi dưới lòng đường. Lên <b>vỉa hè</b> hoặc sang đường ở <b>vạch kẻ</b>!', '', 6000);
+      } else if (this.level === 1 && this.bad > (what === 'speed' ? 2.5 : 4)) {
         this.begin(what || 'walk', p, ctx);
         ctx.toast('🚨 <b>Công an giao thông đuổi theo bạn!</b> Dừng lại, hoặc về đúng phần đường… mà muộn rồi đấy.', '', 6000);
       }
     }
     if (this.state === 'chase') this.chase(dt, player, ctx);
     else if (this.state === 'back') {
-      const h = this.home; if (this.drive(dt, h.x, h.z, 8) < 0.8) { this.state = 'post'; this.x = h.x; this.z = h.z; this.yaw = 0; this.man.root.position.set(POST.x, 0.18, POST.z); this.man.ry = POST.yaw; }
+      const h = this.home; if (Math.hypot(this.x - h.x, this.z - h.z) > 160) { this.x = h.x; this.z = h.z; } if (this.drive(dt, h.x, h.z, 8) < 0.8) { this.state = 'post'; this.x = h.x; this.z = h.z; this.yaw = 0; this.man.root.position.set(POST.x, 0.18, POST.z); this.man.ry = POST.yaw; }
     } else if (this.state === 'caught' && this.box?.classList.contains('hidden')) this.release(ctx, '👮 Lần này chú nhắc nhở thôi. Nhớ đi đúng luật nhé!');
     const on = this.state === 'chase' && Math.sin(this.t * 14) > 0; this.bike.lamp.emissiveIntensity = on ? 3 : this.state === 'chase' ? 0.3 : 0.1;
     this.place();
   }
   begin(what, p, ctx) {
     this.level = 2; this.state = 'chase'; this.t = 0; this.v = 3; this.what = what; ctx.audio.whistle();
-    const d = Math.hypot(p.x - this.x, p.z - this.z); if (d > 70) { const e = onEast(p); if (e) { this.x = 86; this.z = p.z - Math.sign(p.z - POST.z || 1) * 60; } else { this.z = -78; this.x = Math.min(84, p.x + 60); } }
+    const d = Math.hypot(p.x - this.x, p.z - this.z);
+    if (d > 45) {   // the nearest officer at the kerb takes up the chase
+      const q = this.near.find(q => q[3] > 64) || this.near[0];
+      if (q && q[3] < 200 * 200) { this.x = q[0]; this.z = q[1]; this.yaw = q[2]; }
+      else if (onEast(p)) { this.x = 86; this.z = p.z - Math.sign(p.z - POST.z || 1) * 60; } else if (onNorth(p)) { this.z = -78; this.x = Math.min(84, p.x + 60); }
+      else { this.x = p.x + 40; this.z = p.z + 40; }
+    }
   }
   /** Ride toward a point, round the street corner when needed. Returns the distance left. */
   drive(dt, tx, tz, max) {
     const eastMe = this.x > 79 && this.z > -70, eastT = tx > 76 && tz > -70, left = Math.hypot(tx - this.x, tz - this.z);
-    let gx = tx, gz = tz; if (eastMe !== eastT && !(this.x > 79 && this.z < -70 && this.x < 93) ) { gx = 84; gz = -75; }
+    let gx = tx, gz = tz; if (this.state === 'back' && eastMe !== eastT && !(this.x > 79 && this.z < -70 && this.x < 93)) { gx = 84; gz = -75; }
     const dx = gx - this.x, dz = gz - this.z, d = Math.hypot(dx, dz) || 1, want = Math.atan2(-dx, -dz), turn = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
     this.yaw += turn * Math.min(1, dt * 5); this.v += (max * (Math.abs(turn) > 1 ? 0.45 : 1) - this.v) * Math.min(1, dt * 1.6);
     const step = Math.min(d, this.v * dt); this.x += (dx / d) * step; this.z += (dz / d) * step;
@@ -93,11 +133,12 @@ export class Police {
   }
   chase(dt, player, ctx) {
     const p = player.pos;
-    if (player.ride || !inStreet(p) || this.t > 45) {
+    if (player.ride || this.t > 120) {   // no hiding place: the officer follows into the school yard, the lanes, the fields
       this.state = 'back'; this.level = 0; this.bad = 0; this.immune = 6;
-      ctx.toast(player.ride ? '👮 Bạn đã lên xe, công an quay lại chốt.' : this.t > 45 ? '👮 Công an quay lại chốt. Lần sau nhớ đi đúng phần đường!' : '👮 Công an dừng ở ngoài. Lần sau nhớ đi đúng phần đường nhé!'); return;
+      ctx.toast(player.ride ? '👮 Bạn đã lên xe, công an quay lại chốt.' : '👮 Công an quay lại chốt. Lần sau nhớ đi đúng luật!'); return;
     }
-    const d = this.drive(dt, p.x, p.z, player.bike ? 10.8 : 7.5);
+    const sp = Math.hypot(player.vel.x, player.vel.z), d = this.drive(dt, p.x, p.z, Math.max(player.bike ? 10.8 : 7.5, sp * 1.12 + 3));
+    if (d > 260) { this.x = p.x - (p.x - this.x) / d * 120; this.z = p.z - (p.z - this.z) / d * 120; }   // another officer ahead joins in
     if (Math.floor(this.t / 5) !== Math.floor((this.t - dt) / 5)) ctx.audio.whistle();
     if (d < 2.6) this.arrest(player, ctx);
   }
@@ -107,7 +148,7 @@ export class Police {
     player.yaw = Math.atan2(-(m.root.position.x - player.pos.x), -(m.root.position.z - player.pos.z)); player.pitch = -0.05;
     ctx.fine(FINE); ctx.audio.whistle(); const el = this.box = modal('policeModal', 'Công an giao thông', '👮 Mời em dừng xe!'), body = el.querySelector('.act-body');
     if (!player.bike) el.querySelector('h2').textContent = '👮 Em đứng lại đã!';
-    const id = (l) => 'l:' + l[0], about = [LAW[this.what === 'wheelie' ? LAW.findIndex(l => l[0].includes('bốc đầu')) : this.what === 'bike' ? 0 : 1]];   // first time: about what just happened
+    const id = (l) => 'l:' + l[0], about = [LAW[this.what === 'speed' ? LAW.findIndex(l => l[0].includes('tối đa')) : this.what === 'wheelie' ? LAW.findIndex(l => l[0].includes('bốc đầu')) : this.what === 'bike' ? 0 : 1]];   // first time: about what just happened
     const ask = (intro) => {
       const [q, opts, ok, why] = fresh(unseen(about, id) ? about : LAW, id);
       body.innerHTML = `<div class="santa-box"><p>${intro}</p><p class="muted">Biên bản phạt: −500.000đ</p><h3>${q}</h3></div><div class="santa-opts">${opts.map((o, i) => `<button class="btn" data-i="${i}">${o}</button>`).join('')}</div>`;
@@ -117,7 +158,7 @@ export class Police {
         body.querySelector('[data-n]').onclick = () => { if (right) { el.classList.add('hidden'); ctx.onClose(); this.release(ctx, '👮 Được rồi, đi cẩn thận nhé! Nhớ: <b>đi bên phải</b>, sang đường ở <b>vạch kẻ</b>.'); } else ask('Câu này nữa nhé:'); };
       };
     };
-    ask(this.what === 'wheelie' ? 'Em vừa bốc đầu xe giữa đường, ngã một cái là nguy hiểm tính mạng. Trả lời đúng một câu về luật giao thông thì chú cho đi.' : this.what === 'bike' ? 'Em vừa đạp xe sai làn, rất nguy hiểm. Trả lời đúng một câu về luật giao thông thì chú cho đi.' : 'Em vừa đi bộ giữa lòng đường, rất nguy hiểm. Trả lời đúng một câu về luật giao thông thì chú cho đi.');
+    ask(this.what === 'speed' ? 'Em vừa chạy quá tốc độ trong khu dân cư, rất dễ gây tai nạn. Trả lời đúng một câu về luật giao thông thì chú cho đi.' : this.what === 'wheelie' ? 'Em vừa bốc đầu xe giữa đường, ngã một cái là nguy hiểm tính mạng. Trả lời đúng một câu về luật giao thông thì chú cho đi.' : this.what === 'bike' ? 'Em vừa đạp xe sai làn, rất nguy hiểm. Trả lời đúng một câu về luật giao thông thì chú cho đi.' : 'Em vừa đi bộ giữa lòng đường, rất nguy hiểm. Trả lời đúng một câu về luật giao thông thì chú cho đi.');
     show(el, ctx);
   }
   release(ctx, text) { this.state = 'back'; this.level = 0; this.bad = 0; this.immune = 15; ctx.toast(text, 'ok', 5000); }

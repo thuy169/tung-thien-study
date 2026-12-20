@@ -978,7 +978,7 @@ export class World {
     const gateMat = pm('#3b3f44', 0.45, 0.7), doorMat = pm('#7b4a2a', 0.7), plateMat = pm('#1e5bb8', 0.5);
     const stoolMat = pm('#1e88e5', 0.6), tableMat = pm('#e53935', 0.6), glassCase = pm('#cfe8f5', 0.1, 0.2, { transparent: true, opacity: 0.55 });
     const FOOD_SHOPS = new Set(['com', 'trasua', 'banhmi', 'pho', 'taphoa']);
-    let shopIdx = 0, houseNo = 1;    const FH = 3.3, G = 3.8, ROOM = 7;   // floor height, ground floor height, shop room depth
+    let shopIdx = 0, houseNo = 1, plot = 0;    const FH = 3.3, G = 3.8, ROOM = 7;   // floor height, ground floor height, shop room depth
     /**
      * One tube house. (ox, oz) = facade corner, ux/uz = frontage direction, vx/vz = into the house.
      */
@@ -992,7 +992,16 @@ export class World {
       const box = (mat, du, h, dv, u, y, v, tile = 1) => { const [x, z] = P(u, v); b.box(mat, du, h, dv, x, y, z, { ry, tile }); };
       const H = G + (floors - 1) * FH, fac = pm(FACADE[Math.floor(r() * FACADE.length)], 0.9);
       const shopDef = asShop ? SHOPS[shopIdx++] : null;
-      if (shopDef) {
+      // only some homes are open to visit, scattered along the street; the others are ordinary closed houses
+      const closed = !shopDef && (plot++ * 7 + 3) % 5 !== 0 && plot % 11 !== 6;
+      if (closed) {
+        box(side, w, H, d, w / 2, H / 2, d / 2 + 0.05, 3); box(fac, w, H, 0.12, w / 2, H / 2, 0, 2);
+        box(frame, 1.24, 2.42, 0.05, 1.0, 1.21, -0.065); box(doorMat, 1.1, 2.3, 0.06, 1.0, 1.15, -0.08);
+        const gw = w - 2.5, gm = 1.9 + gw / 2; box(frame, gw + 0.14, 1.64, 0.05, gm, 1.8, -0.065); box(glass, gw, 1.5, 0.06, gm, 1.8, -0.075);
+        for (let u = 1.96; u < 1.9 + gw; u += 0.16) box(gateMat, 0.02, 1.5, 0.02, u, 1.8, -0.12);
+        box(plateMat, 0.36, 0.24, 0.03, 0.3, 2.75, -0.08); if (r() < 0.5) potted(w - 0.4, 0, -0.35, 1.1);
+        const [a0, a1] = P(0, 0), [b0, b1] = P(w, d); this.coll.aabb(Math.min(a0, b0), Math.max(a0, b0), Math.min(a1, b1), Math.max(a1, b1), 0, H);
+      } else if (shopDef) {
         // the ground floor is a real room you walk into; the upper floors sit on top of it
         box(side, w, H - G, d, w / 2, G + (H - G) / 2, d / 2 + 0.05, 3);
         box(side, w, G, d - ROOM, w / 2, G / 2, ROOM + (d - ROOM) / 2 + 0.05, 3);
@@ -1010,7 +1019,7 @@ export class World {
         box(frame, 0.07, G - 1.0, 0.16, D1 + 0.035, (G - 1.0) / 2, 0, 1); box(frame, D1 - D0, 0.07, 0.16, (D0 + D1) / 2, G - 1.035, 0, 1);
         box(slab, D1 - D0 + 0.3, 0.05, 0.5, (D0 + D1) / 2, HOME_FLOOR + 0.015, -0.2);
       }
-      if (!shopDef) {
+      if (!shopDef && !closed) {
         (this.homeFronts ||= []).push({ w, P, ry });
         (this.homes ||= []).push(furnishHome(this, this.homes?.length || 0, { w, P, ry }));
         // beside the open doorway: a window above a low wall, the iron gate slid in front of it, the house number
@@ -1048,7 +1057,7 @@ export class World {
         for (const dx of [-0.4, 0.4]) b.box(rail, 0.06, 0.6, 0.06, tx + dx, H + 0.3, tz);
         if (r() < 0.7) { const [sx, sz] = P(w * 0.7, d * 0.4); b.box(solar, 1.2, 0.05, 1.6, sx, H + 0.9, sz, { ry, rx: -0.5 }); }
       }
-      if (!shopDef) {
+      if (!shopDef && !closed) {
         const solid = (u0, u1, v0, v1, y0, y1) => { const a = P(u0, v0), b = P(u1, v1); this.coll.aabb(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), y0, y1); };
         solid(0, 0.15, -0.07, HOME_ROOM, 0, 3.3); solid(w - 0.15, w, -0.07, HOME_ROOM, 0, 3.3);
         solid(0, HOME_DOOR[0], -0.07, 0.07, 0, 3.3); solid(HOME_DOOR[1], w, -0.16, 0.12, 0, 3.3); solid(0, w, HOME_ROOM - 0.05, d, 0, 3.3);

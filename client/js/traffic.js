@@ -201,6 +201,7 @@ function makeMoto(color, shirt, helmet, passenger, police = false) {
 }
 
 /** Vehicles a player can buy (garage): the traffic's own models with the player's avatar as the rider. Speeds in m/s (cruise, Shift). */
+import { buildCar, carSeats } from './cars.js';
 export const VEHICLES = {
   moto: { name: 'Xe máy', icon: '🛵', price: 3000000, speed: [13, 20], code: 4, color: 0xc62828 },
   motoX: { name: 'Xe tay ga cao cấp', icon: '🏍️', price: 8000000, speed: [15, 23], code: 5, color: 0xf4f4f0 },
@@ -233,12 +234,11 @@ export const VEHICLE_BY_CODE = Object.fromEntries(Object.entries(VEHICLES).map((
 export function vehicleSeats(kind) {
   const V = VEHICLES[kind]; if (!V) return [];
   if (!V.car) return [{ x: 0, z: V.sport ? 0.5 : 0.42, h: V.sport ? 0.97 : 0.9 }];
-  const C = CAR[V.car], h = C.seat + 0.08;
-  return C.two ? [{ x: 0.8, z: 0, h }] : [{ x: 0.8, z: 0, h }, { x: 0.8, z: 0.82, h }, { x: 0, z: 0.82, h }];
+  return carSeats(kind);
 }
 export function makeVehicle(kind) {
   const V = VEHICLES[kind];
-  if (V.car) { const v = makeCar(V.color, V.car, V.wing, true); return { ...v, car: true, seat: CAR[V.car].seat, recline: CAR[V.car].recline }; }
+  if (V.car) return buildCar(kind, V.color, wheel);
   if (V.sport) return { ...makeSportBike(V.color), car: false, sport: true, rear: 0.68, hipY: 0.87, hipZ: 0.1 };
   const v = makeMoto(V.color, 0x4a6fa5, 0x222222, false, true); v.g.userData.rider.visible = false; return { ...v, car: false };
 }
