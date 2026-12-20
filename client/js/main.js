@@ -15,6 +15,7 @@ import { Account } from './account.js';
 import { openWardrobe } from './wardrobe.js';
 import { validatePack } from '../shared/questionSchema.js';
 import { CampusMap } from './map.js';
+import { Town } from './town.js';
 import { renderRich } from './mathtext.js';
 import { FOOD, FOOD_CATS, SET_MEALS, trayKcal, trayPrice, priceOf, sanitizeTray, isHandheld } from './food.js';
 import { ParkedBikes } from './bikes.js';
@@ -47,7 +48,7 @@ const firstRun = !localStorage.getItem('tts.settings.v1');
 const settings = loadSettings();
 if (firstRun) settings.quality = guessQuality();
 if (isTouch && !settings.touchTuned) { settings.touchTuned = true; settings.quality = (navigator.deviceMemory || 4) <= 3 ? 'low' : 'medium'; saveSettings(settings); }   // once: phones start on a light setting
-let account = null, touch = null; const music = new Music({ settings, save: () => saveSettings(settings), onChange: (on) => { const b = document.getElementById('musicBtn'); b.textContent = on ? '🎵 Tắt nhạc (L)' : '🎵 Nhạc (L)'; } });
+let account = null, touch = null, town = null; const music = new Music({ settings, save: () => saveSettings(settings), onChange: (on) => { const b = document.getElementById('musicBtn'); b.textContent = on ? '🎵 Tắt nhạc (L)' : '🎵 Nhạc (L)'; } });
 
 const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadText').textContent = t; };
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -70,6 +71,7 @@ async function boot() {
   gfx = new Graphics($('scene'));
   progress(20, 'Dựng khuôn viên: khối 2–6, sảnh tròn, sân, hồ…'); await nextFrame();
   world = new World(gfx.scene);
+  town = new Town(world);
   world.onBallReturn = (b, mine) => { if (mine) toast('🏀 Bóng ra ngoài sân – đã đưa bóng về lại trong sân.'); };
   world.onBall = (b) => { audio.kick(); net?.send('ball', { i: b.i, p: b.pos.toArray().map(v => +v.toFixed(3)), v: b.vel.toArray().map(v => +v.toFixed(3)) }); };
   world.onScore = (kind, b, side) => {
@@ -1033,11 +1035,16 @@ function openHonor() {
      <table><tr><th>#</th><th>Học sinh</th><th>Đúng</th><th>Đã trả lời</th></tr>${rows.map((r, i) => `<tr><td>${i + 1}</td><td><span style="color:${r.p.color}">●</span> ${esc(r.p.name)}</td><td>${r.s.correct ?? 0}</td><td>${r.s.answered ?? 0}</td></tr>`).join('')}</table>`);
 }
 function openMap() {
-  if (!campusMap) campusMap = new CampusMap($('mapCanvas'), $('mapPlaces'), world, (p) => {
+  if (!campusMap) campusMap = new CampusMap($('mapCanvas'), $('mapPlaces'), world, async (p) => {
+    if (p.town && !town.ready) {      // the town is only built when somebody first goes there
+      toast('🏯 Đang dựng phố Sơn Tây và thành cổ… (lần đầu mất vài giây)', '', 6000);
+      await new Promise(r => setTimeout(r, 60));
+      try { await town.ensure(); } catch (e) { toast('⚠️ ' + esc(e.message || 'Không tải được bản đồ Sơn Tây.')); return; }
+    }
     player.teleport(p.x, world.heightAt(p.x, p.z, (p.y || 0) + 0.5), p.z, p.yaw);
     $('mapModal').classList.add('hidden'); updateControlState(); player.lock();
     toast(`📍 ${esc(p.name)}`);
-  });
+  }, town);
   openModal('mapModal');
   drawMap();
 }
@@ -1295,6 +1302,6 @@ function loop() {
 }
 
 // Debug handle (handy in devtools): window.TTS
-window.TTS = { S, get noel() { return noel; }, get bikes() { return bikes; }, get police() { return police; }, get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
+window.TTS = { S, get town() { return town; },get noel() { return noel; }, get bikes() { return bikes; }, get police() { return police; }, get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
 
 boot().catch((e) => { console.error(e); $('loadText').textContent = 'Lỗi khởi động: ' + e.message; });

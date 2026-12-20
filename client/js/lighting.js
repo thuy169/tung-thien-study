@@ -243,6 +243,7 @@ export class Lighting {
     this.time += dt;
     this.shaftMat.uniforms.uTime.value = this.time;
     if (focus) {
+      this.sky.position.set(focus.x, 0, focus.z);      // the sky dome follows the viewer (the town is kilometres from the school)
       this.dust?.material.uniforms.uOrigin.value.set(focus.x, Math.floor((focus.y - 0.2) / 3.6) * 3.6 + 0.35, focus.z);
       if (focus.distanceToSquared(this.focus) > 4) { this.focus.copy(focus); this.placeSun(); }
       this.refreshT -= dt;
