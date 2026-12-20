@@ -115,7 +115,7 @@ function makeCar(color, type) {
     return s.geometry();
   }), LIGHTS);
   const shirt = [0x4a6fa5, 0xf0ede4, 0x6a4b3a][color % 3];
-  const d = put(g, figure('drv' + kind + shirt, C.seat + 0.07, { lean: 0.08, sh: 0.85, elbow: 0.45, thigh: 1.5, knee: -1.0 }, { shirt }), CLOTH); d.position.set(-0.4, 0, 0.2);
+  const d = put(g, figure('drv' + kind + shirt, C.seat + 0.07, { lean: 0.08, sh: 0.85, elbow: 0.45, thigh: 1.5, knee: -1.0 }, { shirt }), CLOTH); d.position.set(-0.4, 0, 0.2); g.userData.driver = d;
   if (type === 'taxi') {
     const cv = G('taxiSign', () => { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const q = c.getContext('2d'); q.fillStyle = '#ffd400'; q.fillRect(0, 0, 256, 80); q.fillStyle = '#14212b'; q.font = 'bold 58px Arial'; q.textAlign = 'center'; q.fillText('TAXI', 128, 60); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: x, emissive: 0xffffff, emissiveMap: x, emissiveIntensity: 0.35 }); });
     const bx = put(g, G('taxiBox', () => new THREE.BoxGeometry(0.46, 0.15, 0.16)), cv); bx.position.set(0, cy1 + 0.1, 0.25);
@@ -184,6 +184,20 @@ function makeMoto(color, shirt, helmet, passenger, police = false) {
   g.userData.rider = put(g, figure(`m${shirt}${girl}${hel}`, 0.9, { lean: -0.1, sh: 0.72, elbow: 0.42, out: 0.12, thigh: 1.2, knee: -1.28 }, { shirt, girl, helmet: hel, plain: police, pants: police ? shirt : girl ? 0x3d4a63 : 0x2b3138 }), CLOTH); g.userData.rider.position.z = 0.2;
   if (passenger) { const sh = SHIRTS[(SHIRTS.indexOf(shirt) + 3) % SHIRTS.length]; put(g, figure(`p${sh}${hel}`, 0.94, { lean: -0.06, sh: 0.55, elbow: 0.9, out: 0.1, thigh: 1.1, knee: -1.45, knees: 0.28 }, { shirt: sh, girl: !girl, helmet: hel, pants: 0x39414d }), CLOTH).position.z = 0.6; }
   return { g, wheels, len: 1.95, r: 0.28 };
+}
+
+/** Vehicles a player can buy (garage): the traffic's own models with the player's avatar as the rider. Speeds in m/s (cruise, Shift). */
+export const VEHICLES = {
+  moto: { name: 'Xe máy', icon: '🛵', price: 3000000, speed: [13, 20], code: 4, color: 0xc62828 },
+  motoX: { name: 'Xe tay ga cao cấp', icon: '🏍️', price: 8000000, speed: [15, 23], code: 5, color: 0xf4f4f0 },
+  sedan: { name: 'Ô tô con 4 chỗ', icon: '🚗', price: 30000000, speed: [17, 27], code: 6, color: 0x1f4f9c, car: 'sedan' },
+  suv: { name: 'Xe SUV gầm cao', icon: '🚙', price: 60000000, speed: [18, 29], code: 7, color: 0x23262b, car: 'suv' },
+};
+export const VEHICLE_BY_CODE = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [v.code, k]));
+export function makeVehicle(kind) {
+  const V = VEHICLES[kind];
+  if (V.car) { const v = makeCar(V.color, V.car); v.g.userData.driver.visible = false; return { ...v, car: true, seat: CAR[V.car].seat }; }
+  const v = makeMoto(V.color, 0x4a6fa5, 0x222222, false, true); v.g.userData.rider.visible = false; return { ...v, car: false };
 }
 
 /** White and blue police motorbike with a rear box and a blue light; the rider can be hidden. */

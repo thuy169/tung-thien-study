@@ -197,6 +197,14 @@ export class Collision {
     const [cx, cz] = f.p((u0 + u1) / 2, (v0 + v1) / 2);
     return this.add(cx, cz, Math.abs(u1 - u0) / 2, Math.abs(v1 - v0) / 2, f.dx, f.dz, minY, maxY);
   }
+  /** Take colliders out again (a part of the map that was unloaded). */
+  removeAll(cs) {
+    const dead = new Set(cs); if (!dead.size) return;
+    this.list = this.list.filter(c => !dead.has(c));
+    const keys = new Set();
+    for (const c of dead) for (let gx = Math.floor(c.minX / CELL); gx <= Math.floor(c.maxX / CELL); gx++) for (let gz = Math.floor(c.minZ / CELL); gz <= Math.floor(c.maxZ / CELL); gz++) keys.add(gx + ',' + gz);
+    for (const k of keys) { const l = this.grid.get(k); if (!l) continue; const n = l.filter(c => !dead.has(c)); if (n.length) this.grid.set(k, n); else this.grid.delete(k); }
+  }
   near(x, z) { return this.grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || EMPTY; }
   /** Push a circle out of all boxes overlapping the vertical span [y0,y1]. */
   resolve(pos, r, y0, y1) {

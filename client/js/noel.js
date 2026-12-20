@@ -181,7 +181,7 @@ export class Noel {
     for (const l of W.lampSpots) if (l.x > 15 && l.x < 75 && Math.abs(l.z) < 24) this.lights(new V3(58, 9.0, 0), l.clone(), 0.9, 0.6, 2.4);
     // smaller trees: gate, stage, paths, block entrances, sports grounds
     for (const [x, z, H] of [[72.5, 9.8, 3.2], [72.5, -9.8, 3.2], [31.8, 6.6, 2.8], [31.8, -6.6, 2.8], [20, 11, 3], [20, -11, 3], [22.5, 18, 2.6], [22.5, -18, 2.6],
-      [34, 20.5, 2.6], [34, -20.5, 2.6], [62, 20, 2.8], [62, -20, 2.8], [-14, 10, 2.8], [-14, -10, 2.8], [-18, 27.5, 2.6], [-27, 27.5, 2.6], [-12, -29, 2.6], [27, -64, 2.8], [33, -64, 2.8], [8, 48, 3], [34, 55, 3], [-35.5, 0, 3], [-92, -38, 2.8]]) tree(x, z, H);
+      [34, 20.5, 2.6], [34, -20.5, 2.6], [62, 20, 2.8], [62, -20, 2.8], [-14, 10, 2.8], [-14, -10, 2.8], [-18, 27.5, 2.6], [-27, 27.5, 2.6], [-12, -29, 2.6], [27, -64, 2.8], [33, -64, 2.8], [8, 48, 3], [34, 55, 3], [-35.5, 0, 3], [-92, 12, 2.8]]) tree(x, z, H);
     // indoors: the main hall and the canteen
     for (const [x, z, H] of [[14.5, 4.6, 2.5], [14.5, -4.6, 2.5], [6, 5.5, 2.4], [-17.3, 31.2, 2.4], [-17.3, 43.6, 2.4], [-28.8, 31.2, 2.4]]) tree(x, z, H, { y: 0.9 });
     const gy = 0.3;
@@ -313,7 +313,7 @@ export class Noel {
               bool road = vSnP.y < 0.1 && (abs(vSnP.x - 86.0) < 6.02 || abs(vSnP.z + 78.0) < 6.02);
               float amt = road ? 0.3 : 1.0;
               // the sports grounds are swept, so every line can be seen (football + track, basketball, volleyball)
-              vec2 qa = abs(vSnP.xz - vec2(-72.0, 0.0)) - vec2(34.5, 24.5), qb = abs(vSnP.xz - vec2(-80.0, -46.0)) - vec2(15.5, 9.0), qc = abs(vSnP.xz - vec2(-50.0, -57.0)) - vec2(12.0, 7.5);
+              vec2 qa = abs(vSnP.xz - vec2(-32.0, 97.0)) - vec2(34.5, 24.5), qb = abs(vSnP.xz - vec2(-66.0, -4.0)) - vec2(15.5, 9.0), qc = abs(vSnP.xz - vec2(-66.0, 26.0)) - vec2(12.0, 7.5);
               float edge = min(min(max(qa.x, qa.y), max(qb.x, qb.y)), max(qc.x, qc.y)) + (n - 0.5) * 0.5;
               if (vSnP.y < 0.2) amt *= smoothstep(-0.25, 0.35, edge);
               float s = open * smoothstep(0.2, 0.55, wn.y) * smoothstep(0.0, 0.22, amt * 1.25 - n) * step(0.02, amt);

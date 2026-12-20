@@ -10,7 +10,7 @@ import { SHOPS } from './shops.js';
 import { menuBoardTexture } from './food.js';
 import { periodicTableTexture, posterTexture, pcScreenTexture } from './labtex.js';
 import * as T from './textures.js';
-import { Builder, Instancer, Collision, Floors, Frame, FY, FH, floorY, rotY } from './kit.js';
+import { Builder, Instancer, Collision, Floors, Frame, FY, FH, floorY, rotY, pointInPoly } from './kit.js';
 import { buildWing } from './buildings.js';
 import { buildDock, DOCK, FAR_BANK } from './boats.js';
 import { CROSSINGS } from './police.js';
@@ -31,10 +31,13 @@ const NORTH = [[3, -24], [14, -30], [27, -35], [42, -38], [58, -39]];
 const SOUTH = NORTH.map(([x, z]) => [x, -z]);
 const B2 = [[-14, -36], [-50, -44]];
 const B6 = { x0: -50, x1: -16, xm: -30, z0: 30, z1: 52 };
-const SITE = { x0: -114, x1: 76, z0: -68, z1: 64 };
-const PITCH = { cx: -72, cz: 0, L: 69, W: 49 };
-const COURT = { cx: -80, cz: -46 };
-const SHORE = [[78, 300], [78, 74], [72, 70], [50, 69], [20, 71], [-10, 70], [-40, 72], [-70, 69], [-100, 71], [-116, 68], [-121, 50], [-120, 20], [-122, -10], [-119, -40], [-121, -70], [-120, -100]];
+const SITE = { x0: -126, x1: 76, z0: -68, z1: 142 };
+// The school's real plot (surveyed outline, a few metres of error), walked clockwise from the north-east corner. The east
+// side keeps to the straight road in front of the main gate (the real edge leans 13° further along ĐT.416).
+export const FENCE = [[76, -68], [-43, -68], [-44.8, -58.8], [-62, -43.2], [-103.3, -6.7], [-119.7, 7.9], [-125.9, 23.2], [-123.9, 52.3], [-122.4, 86.1], [-120.2, 93.2], [-111.9, 95.8], [-92.5, 90.2], [-83.6, 94.4], [-74.8, 105.5], [-79.7, 120.6], [-74.5, 133.2], [-62.7, 142.1], [-46.4, 136.1], [-26.3, 131.4], [-2.9, 138.9], [3.3, 129.7], [11, 129.8], [17.3, 94.2], [55.5, 98.2], [70, 77.5], [73.8, 68.1], [76, 60.2]];
+const PITCH = { cx: -32, cz: 97, L: 69, W: 49 };
+const COURT = { cx: -66, cz: -4 };
+const SHORE = [[20, 300], [20, 150], [6, 146], [-58, 146], [-78, 146], [-86, 134], [-88, 120], [-81, 106], [-88, 98], [-93, 95], [-112, 101], [-124, 97], [-128, 87], [-130, 52], [-132, 22], [-125, 5], [-107, -11], [-64, -46], [-50, -58.5], [-50, -64], [-190, -64]];
 
 const B4_ROOMS = [
   [{ type: 'office', label: 'Văn phòng', sub: 'Tiếp dân – Hành chính' }, { type: 'hallway', label: 'Sảnh khối 4', sub: 'Ra vườn bậc thang' }, { type: 'medical', label: 'Phòng Y tế', sub: 'Sơ cứu – nghỉ ngơi' }],
@@ -677,7 +680,7 @@ export class World {
   // ---------------------------------------------------------------- ground, lake, roads
   buildGround() {
     const M = this.M, b = this.b;
-    const land = [[-300, -300], [300, -300], [300, 300], ...SHORE, [-300, -100]];
+    const land = [[-300, -300], [300, -300], [300, 300], ...SHORE, [-300, -64]];
     b.prism(M.grass, land, -1.2, 0, { tile: 3, bottom: false });
     // water
     const wn = T.waterNormalTexture();
@@ -696,7 +699,7 @@ export class World {
       for (let a = 0; a < L; a += 2) b.box(M.steel, 0.05, 0.9, 0.05, P[0] + (Q[0] - P[0]) * a / L, 0.55, P[1] + (Q[1] - P[1]) * a / L);
       this.coll.seg(P, Q, 0.5, -2, 2);
     }
-    this.mapShapes.push({ kind: 'water', pts: [[-300, -100], ...SHORE.slice().reverse(), [78, 146], ...FAR_BANK.slice().reverse()] });
+    this.mapShapes.push({ kind: 'water', pts: [...SHORE.slice(1, -1).reverse(), ...FAR_BANK.slice().reverse()] });
     buildDock(this);
     // roads & pavements
     b.box(M.asphalt, 12, 0.04, 600, 86, 0.02, 0, { tile: 6 });
@@ -711,8 +714,8 @@ export class World {
     for (let i = 0; i < 46; i++) {
       const side = r();
       let x, z;
-      if (side < 0.45) { x = -154 - r() * 56; z = -90 + r() * 220; }
-      else if (side < 0.8) { x = -135 + r() * 205; z = 155 + r() * 45; }
+      if (side < 0.45) { x = -202 - r() * 56; z = -55 + r() * 220; }
+      else if (side < 0.8) { x = -150 + r() * 160; z = 208 + r() * 45; }
       else { x = 150 + r() * 50; z = -120 + r() * 200; }
       this.tree(x, z, 1.1 + r() * 0.8, false, r() < 0.35 ? 'autumn' : 'green');
     }
@@ -1431,7 +1434,7 @@ export class World {
   /** Outdoor volleyball court (18 × 9 m) south of block 2, with a real net the ball has to clear. */
   buildVolleyball() {
     const M = this.M, b = this.b;
-    const cx = -50, cz = -57, hx = 9, hz = 4.5, netH = 2.35;
+    const cx = -66, cz = 26, hx = 9, hz = 4.5, netH = 2.35;
     this.volley = { cx, cz, hx, hz };
     // surface: orange-red court with blue free zone and white lines
     const c = document.createElement('canvas'), ppm = 56; c.width = 24 * ppm; c.height = 15 * ppm;
@@ -1522,7 +1525,7 @@ export class World {
     this.places.push({ name: 'Sân trường (S)', x: 40, z: 8, yaw: Math.PI / 2 });
     this.mapShapes.push({ kind: 'paving', pts: [[12, -26], [76, -26], [76, 26], [12, 26]], label: 'Sân trường', sub: 'S' });
     // paths linking the blocks
-    for (const [P, Q, w] of [[[-8, -24], [-30, -30], 3], [[-8, 24], [-16, 30], 3], [[-12, -16], [-36, -16], 3], [[-12, 16], [-36, 16], 3], [[67, -28], [67, -46], 3], [[30, -42], [30, -68], 4], [[0, 26], [0, 46], 3]]) {
+    for (const [P, Q, w] of [[[-8, -24], [-30, -30], 3], [[-8, 24], [-16, 30], 3], [[-12, -16], [-36, -16], 3], [[-12, 16], [-36, 16], 3], [[-36, -16], [-50, -8], 3], [[-36, 16], [-53, 24], 3], [[-52, 6], [-52, 18], 3], [[-8, 63], [-8, 71], 4], [[-8, 71], [-66, 70.5], 3], [[-56, 122], [-58, 140], 3], [[67, -28], [67, -46], 3], [[30, -42], [30, -68], 4], [[0, 26], [0, 46], 3]]) {
       b.span(M.concrete, P, Q, 0, 0.04, w, { tile: 2 });
     }
   }
@@ -1699,7 +1702,7 @@ export class World {
     this.inst.place('chair', gx + 1.2, 0, gz, -Math.PI / 2); this.seatAt(gx + 1.2, 0, gz, -Math.PI / 2, 0.46);
     this.addLabel('Bảo vệ', 'Cổng chính', gx, 2.6, gz + 1.62, 0);
     // pump house (7) + water tank (B)
-    const px = -104, pz = -58;
+    const px = -108, pz = 36;
     this.wall(M.ext, [px - 3, pz - 2], [px + 3, pz - 2], 0, 3, []); this.wall(M.ext, [px + 3, pz - 2], [px + 3, pz + 2], 0, 3, [{ a0: 1.4, a1: 2.6, y0: 0, y1: 2.2 }]);
     this.wall(M.ext, [px + 3, pz + 2], [px - 3, pz + 2], 0, 3, []); this.wall(M.ext, [px - 3, pz + 2], [px - 3, pz - 2], 0, 3, []);
     b.box(M.roof, 6.6, 0.2, 4.6, px, 3.1, pz, { tile: 2 });
@@ -1708,12 +1711,15 @@ export class World {
     this.coll.aabb(px + 6, px + 10, pz - 2, pz + 2, 0, 6);
     this.mapShapes.push({ kind: 'shed', pts: [[px - 3, pz - 2], [px + 10.5, pz - 2], [px + 10.5, pz + 2], [px - 3, pz + 2]], label: 'Bơm – bể nước', sub: '7·B' });
     // trees along the north side
-    for (let x = -100; x <= 70; x += 10) this.tree(x, -66, 0.95, true, x % 20 ? 'green' : 'autumn');
+    for (let x = -30; x <= 70; x += 10) this.tree(x, -66, 0.95, true, x % 20 ? 'green' : 'autumn');
+    // the lawn of the southern part of the plot, and the old pitch ground
+    const rs = rng(77);
+    for (const [x0, x1, z0, z1, n] of [[20, 62, 67, 92, 16], [-118, -82, 56, 86, 14], [-112, -88, 2, 26, 7], [-100, -44, -34, -18, 0]]) for (let i = 0; i < n; i++) { const x = x0 + rs() * (x1 - x0), z = z0 + rs() * (z1 - z0); if (pointInPoly(x, z, FENCE)) this.tree(x, z, 0.85 + rs() * 0.5, true, rs() < 0.4 ? 'autumn' : 'green'); }
   }
 
   // ---------------------------------------------------------------- fence + gates 1 (east) and C (north)
   buildFence() {
-    const M = this.M, b = this.b, { x0, x1, z0, z1 } = SITE;
+    const M = this.M, b = this.b, { x1, z0 } = SITE;
     const run = (P, Q, gaps = []) => {
       const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
       const pieces = []; let a = 0;
@@ -1729,10 +1735,14 @@ export class World {
         this.coll.seg(A, B, 0.35, 0, 2.2);
       }
     };
-    run([x0, z0], [x1, z0], [[x0 < 0 ? 26 - x0 : 26, 34 - x0]]);
-    run([x1, z0], [x1, z1], [[-7 - z0, 7 - z0]]);
-    run([x1, z1], [x0, z1], [[x1 - DOCK.x - 2, x1 - DOCK.x + 2]]);   // gate to the boat landing
-    run([x0, z1], [x0, z0]);
+    // the fence follows the real plot; openings: north gate (C), main gate (1), the gate to the boat landing
+    const GATES = [[30, z0, 4], [x1, 0, 7], [DOCK.x, 140.4, 2]];
+    for (let i = 0; i < FENCE.length; i++) {
+      const P = FENCE[i], Q = FENCE[(i + 1) % FENCE.length], dx = Q[0] - P[0], dz = Q[1] - P[1], L = Math.hypot(dx, dz), gaps = [];
+      for (const [gx, gz, hw] of GATES) { const t = ((gx - P[0]) * dx + (gz - P[1]) * dz) / L, d = Math.abs((gx - P[0]) * dz - (gz - P[1]) * dx) / L; if (d < 1 && t > 0 && t < L) gaps.push([Math.max(0, t - hw), Math.min(L, t + hw)]); }
+      run(P, Q, gaps);
+    }
+    this.mapShapes.push({ kind: 'fence', pts: FENCE });
     // main gate (1): pillars, arch beam and the blue school sign
     const gx = x1;
     for (const z of [-7.4, 7.4]) { b.box(M.ext, 0.9, 4.8, 0.9, gx, 2.4, z, { tile: 3 }); this.coll.aabb(gx - 0.45, gx + 0.45, z - 0.45, z + 0.45, 0, 4.8); }

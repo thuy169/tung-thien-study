@@ -5,16 +5,18 @@ import * as THREE from 'three';
 import { Sculpt, loft, tube, ball, roundBox, curve, sectionXY } from './shapes.js';
 
 const WATER = -0.55, DECK = 0.12;
-export const DOCK = { x: 20, gate: 1.7, z0: 70.2, z1: 82, head: [8.5, 31.5, 82, 85] };
+export const DOCK = { x: -58, gate: 1.7, z0: 145.2, z1: 157, head: [-69.5, -46.5, 157, 160] };
 // the lake, as a closed outline (school shore, then the far bank)
-const LAKE = [[77, 74], [72, 70.6], [50, 69.6], [20, 71.6], [-10, 70.6], [-40, 72.6], [-70, 69.6], [-100, 71.6], [-116.5, 68.5], [-121.6, 50], [-120.6, 20], [-122.6, -10], [-119.6, -40], [-121.6, -70], [-120.6, -97], [-146, -97], [-147, -40], [-145, 10], [-146, 60], [-140, 112], [-112, 140], [-60, 148], [0, 144], [40, 149], [77, 146]];
-export const FAR_BANK = LAKE.slice(15);
-const ISLAND = { x: -32, z: 112, r: 7.5 };
+// (the real lake lies west and south-west of the school plot; the shore runs a few metres outside the plot boundary)
+const LAKE = [[19, 151], [6, 146.6], [-58, 146.6], [-78, 146.6], [-86.6, 134.2], [-88.6, 120], [-81.6, 106.2], [-88.4, 98.6], [-93, 95.6], [-112, 101.6], [-124.5, 97.5], [-128.6, 87], [-130.6, 52], [-132.6, 22], [-125.5, 5.4], [-107.4, -10.5], [-64.4, -45.5], [-50.6, -58.2], [-50.6, -63.4],
+  [-190, -63.4], [-193, -10], [-190, 50], [-194, 110], [-180, 160], [-140, 192], [-80, 202], [-20, 198], [19, 200]];
+export const FAR_BANK = LAKE.slice(19);
+const ISLAND = { x: -135, z: 160, r: 7.5 };
 const KINDS = [
   { kind: 'swan', color: 0xfbfaf6, name: 'thiên nga trắng' }, { kind: 'row', color: 0x2f6f9f, name: 'thuyền xanh' }, { kind: 'duck', color: 0xffcf33, name: 'vịt vàng' }, { kind: 'row', color: 0xa8432f, name: 'thuyền đỏ' },
   { kind: 'swan', color: 0xf6b3c6, name: 'thiên nga hồng' }, { kind: 'row', color: 0x3f7d4a, name: 'thuyền xanh lá' },
 ];
-const HOMES = [[11.6, 87, Math.PI / 2], [17.2, 86.9, Math.PI / 2], [22.8, 87, -Math.PI / 2], [28.4, 86.9, -Math.PI / 2], [12.6, 79.9, Math.PI / 2], [27.4, 80, -Math.PI / 2]];
+const HOMES = [[-66.4, 162, Math.PI / 2], [-60.8, 161.9, Math.PI / 2], [-55.2, 162, -Math.PI / 2], [-49.6, 161.9, -Math.PI / 2], [-65.4, 154.9, Math.PI / 2], [-50.6, 155, -Math.PI / 2]];
 
 // ------------------------------------------------------------------ models (front = -z, waterline at y = 0)
 /** Open hull: a shell with a floor inside. w, top, keel: functions of 0 (bow) … 1 (stern). */
@@ -108,8 +110,8 @@ export function buildDock(world) {
   const rope = (P, Q) => { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(P[0], 0.82, P[1]), new THREE.Vector3((P[0] + Q[0]) / 2, 0.64, (P[1] + Q[1]) / 2), new THREE.Vector3(Q[0], 0.82, Q[1])]), 10, 0.016, 6); b.geo(M.white, g, [0, 0, 0]); };
   const rail = (P, Q, step = 2.4) => { const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]), n = Math.max(1, Math.round(L / step)), at = (i) => [P[0] + ((Q[0] - P[0]) * i) / n, P[1] + ((Q[1] - P[1]) * i) / n]; for (let i = 0; i <= n; i++) { post(...at(i)); if (i) rope(at(i - 1), at(i)); } };
   for (const s of [-1, 1]) { rail([x + s * gate, z0 + 0.6], [x + s * gate, z1]); rail([s < 0 ? hx0 : hx1, hz0], [s < 0 ? hx0 : hx1, hz1]); }
-  for (const px of [14.4, 20, 25.6]) post(px, hz1 - 0.06, 0.55);   // mooring posts between the boats
-  for (const px of [15.6, 24.4]) post(px, hz0 + 0.06, 0.55);
+  for (const px of [x - 5.6, x, x + 5.6]) post(px, hz1 - 0.06, 0.55);   // mooring posts between the boats
+  for (const px of [x - 4.4, x + 4.4]) post(px, hz0 + 0.06, 0.55);
   // nobody falls in: thin walls along every edge of the deck
   const wall = (P, Q) => coll.seg(P, Q, 0.08, -2, 2.2);
   for (const s of [-1, 1]) { wall([x + s * gate, z0 - 0.3], [x + s * gate, z1]); wall([x + s * gate, hz0], [s < 0 ? hx0 : hx1, hz0]); wall([s < 0 ? hx0 : hx1, hz0], [s < 0 ? hx0 : hx1, hz1]); }
@@ -134,7 +136,7 @@ export function buildDock(world) {
   const I = ISLAND, ring = (r) => Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * Math.PI * 2, k = r * (1 + 0.08 * Math.sin(a * 3 + 1)); return [I.x + Math.cos(a) * k, I.z + Math.sin(a) * k]; });
   b.prism(M.stone, ring(I.r - 0.9), -1.2, -0.3, { tile: 1.5, bottom: false }); b.prism(M.grass, ring(I.r - 1.4), -1.2, -0.12, { tile: 3, bottom: false });
   for (const [dx, dz, k, kind] of [[-2, 1, 1.1, 'green'], [2.6, -1.4, 0.85, 'autumn'], [0.6, 3.2, 0.8, 'green']]) world.tree(I.x + dx, I.z + dz, k, false, kind, -0.15);
-  b.prism(M.grass, [...FAR_BANK, [78, 150], [78, 300], [-300, 300], [-300, -97]], -1.2, 0, { tile: 3, bottom: false });
+  b.prism(M.grass, [...FAR_BANK, [20, 300], [-300, 300], [-300, -64]], -1.2, 0, { tile: 3, bottom: false });
   for (let i = 0; i < FAR_BANK.length - 1; i++) b.span(M.stone, FAR_BANK[i], FAR_BANK[i + 1], -1.3, 0.08, 0.6, { tile: 1.5 });
 }
 
@@ -161,10 +163,10 @@ export function keepAfloat(p, r = 1.15) {
 }
 
 const angle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
-const WATER_POLY = LAKE.map(([x, z]) => [x === 77 ? 78 : x, z]);
+const WATER_POLY = LAKE.map(([x, z]) => [x === 19 ? 20 : x, z]);
 /** Open water at this point (not the landing, not the island)? People must never stand there. */
 export function inWater(x, z) {
-  if (z < 69 && x > -116) return false;
+  if (x > 20 || z < -64) return false;
   if (DECKS.some(([x0, x1, z0, z1]) => x >= x0 - 0.05 && x <= x1 + 0.05 && z >= z0 - 2.2 && z <= z1 + 0.05)) return false;
   if (Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND.r) return false;
   let c = false; for (let i = 0, j = WATER_POLY.length - 1; i < WATER_POLY.length; j = i++) { const [xi, zi] = WATER_POLY[i], [xj, zj] = WATER_POLY[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; }
@@ -241,7 +243,7 @@ export class Boats {
       const w = Math.min(1, Math.abs(b.v) / 2.5), r = (time * 0.8 + b.rock * 0.3) % 1; b.wake.visible = w > 0.05; b.wake.scale.setScalar(0.8 + r * 1.3); b.wake.material.opacity = w * 0.35 * (1 - r); b.wake.rotation.z = Math.PI;
     }
     this.ducks.forEach((d, i) => {   // three little families swimming in wide loops
-      const f = Math.floor(i / 3), T = time * 0.045 * (f % 2 ? -1 : 1) - (i % 3) * 0.05 * (f % 2 ? -1 : 1) + f * 2.1, R = 9 + f * 4, cx = [2, 48, -72][f], cz = [101, 92, 92][f];
+      const f = Math.floor(i / 3), T = time * 0.045 * (f % 2 ? -1 : 1) - (i % 3) * 0.05 * (f % 2 ? -1 : 1) + f * 2.1, R = 9 + f * 4, cx = [-20, -125, -161][f], cz = [176, 122, 40][f];
       d.position.set(cx + Math.cos(T) * R * 1.5, WATER - 0.01 + Math.sin(time * 2 + i) * 0.006, cz + Math.sin(T) * R * 0.8);
       const dx = -Math.sin(T) * 1.5 * (f % 2 ? -1 : 1), dz = Math.cos(T) * 0.8 * (f % 2 ? -1 : 1); d.rotation.y = Math.atan2(-dx, -dz);
     });

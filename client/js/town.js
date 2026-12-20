@@ -1,7 +1,7 @@
-// The town outside the school: the centre of Sơn Tây around the old citadel, built from real map data
-// (streets, house plots, parks: © OpenStreetMap contributors, ODbL – see tools/bake-town.mjs).
-// It stands at its true distance from the school (about 3.8 km to the north-east) and is only built when
-// somebody travels there. Local axes: x = east, z = south, origin = the middle of the citadel.
+// One piece of the town outside the school, built from real map data (streets, house plots, parks:
+// © OpenStreetMap contributors, ODbL – see tools/bake-region.mjs). region.js builds the 300 m cells around the
+// player with it (cfg.rect, data already in the school's coordinates) and, once, the old citadel of Sơn Tây
+// (cfg.citadel: local axes x = east, z = south from the middle of the citadel, turned by cfg.rot into the world).
 import * as THREE from 'three';
 import { Builder, pointInPoly } from './kit.js';
 import { Mesher, hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, frontAtlas, frontMaterial, signAtlas, signUV, SIGNS, streetAtlas, streetUV, roofTileTexture } from './townkit.js';
@@ -11,6 +11,7 @@ export const SONTAY = { id: 'sontay', name: 'Sơn Tây', ox: 1812, oz: -3322, ra
 const G0 = 3.6, FLOOR = 3.3;
 const WALLS = ['#f3e6c4', '#f6efe0', '#ead9a2', '#f4cf63', '#fbe7a1', '#cfe3d4', '#d5e6f0', '#f4d3c4', '#e8b79a', '#fdfcf8', '#e3e0d8', '#c9d6c0', '#f0cfa0', '#b9d3e6', '#f7d9de', '#d8c7b0', '#9fc5b8', '#e6a57e'].map(lin);
 const ROOFS = ['#a4472f', '#8f3b28', '#b5563a', '#7c4a3a', '#9c5a40'].map(lin), METAL = ['#3f6ea8', '#8a2f2a', '#5f7f6a', '#8c9197'].map(lin);
+const LATERITE = ['#a8683f', '#b47848', '#9c5f3c', '#c08a58', '#8f5a3a'].map(lin);
 const CEMENT = lin('#b4b0a6'), DECK = lin('#a8a49b'), TRIM = lin('#f7f5ef');
 /** Places to travel to (local coordinates; yaw = the way the player looks). */
 export const TOWN_PLACES = [
@@ -20,26 +21,57 @@ export const TOWN_PLACES = [
   { name: 'Sân vận động Sơn Tây', x: -292, z: 148, yaw: 1.2 },
 ];
 
+const EMPTY = { roads: [], buildings: [], green: [], water: [], plaza: [], rivers: [], labels: [] };
+let SHARED = null;
+/** Materials and repeated shapes shared by every piece of the town. */
+function shared(M) {
+  if (SHARED) return SHARED;
+  const std = (o) => new THREE.MeshStandardMaterial(o), off = (mat, f, name, extra = {}) => { const m = mat.clone(); m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = f; m.name = name; Object.assign(m, extra); return m; };
+  const ground = M.concrete.clone(); ground.color.set('#b9ad98'); ground.name = 'townGround';
+  const field = M.grass.clone(); field.color.multiplyScalar(0.9); field.name = 'townField';
+  return SHARED = {
+    ground, field, lawn: off(M.grass, -1, 'townGrass', { vertexColors: true }), paver: off(M.pavers, -2, 'townPavers', { vertexColors: true }), asphalt: off(M.asphalt, -3, 'townAsphalt'),
+    water: std({ color: 0x3d6b63, roughness: 0.1, metalness: 0.15, envMapIntensity: 1.3, name: 'townWater', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    paint: std({ color: 0xf2f2ee, roughness: 0.7, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, name: 'townPaint' }),
+    plain: std({ vertexColors: true, roughness: 0.9, name: 'townPlain' }), tiled: std({ vertexColors: true, map: roofTileTexture(), roughness: 0.85, side: THREE.DoubleSide, name: 'townRoof' }),
+    front: frontMaterial(frontAtlas()), signs: std({ map: signAtlas(), roughness: 0.6, vertexColors: true, name: 'townSigns' }), leaf: std({ color: 0xffffff, roughness: 1, flatShading: true, name: 'townLeaf' }),
+    geo: { trunk: new THREE.CylinderGeometry(0.16, 0.26, 3.4, 7), crown: [new THREE.IcosahedronGeometry(2.3, 1), new THREE.IcosahedronGeometry(1.7, 1), new THREE.IcosahedronGeometry(1.6, 1)], pole: new THREE.CylinderGeometry(0.07, 0.11, 7.2, 8), arm: new THREE.BoxGeometry(1.9, 0.09, 0.09), head: new THREE.BoxGeometry(0.6, 0.12, 0.28) },
+  };
+}
+const put = (root, mesher, mat, opt) => { if (mesher.p.length) root.add(mesher.build(mat, opt)); };
+
 export class Town {
   constructor(world, cfg = SONTAY) {
-    this.world = world; this.cfg = cfg; this.ready = false; this.loading = null; this.data = null;
-    this.places = TOWN_PLACES.map(p => ({ ...p, x: p.x + cfg.ox, z: p.z + cfg.oz, town: cfg.id }));
+    this.world = world; this.cfg = cfg; this.ready = false; this.loading = null; this.data = cfg.data || (cfg.file ? null : EMPTY); this.colls = []; this.own = [];
+    const rot = cfg.rot || 0, cs = Math.cos(rot), sn = Math.sin(rot);
+    this.T = (p) => [cfg.ox + p[0] * cs + p[1] * sn, cfg.oz - p[0] * sn + p[1] * cs];
+    this.Tinv = (x, z) => { const dx = x - cfg.ox, dz = z - cfg.oz; return [dx * cs - dz * sn, dx * sn + dz * cs]; };
+    const r = cfg.rect;
+    this.inB = r ? (x, z, pad = 0) => x >= r[0] - pad && x <= r[1] + pad && z >= r[2] - pad && z <= r[3] + pad : (x, z, pad = 0) => Math.hypot(x, z) < cfg.radius + pad;
+    this.places = cfg.citadel ? TOWN_PLACES.map(p => { const [x, z] = this.T([p.x, p.z]); return { ...p, x, z, yaw: p.yaw + rot, town: cfg.id, region: true }; }) : [];
+  }
+  /** Take this piece out of the world again. */
+  dispose() {
+    this.world.coll.removeAll(this.colls); this.colls = [];
+    if (!this.root) return;
+    this.root.traverse(o => { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); });
+    for (const m of this.own) { m.map?.dispose(); m.dispose(); }
+    this.root.removeFromParent(); this.root = null; this.ready = false;
   }
   /** Is this spot (world coordinates) in the town? */
   has(x, z) { return Math.hypot(x - this.cfg.ox, z - this.cfg.oz) < this.cfg.radius + 260; }
   /** Load the map data and build the town (once). */
   ensure() {
     return this.loading ||= (async () => {
-      const r = await fetch(this.cfg.file); if (!r.ok) throw new Error('Không tải được bản đồ ' + this.cfg.name);
-      this.data = await r.json();
-      await new Promise(res => setTimeout(res, 30));
+      if (!this.data) { const r = await fetch(this.cfg.file); if (!r.ok) throw new Error('Không tải được bản đồ ' + this.cfg.name); this.data = await r.json(); await new Promise(res => setTimeout(res, 30)); }
       this.build(); this.ready = true;
     })().catch((e) => { this.loading = null; throw e; });
   }
 
   build() {
-    const d = this.data, W = this.world, M = W.M, { ox, oz } = this.cfg;
-    const root = this.root = new THREE.Group(); root.name = 'town-' + this.cfg.id; root.position.set(ox, 0, oz); root.updateMatrix(); root.matrixAutoUpdate = false; W.root.add(root);
+    const d = this.data, W = this.world, M = W.M, { ox, oz } = this.cfg, T = this.T, rot = this.cfg.rot || 0, cs = Math.cos(rot), sn = Math.sin(rot);
+    const keep = (c) => { if (c) this.colls.push(c); return c; };
+    const root = this.root = new THREE.Group(); root.name = 'town-' + this.cfg.id; root.position.set(ox, 0, oz); root.rotation.y = rot; root.updateMatrix(); root.matrixAutoUpdate = false; W.root.add(root);
     const m = (p) => [p[0] / 10, p[1] / 10];
     this.roads = d.roads.map(r => ({ ...r, p: r.p.map(m) }));
     this.houses = d.buildings.map(b => ({ ...b, r: b.r.map(m) }));
@@ -48,24 +80,27 @@ export class Town {
     // helpers shared with citadel.js
     const b = this.b = new Builder();
     const ctx = this.ctx = {
-      town: this, world: W, M, b, root, ox, oz,
-      coll: { seg: (P, Q, t, y0, y1) => W.coll.seg([P[0] + ox, P[1] + oz], [Q[0] + ox, Q[1] + oz], t, y0, y1), box: (cx, cz, hx, hz, ax, az, y0, y1) => W.coll.add(cx + ox, cz + oz, hx, hz, ax, az, y0, y1) },
-      floor: (pts, y) => W.fl.poly(pts.map(p => [p[0] + ox, p[1] + oz]), y),
+      town: this, world: W, M, b, root, ox, oz, SH: shared(M),
+      coll: {
+        seg: (P, Q, t, y0, y1) => keep(W.coll.seg(T(P), T(Q), t, y0, y1)),
+        box: (cx, cz, hx, hz, ax, az, y0, y1) => { const c = T([cx, cz]); return keep(W.coll.add(c[0], c[1], hx, hz, ax * cs + az * sn, -ax * sn + az * cs, y0, y1)); },
+        post: (x, z, r, h) => { const c = T([x, z]); return keep(W.coll.aabb(c[0] - r, c[0] + r, c[1] - r, c[1] + r, 0, h)); },
+      },
+      floor: (pts, y) => W.fl.poly(pts.map(T), y),
       plain: new Mesher(), tiled: new Mesher(), trees: [], lamps: [],
     };
     this.bGrid = new Map();
     this.houses.forEach((h, i) => { const xs = h.r.map(p => p[0]), zs = h.r.map(p => p[1]); for (let x = Math.floor(Math.min(...xs) / 16); x <= Math.floor(Math.max(...xs) / 16); x++) for (let z = Math.floor(Math.min(...zs) / 16); z <= Math.floor(Math.max(...zs) / 16); z++) { const k = x + ',' + z; if (!this.bGrid.has(k)) this.bGrid.set(k, []); this.bGrid.get(k).push(i); } });
 
-    const cit = buildCitadel(ctx);                 // walls, gates, moat, flag tower, Kính Thiên hall…
-    this.citadel = cit;
+    // the citadel: walls, gates, moat, flag tower, Kính Thiên hall… (only in the piece that holds it)
+    const cit = this.cfg.citadel ? buildCitadel(ctx) : { moatOuter: null, lawns: [], paved: [], water: [], blocked: this.cfg.blocked || (() => false) };
+    if (this.cfg.citadel) this.citadel = cit;
     this.buildGround(ctx, cit);
     this.buildRoads(ctx);
     this.buildHouses(ctx);
     this.buildGreenery(ctx, cit);
 
-    const std = (o) => new THREE.MeshStandardMaterial(o);
-    root.add(ctx.plain.build(std({ vertexColors: true, roughness: 0.9, name: 'townPlain' })));
-    root.add(ctx.tiled.build(std({ vertexColors: true, map: roofTileTexture(), roughness: 0.85, side: THREE.DoubleSide, name: 'townRoof' })));
+    put(root, ctx.plain, ctx.SH.plain); put(root, ctx.tiled, ctx.SH.tiled);
     b.build(root);
     this.buildInstances(ctx);
     root.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); });
@@ -75,30 +110,34 @@ export class Town {
 
   // ---------------------------------------------------------------- ground, water, parks
   buildGround(ctx, cit) {
-    const { root, M } = ctx, R = this.cfg.radius + 230;
-    const circle = Array.from({ length: 72 }, (_, i) => [Math.cos(i / 72 * Math.PI * 2) * R, Math.sin(i / 72 * Math.PI * 2) * R]);
-    const earth = new Mesher(); earth.poly(circle, 0, [1, 1, 1], 5, [cit.moatOuter]);
-    const groundMat = M.concrete.clone(); groundMat.color.set('#b9ad98'); groundMat.name = 'townGround';
-    root.add(earth.build(groundMat, { cast: false }));
+    const { root, SH } = ctx, cfg = this.cfg, rc = cfg.rect;
+    if (!cfg.noGround) {
+      let outline;
+      if (rc) outline = [[rc[0], rc[2]], [rc[1], rc[2]], [rc[1], rc[3]], [rc[0], rc[3]]];
+      else if (cfg.patch) outline = cfg.patch(cit.moatOuter);
+      else { const R = cfg.radius + 230; outline = Array.from({ length: 72 }, (_, i) => [Math.cos(i / 72 * Math.PI * 2) * R, Math.sin(i / 72 * Math.PI * 2) * R]); }
+      const earth = new Mesher(); earth.poly(outline, 0, [1, 1, 1], 5, cit.moatOuter ? [cit.moatOuter] : []);
+      put(root, earth, rc && this.houses.length < 12 ? SH.field : SH.ground, { cast: false });
+    }
     const grass = new Mesher(), pav = new Mesher(), wat = new Mesher();
-    const lawn = M.grass.clone(); lawn.polygonOffset = true; lawn.polygonOffsetFactor = -1; lawn.polygonOffsetUnits = -1; lawn.name = 'townGrass';
     for (const g of this.green) {
       if (g.r.length < 3) continue;
       grass.poly(g.r, 0.012, g.k === 'p' ? [0.75, 1.15, 0.7] : g.k === 'f' ? [1.15, 1.1, 0.6] : g.k === 'w' ? [0.7, 0.85, 0.7] : [1, 1, 1], 3);
     }
     for (const p of cit.lawns) grass.poly(p.pts, 0.012, [1, 1, 1], 3, p.holes || []);
-    const lawnMat = lawn; lawnMat.vertexColors = true;
-    root.add(grass.build(lawnMat, { cast: false }));
-    const paver = M.pavers.clone(); paver.polygonOffset = true; paver.polygonOffsetFactor = -2; paver.polygonOffsetUnits = -2; paver.vertexColors = true;
+    put(root, grass, SH.lawn, { cast: false });
     for (const p of this.plaza) pav.poly(p, 0.02, [1, 1, 1], 1.5);
     for (const p of cit.paved) pav.poly(p, 0.024, [1, 1, 1], 1.5);
-    this.paverMat = paver; this.pav = pav;
+    this.pav = pav;
     // water: ponds, the moat, the river
     for (const p of this.water) wat.poly(p, 0.05, [1, 1, 1], 8);
     for (const p of cit.water) wat.poly(p.pts, p.y, [1, 1, 1], 8, p.holes || []);
-    for (const r of this.rivers) { wat.ribbon(r.p, r.w, 0.05, [1, 1, 1], 8); for (let i = 0; i < r.p.length - 1; i++) ctx.coll.seg(r.p[i], r.p[i + 1], r.w - 2, -1, 2.5); }
-    const water = new THREE.MeshStandardMaterial({ color: 0x3d6b63, roughness: 0.1, metalness: 0.15, envMapIntensity: 1.3, name: 'townWater', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    root.add(wat.build(water, { cast: false }));
+    // water is not for walking on: its edge stops the player, except where a street crosses (a bridge)
+    const bridge = (a, c, pad) => { for (let s = 0; s <= 4; s++) if (this.onRoad(a[0] + (c[0] - a[0]) * s / 4, a[1] + (c[1] - a[1]) * s / 4, pad, true)) return true; return false; };
+    const onEdge = (a, c) => rc && ((Math.abs(a[0] - c[0]) < 0.06 && (Math.abs(a[0] - rc[0]) < 0.06 || Math.abs(a[0] - rc[1]) < 0.06)) || (Math.abs(a[1] - c[1]) < 0.06 && (Math.abs(a[1] - rc[2]) < 0.06 || Math.abs(a[1] - rc[3]) < 0.06)));
+    if (rc) for (const p of this.water) for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; if (!onEdge(a, c) && !bridge(a, c, 2.5)) ctx.coll.seg(a, c, 0.4, -1, 1.6); }
+    for (const r of this.rivers) { wat.ribbon(r.p, r.w, 0.05, [1, 1, 1], 8); if (r.w >= 6) for (let i = 0; i < r.p.length - 1; i++) if (!bridge(r.p[i], r.p[i + 1], r.w / 2 + 1)) ctx.coll.seg(r.p[i], r.p[i + 1], r.w - 2, -1, 2.5); }
+    put(root, wat, SH.water, { cast: false });
   }
 
   // ---------------------------------------------------------------- streets
@@ -118,11 +157,7 @@ export class Town {
         for (let s = 2; s + 3 < L; s += 8) paint.ribbon([lerp2(a, c, s / L), lerp2(a, c, (s + 3) / L)], 0.16, 0.042, [1, 1, 1]);
       }
     }
-    const off = (mat, f, name) => { const m = mat.clone(); m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = f; m.name = name; return m; };
-    root.add(this.pav.build(this.paverMat, { cast: false }));
-    root.add(asph.build(off(M.asphalt, -3, 'townAsphalt'), { cast: false }));
-    const white = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.7, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, name: 'townPaint' });
-    root.add(paint.build(white, { cast: false }));
+    put(root, this.pav, ctx.SH.paver, { cast: false }); put(root, asph, ctx.SH.asphalt, { cast: false }); put(root, paint, ctx.SH.paint, { cast: false });
     // street-name plates on posts, trees and lamps along the wider streets
     const plates = new Mesher(), done = new Map();
     for (const r of this.roads) {
@@ -134,22 +169,22 @@ export class Town {
         const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L, e = r.w / 2 + 1.15;
         const at = (s, sd) => [a[0] + dx * s - dz * e * sd, a[1] + dz * s + dx * e * sd];
         for (; signAt <= acc + L; signAt = Infinity) {
-          const [x, z] = at(signAt - acc, 1); if (this.insideHouse(x, z) || Math.hypot(x, z) > this.cfg.radius) break;
+          const [x, z] = at(signAt - acc, 1); if (this.insideHouse(x, z) || !this.inB(x, z)) break;
           const ni = names.indexOf(r.n); done.set(r.n, (done.get(r.n) || 0) + 1);
           b.box(M.metal, 0.07, 2.9, 0.07, x, 1.45, z);
           for (const s of [1, -1]) plates.quad([x - dx * 0.62 * s - dz * 0.045 * s, 2.5, z - dz * 0.62 * s + dx * 0.045 * s], [x + dx * 0.62 * s - dz * 0.045 * s, 2.5, z + dz * 0.62 * s + dx * 0.045 * s], [x + dx * 0.62 * s - dz * 0.045 * s, 2.86, z + dz * 0.62 * s + dx * 0.045 * s], [x - dx * 0.62 * s - dz * 0.045 * s, 2.86, z - dz * 0.62 * s + dx * 0.045 * s], streetUV(ni), [1, 1, 1]);
         }
         if (r.w >= 8) {
-          for (; nextTree <= acc + L; nextTree += 17, side = -side) { const [x, z] = at(nextTree - acc, side); if (!this.insideHouse(x, z) && Math.hypot(x, z) < this.cfg.radius + 40 && !this.onRoad(x, z, 0.4)) ctx.trees.push([x, z, 0.8 + hash(x, z) * 0.5, 1]); }
-          for (; nextLamp <= acc + L; nextLamp += 34) { const sd = Math.round(nextLamp / 34) % 2 ? 1 : -1, [x, z] = at(nextLamp - acc, sd); if (!this.insideHouse(x, z) && Math.hypot(x, z) < this.cfg.radius + 20 && !this.onRoad(x, z, 0.3)) ctx.lamps.push([x, z, Math.atan2(-dx * sd, dz * sd)]); }
+          for (; nextTree <= acc + L; nextTree += 17, side = -side) { const [x, z] = at(nextTree - acc, side); if (!this.insideHouse(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 40) && !this.onRoad(x, z, 0.4)) ctx.trees.push([x, z, 0.8 + hash(x, z) * 0.5, 1]); }
+          for (; nextLamp <= acc + L; nextLamp += 34) { const sd = Math.round(nextLamp / 34) % 2 ? 1 : -1, [x, z] = at(nextLamp - acc, sd); if (!this.insideHouse(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 20) && !this.onRoad(x, z, 0.3)) ctx.lamps.push([x, z, Math.atan2(-dx * sd, dz * sd)]); }
         }
         acc += L;
       }
     }
-    root.add(plates.build(new THREE.MeshStandardMaterial({ map: streetAtlas(names), roughness: 0.5, vertexColors: true, name: 'townPlates' }), { cast: false }));
+    if (plates.p.length) { const pm = new THREE.MeshStandardMaterial({ map: streetAtlas(names), roughness: 0.5, vertexColors: true, name: 'townPlates' }); this.own.push(pm); root.add(plates.build(pm, { cast: false })); }
   }
-  onRoad(x, z, pad = 0) {
-    for (const r of this.roads) { if (r.k !== 'r') continue; for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], c = r.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r.w / 2 + pad) return true; } }
+  onRoad(x, z, pad = 0, paths = false) {
+    for (const r of this.roads) { if (r.k !== 'r' && !paths) continue; for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], c = r.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r.w / 2 + pad) return true; } }
     return false;
   }
 
@@ -161,18 +196,20 @@ export class Town {
       const pub = A > 300 || ['theatre', 'courthouse', 'sports_hall', 'community_centre', 'police', 'bank', 'marketplace', 'school', 'kindergarten'].includes(h.k);
       const church = h.k === 'church';
       let lv = h.lv || (h.h ? Math.max(1, Math.round(h.h / 3.4)) : A < 26 ? 1 : A > 500 ? 1 + Math.floor(k1 * 2.2) : A > 180 ? 2 + Math.floor(k1 * 2) : 2 + Math.floor(k1 * k1 * 3.3));
+      const old = !!h.v && !pub && !church;      // a house of the old village: laterite, one low storey (sometimes two), tiled roof
+      if (old) lv = k1 > 0.86 && A > 40 ? 2 : 1;
       if (church) lv = 3; if (h.k === 'marketplace' || h.k === 'grandstand') lv = 1;
-      const g0 = pub ? 4.2 : G0, H = g0 + (lv - 1) * FLOOR;
+      const g0 = pub ? 4.2 : old ? 3.0 : G0, H = g0 + (lv - 1) * FLOOR;
       h.H = H; h.lv2 = lv;
-      const wall = church ? lin('#efe3c8') : pub ? lin(['#f1e7c9', '#f5f0e2', '#e9dcae', '#dfe6ea'][Math.floor(k2 * 4)]) : WALLS[Math.floor(k2 * WALLS.length)];
+      const wall = old ? LATERITE[Math.floor(k2 * LATERITE.length)] : church ? lin('#efe3c8') : pub ? lin(['#f1e7c9', '#f5f0e2', '#e9dcae', '#dfe6ea'][Math.floor(k2 * 4)]) : WALLS[Math.floor(k2 * WALLS.length)];
       const side = k3 < 0.55 ? CEMENT : wall.map(v => v * 0.93);
       const shop = [FRONT.shopOpen, FRONT.shopGlass, FRONT.shopShut, FRONT.shopOpen, FRONT.shopGlass][Math.floor(k4 * 5)];
       const upper = [FRONT.balconyDoor, FRONT.balconyDoor, FRONT.shutter, FRONT.glass, FRONT.flowers][Math.floor(k1 * 5)];
       const balcony = !pub && lv > 1 && upper === FRONT.balconyDoor;
-      const gable = !church && lv <= 2 && n === 4 && k3 > 0.25 && A < 260, PAR = gable || church ? 0 : 0.75;
+      const gable = !church && lv <= 2 && n === 4 && (old || k3 > 0.25) && A < 260, PAR = gable || church ? 0 : 0.75;
       for (let i = 0; i < n; i++) {
         const p = r[i], q = r[(i + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < 0.3) continue;
-        const f = +h.f[i] || 0, nx = dz / L, nz = -dx / L, face = [nx, 0, nz];
+        const f = old && +h.f[i] === 2 ? 3 : +h.f[i] || 0, nx = dz / L, nz = -dx / L, face = [nx, 0, nz];
         ctx.coll.seg(p, q, 0.3, 0, H + 1);
         const V = (t, y, o = 0) => { const s = lerp2(q, p, t); return [s[0] + nx * o, y, s[1] + nz * o]; };
         if (f === 0) { front.quad(V(0, 0), V(1, 0), V(1, H + PAR), V(0, H + PAR), tileUV(FRONT.stained), side, face); continue; }
@@ -220,7 +257,7 @@ export class Town {
       else if (gable) {
         const e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]), e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]);
         const K = e0 >= e1 ? r : [r[1], r[2], r[3], r[0]], Wd = Math.min(e0, e1), rh = Math.min(2.6, Wd * 0.34);
-        const m0 = lerp2(K[0], K[3], 0.5), m1 = lerp2(K[1], K[2], 0.5), metal = k4 < 0.3, col = metal ? METAL[Math.floor(k2 * METAL.length)] : ROOFS[Math.floor(k2 * ROOFS.length)];
+        const m0 = lerp2(K[0], K[3], 0.5), m1 = lerp2(K[1], K[2], 0.5), metal = !old && k4 < 0.3, col = metal ? METAL[Math.floor(k2 * METAL.length)] : ROOFS[Math.floor(k2 * ROOFS.length)];
         const out = (a, bq, mid, o) => { const vx = a[0] - mid[0], vz = a[1] - mid[1], l = Math.hypot(vx, vz) || 1; return [a[0] + vx / l * o, H - o * rh / (Wd / 2), a[1] + vz / l * o]; };
         const Lr = Math.max(e0, e1), ov = 0.4;
         tiled.quad(out(K[0], 0, m0, ov), out(K[1], 0, m1, ov), [m1[0], H + rh, m1[1]], [m0[0], H + rh, m0[1]], [0, 0, Lr / 1.2, Wd / 2.2], col, [0, 1, 0]);
@@ -228,8 +265,8 @@ export class Town {
         plain.tri([K[0][0], H, K[0][1]], [K[3][0], H, K[3][1]], [m0[0], H + rh, m0[1]], [0, 0], [1, 0], [0.5, 1], wall, [m0[0] - c[0], 0, m0[1] - c[1]]);
         plain.tri([K[1][0], H, K[1][1]], [K[2][0], H, K[2][1]], [m1[0], H + rh, m1[1]], [0, 0], [1, 0], [0.5, 1], wall, [m1[0] - c[0], 0, m1[1] - c[1]]);
       } else {
-        plain.poly(r, H, k4 < 0.25 ? lin('#9a5a48') : DECK);
-        if (lv >= 2 && A > 34 && pointInPoly(c[0], c[1], r)) {
+        plain.poly(r, H, old || k4 < 0.25 ? lin('#9a5a48') : DECK);
+        if (!old && lv >= 2 && A > 34 && pointInPoly(c[0], c[1], r)) {
           const ex = r[1][0] - r[0][0], ez = r[1][1] - r[0][1], el = Math.hypot(ex, ez) || 1, ux = ex / el, uz = ez / el;
           if (k1 > 0.3) plain.box(c[0], c[1], ux, uz, 1.15, 1.3, H, H + 2.35, wall, CEMENT);      // stair-head room
           if (k2 > 0.35) {                                                                           // stainless water tank on a frame
@@ -239,9 +276,7 @@ export class Town {
         }
       }
     });
-    root.add(front.build(frontMaterial(frontAtlas())));
-    const sm = new THREE.MeshStandardMaterial({ map: signAtlas(), roughness: 0.6, vertexColors: true, name: 'townSigns' });
-    root.add(signs.build(sm, { cast: false }));
+    put(root, front, ctx.SH.front); put(root, signs, ctx.SH.signs, { cast: false });
   }
   /** The parish church: steep tiled roof over the nave and a bell tower with a cross at the west door. */
   churchRoof(ctx, h, H, wall) {
@@ -256,7 +291,7 @@ export class Town {
     for (const y of [9, 14.5]) for (const [ax, az, w] of [[1, 0, 2.45], [0, 1, 2.45]]) plain.box(tx, cz, ax, az, w, 0.7, y, y + 2.6, lin('#3b2f2a'));
     b.geo(M.red, new THREE.ConeGeometry(3.3, 5.5, 4), [tx, TH + 2.75, cz], [0, Math.PI / 4, 0]);
     b.box(M.white, 0.16, 2.2, 0.16, tx, TH + 6.4, cz); b.box(M.white, 0.16, 0.16, 1.1, tx, TH + 6.8, cz);
-    this.world.coll.aabb(tx - 2.4 + this.cfg.ox, tx + 2.4 + this.cfg.ox, cz - 2.4 + this.cfg.oz, cz + 2.4 + this.cfg.oz, 0, TH);
+    ctx.coll.box(tx, cz, 2.4, 2.4, 1, 0, 0, TH);
   }
 
   // ---------------------------------------------------------------- trees in parks and woods
@@ -264,7 +299,7 @@ export class Town {
     for (const g of this.green) {
       if (g.k !== 'w' && g.k !== 'g') continue;
       const xs = g.r.map(p => p[0]), zs = g.r.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-      const step = g.k === 'w' ? 8 : 15;
+      const step = this.cfg.rect ? (g.k === 'w' ? 15 : 20) : g.k === 'w' ? 8 : 15;
       for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) {
         const px = x + hash(x, z) * step, pz = z + hash(z, x) * step;
         if (pointInPoly(px, pz, g.r) && !this.insideHouse(px, pz) && !this.onRoad(px, pz, 1.5) && !cit.blocked(px, pz)) ctx.trees.push([px, pz, 0.9 + hash(px, pz, 3) * 0.7, 1]);
@@ -273,23 +308,23 @@ export class Town {
   }
   /** Trees and street lamps: a few shapes drawn many times. */
   buildInstances(ctx) {
-    const { root, M, ox, oz } = ctx, W = this.world;
-    const inst = (g, mat, list, fn, cast = true) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, mat, list.length), mx = new THREE.Matrix4(); list.forEach((t, i) => { fn(t, mx, i, im); im.setMatrixAt(i, mx); }); im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; root.add(im); return im; };
+    const { root, M, SH } = ctx, G = SH.geo;
+    const inst = (g, mat, list, fn, cast = true) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, mat, list.length), mx = new THREE.Matrix4(); im.userData.sharedGeo = true; list.forEach((t, i) => { fn(t, mx, i, im); im.setMatrixAt(i, mx); }); im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; root.add(im); return im; };
     const T = ctx.trees, q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
-    inst(new THREE.CylinderGeometry(0.16, 0.26, 3.4, 7), M.bark, T, (t, mx) => mx.compose(v.set(t[0], 1.7 * t[2], t[1]), q.identity(), s.set(t[2], t[2], t[2])));
-    const leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, name: 'townLeaf' });
-    const crown = (dy, r, k) => inst(new THREE.IcosahedronGeometry(r, 1), leaf, T, (t, mx, i, im) => {
+    inst(G.trunk, M.bark, T, (t, mx) => mx.compose(v.set(t[0], 1.7 * t[2], t[1]), q.identity(), s.set(t[2], t[2], t[2])));
+    const leaf = SH.leaf;
+    const crown = (dy, r, k) => inst(G.crown[k - 1], leaf, T, (t, mx, i, im) => {
       mx.compose(v.set(t[0] + (hash(i, k) - 0.5) * 1.2 * t[2], dy * t[2], t[1] + (hash(i, k, 2) - 0.5) * 1.2 * t[2]), q.setFromEuler(e.set(hash(i, k, 3) * 3, hash(i, k, 4) * 3, 0)), s.set(t[2], t[2] * 0.82, t[2]));
       const c = t[3] === 2 ? [0.16 + hash(i, 5) * 0.05, 0.30 + hash(i, 6) * 0.08, 0.13] : [0.20 + hash(i, 5) * 0.12, 0.42 + hash(i, 6) * 0.16, 0.16 + hash(i, 7) * 0.06];
       im.setColorAt(i, new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace));
     });
     crown(4.3, 2.3, 1); crown(5.6, 1.7, 2); crown(3.9, 1.6, 3);
-    for (const t of T) W.coll.aabb(t[0] + ox - 0.3, t[0] + ox + 0.3, t[1] + oz - 0.3, t[1] + oz + 0.3, 0, 3);
+    for (const t of T) ctx.coll.post(t[0], t[1], 0.3, 3);
     // street lamps: pole, arm, lamp head (glows at night with the campus lamps)
     const L = ctx.lamps, rot = (t) => q.setFromEuler(e.set(0, -t[2], 0));
-    inst(new THREE.CylinderGeometry(0.07, 0.11, 7.2, 8), M.metal, L, (t, mx) => mx.compose(v.set(t[0], 3.6, t[1]), q.identity(), s.set(1, 1, 1)));
-    inst(new THREE.BoxGeometry(1.9, 0.09, 0.09), M.metal, L, (t, mx) => mx.compose(v.set(t[0] + Math.cos(t[2]) * 0.9, 7.15, t[1] + Math.sin(t[2]) * 0.9), rot(t), s.set(1, 1, 1)));
-    inst(new THREE.BoxGeometry(0.6, 0.12, 0.28), M.lamp, L, (t, mx) => mx.compose(v.set(t[0] + Math.cos(t[2]) * 1.7, 7.05, t[1] + Math.sin(t[2]) * 1.7), rot(t), s.set(1, 1, 1)), false);
-    for (const t of L) W.coll.aabb(t[0] + ox - 0.12, t[0] + ox + 0.12, t[1] + oz - 0.12, t[1] + oz + 0.12, 0, 3);
+    inst(G.pole, M.metal, L, (t, mx) => mx.compose(v.set(t[0], 3.6, t[1]), q.identity(), s.set(1, 1, 1)));
+    inst(G.arm, M.metal, L, (t, mx) => mx.compose(v.set(t[0] + Math.cos(t[2]) * 0.9, 7.15, t[1] + Math.sin(t[2]) * 0.9), rot(t), s.set(1, 1, 1)));
+    inst(G.head, M.lamp, L, (t, mx) => mx.compose(v.set(t[0] + Math.cos(t[2]) * 1.7, 7.05, t[1] + Math.sin(t[2]) * 1.7), rot(t), s.set(1, 1, 1)), false);
+    for (const t of L) ctx.coll.post(t[0], t[1], 0.12, 3);
   }
 }

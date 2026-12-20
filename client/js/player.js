@@ -119,7 +119,7 @@ export class Player {
     if (this.seat >= 0 && (mx || mz)) this.stand();
     if (this.ground && (mx || mz || (this.enabled && k.has('Space')))) this.ground = false;
     const rolling = Math.hypot(this.vel.x, this.vel.z);
-    this.wheelie = this.bike && this.enabled && rolling > (this.wheelie ? 1 : 2) && (this.wheelieKey || performance.now() < this.wheelieUntil);
+    this.wheelie = this.bike && !this.vehCar && this.enabled && rolling > (this.wheelie ? 1 : 2) && (this.wheelieKey || performance.now() < this.wheelieUntil);
     this.tilt += ((this.wheelie ? 1 : 0) - this.tilt) * Math.min(1, dt * 6);
 
     if (this.seat < 0 && !this.ground) {
@@ -128,8 +128,8 @@ export class Player {
       const wish = new THREE.Vector3().addScaledVector(fwd, mz).addScaledVector(right, mx);
       if (wish.lengthSq() > 0) wish.normalize();
       const shift = k.has('ShiftLeft') || k.has('ShiftRight');
-      const speed = this.bike ? (shift ? 8.5 : 6.2) * this.bikeBoost : (shift ? 4.3 : 2.3 * (joy ? joy.m : 1)) * (this.walkBoost || 1);
-      const accel = this.bike ? (wish.lengthSq() > 0 ? 2.6 : 1.8) : wish.lengthSq() > 0 ? 12 : 10;
+      const speed = this.bike ? (this.vehSpeed ? this.vehSpeed[shift ? 1 : 0] : (shift ? 8.5 : 6.2) * this.bikeBoost) : (shift ? 4.3 : 2.3 * (joy ? joy.m : 1)) * (this.walkBoost || 1);
+      const accel = this.bike ? (this.vehSpeed ? (wish.lengthSq() > 0 ? 1.5 : 2.4) : wish.lengthSq() > 0 ? 2.6 : 1.8) : wish.lengthSq() > 0 ? 12 : 10;
       this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, accel * dt);
       const before = this.pos.clone();
@@ -182,14 +182,15 @@ export class Player {
 
   updateCamera() {
     const cam = this.camera;
-    const eyeY = this.ground ? this.pos.y + 0.08 + SEATED_EYE : this.seat >= 0 ? this.seatY + SEATED_EYE : this.ride ? this.rideSeatY + SEATED_EYE : this.pos.y + EYE + (this.bike ? 0.12 + this.tilt * 0.12 : this.moving ? Math.sin(this.bob) * 0.025 : 0);
+    const eyeY = this.ground ? this.pos.y + 0.08 + SEATED_EYE : this.seat >= 0 ? this.seatY + SEATED_EYE : this.ride ? this.rideSeatY + SEATED_EYE : this.pos.y + EYE + (this.bike ? (this.vehCar ? -0.42 : 0.12 + this.tilt * 0.12) : this.moving ? Math.sin(this.bob) * 0.025 : 0);
     const head = new THREE.Vector3(this.pos.x, eyeY, this.pos.z);
     cam.rotation.set(Math.min(1.5, this.pitch + (this.thirdPerson ? 0 : this.tilt * 0.3)), this.yaw, 0);
     if (!this.thirdPerson) { cam.position.copy(head); return; }
     const back = new THREE.Vector3(0, 0, 1).applyEuler(cam.rotation);
     const right = new THREE.Vector3(1, 0, 0).applyEuler(cam.rotation);
     const target = head.clone().addScaledVector(right, 0.35);
-    let dist = this.ride && this.rideNow?.boat ? 5.4 : 2.6;
+    if (this.bike && this.vehCar) target.y += 0.95;      // look over the roof of the car
+    let dist = this.ride && this.rideNow?.boat ? 5.4 : this.bike && this.vehCar ? 7 : this.bike && this.vehSpeed ? 3.8 : 2.6;
     // shorten the boom if a wall is in between (pull in at once, ease back out so it never pops)
     for (let i = 1; i <= 16; i++) {
       const p = target.clone().addScaledVector(back, (dist * i) / 16);
@@ -205,7 +206,7 @@ export class Player {
   }
 
   netState() {
-    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.ride && this.rideNow?.boat ? this.rideNow.yaw : this.yaw, sit: this.ground ? -2 : this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? (this.hand ? 'h' : 'e').repeat(this.eatingNow ? 2 : 1) + ',' + this.tray.join(',') : '', bk: this.ride ? this.rideNow?.code || 2 : this.bike ? (this.wheelie ? 3 : 1) : 0 };
+    return { p: [this.pos.x, this.pos.y, this.pos.z], ry: this.ride && this.rideNow?.boat ? this.rideNow.yaw : this.yaw, sit: this.ground ? -2 : this.seat, mv: this.moving ? 1 : 0, air: this.airborne ? 1 : 0, hb: this.holdBall ?? -1, tr: this.tray ? (this.hand ? 'h' : 'e').repeat(this.eatingNow ? 2 : 1) + ',' + this.tray.join(',') : '', bk: this.ride ? this.rideNow?.code || 2 : this.bike ? (this.vehCode || (this.wheelie ? 3 : 1)) : 0 };
   }
 }
 

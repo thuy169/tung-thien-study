@@ -4,6 +4,7 @@
 // The body itself comes from body.js: one smooth skinned surface per garment / body part, bent by the joints below.
 //
 // Animation: idle, walk/run, sit, jump, holding / dribbling / shooting a ball, emotes.
+import { makeVehicle } from './traffic.js';
 import * as THREE from 'three';
 import { buildTray, buildHeld, setHeldLevel } from './food.js';
 import * as B from './body.js';
@@ -416,11 +417,16 @@ export class Avatar {
     if (this.emote.visible) this.emoteT = Math.min(this.emoteT, 0.3);
   }
   /** Riding a bicycle: a bike under the avatar + pedalling pose (see animate). */
-  setBike(on) {
-    on = !!on;
-    if (on === !!this.bikeMesh) return;
-    if (this.bikeMesh) { this.root.remove(this.bikeMesh); this.bikeMesh = null; this.wheelie = 0; return; }
-    const b = makeBicycle(this.color); this.bikeMesh = b.g; this.bikeWheels = b.wheels; this.bikeCrank = b.crank; this.root.add(b.g);
+  setBike(on, kind = '') {
+    kind = on ? kind || 'bike' : '';
+    if (kind === (this.vehKind || '')) return;
+    if (this.bikeMesh) { this.root.remove(this.bikeMesh); this.bikeMesh = null; this.wheelie = 0; }
+    this.vehKind = kind; this.veh = null; if (!kind) return;
+    if (kind === 'bike') { const b = makeBicycle(this.color); this.bikeMesh = b.g; this.bikeWheels = b.wheels; this.bikeCrank = b.crank; this.root.add(b.g); return; }
+    // a motorbike or car of the player's own (see traffic.js): the avatar is the rider / driver
+    const v = makeVehicle(kind); this.veh = v; this.bikeMesh = v.g; this.bikeWheels = v.wheels; this.bikeCrank = null;
+    if (v.car) v.g.position.set(0.4, 0, -0.2);
+    this.root.add(v.g);
   }
 
   /** Hair styles: short, pony, buzz, bob, bun, long, spiky. */
@@ -531,7 +537,24 @@ export class Avatar {
     this.spine.rotation.set(0, 0, 0); this.hips.rotation.set(0, 0, 0); this.hips.position.x = this.hips.position.z = 0; this.idleT = (this.idleT ?? Math.random() * 50) + dt;
     if (this.wasAir && !this.air && !this.sitting) this.landT = 0.3; this.wasAir = this.air;
 
-    if (this.bikeMesh) {
+    if (this.bikeMesh && this.veh) {
+      const v = this.veh;
+      for (const w of this.bikeWheels) w.rotation.x -= (s * dt) / v.r;
+      if (v.car) {      // at the wheel
+        this.hips.position.y = v.seat + 0.07; this.spine.rotation.x = 0.08;
+        for (const l of this.legs) { l.thigh.rotation.set(1.5, 0, 0); l.knee.rotation.x = -1.0; }
+        for (const a of this.arms) { a.sh.rotation.set(0.85, 0, a.side * 0.05); a.elbow.rotation.x = 0.45; }
+      } else {          // on the scooter: feet on the floorboard, hands on the bars
+        this.spine.rotation.x = -0.1; this.head.rotation.x = 0.05;
+        for (const l of this.legs) { l.thigh.rotation.set(1.2, 0, 0); l.knee.rotation.x = -1.28; }
+        for (const a of this.arms) { a.sh.rotation.set(0.72, 0, a.side * 0.12); a.elbow.rotation.x = 0.42; }
+        this.wheelie = (this.wheelie || 0) + ((this.wheelieOn ? 0.6 + Math.sin(this.idleT * 5) * 0.04 : 0) - (this.wheelie || 0)) * Math.min(1, dt * 6);
+        const a = this.wheelie, sa = Math.sin(a), ca = Math.cos(a), R0 = 0.6, hy = 0.88, hz = 0.2;
+        this.bikeMesh.rotation.x = a; this.bikeMesh.position.set(0, R0 * sa, R0 - R0 * ca);
+        this.hips.rotation.x = a; this.hips.position.y = hy * ca + (R0 - hz) * sa; this.hips.position.z = R0 + hy * sa - (R0 - hz) * ca;
+        this.head.rotation.x -= a * 0.7;
+      }
+    } else if (this.bikeMesh) {
       // pedalling: seated on the saddle, hands on the bars, legs follow the crank
       this.pedal = (this.pedal || 0) + dt * s * 1.9;
       this.hips.position.y = 0.9;
