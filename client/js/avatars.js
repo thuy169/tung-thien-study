@@ -541,15 +541,21 @@ export class Avatar {
       const v = this.veh;
       for (const w of this.bikeWheels) w.rotation.x -= (s * dt) / v.r;
       if (v.car) {      // at the wheel
-        this.hips.position.y = v.seat + 0.07; this.spine.rotation.x = 0.08;
+        this.hips.position.y = v.seat + 0.07; this.spine.rotation.x = v.recline ?? 0.08; this.head.rotation.x = -(v.recline ?? 0) * 0.8;
         for (const l of this.legs) { l.thigh.rotation.set(1.5, 0, 0); l.knee.rotation.x = -1.0; }
         for (const a of this.arms) { a.sh.rotation.set(0.85, 0, a.side * 0.05); a.elbow.rotation.x = 0.45; }
       } else {          // on the scooter: feet on the floorboard, hands on the bars
-        this.spine.rotation.x = -0.1; this.head.rotation.x = 0.05;
-        for (const l of this.legs) { l.thigh.rotation.set(1.2, 0, 0); l.knee.rotation.x = -1.28; }
-        for (const a of this.arms) { a.sh.rotation.set(0.72, 0, a.side * 0.12); a.elbow.rotation.x = 0.42; }
+        if (v.sport) {   // tucked in over the tank, feet on the rear pegs
+          this.spine.rotation.x = -0.55; this.head.rotation.x = 0.42;
+          for (const l of this.legs) { l.thigh.rotation.set(1.0, 0, -0.16 * (l === this.legs[0] ? -1 : 1)); l.knee.rotation.x = -1.75; }
+          for (const a of this.arms) { a.sh.rotation.set(1.02, 0, a.side * 0.16); a.elbow.rotation.x = 0.3; }
+        } else {
+          this.spine.rotation.x = -0.1; this.head.rotation.x = 0.05;
+          for (const l of this.legs) { l.thigh.rotation.set(1.2, 0, 0); l.knee.rotation.x = -1.28; }
+          for (const a of this.arms) { a.sh.rotation.set(0.72, 0, a.side * 0.12); a.elbow.rotation.x = 0.42; }
+        }
         this.wheelie = (this.wheelie || 0) + ((this.wheelieOn ? 0.6 + Math.sin(this.idleT * 5) * 0.04 : 0) - (this.wheelie || 0)) * Math.min(1, dt * 6);
-        const a = this.wheelie, sa = Math.sin(a), ca = Math.cos(a), R0 = 0.6, hy = 0.88, hz = 0.2;
+        const a = this.wheelie, sa = Math.sin(a), ca = Math.cos(a), R0 = v.rear ?? 0.6, hy = v.hipY ?? 0.88, hz = v.hipZ ?? 0.2;
         this.bikeMesh.rotation.x = a; this.bikeMesh.position.set(0, R0 * sa, R0 - R0 * ca);
         this.hips.rotation.x = a; this.hips.position.y = hy * ca + (R0 - hz) * sa; this.hips.position.z = R0 + hy * sa - (R0 - hz) * ca;
         this.head.rotation.x -= a * 0.7;

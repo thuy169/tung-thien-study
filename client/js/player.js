@@ -134,7 +134,7 @@ export class Player {
       this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, accel * dt);
       const before = this.pos.clone();
       // sub-steps of ≤ 6 cm so a low frame rate can never tunnel through a thin wall
-      const stepLen = Math.hypot(this.vel.x, this.vel.z) * dt, n = Math.max(1, Math.ceil(stepLen / 0.06));
+      const stepLen = Math.hypot(this.vel.x, this.vel.z) * dt, n = Math.max(1, Math.ceil(stepLen / (this.bike && this.vehSpeed ? 0.14 : 0.06)));
       for (let i = 0; i < n; i++) {
         const ox = this.pos.x, oz = this.pos.z;
         this.pos.x += (this.vel.x * dt) / n;
