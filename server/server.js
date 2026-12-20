@@ -37,7 +37,7 @@ const server = http.createServer(async (req, res) => {
       const ip = String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '');
       let r;
       try { r = await accountApi(JSON.parse(await readBody(req, 24000)), ip); }
-      catch (e) { if (!e.status) console.warn('account:', e.message); r = [e.status || 500, e.status === 413 ? 'Dữ liệu quá lớn.' : e.status === 400 ? 'Yêu cầu không hợp lệ.' : 'Máy chủ đang bận, thử lại sau nhé.']; }
+      catch (e) { if (!e.status) { console.warn('account:', e.message); if (!acc.note) acc.note = String(e.message).slice(0, 140); } r = [e.status || 500, e.status === 413 ? 'Dữ liệu quá lớn.' : e.status === 400 ? 'Yêu cầu không hợp lệ.' : 'Máy chủ đang bận, thử lại sau nhé.']; }
       res.writeHead(r[0], { ...cors, 'content-type': 'application/json; charset=utf-8' });
       return res.end(JSON.stringify(typeof r[1] === 'string' ? { ok: false, msg: r[1] } : { ok: true, ...r[1] }));
     }
@@ -125,7 +125,7 @@ async function accRead(k) {
     const r = await sbStore('GET', `object/${ACC_BUCKET}/${k}.json?t=${Date.now()}`);
     if (r.ok) return JSON.parse(r.text);
     if (r.code === 404 || /not.?found/i.test(r.text)) return null;
-    throw new Error(`account read ${r.code}`);
+    acc.note = `read ${r.code} ${r.text.slice(0, 140)}`; throw new Error(`account read ${r.code}`);
   }
   try { return JSON.parse(await readFile(accFile(k), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
 }
@@ -136,7 +136,7 @@ async function accWrite(k, rec, create = false) {
     const r = await sbStore('POST', `object/${ACC_BUCKET}/${k}.json`, body, { 'Content-Type': 'application/json', 'cache-control': 'max-age=0', 'x-upsert': create ? 'false' : 'true' });
     if (r.ok) return true;
     if (create && (r.code === 409 || /exist|duplicate/i.test(r.text))) return false;
-    throw new Error(`account write ${r.code}`);
+    acc.note = `write ${r.code} ${r.text.slice(0, 140)}`; throw new Error(`account write ${r.code}`);
   }
   await mkdir(ACC_DIR, { recursive: true });
   try { await writeFile(accFile(k), body, { flag: create ? 'wx' : 'w' }); return true; } catch (e) { if (create && e.code === 'EEXIST') return false; throw e; }
