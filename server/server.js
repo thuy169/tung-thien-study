@@ -165,7 +165,7 @@ function readBody(req, max) {
 /** What an account may hold: the wallet, the look, the wardrobe, Santa's presents and the phone. */
 function cleanData(d) {
   const o = {}, m = Number(d?.money);
-  o.money = Number.isFinite(m) ? Math.max(-1e9, Math.min(1e11, Math.round(m))) : 100000;
+  o.money = Number.isFinite(m) ? Math.max(-1e9, Math.min(1e13, Math.round(m))) : 100000;
   for (const k of ['look', 'gifts', 'phone']) if (d?.[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) o[k] = d[k];
   if (Array.isArray(d?.owned)) o.owned = [...new Set(d.owned.filter(x => typeof x === 'string' && x.length < 40))].slice(0, 200);
   if (JSON.stringify(o).length > 12000) throw Object.assign(new Error('too big'), { status: 413 });
