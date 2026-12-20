@@ -1,0 +1,16 @@
+[
+  { "name": "Trung Sơn Trầm – phố quanh trường", "at": [21.1090, 105.4900], "group": "Các khu của Sơn Tây" },
+  { "name": "Nhà thờ Sơn Lộc", "match": "Nhà thờ Sơn Lộc", "group": "Các khu của Sơn Tây" },
+  { "name": "Sơn Lộc", "at": [21.1180, 105.4920], "group": "Các khu của Sơn Tây" },
+  { "name": "Chùa Thông – Cầu Trì", "at": [21.1283, 105.5040], "group": "Các khu của Sơn Tây" },
+  { "name": "Bến xe Sơn Tây", "match": "Bến xe Sơn Tây", "group": "Các khu của Sơn Tây" },
+  { "name": "Chợ Nghệ", "match": "Chợ Nghệ", "group": "Các khu của Sơn Tây" },
+  { "name": "Phú Thịnh – Phú Nhi", "at": [21.1490, 105.4955], "group": "Các khu của Sơn Tây" },
+  { "name": "Lê Lợi – Phù Sa", "at": [21.1490, 105.5085], "group": "Các khu của Sơn Tây" },
+  { "name": "Đền Và", "match": "^Đền Và$", "group": "Các khu của Sơn Tây" },
+  { "name": "Xuân Khanh", "at": [21.1100, 105.4500], "group": "Các khu của Sơn Tây" },
+  { "name": "Làng cổ Đường Lâm – đình Mông Phụ", "match": "Đình Mông Phụ", "at": [21.15848, 105.47047], "group": "Làng cổ Đường Lâm" },
+  { "name": "Chùa Mía (Sùng Nghiêm tự)", "match": "^Chùa Mía$", "group": "Làng cổ Đường Lâm" },
+  { "name": "Đình Đông Sàng", "match": "Đình Đông Sàng", "group": "Làng cổ Đường Lâm" },
+  { "name": "Lăng Ngô Quyền", "match": "Lăng Ngô Quyền", "group": "Làng cổ Đường Lâm" }
+]
