@@ -33,6 +33,7 @@
       <label class="field">Tên hiển thị
         <input id="nameInput" maxlength="20" placeholder="VD: Minh Anh – 12A1" autocomplete="off">
       </label>
+      <div id="accountBox" class="account-box"></div>
       <div class="field">Khối lớp – chọn bộ đề ôn tập
         <div id="gradePick" class="grade-pick">
           <button type="button" data-grade="10"><b>10</b><small>Khối 10</small></button>
@@ -68,7 +69,7 @@
       <div id="menuError" class="error"></div>
       <div class="controls-help">
         <b>Điều khiển:</b> WASD di chuyển · Shift chạy · Chuột nhìn · <kbd>E</kbd> tương tác/ngồi · <kbd>Tab</kbd> bảng học tập ·
-        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>C</kbd> ngồi tại chỗ · <kbd>R</kbd> bốc đầu xe đạp · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>B</kbd> bật/tắt micro · <kbd>P</kbd> điện thoại · <kbd>T</kbd> cho tiền · <kbd>L</kbd> nhạc nền · <kbd>F</kbd> ném bóng tuyết (mùa Noel) · <kbd>Esc</kbd> nhả chuột
+        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>C</kbd> ngồi tại chỗ · <kbd>R</kbd> bốc đầu xe đạp · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>B</kbd> bật/tắt micro · <kbd>P</kbd> điện thoại · <kbd>T</kbd> cho tiền · <kbd>L</kbd> nhạc nền · <kbd>O</kbd> trang phục · <kbd>F</kbd> ném bóng tuyết (mùa Noel) · <kbd>Esc</kbd> nhả chuột
       </div>
     </div>
   </div>
@@ -101,7 +102,7 @@
       <span><kbd>E</kbd> Tương tác</span><span><kbd>Tab</kbd> Bảng học tập</span><span><kbd>N</kbd> Ghi chú</span>
       <span><kbd>1</kbd>👋 <kbd>2</kbd>👍 <kbd>3</kbd>🤔 <kbd>4</kbd>🎉 <kbd>5</kbd>👏 <kbd>6</kbd>❓</span><span><kbd>Space</kbd> Nhảy</span><span><kbd>V</kbd> Góc nhìn</span><span><kbd>M</kbd> Bản đồ</span>
       <span id="snowHint" class="hidden"><kbd>F</kbd> Ném tuyết</span>
-      <button id="micBtn" class="link mic-btn" title="Bật/tắt micro nói chuyện với người ở gần (B)">🔇 Micro (B)</button><button id="phoneBtn" class="link" title="Mở điện thoại (P)">📱 Điện thoại (P)</button><button id="sitBtn" class="link" title="Ngồi xuống tại chỗ / đứng dậy (C)">🧘 Ngồi (C)</button><button id="wheelieBtn" class="link hidden" title="Giữ phím R khi đang đạp xe để bốc đầu">🚲 Bốc đầu (R)</button><button id="giveBtn" class="link" title="Cho người chơi khác tiền từ ví của bạn (T)">💸 Cho tiền (T)</button><button id="musicBtn" class="link" title="Bật/tắt nhạc nền (L)">🎵 Nhạc (L)</button><button id="bagBtn" class="link" title="Mở túi quà Noel (G)">🎁 Túi quà (G)</button>
+      <button id="micBtn" class="link mic-btn" title="Bật/tắt micro nói chuyện với người ở gần (B)">🔇 Micro (B)</button><button id="phoneBtn" class="link" title="Mở điện thoại (P)">📱 Điện thoại (P)</button><button id="sitBtn" class="link" title="Ngồi xuống tại chỗ / đứng dậy (C)">🧘 Ngồi (C)</button><button id="wheelieBtn" class="link hidden" title="Giữ phím R khi đang đạp xe để bốc đầu">🚲 Bốc đầu (R)</button><button id="giveBtn" class="link" title="Cho người chơi khác tiền từ ví của bạn (T)">💸 Cho tiền (T)</button><button id="musicBtn" class="link" title="Bật/tắt nhạc nền (L)">🎵 Nhạc (L)</button><button id="clothesBtn" class="link" title="Cửa hàng trang phục và tủ đồ (O)">👕 Trang phục (O)</button><button id="bagBtn" class="link" title="Mở túi quà Noel (G)">🎁 Túi quà (G)</button>
       <button id="settingsBtn" class="link">⚙ Cài đặt</button><button id="leaveBtn" class="link danger">Rời trường</button>
     </div>
     <div id="fps" class="fps hidden"></div>
