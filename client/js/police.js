@@ -27,6 +27,7 @@ const LAW = [
 const onEast = (p) => Math.abs(p.x - 86) < 5.9 && p.z > -71.5 && p.z < 300, onNorth = (p) => Math.abs(p.z + 78) < 5.9 && p.x < 79.5 && p.x > -300;
 const crossing = (p) => CROSSINGS.some(([a, c]) => (a === 'z' ? onEast(p) && Math.abs(p.z - c) < 3.6 : onNorth(p) && Math.abs(p.x - c) < 3.6));
 const inStreet = (p) => Math.abs(p.x) < 300 && Math.abs(p.z) < 300 && ((p.x > 76.8 && p.x < 95) || (p.z < -68.8 && p.z > -87));
+const TOP = 150 / 3.6;   // the police motorbike's top speed
 const SPEED = 25;      // m/s = 90 km/h: faster than this on a street is an offence
 const NPOST = 14;      // officers shown at once, on the streets nearest to the player
 // the two streets beside the school: [x, z, yaw]
@@ -137,8 +138,8 @@ export class Police {
       this.state = 'back'; this.level = 0; this.bad = 0; this.immune = 6;
       ctx.toast(player.ride ? '👮 Bạn đã lên xe, công an quay lại chốt.' : '👮 Công an quay lại chốt. Lần sau nhớ đi đúng luật!'); return;
     }
-    const sp = Math.hypot(player.vel.x, player.vel.z), d = this.drive(dt, p.x, p.z, Math.max(player.bike ? 10.8 : 7.5, sp * 1.12 + 3));
-    if (d > 260) { this.x = p.x - (p.x - this.x) / d * 120; this.z = p.z - (p.z - this.z) / d * 120; }   // another officer ahead joins in
+    const sp = Math.hypot(player.vel.x, player.vel.z), d = this.drive(dt, p.x, p.z, Math.min(TOP, Math.max(player.bike ? 10.8 : 7.5, sp * 1.12 + 3)));
+    if (d > 350) { this.state = 'back'; this.level = 0; this.bad = 0; this.immune = 6; ctx.toast('💨 Bạn đã <b>cắt đuôi</b> được công an (xe công an chỉ chạy tối đa 150 km/h).', 'ok', 5000); return; }
     if (Math.floor(this.t / 5) !== Math.floor((this.t - dt) / 5)) ctx.audio.whistle();
     if (d < 2.6) this.arrest(player, ctx);
   }
