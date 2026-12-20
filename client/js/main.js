@@ -10,7 +10,9 @@ import { AudioEngine } from './audio.js';
 import { Net, normaliseServerUrl } from './net.js';
 import { StudyPanel } from './study.js';
 import { Scratchpad } from './scratchpad.js';
-import { loadSettings, saveSettings, defaultServerUrl, guessQuality } from './config.js';
+import { loadSettings, saveSettings, onSave, defaultServerUrl, guessQuality } from './config.js';
+import { Account } from './account.js';
+import { openWardrobe } from './wardrobe.js';
 import { validatePack } from '../shared/questionSchema.js';
 import { CampusMap } from './map.js';
 import { renderRich } from './mathtext.js';
@@ -45,7 +47,7 @@ const firstRun = !localStorage.getItem('tts.settings.v1');
 const settings = loadSettings();
 if (firstRun) settings.quality = guessQuality();
 if (isTouch && !settings.touchTuned) { settings.touchTuned = true; settings.quality = (navigator.deviceMemory || 4) <= 3 ? 'low' : 'medium'; saveSettings(settings); }   // once: phones start on a light setting
-let touch = null; const music = new Music({ settings, save: () => saveSettings(settings), onChange: (on) => { const b = document.getElementById('musicBtn'); b.textContent = on ? '🎵 Tắt nhạc (L)' : '🎵 Nhạc (L)'; } });
+let account = null, touch = null; const music = new Music({ settings, save: () => saveSettings(settings), onChange: (on) => { const b = document.getElementById('musicBtn'); b.textContent = on ? '🎵 Tắt nhạc (L)' : '🎵 Nhạc (L)'; } });
 
 const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadText').textContent = t; };
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -121,6 +123,8 @@ function setupMenu() {
   $('menuQuality').onchange = (e) => applyQuality(e.target.value);
   $('menuLighting').onchange = (e) => applyLighting(e.target.value);
   $('nameInput').value = settings.name;
+  account = new Account({ settings, save: () => saveSettings(settings), wsUrl: () => normaliseServerUrl(settings.serverUrl) || defaultServerUrl(), box: $('accountBox'), onApply: () => { if (S.inRoom) { showMoney(); if (settings.look) { localAvatar.setLook(settings.look); net?.send('look', settings.look); } } } });
+  onSave(() => account.changed());
   $('serverInput').value = settings.serverUrl;
   const showServer = () => { $('serverLabel').textContent = normaliseSafe(settings.serverUrl) || defaultServerUrl(); };
   showServer();
@@ -183,6 +187,8 @@ function applyLighting(p) {
 async function joinRoom(code) {
   if (S.inRoom || (net && $('createBtn').disabled)) return; // already in a room or still connecting
   audio.init();
+  await Promise.race([account.ready, new Promise(r => setTimeout(r, 4000))]);   // the account's wallet and clothes first
+  if (S.inRoom) return;
   const name = $('nameInput').value.trim() || 'Học sinh';
   settings.name = name; saveSettings(settings);
   let url;
@@ -441,7 +447,7 @@ function setupHud() {
   $('leaveBtn').onclick = () => leaveRoom('');
   $('settingsBtn').onclick = () => openModal('settingsModal');
   $('micBtn').onclick = () => toggleMic();
-  $('phoneBtn').onclick = () => openPhoneUI(); $('bagBtn').onclick = () => openGiftBag();
+  $('phoneBtn').onclick = () => openPhoneUI(); $('bagBtn').onclick = () => openGiftBag(); $('clothesBtn').onclick = () => openClothes();
   $('sitBtn').onclick = () => { $('sitBtn').blur(); toggleSit(); }; $('wheelieBtn').onclick = () => { $('wheelieBtn').blur(); player.wheelieUntil = performance.now() + 4000; };
   setupGive(); $('musicBtn').onclick = () => { $('musicBtn').blur(); music.toggle(); };
   $('miniQuestion').onclick = () => openStudy();
@@ -489,6 +495,7 @@ function setupHud() {
     if (e.code === 'KeyC') toggleSit();
     if (e.code === 'KeyR' && player.bike) player.wheelieKey = true;
     if (e.code === 'KeyG') openGiftBag();
+    if (e.code === 'KeyO') openClothes();
     if (e.code === 'KeyT') { e.preventDefault(); openGive(); }
     if (e.code === 'KeyL') music.toggle();
     if (e.code === 'KeyV') toggleView();
@@ -510,7 +517,7 @@ function setupTouch() {
     eat: (on) => { if (player.hand) mouseEat = on; else if (on && player.tray?.length && player.enabled) startEating(); },
     drop: () => dropBall(), snow: () => throwSnow(), sit: () => toggleSit(), wheelie: (on) => { player.wheelieKey = on; },
     study: () => openStudy(), chat: () => openQuickChat(), emote: (i) => sendEmote(EMOTE_KEYS[i]),
-    menu: () => [['🗺️', 'Bản đồ', openMap], ['📝', 'Ghi chú', openDrawer], ['📱', 'Điện thoại', openPhoneUI], [voice?.mic ? '🎙️' : '🔇', voice?.mic ? 'Tắt micro' : 'Bật micro', toggleMic], ['💸', 'Cho tiền', openGive], ['🎁', 'Túi quà', openGiftBag],
+    menu: () => [['🗺️', 'Bản đồ', openMap], ['📝', 'Ghi chú', openDrawer], ['📱', 'Điện thoại', openPhoneUI], [voice?.mic ? '🎙️' : '🔇', voice?.mic ? 'Tắt micro' : 'Bật micro', toggleMic], ['💸', 'Cho tiền', openGive], ['🎁', 'Túi quà', openGiftBag], ['👕', 'Trang phục', openClothes],
       ['🎵', music.on ? 'Tắt nhạc' : 'Bật nhạc', () => music.toggle()], ['👁️', 'Góc nhìn', toggleView], ['⚙️', 'Cài đặt', () => openModal('settingsModal')], ...full.map(([a, , f]) => [a, document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình', f]), ['🚪', 'Rời trường', () => leaveRoom('')]],
   });
 }
@@ -846,6 +853,28 @@ function giftCtx(extra = {}) {
       saveSettings(settings);
     }, ...extra,
   });
+}
+// ---------------------------------------------------------------- cửa hàng trang phục
+let shotKit = null;
+/** Portrait of the player's own figure, for trying clothes on. */
+function avatarShot() {
+  try {
+    const k = shotKit ||= (() => { const scene = new THREE.Scene(); scene.background = new THREE.Color(0x26304a); scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 2.2)); const d = new THREE.DirectionalLight(0xffffff, 2.4); d.position.set(-1.5, 3, -3); scene.add(d); return { scene, cam: new THREE.PerspectiveCamera(30, 1, 0.1, 20), cv: Object.assign(document.createElement('canvas'), { width: 300, height: 450 }) }; })();
+    const root = localAvatar.root, parent = root.parent, pos = root.position.clone(), rot = root.rotation.clone(), vis = root.visible, W = gfx.canvas.width, H = gfx.canvas.height;
+    const cw = Math.min(W, H * 2 / 3), ch = cw * 1.5;   // the upright part of the picture that is kept
+    k.scene.environment = gfx.scene.environment; k.scene.add(root); root.position.set(0, 0, 0); root.rotation.set(0, 0.45, 0); root.visible = true;
+    k.cam.aspect = W / H; k.cam.fov = 2 * Math.atan((1.95 * H / ch) / 2 / 3.2) * 180 / Math.PI; k.cam.position.set(0, 0.95, -3.2); k.cam.lookAt(0, 0.9, 0); k.cam.updateProjectionMatrix();
+    gfx.renderer.render(k.scene, k.cam);
+    k.cv.getContext('2d').drawImage(gfx.canvas, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, 300, 450);
+    root.position.copy(pos); root.rotation.copy(rot); root.visible = vis; if (parent) parent.add(root); else k.scene.remove(root);
+    return k.cv.toDataURL('image/jpeg', 0.88);
+  } catch { return ''; }
+}
+function openClothes() {
+  if (!S.inRoom || anyPanelOpen()) return;
+  const c = shopCtx();
+  openWardrobe({ ...c, look: () => ({ ...localAvatar.look, hat: localAvatar.hat || 'none' }), shot: avatarShot, owned: () => settings.owned || [], addOwned: (ids) => { if (ids.length) { settings.owned = [...new Set([...(settings.owned || []), ...ids])]; saveSettings(settings); } } });
+  updateControlState();
 }
 function openGiftBag() { openBag(giftCtx()); updateControlState(); }
 function getOffBike() {

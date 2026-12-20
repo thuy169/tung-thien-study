@@ -22,7 +22,10 @@ const DEFAULTS = { name: '', quality: 'high', lighting: 'golden', sensitivity: 1
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
 }
-export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } }
+const watchers = [];
+/** fn runs after every save (the account uses it to send changes to the server). */
+export function onSave(fn) { watchers.push(fn); }
+export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } for (const f of watchers) f(s); }
 
 /** Pick a sensible default quality from the GPU / screen. */
 export function guessQuality() {

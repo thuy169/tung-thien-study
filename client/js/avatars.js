@@ -18,6 +18,8 @@ const matCache = new Map();
 function mat(key, make) { if (!matCache.has(key)) matCache.set(key, make()); return matCache.get(key); }
 const std = (color, rough = 0.7, extra = {}) => mat(`${color}_${rough}_${JSON.stringify(extra)}`, () => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra }));
 const SKINS = [0xf1c4a2, 0xe6b18c, 0xd6a07b];
+/** Shoes from the clothes shop: [upper, sole]. */
+export const SHOES = { white: ['#f4f4f4', '#e4e4e4'], black: ['#22252c', '#f0f0f0'], navy: ['#2c4a86', '#f3f3f3'], red: ['#c62828', '#f3f3f3'], pink: ['#f48fb1', '#ffffff'], green: ['#2e7d32', '#f3f3f3'], yellow: ['#fbc02d', '#3a2a24'], brown: ['#6d4c41', '#1a1210'] };
 const geoCache = new Map();
 function geo(key, make) { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); }
 const capsuleGeo = (r, len) => geo(`c${r}_${len}`, () => new THREE.CapsuleGeometry(r, len, 6, 14));
@@ -184,8 +186,11 @@ export class Avatar {
     const girl = this.girl, old = adult?.hairColor && new THREE.Color(adult.hairColor).getHSL({}).l > 0.6;
     const skinHex = SKINS[(h >>> 1) % SKINS.length], skin = std(skinHex, 0.58);
     const shirtHex = adult ? adult.aodai || adult.shirt || 0xdfe9f5 : 0xf6f7f9;
-    const shirt = std(shirtHex, 0.82), pantsHex = adult ? adult.pants ?? (adult.aodai ? 0xf4f2ec : 0x2b2f38) : 0x1e2747, pants = std(pantsHex, 0.86);
-    const skirtGirl = this.skirt = girl && !adult, noel = adult?.noel;
+    // students can change clothes (wardrobe.js), so theirs are materials of their own
+    const pantsHex = adult ? adult.pants ?? (adult.aodai ? 0xf4f2ec : 0x2b2f38) : 0x1e2747, skirtGirl = this.skirt = girl && !adult, noel = adult?.noel;
+    const shirt = adult ? std(shirtHex, 0.82) : (this.shirtMat = std(shirtHex, 0.82).clone());
+    const skirtM = skirtGirl ? (this.pantsMat = mat('skirt', () => new THREE.MeshStandardMaterial({ color: 0x1e2747, roughness: 0.86, side: THREE.DoubleSide })).clone()) : null;
+    const pants = adult || skirtGirl ? std(pantsHex, 0.86) : (this.pantsMat = std(pantsHex, 0.86).clone());
     this.packMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
 
     // skeleton: the groups below are the bones
@@ -208,12 +213,12 @@ export class Avatar {
     if (this.wings) for (const s of [-1, 1]) this.strip('wing' + s, [[s * 0.026, 1.322, 1.1], [s * 0.034, 1.29, 0.8], [s * 0.043, 1.262, 0.05]], 0.036, shirt, 0.008);
     this.add(B.armsPart(girl), skin);
     if (skirtGirl) {
-      this.add(B.skirtPart(), mat('skirt', () => new THREE.MeshStandardMaterial({ color: 0x1e2747, roughness: 0.86, side: THREE.DoubleSide }))).receiveShadow = false;
+      this.add(B.skirtPart(), skirtM).receiveShadow = false;
       this.add(B.legsPart(), skin); this.add(B.socksPart(), std(0xf2f2f2, 0.9));
     } else this.add(B.pantsPart(po), pants);
-    if (!so.coat && !adult?.aodai) this.rigid(B.bandGeometry('belt' + girl + skirtGirl, this.wear, 0.9, 0.016, 0.005, { round: false }), adult?.track ? pants : skirtGirl ? mat('skirt') : std(0x151515, 0.4), this.hips, HIP_Y);
+    if (!so.coat && !adult?.aodai) this.rigid(B.bandGeometry('belt' + girl + skirtGirl, this.wear, 0.9, 0.016, 0.005, { round: false }), adult?.track ? pants : skirtGirl ? skirtM : std(0x151515, 0.4), this.hips, HIP_Y);
     const shoes = B.shoePart(...(adult ? (noel?.santa ? ['#17181b', '#0c0c0d'] : adult.track ? ['#f1f1f1', '#d33a2c'] : girl ? ['#3a2a24', '#1a1210'] : ['#1c1a19', '#0d0c0c']) : [['#f4f4f4', '#e4e4e4'], ['#22252c', '#f0f0f0'], ['#2c4a86', '#f3f3f3']][(h >>> 4) % 3]));
-    for (const l of this.legs) this.add(shoes, mat('shoe', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })), l.ankle);
+    this.shoeDefault = shoes; this.shoeMeshes = this.legs.map(l => this.add(shoes, mat('shoe', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })), l.ankle));
 
     if (!adult) {
       this.placket(shirt);
@@ -320,6 +325,23 @@ export class Avatar {
     if (this.hatGroup) this.head.remove(this.hatGroup);
     this.hatGroup = null; if (!hat || hat === 'none') return;
     const g = this.hatGroup = new THREE.Group(); this.head.add(g);
+    const [kind, col] = String(hat).split(':');
+    if (kind === 'cap') {          // baseball cap
+      const c = std(new THREE.Color(col).getHex(), 0.8);
+      mesh(geo('bcapTop', () => new THREE.SphereGeometry(0.128, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2)), c, g, 0, 0.128, 0.012).scale.set(1, 0.98, 1.06);
+      const brim = mesh(geo('bcapBrim', () => new THREE.CylinderGeometry(0.112, 0.112, 0.007, 26, 1, false, Math.PI * 0.62, Math.PI * 0.76).scale(1, 1, 1.2)), c, g, 0, 0.138, -0.07); brim.rotation.x = -0.14;
+      mesh(sphereGeo(0.011), c, g, 0, 0.254, 0.012); return;
+    }
+    if (kind === 'beanie') {       // knitted hat with a pompom
+      const c = std(new THREE.Color(col).getHex(), 1);
+      mesh(geo('beanieTop', () => new THREE.SphereGeometry(0.13, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2)), c, g, 0, 0.118, 0.012).scale.set(1, 1.2, 1.06);
+      const band = mesh(geo('beanieBand', () => new THREE.TorusGeometry(0.126, 0.019, 10, 30)), c, g, 0, 0.128, 0.012); band.rotation.x = Math.PI / 2; band.scale.y = 1.06;
+      mesh(sphereGeo(0.032), std(0xf8f6f0, 1), g, 0, 0.292, 0.012); return;
+    }
+    if (kind === 'nonla') {        // conical palm-leaf hat
+      mesh(geo('nonla', () => new THREE.ConeGeometry(0.235, 0.15, 36, 1, true)), std(0xe6d3a3, 0.9, { side: THREE.DoubleSide }), g, 0, 0.232, 0.012);
+      const strap = mesh(geo('nonlaStrap', () => new THREE.TorusGeometry(0.105, 0.003, 6, 30, Math.PI)), std(0x8a5a8c, 0.8), g, 0, 0.165, 0.0); strap.rotation.z = Math.PI; strap.scale.y = 2.4; return;
+    }
     if (hat !== 'antlers') { const k = noelHat(new THREE.Color(hat).getHex(), 0.93); k.scale.x *= 0.88; k.scale.z *= 1.03; k.position.set(0, 0.072, 0.014); k.rotation.x = 0.12; g.add(k); return; }
     const brown = std(0x6b4423, 0.8); mesh(geo('antBand', () => new THREE.TorusGeometry(0.108, 0.007, 8, 28, Math.PI)), std(0xc62828, 0.6), g, 0, 0.105, 0.012);
     for (const s of [-1, 1]) {
@@ -328,6 +350,25 @@ export class Avatar {
       limb(0.011, 0.007, 0.17, 0, 0, 0); limb(0.008, 0.005, 0.08, 0, 0.06, -s * 0.9); limb(0.007, 0.0045, 0.07, 0, 0.11, s * 0.8);
     }
     mesh(sphereGeo(0.015), std(0xd62828, 0.35), g, 0, 0.05, -0.112);   // red nose
+  }
+  /** Glasses from the clothes shop: 'round' (thin metal frames), 'sun' (dark lenses) or 'none'. */
+  setGlasses(kind) {
+    if (kind === (this.glasses || 'none')) return; this.glasses = kind;
+    if (this.glassGroup) this.head.remove(this.glassGroup);
+    this.glassGroup = null; if (kind !== 'round' && kind !== 'sun') return;
+    const g = this.glassGroup = new THREE.Group(), sun = kind === 'sun', fr = std(sun ? 0x111214 : 0x2b2b2b, 0.3, { metalness: 0.6 }); this.head.add(g);
+    const lens = sun ? std(0x0c0d10, 0.15, { transparent: true, opacity: 0.9, side: THREE.DoubleSide }) : std(0xdfefff, 0.05, { transparent: true, opacity: 0.16, side: THREE.DoubleSide });
+    for (const sx of [-0.033, 0.033]) { const r = mesh(geo('lens', () => new THREE.TorusGeometry(0.0215, 0.0014, 8, 30)), fr, g, sx, 0.078, -0.103); r.scale.y = 0.84; r.rotation.y = -sx * 5; if (sun) r.scale.multiplyScalar(1.12); const l = mesh(geo('lensG', () => new THREE.CircleGeometry(0.021, 24)), lens, g, sx, 0.078, -0.103); l.scale.y = 0.84; if (sun) l.scale.multiplyScalar(1.12); }
+    mesh(boxGeo(0.02, 0.0028, 0.0028), fr, g, 0, 0.083, -0.107);
+    for (const sx of [-1, 1]) { const t = mesh(boxGeo(0.0026, 0.0035, 0.108), fr, g, sx * 0.0715, 0.084, -0.046); t.rotation.y = -sx * 0.24; }
+  }
+  /** Shoes from the clothes shop (a key of SHOES) or 'default'. */
+  setShoes(id) {
+    if (!this.shoeMeshes || id === (this.shoes || 'default')) return; this.shoes = id;
+    const part = SHOES[id] ? B.shoePart(...SHOES[id]) : this.shoeDefault, m = this.shoeMeshes[0].material;
+    for (const o of this.shoeMeshes) o.removeFromParent();
+    this.parts = this.parts.filter(p => !this.shoeMeshes.includes(p[0]));
+    this.shoeMeshes = this.legs.map(l => this.add(part, m, l.ankle));
   }
   /** Knitted scarf in any colour (null = take it off). */
   setScarf(hex) {
@@ -393,7 +434,11 @@ export class Avatar {
     const prev = this.look; this.look = { ...prev, ...look };
     if (look.hairColor) this.hairMat.color.set(look.hairColor);
     if (look.pack) { this.packMat.color.set(look.pack); }
-    if (look.hat && (NOEL || look.hat === 'none')) this.setHat(look.hat);
+    if (look.hat && (NOEL || !look.hat.startsWith('#'))) this.setHat(look.hat);
+    if (look.shirt && this.shirtMat) this.shirtMat.color.set(look.shirt);
+    if (look.pants && this.pantsMat) this.pantsMat.color.set(look.pants);
+    if (look.shoes) this.setShoes(look.shoes);
+    if (look.glasses) this.setGlasses(look.glasses);
     if (look.scarf !== undefined) this.setScarf(look.scarf === 'none' ? null : look.scarf);
     if (look.hair && look.hair !== prev.hair) this.buildHair();
   }
@@ -649,7 +694,7 @@ export class Avatar {
 
   dispose() {
     // geometries/materials are shared; only the per-avatar backpack material + label are freed
-    this.packMat.dispose(); this.hairMat.dispose(); this.skeleton.dispose();
+    this.packMat.dispose(); this.hairMat.dispose(); this.shirtMat?.dispose(); this.pantsMat?.dispose(); this.skeleton.dispose();
     if (this.label) { this.label.material.map.dispose(); this.label.material.dispose(); }
     this.chat.material.map?.dispose(); this.chat.material.dispose();
     this.root.removeFromParent();
