@@ -536,7 +536,7 @@ function setupHud() {
 function toggleView() { player.thirdPerson = !player.thirdPerson; settings.thirdPerson = player.thirdPerson; saveSettings(settings); $('setThird').checked = player.thirdPerson; }
 // ---- phones and tablets
 function setupTouch() {
-  document.querySelector('.controls-help').innerHTML = '<b>Điều khiển:</b> Cần bên trái để đi (đẩy hết cỡ để chạy) · Vuốt màn hình để nhìn quanh · ✋ tương tác · 📚 bảng học tập · 💬 chat · ☰ bản đồ, điện thoại, cho tiền và các mục khác';
+  document.querySelector('.controls-help').innerHTML = '<b>Điều khiển:</b> Cần bên trái để đi (đẩy hết cỡ để chạy) · Vuốt màn hình để nhìn quanh · ✋ tương tác · 💼 việc làm · 🚗 gara, gọi xe · 📚 bảng học tập · 💬 chat · ☰ bản đồ, điện thoại, cho tiền và các mục khác';
   document.querySelector('.menu-card .muted.small[style]').textContent = 'Mọi người cùng chơi chung một ngôi trường – vào là gặp nhau, bấm 💬 để chat.';
   $('setSens').parentElement.firstChild.data = 'Độ nhạy khi vuốt ';
   const full = document.documentElement.requestFullscreen ? [['⛶', document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}))]] : [];
@@ -545,8 +545,8 @@ function setupTouch() {
     act: { down: () => { audio.init(); if (player.enabled) interact(); }, up: () => releaseCharge() },
     eat: (on) => { if (player.hand) mouseEat = on; else if (on && player.tray?.length && player.enabled) startEating(); },
     drop: () => dropBall(), snow: () => throwSnow(), sit: () => toggleSit(), wheelie: (on) => { player.wheelieKey = on; },
-    study: () => openStudy(), chat: () => openQuickChat(), emote: (i) => sendEmote(EMOTE_KEYS[i]),
-    menu: () => [['🗺️', 'Bản đồ', openMap], ['📝', 'Ghi chú', openDrawer], ['📱', 'Điện thoại', openPhoneUI], [voice?.mic ? '🎙️' : '🔇', voice?.mic ? 'Tắt micro' : 'Bật micro', toggleMic], ['💸', 'Cho tiền', openGive], ['🎁', 'Túi quà', openGiftBag], ['👕', 'Trang phục', openClothes],
+    study: () => openStudy(), chat: () => openQuickChat(), emote: (i) => sendEmote(EMOTE_KEYS[i]), jobs: () => openJobs(), car: () => openGarage(),
+    menu: () => [['💼', 'Việc làm', openJobs], ['🚗', 'Gara xe', openGarage], ['🗺️', 'Bản đồ', openMap], ['📝', 'Ghi chú', openDrawer], ['📱', 'Điện thoại', openPhoneUI], [voice?.mic ? '🎙️' : '🔇', voice?.mic ? 'Tắt micro' : 'Bật micro', toggleMic], ['💸', 'Cho tiền', openGive], ['🎁', 'Túi quà', openGiftBag], ['👕', 'Trang phục', openClothes],
       ['🎵', music.on ? 'Tắt nhạc' : 'Bật nhạc', () => music.toggle()], ['👁️', 'Góc nhìn', toggleView], ['⚙️', 'Cài đặt', () => openModal('settingsModal')], ...full.map(([a, , f]) => [a, document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình', f]), ['🚪', 'Rời trường', () => leaveRoom('')]],
   });
 }
@@ -1118,8 +1118,10 @@ function openPhoneUI() {
 }
 
 function openInfo(eyebrow, title, html) {
+  const fresh = $('infoModal').classList.contains('hidden') || $('infoTitle').textContent !== title;
   $('infoEyebrow').textContent = eyebrow; $('infoTitle').textContent = title; $('infoBody').innerHTML = html;
   openModal('infoModal');
+  if (fresh) { $('infoBody').scrollTop = 0; const card = $('infoModal').querySelector('.modal-card'); if (card) card.scrollTop = 0; }   // a new window starts at its top; a refresh (buying, taking a job) keeps its place
 }
 /** Library: a worked example taken from the question pack (questions + solutions), like a reference book. */
 function openBook() {

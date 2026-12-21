@@ -134,7 +134,7 @@ export class Jobs {
     const to = j.stops[j.at], dx = to.x - pos.x, dz = to.z - pos.z, d = Math.hypot(dx, dz), need = j.motor && !(p.bike && !!p.vehicle);
     this.mark.visible = true; this.mark.position.set(to.x, c.world.heightAt(to.x, to.z, 3), to.z); this.ring.scale.setScalar(1 + 0.12 * Math.sin(this.t * 4));
     const f = p.forward(), a = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z), arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
-    this.hud.innerHTML = `${def.icon} ${esc(def.name)}: tới <b>${esc(to.name)}</b>${j.stops.length > 1 ? ` (điểm ${j.at + 1}/${j.stops.length})` : ''} · còn ${km(d)} ${arrow}${j.limit ? ` · ⏳ ${Math.ceil(left)} giây` : ''} · lương ${c.vnd(j.pay)}` + (need ? '<br><small>Cần ngồi trên xe máy hoặc ô tô của bạn (bấm X để gọi xe)</small>' : '');
+    this.hud.innerHTML = `${def.icon} ${esc(def.name)}: tới <b>${esc(to.name)}</b>${j.stops.length > 1 ? ` (điểm ${j.at + 1}/${j.stops.length})` : ''} · còn ${km(d)} ${arrow}${j.limit ? ` · ⏳ ${Math.ceil(left)} giây` : ''} · lương ${c.vnd(j.pay)}` + (need ? `<br><small>Cần ngồi trên xe máy hoặc ô tô của bạn (${document.body.classList.contains('touch') ? 'bấm nút 🚗' : 'bấm X'} để gọi xe)</small>` : '');
     this.hud.classList.remove('hidden');
     if (d > 9 || need || p.ride) return;
     j.at++; c.audio.pop();
@@ -164,7 +164,7 @@ export class Jobs {
     this.mark.visible = true; this.mark.position.set(to.x, c.world.heightAt(to.x, to.z, 3), to.z); this.ring.scale.setScalar(1 + 0.12 * Math.sin(this.t * 4));
     const f = p.forward(), a = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z), arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
     const need = j.type === 'taxi' && !motor;
-    this.hud.innerHTML = (j.type === 'ship' ? `📦 Giao hàng tới <b>${esc(to.name)}</b>` : j.stage ? `🚕 Chở khách tới <b>${esc(to.name)}</b>` : `🚕 Đón khách ở <b>${esc(to.name)}</b>`) + ` · còn ${km(d)} ${arrow} · công ${c.vnd(j.pay)}` + (need ? '<br><small>Cần ngồi trên xe máy hoặc ô tô của bạn (bấm X để gọi xe)</small>' : '');
+    this.hud.innerHTML = (j.type === 'ship' ? `📦 Giao hàng tới <b>${esc(to.name)}</b>` : j.stage ? `🚕 Chở khách tới <b>${esc(to.name)}</b>` : `🚕 Đón khách ở <b>${esc(to.name)}</b>`) + ` · còn ${km(d)} ${arrow} · công ${c.vnd(j.pay)}` + (need ? `<br><small>Cần ngồi trên xe máy hoặc ô tô của bạn (${document.body.classList.contains('touch') ? 'bấm nút 🚗' : 'bấm X'} để gọi xe)</small>` : '');
     this.hud.classList.remove('hidden');
     if (d > 9 || need || p.ride) return;
     if (!j.stage) { j.stage = 1; j.t0 = performance.now(); c.audio.pop(); c.toast(`🚕 Khách đã lên xe! Chở tới <b>${esc(j.to.name)}</b> (${km(j.dist)}).`, 'ok', 6000); return; }

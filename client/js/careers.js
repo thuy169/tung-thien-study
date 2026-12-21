@@ -156,6 +156,7 @@ function mathQ(kind) {
  * route(task) → Promise<bool> (the trip is driven outside, by jobs.js), pop(), right(), wrong() }.
  */
 export function runShift(def, body, hooks) {
+  const TOUCH = document.body.classList.contains('touch');   // phones: typing is slower, buttons react on touch-down
   const tasks = def.tasks.filter(t => t[0] !== 'route'); let ti = 0, timer = 0;
   const head = () => `<p class="muted" style="margin:0 0 8px">${def.icon} <b>${esc(def.name)}</b> · việc ${ti + 1}/${tasks.length}${def.hard ? ' · <span style="color:#ffb74d">nghề khó: không được sai</span>' : ''}</p>`;
   const fail = (why) => { clearInterval(timer); hooks.wrong(); hooks.done(false, why); };
@@ -207,17 +208,17 @@ export function runShift(def, body, hooks) {
       let k = 0;
       const one = () => {
         const text = o.texts[k];
-        body.innerHTML = head() + `<h3>Gõ lại đúng câu này (${k + 1}/${o.texts.length})</h3><p style="font-size:17px;user-select:none;background:rgba(255,255,255,.08);padding:10px;border-radius:8px">${esc(text)}</p><input id="ty" autocomplete="off" spellcheck="false" style="width:100%;font-size:16px;padding:9px;border-radius:8px;border:1px solid #888;box-sizing:border-box" placeholder="Gõ vào đây rồi nhấn Enter (không dấu cũng được)">${CD}<p><button class="btn primary" id="ok">Nộp</button></p>`;
-        const inp = body.querySelector('#ty'); setTimeout(() => inp.focus(), 50); inp.onpaste = (e) => e.preventDefault();
+        body.innerHTML = head() + `<h3>Gõ lại đúng câu này (${k + 1}/${o.texts.length})</h3><p style="font-size:17px;user-select:none;background:rgba(255,255,255,.08);padding:10px;border-radius:8px">${esc(text)}</p><input id="ty" autocomplete="off" spellcheck="false" style="width:100%;font-size:16px;padding:9px;border-radius:8px;border:1px solid #888;box-sizing:border-box" enterkeyhint="done" autocapitalize="off" autocorrect="off" placeholder="${TOUCH ? 'Gõ vào đây rồi bấm Nộp' : 'Gõ vào đây rồi nhấn Enter'} (không dấu cũng được)">${CD}<p><button class="btn primary" id="ok">Nộp</button></p>`;
+        const inp = body.querySelector('#ty'); setTimeout(() => { inp.focus(); if (TOUCH) inp.previousElementSibling.scrollIntoView({ block: 'start' }); }, 50); inp.onpaste = (e) => e.preventDefault();
         const check = () => { if (plain(inp.value) !== plain(text)) { if (def.hard) return fail('Gõ sai so với câu mẫu.'); inp.style.borderColor = '#ff6b6b'; hooks.wrong(); return; } k++; if (k >= o.texts.length) next(); else { hooks.right(); one(); } };
         inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') check(); }; inp.onkeyup = (e) => e.stopPropagation();
-        body.querySelector('#ok').onclick = check; clock(o.secs, () => fail('Hết giờ gõ.'));
+        body.querySelector('#ok').onclick = check; clock(TOUCH ? Math.round(o.secs * 1.8) : o.secs, () => fail('Hết giờ gõ.'));
       };
       one();
     },
     react(o) {
       let hits = 0, misses = o.misses, t0 = performance.now(), zone = 0.2 + Math.random() * (0.6 - o.zone);
-      body.innerHTML = head() + `<h3>${esc(o.label)}</h3><div style="position:relative;height:34px;border-radius:8px;background:#333a45;overflow:hidden;margin:14px 0"><div id="zn" style="position:absolute;top:0;bottom:0;background:#3ccf6e"></div><div id="mk" style="position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 8px #fff"></div></div><p id="st" class="muted"></p><p><button class="btn primary" id="hit" style="font-size:18px;padding:10px 34px">Bấm! (phím cách)</button></p>`;
+      body.innerHTML = head() + `<h3>${esc(o.label)}</h3><div style="position:relative;height:34px;border-radius:8px;background:#333a45;overflow:hidden;margin:14px 0"><div id="zn" style="position:absolute;top:0;bottom:0;background:#3ccf6e"></div><div id="mk" style="position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 8px #fff"></div></div><p id="st" class="muted"></p><p><button class="btn primary" id="hit" style="font-size:18px;padding:10px 34px">${TOUCH ? 'Bấm!' : 'Bấm! (phím cách)'}</button></p>`;
       const zn = body.querySelector('#zn'), mk = body.querySelector('#mk'), st = body.querySelector('#st');
       const pos = () => { const u = ((performance.now() - t0) / 1000 * o.speed) % 2; return u < 1 ? u : 2 - u; };
       const paint = () => { zn.style.left = zone * 100 + '%'; zn.style.width = o.zone * 100 + '%'; st.textContent = `Trúng ${hits}/${o.hits} · còn được trượt ${misses} lần`; };
@@ -229,7 +230,7 @@ export function runShift(def, body, hooks) {
         else if (misses-- <= 0) { stop(); return fail('Trượt tay quá nhiều lần.'); } else hooks.wrong();
         paint();
       };
-      body.querySelector('#hit').onclick = hit; window.addEventListener('keydown', key, true); paint();
+      const hb = body.querySelector('#hit'); hb.style.touchAction = 'none'; hb.onpointerdown = (e) => { e.preventDefault(); hit(); }; window.addEventListener('keydown', key, true); paint();
       clearInterval(timer); timer = setInterval(() => { if (!hooks.alive()) return stop(); mk.style.left = pos() * 100 + '%'; }, 16);
     },
     quiz(o) {

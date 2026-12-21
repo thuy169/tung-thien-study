@@ -8,6 +8,9 @@ export const isTouch = /[?&]touch\b/.test(location.search) || /Android|iPhone|iP
 const HAND = 'nút ✋';
 const WORDS = [
   [/W để đạp, Shift đạp nhanh, giữ (?:<b>)?R(?:<\/b>)? để bốc đầu, E để xuống xe/, 'Đẩy cần để đạp, đẩy hết cỡ để đạp nhanh, giữ nút 🚲 để bốc đầu, nút ✋ để xuống xe'],
+  [/W để (chạy|đạp), Shift (tăng tốc|đạp nhanh), E xuống xe/, 'Đẩy cần để $1, đẩy hết cỡ để $2, nút ✋ để xuống xe'],
+  [/W đi tới · S lùi · A\/D rẽ theo hướng nhìn · Shift tăng tốc · E xuống xe/, 'Đẩy cần để chạy, lùi và rẽ · đẩy hết cỡ để tăng tốc · nút ✋ để xuống xe'],
+  [/(?:bấm )?(?:<b>)?Xe \(X\)(?:<\/b>)?/g, 'bấm nút 🚗'], [/ \(X\)/g, ' (nút 🚗)'], [/bấm X /g, 'bấm nút 🚗 '], [/ \(J\)/g, ' (nút 💼)'], [/ \(phím cách\)/g, ''],
   [/<b>W\/S<\/b>/g, 'Đẩy cần lên / xuống để'], [/<b>A\/D<\/b> bẻ lái/g, 'sang hai bên để bẻ lái'], [/Shift nhanh hơn/g, 'đẩy hết cỡ để nhanh hơn'],
   [/Nhìn quanh bằng chuột/g, 'Vuốt màn hình để nhìn quanh'],
   [/<b>Giữ chuột trái<\/b>/g, 'Giữ nút <b>😋</b>'], [/giữ chuột trái để ăn/g, 'giữ nút 😋 để ăn'], [/Giữ chuột trái/g, 'Giữ ngón tay'], [/giữ chuột/g, 'giữ ngón tay'], [/thả chuột/g, 'thả tay'],
@@ -48,7 +51,7 @@ export class TouchUI {
     document.body.classList.add('touch'); watchModals();
     const hud = document.getElementById('hud'), el = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
     this.base = el('<div class="t-stick"><i></i></div>');
-    this.top = el('<div class="t-top"><button data-a="study" aria-label="Bảng học tập">📚</button><button data-a="chat" aria-label="Chat">💬</button><button data-a="menu" aria-label="Menu">☰</button></div>');
+    this.top = el('<div class="t-top"><button data-a="jobs" class="t-x" aria-label="Việc làm">💼</button><button data-a="car" class="t-x" aria-label="Gara, gọi xe">🚗</button><button data-a="study" aria-label="Bảng học tập">📚</button><button data-a="chat" aria-label="Chat">💬</button><button data-a="menu" aria-label="Menu">☰</button></div>');
     this.pad = el(`<div class="t-pad"><div class="t-row"><button data-b="eat">😋<small>Ăn</small></button><button data-b="drop">⤵️<small>Cất</small></button><button data-b="wheelie">🚲<small>Bốc đầu</small></button><button data-b="snow">❄️<small>Ném</small></button><button data-b="sit">🧘<small>Ngồi</small></button></div>
       <div class="t-row"><button data-b="jump">⤒<small>Nhảy</small></button><button data-b="act" class="t-act">✋<small>Dùng</small></button></div></div>`);
     hud.append(this.base, this.top, this.pad);
@@ -60,7 +63,7 @@ export class TouchUI {
     this.hold(this.b.wheelie, () => ctx.wheelie(true), () => ctx.wheelie(false));
     this.hold(this.b.drop, ctx.drop); this.hold(this.b.snow, ctx.snow); this.hold(this.b.sit, ctx.sit);
     this.buildMenu();
-    this.top.onclick = (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'study') ctx.study(); if (a === 'chat') ctx.chat(); if (a === 'menu') { this.drawMenu(); this.sheet.classList.remove('hidden'); ctx.refresh(); } };
+    this.top.onclick = (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'study') ctx.study(); if (a === 'chat') ctx.chat(); if (a === 'jobs' || a === 'car') { if (!ctx.open()) ctx[a](); } if (a === 'menu') { this.drawMenu(); this.sheet.classList.remove('hidden'); ctx.refresh(); } };
     this.bindCanvas();
     addEventListener('blur', () => this.release());
   }
