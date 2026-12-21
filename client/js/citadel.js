@@ -102,11 +102,43 @@ export function buildCitadel(ctx) {
   const blockers = [];      // [u0,u1,v0,v1] where no tree may stand
   const noTree = (u0, u1, v0, v1) => blockers.push([u0, u1, v0, v1]);
 
+  const WALL = inset(BANK, 6.5), WH = 5, WT = 3.2;
+  const gates = GATES.map(g => {
+    let best = null, bd = 1e9;
+    for (let i = 0; i < WALL.length; i++) { const P = WALL[i], Q = WALL[(i + 1) % WALL.length], dx = Q[0] - P[0], dz = Q[1] - P[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((g.e[0] - P[0]) * dx + (g.e[1] - P[1]) * dz) / L2)), c = [P[0] + dx * t, P[1] + dz * t], d = dist(c, g.e); if (d < bd) { bd = d; best = c; } }
+    return { ...g, c: best };
+  });
+  // the Tả and Hữu gates each get a causeway bridge straight out across the moat
+  const hit = (o, d, line, closed) => {
+    let best = null;
+    for (let i = 0; i < line.length - (closed ? 0 : 1); i++) {
+      const P = line[i], Q = line[(i + 1) % line.length], ex = Q[0] - P[0], ez = Q[1] - P[1], den = d[0] * ez - d[1] * ex; if (Math.abs(den) < 1e-9) continue;
+      const k = ((P[0] - o[0]) * ez - (P[1] - o[1]) * ex) / den, t = ((P[0] - o[0]) * d[1] - (P[1] - o[1]) * d[0]) / den;
+      if (k > 0.5 && t >= 0 && t <= 1 && (!best || k < best.k)) best = { k, p: [o[0] + d[0] * k, o[1] + d[1] * k] };
+    }
+    return best;
+  };
+  const CROSS = [], BHW = 2.6;
+  for (const g of gates) {
+    if (g.id !== 'ta' && g.id !== 'huu') continue;
+    const d = [-g.t[0], -g.t[1]], I = hit(g.c, d, BANK, true); if (!I) continue;
+    const O = [hit(g.c, d, OUT_W, false), hit(g.c, d, OUT_E, false)].filter(h => h && h.k > I.k).sort((p, q) => p.k - q.k)[0];
+    if (O && O.k - I.k < 90) CROSS.push({ a: I.p, o: O.p, d });
+  }
+  /** The parts of a bank or railing segment that are not under a causeway. */
+  const pieces = (P, Q) => {
+    const L = dist(P, Q) || 1; let segs = [[0, 1]];
+    for (const x of CROSS) for (const X of [x.a, x.o]) {
+      const t = ((X[0] - P[0]) * (Q[0] - P[0]) + (X[1] - P[1]) * (Q[1] - P[1])) / (L * L); if (t < -0.02 || t > 1.02 || dist(lerp2(P, Q, t), X) > 0.4) continue;
+      const gap = (BHW + 0.7) / L; segs = segs.flatMap(([u, v]) => [[u, Math.min(v, t - gap)], [Math.max(u, t + gap), v]]).filter(([u, v]) => v - u > 0.2 / L);
+    }
+    return segs.map(([u, v]) => [lerp2(P, Q, u), lerp2(P, Q, v)]);
+  };
   // ---------------------------------------------------------------- moat
   res.water.push({ pts: res.moatOuter, y: -0.9, holes: [BANK] });
   const railing = (line) => {
-    for (let i = 0; i < line.length - 1; i++) {
-      const P = line[i], Q = line[i + 1], L = dist(P, Q); if (L < 0.2) continue;
+    for (let i = 0; i < line.length - 1; i++) for (const [P, Q] of pieces(line[i], line[i + 1])) {
+      const L = dist(P, Q); if (L < 0.2) continue;
       b.span(m.laterite, P, Q, -1.6, 0.06, 0.6, { tile: 1.6 });
       b.span(m.stone, P, Q, 0.06, 0.78, 0.2, { tile: 1 }); b.span(m.stone, P, Q, 0.78, 0.92, 0.34, { tile: 1 });
       for (let s = 0; s <= L; s += 2.6) { const [x, z] = lerp2(P, Q, s / L); b.box(m.stone, 0.3, 1.12, 0.3, x, 0.56, z, { ry: Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]) }); }
@@ -118,8 +150,7 @@ export function buildCitadel(ctx) {
   for (let i = 0; i < BANK.length; i++) {
     const P = BANK[i], Q = BANK[(i + 1) % BANK.length];
     if (atBridge(P) && atBridge(Q)) continue;
-    b.span(m.laterite, P, Q, -1.6, 0.32, 0.6, { tile: 1.6 });
-    ctx.coll.seg(P, Q, 0.5, -2, 1.3);
+    for (const [A, B] of pieces(P, Q)) { b.span(m.laterite, A, B, -1.6, 0.32, 0.6, { tile: 1.6 }); ctx.coll.seg(A, B, 0.5, -2, 1.3); }
   }
   // ---------------------------------------------------------------- bridges (curved deck, stone balustrade, steel arch with stays)
   for (const br of BRIDGES) {
@@ -153,13 +184,24 @@ export function buildCitadel(ctx) {
     res.paved.push([lerp2(ia, oa, 1), lerp2(ib, ob, 1), lerp2(ib, ob, 1.5), lerp2(ia, oa, 1.5)]);
   }
 
+  // the causeways of the Tả and Hữu gates: laterite body with arches' piers, paved deck, stone balustrade, lamp posts at both ends
+  for (const x of CROSS) {
+    const { d } = x, sx = -d[1], sz = d[0], A = [x.a[0] - d[0] * 1.5, x.a[1] - d[1] * 1.5], B = [x.o[0] + d[0] * 1.8, x.o[1] + d[1] * 1.8], L = dist(A, B), ry = Math.atan2(-d[1], d[0]), cx = (A[0] + B[0]) / 2, cz = (A[1] + B[1]) / 2;
+    b.box(m.laterite, L, 0.75, BHW * 2 + 0.5, cx, -0.3, cz, { ry, tile: 1.6 });
+    b.box(m.stone, L, 0.06, BHW * 2 - 0.7, cx, 0.1, cz, { ry, tile: 1.4 });
+    const side = (P, k) => [P[0] + sx * BHW * k, P[1] + sz * BHW * k];
+    ctx.floor([side(A, 1), side(B, 1), side(B, -1), side(A, -1)], 0.12);
+    for (const k of [-1, 1]) {
+      const P = side(x.a, k), Q = side(x.o, k);
+      b.span(m.stone, P, Q, 0.1, 0.85, 0.22, { tile: 1 }); b.span(m.stone, P, Q, 0.85, 1.0, 0.36, { tile: 1 });
+      const n = Math.max(2, Math.round(dist(P, Q) / 2.6)); for (let i = 0; i <= n; i++) { const [px, pz] = lerp2(P, Q, i / n); b.box(m.stone, 0.34, 1.25, 0.34, px, 0.72, pz, { ry }); }
+      for (const E of [P, Q]) { b.box(m.stone, 0.5, 1.7, 0.5, E[0], 0.85, E[1], { ry }); b.geo(m.gold, new THREE.SphereGeometry(0.2, 10, 8), [E[0], 1.9, E[1]]); }
+      ctx.coll.seg(P, Q, 0.4, -2, 1.4);
+    }
+    const np = Math.max(2, Math.round(dist(x.a, x.o) / 7)); for (let i = 1; i < np; i++) { const q = lerp2(x.a, x.o, i / np); b.box(m.laterite, 1.4, 1.9, BHW * 2 + 1.1, q[0], -1.1, q[1], { ry, tile: 1.6 }); }
+    res.paved.push([side(x.o, 1), side(x.o, -1), side([x.o[0] + d[0] * 9, x.o[1] + d[1] * 9], -1), side([x.o[0] + d[0] * 9, x.o[1] + d[1] * 9], 1)]);
+  }
   // ---------------------------------------------------------------- walls and the four gates
-  const WALL = inset(BANK, 6.5), WH = 5, WT = 3.2;
-  const gates = GATES.map(g => {
-    let best = null, bd = 1e9;
-    for (let i = 0; i < WALL.length; i++) { const P = WALL[i], Q = WALL[(i + 1) % WALL.length], dx = Q[0] - P[0], dz = Q[1] - P[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((g.e[0] - P[0]) * dx + (g.e[1] - P[1]) * dz) / L2)), c = [P[0] + dx * t, P[1] + dz * t], d = dist(c, g.e); if (d < bd) { bd = d; best = c; } }
-    return { ...g, c: best };
-  });
   for (let i = 0; i < WALL.length; i++) {
     const P = WALL[i], Q = WALL[(i + 1) % WALL.length], L = dist(P, Q), n = Math.max(1, Math.ceil(L / 3));
     for (let k = 0; k < n; k++) {
