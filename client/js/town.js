@@ -163,6 +163,28 @@ export class Town {
         } else for (let s = 2; s + 3 < L; s += 9) paint.ribbon([lerp2(a, c, s / L), lerp2(a, c, (s + 3) / L)], 0.15, 0.042, [0.93, 0.8, 0.42]);     // town street: faded yellow centre line
       }
     }
+    // zebra crossings: where a street of 8 m or more meets another one, a crossing is painted across it just before the junction
+    const inOther = (x, z, self) => {
+      for (const o of this.roads) {
+        if (o === self || o.k !== 'r' || o.w < 8 || (o.n && o.n === self.n)) continue;
+        for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], c = o.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < o.w / 2) return true; }
+      }
+      return false;
+    };
+    for (const r of this.roads) {
+      if (r.k !== 'r' || r.w < 8) continue;
+      const pts = [];                                   // the street sampled every metre: [x, z, dx, dz, inside another street]
+      for (let i = 0; i < r.p.length - 1; i++) {
+        const a = r.p[i], c = r.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.5) continue;
+        const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
+        for (let s = 0; s < L; s += 1) { const x = a[0] + dx * s, z = a[1] + dz * s; pts.push([x, z, dx, dz, inOther(x, z, r)]); }
+      }
+      const zebra = (k) => {
+        const q = pts[k]; if (!q || q[4] || !this.inB(q[0], q[1])) return;
+        for (let o = -r.w / 2 + 0.7; o <= r.w / 2 - 0.7; o += 0.9) { const x = q[0] - q[3] * o, z = q[1] + q[2] * o; paint.ribbon([[x - q[2] * 1.5, z - q[3] * 1.5], [x + q[2] * 1.5, z + q[3] * 1.5]], 0.45, 0.043, [0.96, 0.96, 0.93]); }
+      };
+      for (let k = 1; k < pts.length; k++) { if (pts[k][4] && !pts[k - 1][4]) zebra(k - 4); else if (!pts[k][4] && pts[k - 1][4]) zebra(k + 3); }
+    }
     put(root, this.pav, ctx.SH.paver, { cast: false }); put(root, asph, ctx.SH.asphalt, { cast: false }); put(root, paint, ctx.SH.paint, { cast: false });
     // street-name plates on posts, trees and lamps along the wider streets
     const plates = new Mesher(), done = new Map();
