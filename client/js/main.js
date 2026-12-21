@@ -390,7 +390,20 @@ function pay(price, what) {
   if (settings.money < price) { audio.wrong(); toast(`💸 Không đủ tiền mua <b>${esc(what)}</b>: cần ${vnd(price)}, ví có ${vnd(settings.money)}. Trả lời đúng câu hỏi (Tab) để kiếm thêm nhé!`, 'bad', 6000); return false; }
   addMoney(-price); return true;
 }
-function fine(n) { addMoney(-n); toast(`👮 Bạn bị phạt <b>${vnd(n)}</b>. ${settings.money < 0 ? `Ví đang nợ ${vnd(-settings.money)}, trả lời đúng câu hỏi để trả nợ nhé.` : `Ví còn ${vnd(settings.money)}.`}`, 'bad', 7000); }
+const FINES = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000];
+/** A traffic fine: it grows with every arrest within the hour, and from the 5th one the vehicle you are on is taken away. */
+function fine() {
+  const o = settings.offence || {}, now = Date.now(), k = (now - (o.t || 0) < 36e5 ? o.n || 0 : 0) + 1, n = FINES[Math.min(k, FINES.length) - 1];
+  settings.offence = { n: k, t: now }; let seized = '';
+  const id = player.bike ? player.vehicle : '';
+  if (k >= 5 && id && ownVehicles().includes(id)) {
+    seized = VEHICLES[id].name; settings.owned = (settings.owned || []).filter(x => x !== 'veh:' + id);
+    player.bike = false; setVehicle(''); player.vel.set(0, 0, 0); bikes.removeOwned(S.me);
+  }
+  addMoney(-n); if (seized) toast(`🚫 Vi phạm lần thứ ${k}: <b>${esc(seized)}</b> đã bị công an thu. Muốn đi lại phải mua lại ở <b>Gara (X)</b>.`, 'bad', 9000);
+  toast(`👮 Vi phạm lần thứ ${k}: bạn bị phạt <b>${vnd(n)}</b>. ${settings.money < 0 ? `Ví đang nợ ${vnd(-settings.money)}, trả lời đúng câu hỏi để trả nợ nhé.` : `Ví còn ${vnd(settings.money)}.`}`, 'bad', 7000);
+  return { sum: n, n: k, seized };
+}
 
 // ---- give money to another player: pick who and how much; the wallet is charged when the server says it went through
 const give = { to: null, n: 0, busy: 0 };
@@ -945,7 +958,7 @@ function openGarage() {
   const own = ownVehicles(), vnd = (n) => n.toLocaleString('vi-VN') + 'đ';
   const row = (icon, name, note, btn) => `<tr><td style="font-size:26px">${icon}</td><td><b>${name}</b><br><small>${note}</small></td><td style="text-align:right">${btn}</td></tr>`;
   openInfo('GARA XE', 'Mua xe và gọi xe tới chỗ bạn',
-    `<p>Ví của bạn: <b>${vnd(settings.money)}</b>. Xe đã mua là của bạn mãi; ở ngoài trời bấm <b>Gọi xe</b> là xe tới ngay chỗ bạn đang đứng, không phải ra nhà xe lấy.</p>
+    `<p>Ví của bạn: <b>${vnd(settings.money)}</b>. Xe đã mua là của bạn (trừ khi vi phạm giao thông 5 lần trong một giờ: công an thu xe, phải mua lại); ở ngoài trời bấm <b>Gọi xe</b> là xe tới ngay chỗ bạn đang đứng, không phải ra nhà xe lấy.</p>
      <table>${row('🚲', 'Xe đạp', 'miễn phí · khoảng 30 km/h', '<button class="btn small" data-veh="bike">📣 Gọi xe</button>')}${Object.entries(VEHICLES).map(([id, V]) => row(V.icon, V.name, `${V.car ? vehicleSeats(id).length + 1 + ' chỗ' : 'chở thêm 1 bạn'} · tối đa khoảng ${Math.round(V.speed[1] * 3.6)} km/h · giá ${vnd(V.price)}`, own.includes(id) ? `<button class="btn small" data-veh="${id}">📣 Gọi xe</button>` : `<button class="btn small" data-buy="${id}"${settings.money < V.price ? ' disabled title="Chưa đủ tiền – trả lời đúng câu hỏi để có thêm tiền"' : ''}>🛒 Mua</button>`)).join('')}</table>
      <p><small>W đi tới · S lùi · A/D rẽ theo hướng nhìn · Shift tăng tốc · E xuống xe. Xe máy, ô tô của bạn đỗ lại nơi bạn xuống. Bạn bè lại gần xe bạn đang ngồi rồi nhấn <b>E</b> là ngồi cùng được. Nhớ đi bên phải đường, sai luật vẫn bị công an thổi còi.</small></p>`);
   updateControlState();
@@ -1400,6 +1413,6 @@ function loop() {
 }
 
 // Debug handle (handy in devtools): window.TTS
-window.TTS = { S, get town() { return town; },get noel() { return noel; }, get bikes() { return bikes; }, get police() { return police; }, get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
+window.TTS = { S, get town() { return town; },get noel() { return noel; }, get bikes() { return bikes; }, get police() { return police; }, get jobs() { return jobs; }, fine: () => fine(), get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
 
 boot().catch((e) => { console.error(e); $('loadText').textContent = 'Lỗi khởi động: ' + e.message; });

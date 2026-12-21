@@ -147,12 +147,12 @@ export class Police {
     this.state = 'caught'; player.vel.set(0, 0, 0); player.wheelieKey = player.wheelie = false; player.wheelieUntil = 0;
     const a = Math.atan2(player.pos.x - this.x, player.pos.z - this.z), m = this.man; m.root.position.set(this.x + Math.cos(a) * 0.8, 0, this.z - Math.sin(a) * 0.8); m.ry = Math.atan2(-(player.pos.x - m.root.position.x), -(player.pos.z - m.root.position.z));
     player.yaw = Math.atan2(-(m.root.position.x - player.pos.x), -(m.root.position.z - player.pos.z)); player.pitch = -0.05;
-    ctx.fine(FINE); ctx.audio.whistle(); const el = this.box = modal('policeModal', 'Công an giao thông', '👮 Mời em dừng xe!'), body = el.querySelector('.act-body');
+    const F = ctx.fine(FINE) || { sum: FINE, n: 1, seized: '' }, money = (v) => v.toLocaleString('vi-VN') + 'đ'; ctx.audio.whistle(); const el = this.box = modal('policeModal', 'Công an giao thông', '👮 Mời em dừng xe!'), body = el.querySelector('.act-body');
     if (!player.bike) el.querySelector('h2').textContent = '👮 Em đứng lại đã!';
     const id = (l) => 'l:' + l[0], about = [LAW[this.what === 'speed' ? LAW.findIndex(l => l[0].includes('tối đa')) : this.what === 'wheelie' ? LAW.findIndex(l => l[0].includes('bốc đầu')) : this.what === 'bike' ? 0 : 1]];   // first time: about what just happened
     const ask = (intro) => {
       const [q, opts, ok, why] = fresh(unseen(about, id) ? about : LAW, id);
-      body.innerHTML = `<div class="santa-box"><p>${intro}</p><p class="muted">Biên bản phạt: −500.000đ</p><h3>${q}</h3></div><div class="santa-opts">${opts.map((o, i) => `<button class="btn" data-i="${i}">${o}</button>`).join('')}</div>`;
+      body.innerHTML = `<div class="santa-box"><p>${intro}</p><p class="muted">Biên bản phạt lần thứ ${F.n}: −${money(F.sum)}. ${F.seized ? `<b>${F.seized} bị thu</b>, muốn đi lại phải mua lại ở Gara.` : F.n >= 5 ? 'Tái phạm nhiều lần: lần sau đi xe máy, ô tô sẽ bị thu xe.' : `Tái phạm trong vòng 1 giờ thì phạt nặng dần; từ lần thứ 5 sẽ bị <b>thu xe</b>.`}</p><h3>${q}</h3></div><div class="santa-opts">${opts.map((o, i) => `<button class="btn" data-i="${i}">${o}</button>`).join('')}</div>`;
       for (const b of body.querySelectorAll('[data-i]')) b.onclick = () => {
         const right = +b.dataset.i === ok; if (right) ctx.audio.correct(); else ctx.audio.wrong();
         body.innerHTML = `<div class="santa-box"><div class="santa-ic">${right ? '✅' : '📋'}</div><h3>${right ? 'Đúng rồi!' : 'Chưa đúng: ' + opts[ok]}</h3><p>${why}</p></div><div class="santa-acts"><button class="btn primary" data-n>${right ? 'Cảm ơn chú, cháu đi đúng ạ' : 'Trả lời câu khác'}</button></div>`;

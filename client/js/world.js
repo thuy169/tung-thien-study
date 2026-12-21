@@ -1764,7 +1764,49 @@ export class World {
     }
     b.box(M.metal, 0.1, 1.8, 4.5, gx + 0.5, 0.95, 10.5); b.box(M.metal, 0.1, 1.8, 4.5, gx + 0.5, 0.95, -10.5);
     this.addInteract({ type: 'map', pos: new V3(gx - 3, 0, 9), label: 'Xem bản đồ trường' });
-    b.box(M.white, 0.12, 2.2, 1.6, gx - 3, 1.5, 9.8, { tile: 1 });
+    {   // the map board inside the gate: the plan of the school is printed on both faces, readable while walking past
+      const bx = gx - 3, bz = 9.8, BW = 3.3, BH = 2.3, cy = 1.85, cv = document.createElement('canvas'); cv.width = 1320; cv.height = 920;
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+      b.box(M.woodDark, 0.14, BH + 0.24, BW + 0.24, bx, cy, bz, { tile: 1 });
+      for (const dz of [-BW / 2 + 0.2, BW / 2 - 0.2]) b.box(M.woodDark, 0.16, cy - BH / 2, 0.16, bx, (cy - BH / 2) / 2, bz + dz, { tile: 1 });
+      b.box(M.orange, 0.5, 0.1, BW + 0.6, bx, cy + BH / 2 + 0.2, bz, { tile: 1 });
+      for (const [dx, ry] of [[0.075, Math.PI / 2], [-0.075, -Math.PI / 2]]) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: tex, color: 0xd8d8d8, toneMapped: false }));
+        m.position.set(bx + dx, cy, bz); m.rotation.y = ry; this.root.add(m);
+      }
+      this.coll.aabb(bx - 0.12, bx + 0.12, bz - BW / 2 - 0.1, bz + BW / 2 + 0.1, 0, cy + BH / 2 + 0.3);
+      Promise.resolve().then(() => {      // drawn once every building has put its outline on the plan
+        const g = cv.getContext('2d'), W = cv.width, H = cv.height, V = { x0: -152, x1: 114, z0: -92, z1: 154 }, MW = 960, sc = Math.min((MW - 40) / (V.x1 - V.x0), (H - 110) / (V.z1 - V.z0));
+        const ox = 20 + ((MW - 40) - (V.x1 - V.x0) * sc) / 2, oy = 90, S = (x, z) => [ox + (x - V.x0) * sc, oy + (z - V.z0) * sc];
+        const poly = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => { const [a, c] = S(x, z); i ? g.lineTo(a, c) : g.moveTo(a, c); }); g.closePath(); };
+        const COL = { water: '#3f8fa3', building: '#fbf6ea', paving: '#d5d8dc', pitch: '#4bab4a', court: '#3aa65a', garden: '#8cc66f', shed: '#3f7fd0', gate: '#e9782b' };
+        g.fillStyle = '#fffdf6'; g.fillRect(0, 0, W, H);
+        g.fillStyle = '#1e5bb8'; g.fillRect(0, 0, W, 70); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 40px "Segoe UI", Arial'; g.fillText('SƠ ĐỒ TRƯỜNG THPT TÙNG THIỆN', W / 2, 37);
+        g.save(); g.beginPath(); g.rect(14, 80, MW - 28, H - 94); g.clip();
+        g.fillStyle = '#9ccb7c'; g.fillRect(14, 80, MW - 28, H - 94);
+        g.strokeStyle = '#6b6f75'; g.lineWidth = 12 * sc; g.beginPath(); let [a, c] = S(86, -200); g.moveTo(a, c); [a, c] = S(86, 300); g.lineTo(a, c); [a, c] = S(-300, -78); g.moveTo(a, c); [a, c] = S(86, -78); g.lineTo(a, c); g.stroke();
+        const order = ['water', 'paving', 'garden', 'pitch', 'court', 'shed', 'building', 'gate'], shapes = this.mapShapes.filter(q => q.kind !== 'fence').sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind));
+        for (const sh of shapes) { poly(sh.pts); g.fillStyle = sh.color && sh.kind === 'building' ? sh.color : COL[sh.kind] || '#ccc'; g.fill(); if (sh.kind === 'building') { g.strokeStyle = '#c2571a'; g.lineWidth = 3; g.stroke(); } }
+        const fence = this.mapShapes.find(q => q.kind === 'fence'); if (fence) { g.strokeStyle = '#333'; g.setLineDash([10, 6]); g.lineWidth = 2.5; poly(fence.pts); g.stroke(); g.setLineDash([]); }
+        for (const sh of shapes) {
+          if (!sh.label) continue;
+          const cx = sh.pts.reduce((t, p) => t + p[0], 0) / sh.pts.length, cz = sh.pts.reduce((t, p) => t + p[1], 0) / sh.pts.length, [x, y] = S(cx, cz);
+          g.font = 'bold 22px "Segoe UI", Arial'; g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(sh.label, x, y - (sh.sub ? 11 : 0)); g.fillStyle = '#16233d'; g.fillText(sh.label, x, y - (sh.sub ? 11 : 0));
+          if (sh.sub) { g.font = '17px "Segoe UI", Arial'; g.strokeText(sh.sub, x, y + 13); g.fillText(sh.sub, x, y + 13); }
+        }
+        const [hx, hy] = S(bx, bz); g.fillStyle = '#e02020'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.font = 'bold 20px "Segoe UI", Arial'; g.textAlign = 'right'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText('Bạn đang ở đây', hx - 20, hy + 26); g.fillStyle = '#c01515'; g.fillText('Bạn đang ở đây', hx - 20, hy + 26);
+        g.restore(); g.strokeStyle = '#1e5bb8'; g.lineWidth = 4; g.strokeRect(14, 80, MW - 28, H - 94);
+        // legend
+        g.textAlign = 'left'; g.fillStyle = '#16233d'; g.font = 'bold 28px "Segoe UI", Arial'; g.fillText('CHÚ GIẢI', MW + 14, 112);
+        const key = [['#fbf6ea', 'Nhà học, nhà làm việc'], ['#4bab4a', 'Sân bóng, sân thể thao'], ['#8cc66f', 'Vườn cây, bồn hoa'], ['#d5d8dc', 'Sân lát gạch'], ['#3f8fa3', 'Hồ nước'], ['#3f7fd0', 'Nhà để xe'], ['#e9782b', 'Cổng trường'], ['#6b6f75', 'Đường phố']];
+        key.forEach(([col, t], i) => { const y = 160 + i * 52; g.fillStyle = col; g.fillRect(MW + 14, y - 16, 44, 32); g.strokeStyle = '#555'; g.lineWidth = 1.5; g.strokeRect(MW + 14, y - 16, 44, 32); g.fillStyle = '#16233d'; g.font = '600 23px "Segoe UI", Arial'; g.fillText(t, MW + 70, y); });
+        g.fillStyle = '#e02020'; g.beginPath(); g.arc(MW + 36, 160 + key.length * 52, 12, 0, Math.PI * 2); g.fill(); g.fillStyle = '#16233d'; g.fillText('Bạn đang ở đây', MW + 70, 160 + key.length * 52);
+        g.font = '600 20px "Segoe UI", Arial'; g.fillStyle = '#222';
+        ['Nhấn E trước bảng để mở', 'bản đồ lớn, xem bạn bè và', 'dịch chuyển nhanh.', '', 'Phím M: mở bản đồ ở mọi nơi.'].forEach((t, i) => g.fillText(t, MW + 14, 690 + i * 28));
+        tex.needsUpdate = true;
+      });
+    }
     this.places.push({ name: 'Cổng chính (1)', x: gx - 4, z: 0, yaw: Math.PI / 2 });
     // north gate (C)
     for (const x of [25.5, 34.5]) { b.box(M.ext, 0.8, 3.6, 0.8, x, 1.8, z0, { tile: 3 }); this.coll.aabb(x - 0.4, x + 0.4, z0 - 0.4, z0 + 0.4, 0, 3.6); }

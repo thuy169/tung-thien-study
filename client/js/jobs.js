@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { inWater } from './boats.js';
 import { FENCE } from './world.js';
 import { pointInPoly } from './kit.js';
+import { CAREERS, CAREER, runShift } from './careers.js';
 
 const DAILY = [100000, 150000, 200000, 300000, 400000, 600000, 1000000];   // day 1 … day 7 of a streak
 const CAMPUS = [{ name: 'Cổng chính trường', x: 81, z: 0 }, { name: 'Cổng phụ phía bắc', x: 30, z: -73 }, { name: 'Bến thuyền của trường', x: -58, z: 136 }];
@@ -71,13 +72,18 @@ export class Jobs {
     if (!this.offers || Date.now() - this.offers.at > 3e5) this.makeOffers();
     const row = (icon, name, note, btn) => `<tr><td style="font-size:26px">${icon}</td><td><b>${name}</b><br><small>${note}</small></td><td style="text-align:right">${btn || ''}</td></tr>`;
     const busy = j ? ' disabled title="Làm xong hoặc hủy việc đang nhận đã"' : '';
+    const career = (k) => row(k.icon, esc(k.name), `${esc(k.what)} · lương một ca <b>${c.vnd(k.pay)}</b>`, `<button class="btn small" data-job="career:${k.id}"${busy}>Nhận ca</button>`);
     c.openInfo('VIỆC LÀM THÊM', 'Kiếm thêm tiền',
       `<p>Ví của bạn: <b>${c.vnd(c.settings.money)}</b>. Trả lời đúng câu hỏi vẫn được cộng tiền như cũ; đây là các cách kiếm thêm.</p>
-       <table>${j ? row(j.type === 'ship' ? '📦' : '🚕', 'Đang làm: ' + (j.type === 'ship' ? 'giao hàng' : 'chở khách') + ' tới ' + esc(j.to.name), `tiền công ${c.vnd(j.pay)} · đi theo cột sáng vàng`, '<button class="btn small" data-job="cancel">✖ Hủy việc</button>') : ''}
+       <table>${j ? row(j.type === 'career' ? j.def.icon : j.type === 'ship' ? '📦' : '🚕', 'Đang làm: ' + (j.type === 'career' ? esc(j.def.name) + ', tới ' + esc(j.stops[Math.min(j.at, j.stops.length - 1)].name) : (j.type === 'ship' ? 'giao hàng' : 'chở khách') + ' tới ' + esc(j.to.name)), `tiền công ${c.vnd(j.pay)} · đi theo cột sáng vàng`, '<button class="btn small" data-job="cancel">✖ Hủy việc</button>') : ''}
        ${row('📅', 'Điểm danh mỗi ngày', d.done ? `Hôm nay đã nhận. Mai vào lại để nhận ngày thứ ${(d.n % 7) + 1} của chuỗi.` : `Ngày thứ ${d.n} của chuỗi: <b>${c.vnd(d.pay)}</b>. Vào đủ 7 ngày liền, ngày thứ 7 được ${c.vnd(DAILY[6])}.`, d.done ? '✅' : '<button class="btn small" data-job="daily">🎁 Nhận</button>')}
        ${this.offers.ship.map((o, i) => row('📦', 'Giao hàng tới ' + esc(o.to.name), `cách ${km(o.dist)} · tiền công <b>${c.vnd(o.pay)}</b> · đi bộ hay đi xe đều được, giao nhanh thưởng thêm 20%`, `<button class="btn small" data-job="ship:${i}"${busy}>Nhận đơn</button>`)).join('')}
        ${this.offers.taxi.map((o, i) => row('🚕', 'Chở khách tới ' + esc(o.to.name), `đón khách ở ${esc(o.from.name)} (cách bạn ${km(o.near)}) · chặng ${km(o.dist)} · tiền công <b>${c.vnd(o.pay)}</b> · cần đi xe máy hoặc ô tô của bạn`, `<button class="btn small" data-job="taxi:${i}"${busy}>Nhận khách</button>`)).join('')}
        ${row('♻️', 'Nhặt ve chai', 'Chai, lon nằm rải rác trong sân trường: đi bộ ngang qua là nhặt, mỗi cái 5.000–20.000đ.', '')}</table>
+       <h3 style="margin:16px 0 4px">👷 Nghề phổ thông (${CAREERS.filter(k => !k.hard).length} nghề)</h3><p style="margin:0 0 6px"><small>Nhận ca, đi tới chỗ làm theo cột sáng vàng rồi làm đúng việc của nghề đó. Làm xong ca mới có lương; được sai sót nhỏ.</small></p>
+       <table>${CAREERS.filter(k => !k.hard).map(career).join('')}</table>
+       <h3 style="margin:16px 0 4px">🎓 Nghề khó, lương cao (${CAREERS.filter(k => k.hard).length} nghề)</h3><p style="margin:0 0 6px"><small>Nhiều việc liên tiếp, ít thời gian, <b>sai một lần là hỏng cả ca</b> và không có lương. Đã làm xong ${c.settings.shifts || 0} ca.</small></p>
+       <table>${CAREERS.filter(k => k.hard).map(career).join('')}</table>
        <p><small>Nhận việc xong hãy đi theo <b>cột sáng vàng</b>; dòng chữ phía trên màn hình cho biết hướng và quãng đường còn lại. Bấm <b>J</b> để mở lại bảng này.</small></p>`);
   }
   click(v) {
@@ -87,6 +93,8 @@ export class Jobs {
       c.settings.daily = { d: day(), n: d.n }; c.addMoney(d.pay); c.audio.correct();
       c.toast(`📅 Điểm danh ngày thứ ${d.n}: được cộng <b>${c.vnd(d.pay)}</b>.`, 'ok', 5000);
     } else if (v === 'cancel') { this.stop(); c.toast('Đã hủy việc đang nhận.'); }
+    else if (v === 'open') return;
+    else if (v.startsWith('career:')) return this.startCareer(v.slice(7));
     else {
       const [type, i] = v.split(':'), o = this.offers?.[type]?.[+i]; if (!o || this.job) return;
       this.job = { ...o, stage: type === 'taxi' ? 0 : 1, t0: performance.now() }; this.offers = null; c.audio.pop();
@@ -95,6 +103,50 @@ export class Jobs {
     }
   }
   stop() { this.job = null; this.mark.visible = false; this.hud.classList.add('hidden'); }
+  /** Take a shift: one or more places to reach, then the work itself in the panel. */
+  startCareer(id) {
+    const c = this.c, def = CAREER[id]; if (!def || this.job) return;
+    const rt = def.tasks.find(t => t[0] === 'route')?.[1], n = rt ? rt.stops : 1, p = c.player.pos, all = this.spots(), stops = [];
+    let cx = p.x, cz = p.z, dist = 0; const h = [...id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    for (let i = 0; i < n; i++) {
+      const near = all.filter(s => !stops.includes(s)).map(s => ({ s, d: Math.hypot(s.x - cx, s.z - cz) })).filter(o => o.d > (rt ? 150 : 50)).sort((a, b) => a.d - b.d).slice(0, rt ? 4 : 3);
+      if (!near.length) break;
+      const o = near[(h + i * 7 + (rt ? Math.floor(Math.random() * 4) : 0)) % near.length]; stops.push(o.s); dist += o.d; cx = o.s.x; cz = o.s.z;
+    }
+    if (!stops.length) { c.toast('Chưa tìm được chỗ làm quanh đây, thử lại sau nhé.'); return; }
+    this.job = { type: 'career', def, stops, at: 0, dist, motor: !!rt?.motor, limit: rt?.secsPerKm ? Math.round(dist / 1000 * rt.secsPerKm + 30) : 0, t0: performance.now(), pay: def.pay, to: stops[0] };
+    this.offers = null; c.audio.pop();
+    c.toast(`${def.icon} Đã nhận ca <b>${esc(def.name)}</b>. Tới <b>${esc(stops[0].name)}</b> (${km(Math.hypot(stops[0].x - p.x, stops[0].z - p.z))})${this.job.motor ? ' bằng xe máy hoặc ô tô của bạn' : ''}${this.job.limit ? `, cả tuyến phải xong trong <b>${this.job.limit} giây</b>` : ''}.`, 'ok', 7000);
+    return 'close';
+  }
+  endShift(ok, why) {
+    const c = this.c, j = this.job; if (!j) return; const def = j.def, w = j.work, live = w?.alive(); w?.stop?.(); this.stop();
+    if (ok) { c.settings.shifts = (c.settings.shifts || 0) + 1; c.addMoney(def.pay); c.audio.correct(); } else c.audio.wrong();
+    const msg = ok ? `${def.icon} Xong ca <b>${esc(def.name)}</b>: nhận lương <b>${c.vnd(def.pay)}</b>.` : `${def.icon} Hỏng ca <b>${esc(def.name)}</b>: ${esc(why || '')} Ca này không có lương.`;
+    c.toast(msg, ok ? 'ok' : 'bad', 7000);
+    if (live) w.root.innerHTML = `<div style="text-align:center"><div style="font-size:54px">${ok ? '🎉' : '😓'}</div><p style="font-size:18px">${msg}</p><p>Ví của bạn: <b>${c.vnd(c.settings.money)}</b></p><p><button class="btn primary" data-job="open">Xem việc khác</button></p></div>`;
+  }
+  career(j) {
+    const c = this.c, p = c.player, pos = p.pos, def = j.def;
+    if (j.work) { if (!j.work.alive()) this.endShift(false, 'Bạn bỏ ca giữa chừng.'); return; }
+    const left = j.limit ? j.limit - (performance.now() - j.t0) / 1000 : 0;
+    if (j.limit && left <= 0) return this.endShift(false, 'Tới trễ giờ mất rồi.');
+    const to = j.stops[j.at], dx = to.x - pos.x, dz = to.z - pos.z, d = Math.hypot(dx, dz), need = j.motor && !(p.bike && !!p.vehicle);
+    this.mark.visible = true; this.mark.position.set(to.x, c.world.heightAt(to.x, to.z, 3), to.z); this.ring.scale.setScalar(1 + 0.12 * Math.sin(this.t * 4));
+    const f = p.forward(), a = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z), arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+    this.hud.innerHTML = `${def.icon} ${esc(def.name)}: tới <b>${esc(to.name)}</b>${j.stops.length > 1 ? ` (điểm ${j.at + 1}/${j.stops.length})` : ''} · còn ${km(d)} ${arrow}${j.limit ? ` · ⏳ ${Math.ceil(left)} giây` : ''} · lương ${c.vnd(j.pay)}` + (need ? '<br><small>Cần ngồi trên xe máy hoặc ô tô của bạn (bấm X để gọi xe)</small>' : '');
+    this.hud.classList.remove('hidden');
+    if (d > 9 || need || p.ride) return;
+    j.at++; c.audio.pop();
+    if (j.at < j.stops.length) { c.toast(`${def.icon} Đã tới <b>${esc(to.name)}</b>. Điểm tiếp theo: <b>${esc(j.stops[j.at].name)}</b>.`, 'ok', 5000); return; }
+    this.mark.visible = false; this.hud.classList.add('hidden'); p.vel.set(0, 0, 0);
+    if (!def.tasks.some(t => t[0] !== 'route')) return this.endShift(true);
+    c.openInfo('CA LÀM VIỆC', def.icon + ' ' + def.name, '<div id="shiftRoot"></div>');
+    const root = document.getElementById('shiftRoot'), modal = document.getElementById('infoModal');
+    const alive = () => !modal.classList.contains('hidden') && document.getElementById('shiftRoot') === root;
+    j.work = { root, alive };
+    j.work.stop = runShift(def, root, { alive, done: (ok, why) => this.endShift(ok, why), pop: () => c.audio.pop(), right: () => c.audio.tick(), wrong: () => c.audio.wrong() });
+  }
   update(dt) {
     const c = this.c, p = c.player, pos = p.pos; this.t += dt;
     // ve chai
@@ -107,6 +159,7 @@ export class Jobs {
       }
     }
     const j = this.job; if (!j) return;
+    if (j.type === 'career') return this.career(j);
     const to = j.stage ? j.to : j.from, dx = to.x - pos.x, dz = to.z - pos.z, d = Math.hypot(dx, dz), motor = p.bike && !!p.vehicle;
     this.mark.visible = true; this.mark.position.set(to.x, c.world.heightAt(to.x, to.z, 3), to.z); this.ring.scale.setScalar(1 + 0.12 * Math.sin(this.t * 4));
     const f = p.forward(), a = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z), arrow = ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
