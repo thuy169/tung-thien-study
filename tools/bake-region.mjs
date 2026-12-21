@@ -72,7 +72,8 @@ for (const e of els) {
   flush();
 }
 // the school's own two roads (kept straight in the game) are joined to the nearest real road outside the campus square
-for (const end of [[86, 299], [86, -299], [-299, -78], [299, -78]]) {
+// (ĐT416 itself needs no link: client/js/roads.js carries its real line through the campus square)
+for (const end of [[-299, -78], [299, -78]]) {
   let best = null, bd = 450;
   for (const r of roads) if (r.k === 'r' && r.w >= 5.5) for (const p of r.p) { if (inCampus([p[0] * 0.97, p[1] * 0.97])) continue; const d = Math.hypot(p[0] - end[0], p[1] - end[1]); if (d < bd) { bd = d; best = p; } }
   if (best) { roads.push({ n: '', k: 'r', w: 9, p: [end, best], m: 3, ref: '' }); console.log('link', end.join(','), '->', best.map(v => v.toFixed(0)).join(','), bd.toFixed(0) + ' m'); } else console.log('no link for', end.join(','));
