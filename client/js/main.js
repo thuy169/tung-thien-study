@@ -1318,7 +1318,7 @@ function loop() {
   world.update(dt, elapsed, S.inRoom ? player : null);
   traffic?.update(dt, Date.now() / 1000, S.inRoom && !player.airborne ? player : null, audio);
   boats.update(dt, Date.now() / 1000 % 1e5, player, S.inRoom ? S.players.values() : [], S.me);
-  if (traffic.riding && player.ride && Math.abs(traffic.ridePose()?.along ?? 0) > 262) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
+  if (traffic.riding && player.ride && traffic.ridePose()?.atEnd) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
   lighting.update(dt, gfx.camera.position); viewer.copy(gfx.camera.position); pumpParts();
   updateNoel(dt); bikes.update(dt); town.update(player.pos);
 

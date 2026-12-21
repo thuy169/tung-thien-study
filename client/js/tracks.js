@@ -1,5 +1,6 @@
 // Marks left in the snow: footprints, bicycle tyres, rolling balls and the dents of thrown snowballs.
 // Each kind is one instanced mesh used as a ring: when it is full, the oldest mark disappears (as if snowed over).
+import { eastNear } from './roads.js';
 import * as THREE from 'three';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
@@ -48,7 +49,7 @@ export class SnowTracks {
   /** Is there snow on the ground here? (roads and the swept sports grounds have none) */
   snowy(x, y, z) {
     if (y > 0.6 || y < -0.2 || this.noel.roofed(x, z)) return false;
-    if (Math.abs(x - 86) < 6.2 || Math.abs(z + 78) < 6.2) return false;
+    if ((Math.abs(x) < 300 && Math.abs(z) < 300 && eastNear(x, z).d < 6.2) || Math.abs(z + 78) < 6.2) return false;
     return !((Math.abs(x + 72) < 34.8 && Math.abs(z) < 24.8) || (Math.abs(x + 80) < 15.8 && Math.abs(z + 46) < 9.3) || (Math.abs(x + 50) < 12.3 && Math.abs(z + 57) < 7.8));
   }
   stamp(mesh, x, y, z, yaw, w, l) {

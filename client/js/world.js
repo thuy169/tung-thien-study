@@ -14,6 +14,7 @@ import { Builder, Instancer, Collision, Floors, Frame, FY, FH, floorY, rotY, poi
 import { buildWing } from './buildings.js';
 import { buildDock, DOCK, FAR_BANK } from './boats.js';
 import { CROSSINGS } from './police.js';
+import { EAST, EAST_SEG, EAST_LEN, EAST_W, eastAt, eastNear } from './roads.js';
 import { furnishHome, HOME_DOOR, HOME_ROOM, HOME_FLOOR } from './homes.js';
 import { productAtlas, foodAtlas, cellPlane, cellBand } from './props.js';
 
@@ -37,7 +38,8 @@ const SITE = { x0: -126, x1: 76, z0: -68, z1: 142 };
 export const FENCE = [[76, -68], [-43, -68], [-44.8, -58.8], [-62, -43.2], [-103.3, -6.7], [-119.7, 7.9], [-125.9, 23.2], [-123.9, 52.3], [-122.4, 86.1], [-120.2, 93.2], [-111.9, 95.8], [-92.5, 90.2], [-83.6, 94.4], [-74.8, 105.5], [-79.7, 120.6], [-74.5, 133.2], [-62.7, 142.1], [-46.4, 136.1], [-26.3, 131.4], [-2.9, 138.9], [3.3, 129.7], [11, 129.8], [17.3, 94.2], [55.5, 98.2], [70, 77.5], [73.8, 68.1], [76, 60.2]];
 const PITCH = { cx: -32, cz: 97, L: 69, W: 49 };
 const COURT = { cx: -66, cz: -4 };
-const SHORE = [[20, 300], [20, 150], [6, 146], [-58, 146], [-78, 146], [-86, 134], [-88, 120], [-81, 106], [-88, 98], [-93, 95], [-112, 101], [-124, 97], [-128, 87], [-130, 52], [-132, 22], [-125, 5], [-107, -11], [-64, -46], [-50, -58.5], [-50, -64], [-190, -64]];
+// (the east end of the lake stops short of ĐT416, which runs along it there as in reality)
+const SHORE = [[20, 300], [-36, 199], [3, 154], [6, 146], [-58, 146], [-78, 146], [-86, 134], [-88, 120], [-81, 106], [-88, 98], [-93, 95], [-112, 101], [-124, 97], [-128, 87], [-130, 52], [-132, 22], [-125, 5], [-107, -11], [-64, -46], [-50, -58.5], [-50, -64], [-190, -64]];
 
 const B4_ROOMS = [
   [{ type: 'office', label: 'Văn phòng', sub: 'Tiếp dân – Hành chính' }, { type: 'hallway', label: 'Sảnh khối 4', sub: 'Ra vườn bậc thang' }, { type: 'medical', label: 'Phòng Y tế', sub: 'Sơ cứu – nghỉ ngơi' }],
@@ -702,11 +704,24 @@ export class World {
     this.mapShapes.push({ kind: 'water', pts: [...SHORE.slice(1, -1).reverse(), ...FAR_BANK.slice().reverse()] });
     buildDock(this);
     // roads & pavements
-    b.box(M.asphalt, 12, 0.04, 600, 86, 0.02, 0, { tile: 6 });
-    b.box(M.asphalt, 600, 0.04, 12, 0, 0.02, -78, { tile: 6 });
-    b.box(M.concrete, 3, 0.18, 600, 78.6, 0.09, 0, { tile: 2 });
+    // ĐT416 on its real line (roads.js): a strip of the given width beside the centre line, mitred at the bends
+    const strip = (mat, off, w, y0, y1, tile) => {
+      const n = EAST.length, pts = EAST.map((p, i) => {
+        const a = EAST_SEG[Math.max(0, i - 1)], c = EAST_SEG[Math.min(n - 2, i)]; let nx = a.dz + c.dz, nz = -(a.dx + c.dx); const L = Math.hypot(nx, nz); nx /= L; nz /= L;
+        const k = off / (nx * a.dz - nz * a.dx); return [p[0] + nx * k, p[1] + nz * k];
+      });
+      for (let i = 0; i < n - 1; i++) {
+        const g = EAST_SEG[i], ext = (j) => { if (j <= 0 || j >= n - 1) return 0; const u = EAST_SEG[j - 1], v = EAST_SEG[j]; return (w / 2) * Math.tan(Math.acos(Math.min(1, u.dx * v.dx + u.dz * v.dz)) / 2); };
+        const e0 = ext(i), e1 = ext(i + 1);
+        b.span(mat, [pts[i][0] - g.dx * e0, pts[i][1] - g.dz * e0], [pts[i + 1][0] + g.dx * e1, pts[i + 1][1] + g.dz * e1], y0, y1 + (i % 2) * 0.002, w, { tile });
+      }
+    };
+    const road = M.asphalt.clone(); road.color.setRGB(1.75, 1.75, 1.72); road.name = 'streetAsphalt';      // the same sun-bleached grey as the streets of the big map
+    strip(road, 0, EAST_W, 0, 0.04, 6);
+    strip(M.concrete, -7.4, 3, 0, 0.18, 2); strip(M.concrete, 7.5, 3, 0, 0.18, 2);
+    b.box(road, 600, 0.04, 12, 0, 0.02, -78, { tile: 6 });
     b.box(M.concrete, 600, 0.18, 3, 0, 0.09, -70.6, { tile: 2 });
-    for (let z = -290; z < 290; z += 6) if (Math.abs(z) > 4) b.box(M.white, 0.15, 0.045, 3, 86, 0.025, z, { tile: 1 });
+    for (let s = 10; s < EAST_LEN - 10; s += 6) { const c = eastAt(s); if (Math.abs(c.z) < 4 && Math.abs(c.x - 86) < 1) continue; b.span(M.white, [c.x - c.dx * 1.5, c.z - c.dz * 1.5], [c.x + c.dx * 1.5, c.z + c.dz * 1.5], 0.02, 0.047, 0.15, { tile: 1 }); }
     for (const [axis, c] of CROSSINGS) for (let d = -2.4; d <= 2.41; d += 0.8) if (axis === 'z') b.box(M.white, 11.4, 0.05, 0.45, 86, 0.026, c + d, { tile: 1 }); else b.box(M.white, 0.45, 0.05, 11.4, c + d, 0.026, -78, { tile: 1 });   // zebra crossings
     for (let x = -290; x < 290; x += 6) b.box(M.white, 3, 0.045, 0.15, x, 0.025, -78, { tile: 1 });
     // far shore & surroundings trees
@@ -717,7 +732,8 @@ export class World {
       if (side < 0.45) { x = -202 - r() * 56; z = -55 + r() * 220; }
       else if (side < 0.8) { x = -150 + r() * 160; z = 208 + r() * 45; }
       else { x = 150 + r() * 50; z = -120 + r() * 200; }
-      this.tree(x, z, 1.1 + r() * 0.8, false, r() < 0.35 ? 'autumn' : 'green');
+      const k = 1.1 + r() * 0.8, kind = r() < 0.35 ? 'autumn' : 'green';
+      if (eastNear(x, z).d > 11) this.tree(x, z, k, false, kind);
     }
     this.buildTown(r);
   }
@@ -1069,9 +1085,8 @@ export class World {
     };
     const sgn = -1;   // houses extend away from the street
     // east side of the east road: facades face west (toward the school)
-    b.box(M.concrete, 3, 0.18, 380, 93.5, 0.09, 40, { tile: 2 });
     // the 12 shops stand together right across the road from the school gate (z ≈ -28 … 45)
-    for (let z = -70; z < 220;) {
+    for (let z = -70; z < 64;) {       // (the row ends where ĐT416 turns away to the south-west)
       let w = 4.5 + Math.floor(r() * 3) * 0.5 + r() * 1.2;
       const isShop = z >= -28 && shopIdx < SHOPS.length;
       if (isShop) w = Math.max(w, 5.8);   // shops are wide enough to walk around inside
@@ -1784,7 +1799,7 @@ export class World {
         g.fillStyle = '#1e5bb8'; g.fillRect(0, 0, W, 70); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 40px "Segoe UI", Arial'; g.fillText('SƠ ĐỒ TRƯỜNG THPT TÙNG THIỆN', W / 2, 37);
         g.save(); g.beginPath(); g.rect(14, 80, MW - 28, H - 94); g.clip();
         g.fillStyle = '#9ccb7c'; g.fillRect(14, 80, MW - 28, H - 94);
-        g.strokeStyle = '#6b6f75'; g.lineWidth = 12 * sc; g.beginPath(); let [a, c] = S(86, -200); g.moveTo(a, c); [a, c] = S(86, 300); g.lineTo(a, c); [a, c] = S(-300, -78); g.moveTo(a, c); [a, c] = S(86, -78); g.lineTo(a, c); g.stroke();
+        g.strokeStyle = '#6b6f75'; g.lineWidth = 12 * sc; g.beginPath(); let [a, c] = S(...EAST[0]); g.moveTo(a, c); for (const q of EAST.slice(1)) { [a, c] = S(...q); g.lineTo(a, c); } [a, c] = S(-300, -78); g.moveTo(a, c); [a, c] = S(86, -78); g.lineTo(a, c); g.stroke();
         const order = ['water', 'paving', 'garden', 'pitch', 'court', 'shed', 'building', 'gate'], shapes = this.mapShapes.filter(q => q.kind !== 'fence').sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind));
         for (const sh of shapes) { poly(sh.pts); g.fillStyle = sh.color && sh.kind === 'building' ? sh.color : COL[sh.kind] || '#ccc'; g.fill(); if (sh.kind === 'building') { g.strokeStyle = '#c2571a'; g.lineWidth = 3; g.stroke(); } }
         const fence = this.mapShapes.find(q => q.kind === 'fence'); if (fence) { g.strokeStyle = '#333'; g.setLineDash([10, 6]); g.lineWidth = 2.5; poly(fence.pts); g.stroke(); g.setLineDash([]); }

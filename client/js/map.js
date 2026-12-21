@@ -1,3 +1,4 @@
+import { EAST } from './roads.js';
 // Top-down map with live player dots and quick travel. Three views of the one continuous world: the campus
 // (Tổng mặt bằng), the streets around you (built from the map cells that are loaded), and the whole Sơn Tây area.
 const COLORS = {
@@ -120,7 +121,7 @@ export class CampusMap {
     const { ctx } = this;
     ctx.fillStyle = '#8fbf73'; this.poly([[-300, -300], [300, -300], [300, 300], [-300, 300]]); ctx.fill();
     for (const sh of this.world.mapShapes) { if (sh.kind === 'fence') continue; this.poly(sh.pts); ctx.fillStyle = sh.kind === 'water' ? '#4f8f99' : sh.kind === 'building' ? '#f3f1ea' : COLORS[sh.kind] || '#ccc'; ctx.fill(); }
-    ctx.strokeStyle = '#fff'; ctx.lineCap = 'butt'; ctx.lineWidth = Math.max(1.5, 12 * this.scale); this.line([[86, -300], [86, 300]]); this.line([[-300, -78], [300, -78]]);
+    ctx.strokeStyle = '#fff'; ctx.lineCap = 'butt'; ctx.lineWidth = Math.max(1.5, 12 * this.scale); this.line(EAST); this.line([[-300, -78], [300, -78]]);
     ctx.strokeStyle = '#e9782b'; ctx.lineWidth = 2; this.poly(PLOT); ctx.stroke();
   }
 

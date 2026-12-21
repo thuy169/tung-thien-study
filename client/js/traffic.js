@@ -7,7 +7,10 @@ import { NOEL } from './noel-config.js';
 import { Avatar, bakeFigure, viewer } from './avatars.js';
 import { Sculpt, loft, tube, ball, roundBox, panel, curve, sectionXY, sectionXZ } from './shapes.js';
 
-const ROAD_LEN = 560;                 // each road runs from -280 to +280
+import { EAST_LEN, eastPose } from './roads.js';
+
+const ROAD_LEN = 560;                 // the north road runs from -280 to +280
+const lenOf = (L) => L.axis === 'z' ? EAST_LEN - 40 : ROAD_LEN;   // ĐT416 ('z') follows its real, bent line: see roads.js
 // lanes: road axis ('z' = east road along z at x≈86, 'x' = north road along x at z≈-78), direction, lateral offset
 const LANES = [
   { axis: 'z', c: 86, dir: 1, off: -2.6, kind: 'car' }, { axis: 'z', c: 86, dir: 1, off: -4.8, kind: 'moto' },
@@ -304,7 +307,7 @@ export class Traffic {
           v.halfW = 0.4;
         }
         v.lane = lane;
-        v.base = (i / n) * ROAD_LEN + rnd() * (ROAD_LEN / n) * 0.5;   // spacing along the loop
+        v.base = (i / n) * lenOf(lane) + rnd() * (lenOf(lane) / n) * 0.5;   // spacing along the loop
         v.wobble = rnd() * 10;
         v.hold = 0;      // seconds spent waiting for people in the lane
         v.s = 0; v.prevS = null;
@@ -321,12 +324,15 @@ export class Traffic {
     // 1) place every vehicle from the shared clock, minus the time it spent waiting (local only)
     for (const v of this.vehicles) {
       const L = v.lane;
-      let s = ((v.base + (time - v.hold) * v.speed) % ROAD_LEN + ROAD_LEN) % ROAD_LEN - ROAD_LEN / 2;
+      const RL = lenOf(L);
+      let s = ((v.base + (time - v.hold) * v.speed) % RL + RL) % RL - RL / 2;
       s *= L.dir;
-      const lat = L.c + L.off + (v === this.riding ? 0 : Math.sin(time * 0.3 + v.wobble) * (L.kind === 'moto' ? 0.25 : 0.05));
-      v.along = s; v.lat = lat;
-      v.x = L.axis === 'z' ? lat : s; v.z = L.axis === 'z' ? s : lat;
-      const fx = L.axis === 'z' ? 0 : L.dir, fz = L.axis === 'z' ? L.dir : 0;
+      const off = L.off + (v === this.riding ? 0 : Math.sin(time * 0.3 + v.wobble) * (L.kind === 'moto' ? 0.25 : 0.05)), lat = L.c + off;
+      v.along = s; v.lat = lat; v.off = off; v.atEnd = Math.abs(s) > RL / 2 - 18;
+      let fx, fz;
+      if (L.axis === 'z') { const c = eastPose(s + EAST_LEN / 2); v.nx = c.dz; v.nz = -c.dx; v.x = c.x + v.nx * off; v.z = c.z + v.nz * off; fx = c.dx * L.dir; fz = c.dz * L.dir; }
+      else { v.nx = 0; v.nz = 1; v.x = s; v.z = lat; fx = L.dir; fz = 0; }
+      v.fx = fx; v.fz = fz;      // unit vector of travel; the vehicle's right-hand side is (-fz, fx)
       v.g.position.set(v.x, 0, v.z);
       v.yaw = Math.atan2(-fx, -fz); v.g.rotation.y = v.yaw;
       const moved = v.prevS === null ? 0 : Math.abs(s - v.prevS);
@@ -344,7 +350,7 @@ export class Traffic {
       const L = v.lane;
       let blocked = false, honk = false;
       if (p) {
-        const ahead = (L.axis === 'z' ? p.z - v.z : p.x - v.x) * L.dir, side = Math.abs(L.axis === 'z' ? p.x - v.x : p.z - v.z);
+        const ahead = (p.x - v.x) * v.fx + (p.z - v.z) * v.fz, side = Math.abs((p.z - v.z) * v.fx - (p.x - v.x) * v.fz);
         if (ahead > -v.len / 2 && ahead < v.len / 2 + 3.5 && side < v.halfW + 0.55) { blocked = true; honk = true; }
       }
       if (!blocked) for (const o of this.vehicles) {
@@ -359,11 +365,11 @@ export class Traffic {
     }
     // 3) never walk through a vehicle: push the player out of its body
     if (p) for (const v of this.vehicles) {
-      const L = v.lane, a = L.axis === 'z' ? p.z - v.z : p.x - v.x, l = L.axis === 'z' ? p.x - v.x : p.z - v.z;
+      let a = (p.x - v.x) * v.fx + (p.z - v.z) * v.fz, l = (p.z - v.z) * v.fx - (p.x - v.x) * v.fz;     // along the vehicle, and to its right
       const ea = v.len / 2 + 0.3 - Math.abs(a), el = v.halfW + 0.3 - Math.abs(l);
       if (ea <= 0 || el <= 0) continue;
-      if (el < ea) { const nl = Math.sign(l || 1) * (v.halfW + 0.3); if (L.axis === 'z') p.x = v.x + nl; else p.z = v.z + nl; }
-      else { const na = Math.sign(a || 1) * (v.len / 2 + 0.3); if (L.axis === 'z') p.z = v.z + na; else p.x = v.x + na; }
+      if (el < ea) l = Math.sign(l || 1) * (v.halfW + 0.3); else a = Math.sign(a || 1) * (v.len / 2 + 0.3);
+      p.x = v.x + v.fx * a - v.fz * l; p.z = v.z + v.fz * a + v.fx * l;
     }
   }
 
@@ -373,7 +379,7 @@ export class Traffic {
     let best = null, bd = 1e9;
     for (const v of this.vehicles) {
       if (v.lane.kind !== 'car') continue;
-      const L = v.lane, a = Math.abs(L.axis === 'z' ? pos.z - v.z : pos.x - v.x), l = Math.abs(L.axis === 'z' ? pos.x - v.x : pos.z - v.z);
+      const a = Math.abs((pos.x - v.x) * v.fx + (pos.z - v.z) * v.fz), l = Math.abs((pos.z - v.z) * v.fx - (pos.x - v.x) * v.fz);
       if (a < v.len / 2 + 0.8 && l < v.halfW + 1.6 && pos.y < 1.5) { const d = a + l; if (d < bd) { bd = d; best = v; } }
     }
     return best;
@@ -384,15 +390,13 @@ export class Traffic {
     const L = v.lane, fwd = L.dir;
     // passenger seat, right side (Vietnam: driver on the left); bus: a seat in the middle of the bus
     const sideOff = v.bus ? 0.4 : 0.4, backOff = v.bus ? 1.98 : 0.2;
-    const right = L.axis === 'z' ? -fwd : fwd;        // right-hand side of the travel direction, across the road
-    const x = L.axis === 'z' ? v.x + right * sideOff : v.x - fwd * backOff;
-    const z = L.axis === 'z' ? v.z - fwd * backOff : v.z + right * sideOff;
-    return { x, z, y: v.bus ? 0.62 : 0.1, seatY: v.bus ? 1.07 : 0.5, yaw: v.yaw, along: v.along, vehicle: v };
+    const x = v.x - v.fz * sideOff - v.fx * backOff, z = v.z + v.fx * sideOff - v.fz * backOff;      // to the right of the travel direction, a little back
+    return { x, z, y: v.bus ? 0.62 : 0.1, seatY: v.bus ? 1.07 : 0.5, yaw: v.yaw, along: v.along, atEnd: v.atEnd, vehicle: v };
   }
   /** Where to step out: the side of the road (toward the pavement) next to the vehicle. */
   exitPoint() {
     const v = this.riding; if (!v) return null;
-    const L = v.lane, out = L.c + Math.sign(L.off) * 6.4;   // past the motorbike lane, on the pavement edge
-    return L.axis === 'z' ? { x: out, z: v.z } : { x: v.x, z: out };
+    const L = v.lane, k = Math.sign(L.off) * 6.4 - v.off;   // past the motorbike lane, on the pavement edge
+    return { x: v.x + v.nx * k, z: v.z + v.nz * k };
   }
 }

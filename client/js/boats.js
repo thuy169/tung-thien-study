@@ -8,8 +8,8 @@ const WATER = -0.55, DECK = 0.12;
 export const DOCK = { x: -58, gate: 1.7, z0: 145.2, z1: 157, head: [-69.5, -46.5, 157, 160] };
 // the lake, as a closed outline (school shore, then the far bank)
 // (the real lake lies west and south-west of the school plot; the shore runs a few metres outside the plot boundary)
-const LAKE = [[19, 151], [6, 146.6], [-58, 146.6], [-78, 146.6], [-86.6, 134.2], [-88.6, 120], [-81.6, 106.2], [-88.4, 98.6], [-93, 95.6], [-112, 101.6], [-124.5, 97.5], [-128.6, 87], [-130.6, 52], [-132.6, 22], [-125.5, 5.4], [-107.4, -10.5], [-64.4, -45.5], [-50.6, -58.2], [-50.6, -63.4],
-  [-190, -63.4], [-193, -10], [-190, 50], [-194, 110], [-180, 160], [-140, 192], [-80, 202], [-20, 198], [19, 200]];
+const LAKE = [[3.4, 154.4], [6, 146.6], [-58, 146.6], [-78, 146.6], [-86.6, 134.2], [-88.6, 120], [-81.6, 106.2], [-88.4, 98.6], [-93, 95.6], [-112, 101.6], [-124.5, 97.5], [-128.6, 87], [-130.6, 52], [-132.6, 22], [-125.5, 5.4], [-107.4, -10.5], [-64.4, -45.5], [-50.6, -58.2], [-50.6, -63.4],
+  [-190, -63.4], [-193, -10], [-190, 50], [-194, 110], [-180, 160], [-140, 192], [-80, 202], [-36, 199.4]];     // the east end stops short of ĐT416 (roads.js)
 export const FAR_BANK = LAKE.slice(19);
 const ISLAND = { x: -135, z: 160, r: 7.5 };
 const KINDS = [
@@ -136,7 +136,7 @@ export function buildDock(world) {
   const I = ISLAND, ring = (r) => Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * Math.PI * 2, k = r * (1 + 0.08 * Math.sin(a * 3 + 1)); return [I.x + Math.cos(a) * k, I.z + Math.sin(a) * k]; });
   b.prism(M.stone, ring(I.r - 0.9), -1.2, -0.3, { tile: 1.5, bottom: false }); b.prism(M.grass, ring(I.r - 1.4), -1.2, -0.12, { tile: 3, bottom: false });
   for (const [dx, dz, k, kind] of [[-2, 1, 1.1, 'green'], [2.6, -1.4, 0.85, 'autumn'], [0.6, 3.2, 0.8, 'green']]) world.tree(I.x + dx, I.z + dz, k, false, kind, -0.15);
-  b.prism(M.grass, [...FAR_BANK, [20, 300], [-300, 300], [-300, -64]], -1.2, 0, { tile: 3, bottom: false });
+  b.prism(M.grass, [...FAR_BANK, [20.5, 300], [-300, 300], [-300, -64]], -1.2, 0, { tile: 3, bottom: false });
   for (let i = 0; i < FAR_BANK.length - 1; i++) b.span(M.stone, FAR_BANK[i], FAR_BANK[i + 1], -1.3, 0.08, 0.6, { tile: 1.5 });
 }
 

@@ -1,3 +1,4 @@
+import { EAST } from './roads.js';
 // Bản đồ nhỏ ở góc màn hình: xoay theo hướng nhìn (phía trước luôn ở trên), tự thu nhỏ khi chạy nhanh,
 // hiện đường phố, nhà, mặt nước, công an, bạn bè, xe đang đỗ và điểm đến của việc đang nhận.
 // Dữ liệu đường ngoài trường: © OpenStreetMap contributors (ghi trong bảng bản đồ lớn, phím M).
@@ -46,7 +47,7 @@ export class MiniMap {
         if (sh.kind === 'fence') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 0.5; poly(sh.pts); g.stroke(); continue; }
         poly(sh.pts); g.fillStyle = sh.kind === 'water' ? C_WATER : sh.kind === 'building' ? '#6b7380' : sh.kind === 'pitch' || sh.kind === 'court' || sh.kind === 'garden' ? '#3a6b47' : sh.kind === 'gate' ? '#e9782b' : '#4a515c'; g.fill();
       }
-      g.strokeStyle = C_MAIN; g.lineCap = 'butt'; g.lineWidth = 11.8; line([[86, -300], [86, 300]]); line([[-300, -78], [86, -78]]); g.lineCap = 'round';
+      g.strokeStyle = C_MAIN; g.lineCap = 'butt'; g.lineWidth = 11.8; line(EAST); line([[-300, -78], [86, -78]]); g.lineCap = 'round';
     }
     for (const pass of [0, 1, 2]) for (const k of cells) for (const r of k.roads) {
       const kind = r.k !== 'r' ? 0 : r.w >= 8 ? 2 : 1; if (kind !== pass) continue;

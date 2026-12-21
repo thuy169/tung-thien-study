@@ -1,5 +1,6 @@
 // Sự kiện Noel: tuyết rơi, tuyết phủ, cây thông, trang trí hàng quán, người đi đường, ông già Noel, ném bóng tuyết.
 // Bật / tắt theo mùa trong noel-config.js – không đụng tới dữ liệu của trường gốc.
+import { EAST } from './roads.js';
 import { PEDS } from './npc-questions.js';
 import * as THREE from 'three';
 import { Builder } from './kit.js';
@@ -301,6 +302,7 @@ export class Noel {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vSnP; varying vec3 vSnN; uniform sampler2D uSky; uniform vec4 uSkyBox;
         float snH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float snSeg(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
         float snN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(snH(i), snH(i + vec2(1, 0)), f.x), mix(snH(i + vec2(0, 1)), snH(i + vec2(1, 1)), f.x), f.y); }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 wn = normalize(vSnN) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -310,7 +312,7 @@ export class Noel {
             float open = smoothstep(-0.42, -0.16, vSnP.y - top);
             if (open > 0.0) {
               float n = snN(vSnP.xz * 0.55) * 0.55 + snN(vSnP.xz * 2.3) * 0.3 + snN(vSnP.xz * 9.0) * 0.15;
-              bool road = vSnP.y < 0.1 && (abs(vSnP.x - 86.0) < 6.02 || abs(vSnP.z + 78.0) < 6.02);
+              bool road = vSnP.y < 0.1 && (abs(vSnP.z + 78.0) < 6.02 || ${EAST.slice(1).map((q, i) => `snSeg(vSnP.xz, vec2(${EAST[i][0].toFixed(1)}, ${EAST[i][1].toFixed(1)}), vec2(${q[0].toFixed(1)}, ${q[1].toFixed(1)})) < 6.02`).join(' || ')});
               float amt = road ? 0.3 : 1.0;
               // the sports grounds are swept, so every line can be seen (football + track, basketball, volleyball)
               vec2 qa = abs(vSnP.xz - vec2(-32.0, 97.0)) - vec2(34.5, 24.5), qb = abs(vSnP.xz - vec2(-66.0, -4.0)) - vec2(15.5, 9.0), qc = abs(vSnP.xz - vec2(-66.0, 26.0)) - vec2(12.0, 7.5);
