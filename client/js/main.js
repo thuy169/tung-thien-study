@@ -15,6 +15,7 @@ import { Account } from './account.js';
 import { openWardrobe } from './wardrobe.js';
 import { validatePack } from '../shared/questionSchema.js';
 import { CampusMap } from './map.js';
+import { MiniMap } from './minimap.js';
 import { Region } from './region.js';
 import { renderRich } from './mathtext.js';
 import { FOOD, FOOD_CATS, SET_MEALS, trayKcal, trayPrice, priceOf, sanitizeTray, isHandheld } from './food.js';
@@ -30,7 +31,7 @@ import { openWall, renderWall, drawWallTexture } from './wall.js';
 import { openShop } from './shops.js';
 import { Traffic, VEHICLES, VEHICLE_BY_CODE, vehicleSeats } from './traffic.js';
 import { Jobs } from './jobs.js';
-let jobs = null, friendRide = null, nearFriend = null;
+let miniMap = null, jobs = null, friendRide = null, nearFriend = null;
 import { Teachers, openTeacherChat } from './teachers.js';
 import { Voice } from './voice.js';
 import { NOEL } from './noel-config.js';
@@ -1309,6 +1310,7 @@ function loop() {
   if (S.inRoom) {
     if (friendRide && (!player.ride || !driverPose(friendRide.id))) getOutOfFriend('🚏 Bạn ấy đã xuống xe nên bạn cũng xuống.');
     player.update(dt); jobs?.update(dt);
+    (miniMap ||= new MiniMap({ world, player, region: () => town, police: () => police, jobs: () => jobs, bikes: () => (bikes?.list || []).map(b => ({ x: b.x, z: b.z, mine: !!b.kind && b.owner === S.me })), others: () => [...S.players.values()].filter(q => q.id !== S.me && q.avatar).map(q => ({ x: q.avatar.root.position.x, z: q.avatar.root.position.z, color: q.color })) })).update(dt);
     if ((player.seat >= 0 || player.ground) && player.holdBall >= 0) dropBall();
     updateCharge(dt);
     police.region = town; police.update(dt, player, policeCtx ||= actCtx());
