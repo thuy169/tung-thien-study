@@ -127,7 +127,7 @@ export class Town {
     for (const p of cit.lawns) grass.poly(p.pts, 0.012, [1, 1, 1], 3, p.holes || []);
     put(root, grass, SH.lawn, { cast: false });
     for (const p of this.plaza) pav.poly(p, 0.02, [1, 1, 1], 1.5);
-    for (const p of cit.paved) pav.poly(p, 0.024, [1, 1, 1], 1.5);
+    for (const p of cit.paved) pav.poly(p, 0.024, p.col || [1, 1, 1], 1.5);
     this.pav = pav;
     // water: ponds, the moat, the river
     for (const p of this.water) wat.poly(p, 0.05, [1, 1, 1], 8);
@@ -181,6 +181,48 @@ export class Town {
         acc += L;
       }
     }
+    // as on the spot: a planted strip (kerb, clipped hedge, a small palm now and then) down the middle of the trunk roads,
+    // open at every junction; concrete power poles with their wires along one side of the ordinary streets
+    const extra = new Mesher();
+    const crossing = (x, z, self, pad) => {
+      for (const o of this.roads) {
+        if (o === self || o.k !== 'r' || o.w < 5 || (o.n && o.n === self.n)) continue;
+        for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], c = o.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < o.w / 2 + pad) return true; }
+      }
+      return false;
+    };
+    for (const r of this.roads) {
+      if (r.k !== 'r') continue;
+      const len = r.p.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - r.p[i][0], p[1] - r.p[i][1]), 0);
+      let acc = 0, nextPole = 12, prev = null, n = 0;
+      for (let i = 0; i < r.p.length - 1; i++) {
+        const a = r.p[i], c = r.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.5) { acc += L; continue; }
+        const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
+        if (r.w >= 15) {
+          for (let s = 2; s + 2 <= L; s += 4, n++) {
+            const x = a[0] + dx * s, z = a[1] + dz * s; if (!this.inB(x, z) || crossing(x, z, r, 6)) continue;
+            extra.box(x, z, dx, dz, 2, 0.55, 0.03, 0.2, [0.5, 0.5, 0.47]); extra.box(x, z, dx, dz, 1.9, 0.36, 0.2, 0.68 + hash(x, z) * 0.08, [0.05, 0.15, 0.04], [0.08, 0.22, 0.06]);
+            if (n % 6 === 3) { extra.box(x, z, dx, dz, 0.1, 0.1, 0.6, 1.9, [0.16, 0.11, 0.07]); extra.box(x, z, dx, dz, 0.75, 0.75, 1.9, 2.15, [0.06, 0.2, 0.05]); extra.box(x, z, dx, dz, 0.4, 0.4, 2.15, 2.5, [0.09, 0.26, 0.07]); }
+          }
+        } else if (r.w >= 5 && r.w <= 13 && len > 60) {
+          const e = r.w / 2 + 0.8;
+          for (; nextPole <= acc + L; nextPole += 38) {
+            const s = nextPole - acc, x = a[0] + dx * s + dz * e, z = a[1] + dz * s - dx * e;
+            if (this.insideHouse(x, z) || !this.inB(x, z, this.cfg.rect ? 4 : 20) || this.onRoad(x, z, 0.15)) continue;
+            extra.box(x, z, dx, dz, 0.13, 0.13, 0, 8.3, [0.4, 0.39, 0.36]); extra.box(x, z, dx, dz, 0.07, 0.85, 7.5, 7.62, [0.5, 0.5, 0.48]); extra.box(x, z, dx, dz, 0.2, 0.28, 5.6, 6.05, [0.72, 0.72, 0.7]);
+            ctx.coll.post(x, z, 0.16, 3);
+            if (prev && Math.hypot(x - prev[0], z - prev[1]) < 70) {
+              const wx = x - prev[0], wz = z - prev[1], WL = Math.hypot(wx, wz), ux = wx / WL, uz = wz / WL, mx = (x + prev[0]) / 2, mz = (z + prev[1]) / 2;
+              for (const o of [-0.7, 0, 0.7]) extra.box(mx - uz * o, mz + ux * o, ux, uz, WL / 2, 0.018, 7.62, 7.655, [0.08, 0.08, 0.08]);
+              extra.box(mx, mz, ux, uz, WL / 2, 0.05, 5.95, 6.04, [0.06, 0.06, 0.06]);      // the thick bundle of telephone and internet cables
+            }
+            prev = [x, z];
+          }
+        }
+        acc += L;
+      }
+    }
+    put(root, extra, ctx.SH.plain);
     if (plates.p.length) { const pm = new THREE.MeshStandardMaterial({ map: streetAtlas(names), roughness: 0.5, vertexColors: true, name: 'townPlates' }); this.own.push(pm); root.add(plates.build(pm, { cast: false })); }
   }
   onRoad(x, z, pad = 0, paths = false) {

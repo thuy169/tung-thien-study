@@ -395,6 +395,35 @@ export function buildCitadel(ctx) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     b.geo(std({ map: t, roughness: 0.6, name: 'ngoQuyenPlate' }), new THREE.PlaneGeometry(2.2, 1.1), [x, 2.9, z + 1.52]);
   }
+  // ---------------------------------------------------------------- the walk round the moat, as it is in the street today:
+  // a wide walk paved in red brick between the street and the balustrade, a row of old trees, festival banners on
+  // posts; and trees on the inner bank, so that from the street the wall is half hidden behind them
+  {
+    const cen = BANK.reduce((s, p) => [s[0] + p[0] / BANK.length, s[1] + p[1] / BANK.length], [0, 0]), ref = Math.sign(polyArea(rect(0, 1, 0, 1)));
+    const nearGate = (p, r) => BRIDGES.some(br => br.some(q => dist(p, q) < r)) || CROSS.some(x => dist(p, x.a) < r || dist(p, x.o) < r);
+    const onRoad = (x, z, pad) => !!ctx.town?.onRoad?.(x, z, pad);
+    const WALK = 8; let k = 0;
+    for (const line of [OUT_W, OUT_E]) for (let i = 0; i < line.length - 1; i++) {
+      const P = line[i], Q = line[i + 1], L = dist(P, Q); if (L < 1) continue;
+      let nx = -(Q[1] - P[1]) / L, nz = (Q[0] - P[0]) / L; const mid = lerp2(P, Q, 0.5); if ((mid[0] - cen[0]) * nx + (mid[1] - cen[1]) * nz < 0) { nx = -nx; nz = -nz; }
+      const quad = [P, Q, [Q[0] + nx * WALK, Q[1] + nz * WALK], [P[0] + nx * WALK, P[1] + nz * WALK]]; if (Math.sign(polyArea(quad)) !== ref) quad.reverse();
+      quad.col = [1, 0.7, 0.58]; res.paved.push(quad);
+      for (let s = 3; s < L; s += 10, k++) {
+        const [x, z] = lerp2(P, Q, s / L), tx = x + nx * 3.2, tz = z + nz * 3.2;
+        if (!nearGate([tx, tz], 9) && !onRoad(tx, tz, 0.6)) ctx.trees.push([tx, tz, 1.5 + hash(k, 61) * 0.6, 2]);
+        const fx = x + nx * 6.4 + (Q[0] - P[0]) / L * 5, fz = z + nz * 6.4 + (Q[1] - P[1]) / L * 5;
+        if (k % 3 === 0 && !nearGate([fx, fz], 7) && !onRoad(fx, fz, 0.4)) {
+          rod(m.iron, [fx, 0, fz], [fx, 4.4, fz], 0.04, 6); const ry = Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]);
+          b.geo(m.flags, new THREE.PlaneGeometry(0.8, 1.8), [fx + (Q[0] - P[0]) / L * 0.45, 3.4, fz + (Q[1] - P[1]) / L * 0.45], [0, ry, 0]);
+        }
+      }
+    }
+    const slope = inset(BANK, 2.8);
+    for (let i = 0; i < slope.length; i++) {
+      const P = slope[i], Q = slope[(i + 1) % slope.length], L = dist(P, Q);
+      for (let s = 2; s < L; s += 8, k++) { const p = lerp2(P, Q, s / L); if (!nearGate(p, 13) && !gates.some(g => dist(p, g.c) < 14)) ctx.trees.push([p[0], p[1], 1.2 + hash(k, 67) * 0.5, 2]); }
+    }
+  }
   // ---------------------------------------------------------------- old trees inside the walls
   const inner = inset(BANK, 14);
   res.blocked = (x, z) => { if (!pointInPoly(x, z, res.moatOuter)) return false; if (!pointInPoly(x, z, inner)) return true; const [u, v] = UV(x, z); return blockers.some(r => u > r[0] && u < r[1] && v > r[2] && v < r[3]); };
