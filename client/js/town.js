@@ -30,7 +30,7 @@ function shared(M) {
   const ground = M.concrete.clone(); ground.color.set('#b9ad98'); ground.name = 'townGround';
   const field = M.grass.clone(); field.color.multiplyScalar(0.9); field.name = 'townField';
   return SHARED = {
-    ground, field, lawn: off(M.grass, -1, 'townGrass', { vertexColors: true }), paver: off(M.pavers, -2, 'townPavers', { vertexColors: true }), asphalt: off(M.asphalt, -3, 'townAsphalt'),
+    ground, field, lawn: off(M.grass, -1, 'townGrass', { vertexColors: true }), paver: off(M.pavers, -2, 'townPavers', { vertexColors: true }), asphalt: off(M.asphalt, -3, 'townAsphalt', { color: new THREE.Color(1.75, 1.75, 1.72) }),      // sun-bleached grey, as the streets of Sơn Tây look
     water: std({ color: 0x3d6b63, roughness: 0.1, metalness: 0.15, envMapIntensity: 1.3, name: 'townWater', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     paint: std({ color: 0xf2f2ee, roughness: 0.7, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, name: 'townPaint' }),
     plain: std({ vertexColors: true, roughness: 0.9, name: 'townPlain' }), tiled: std({ vertexColors: true, map: roofTileTexture(), roughness: 0.85, side: THREE.DoubleSide, name: 'townRoof' }),
@@ -154,7 +154,13 @@ export class Town {
       if (r.k !== 'r' || r.w < 8) continue;
       for (let i = 0; i < r.p.length - 1; i++) {
         const a = r.p[i], c = r.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-        for (let s = 2; s + 3 < L; s += 8) paint.ribbon([lerp2(a, c, s / L), lerp2(a, c, (s + 3) / L)], 0.16, 0.042, [1, 1, 1]);
+        const nx = -(c[1] - a[1]) / L, nz = (c[0] - a[0]) / L, sh = (q, d) => [q[0] + nx * d, q[1] + nz * d];
+        if (r.w >= 15) {      // trunk road with a planted median: a solid line along the median, a broken lane line in each carriageway
+          for (const sd of [-1, 1]) {
+            paint.ribbon([sh(a, sd * 1.35), sh(c, sd * 1.35)], 0.15, 0.042, [0.95, 0.95, 0.92]);
+            for (let s = 2; s + 3 < L; s += 9) paint.ribbon([sh(lerp2(a, c, s / L), sd * (r.w / 4 + 0.7)), sh(lerp2(a, c, (s + 3) / L), sd * (r.w / 4 + 0.7))], 0.15, 0.042, [0.95, 0.95, 0.92]);
+          }
+        } else for (let s = 2; s + 3 < L; s += 9) paint.ribbon([lerp2(a, c, s / L), lerp2(a, c, (s + 3) / L)], 0.15, 0.042, [0.93, 0.8, 0.42]);     // town street: faded yellow centre line
       }
     }
     put(root, this.pav, ctx.SH.paver, { cast: false }); put(root, asph, ctx.SH.asphalt, { cast: false }); put(root, paint, ctx.SH.paint, { cast: false });
