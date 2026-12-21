@@ -753,13 +753,15 @@ canvas#scene { height: 100dvh; touch-action: none; }
 .touch .stat { padding: 0 8px; } .touch .stat b { font-size: 15px; } .touch .tb-right { order: -1; padding: 4px 6px; }
 .touch .tb-center { min-width: 0; padding: 2px 10px; } .touch .tb-center b { font-size: 17px; } .touch .tb-center span { font-size: 9px; }
 .touch .player-list { top: calc(64px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); max-height: 26vh; overflow: hidden; } .touch .player-chip { font-size: 11.5px; padding: 3px 8px 3px 5px; }
-.touch #toasts { top: calc(64px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); } .touch .toast { max-width: min(58vw, 320px); font-size: 12.5px; padding: 7px 10px; }
+.touch #toasts { top: calc(64px + env(safe-area-inset-top)); right: calc(138px + env(safe-area-inset-right)); } .touch .toast { max-width: min(46vw, 320px); font-size: 12.5px; padding: 7px 10px; }
 .touch .prompt { width: max-content; max-width: min(64vw, 420px); text-align: center; font-size: 13.5px; pointer-events: none; }
 .touch .mini-q { bottom: auto; top: calc(62px + env(safe-area-inset-top)); cursor: pointer; }
 .touch .power-bar { bottom: 190px; }
 .touch .quick-chat { top: calc(62px + env(safe-area-inset-top)); bottom: auto; } .touch .quick-chat input { min-width: 0; }
 .touch .music-box { left: calc(10px + env(safe-area-inset-left)); bottom: auto; top: calc(64px + env(safe-area-inset-top)); width: 216px; }
 .touch .fps { right: auto; left: 50%; }
+.touch #jobHud { top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 12.5px !important; padding: 6px 10px !important; max-width: min(44vw, 420px) !important; }
+@media (max-width: 620px) { .t-top .t-x { display: none; } .touch #toasts { top: calc(206px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); } .touch .toast { max-width: 62vw; } .touch #jobHud { bottom: calc(196px + env(safe-area-inset-bottom)); max-width: 92vw !important; } }
 
 @media (max-width: 760px), (max-height: 520px) {
   #menu { padding: 12px; overflow-y: auto; align-items: flex-start; justify-content: center; } .menu-card { padding: 18px; gap: 12px; margin: auto; width: min(460px, 100%); } .logo.big { font-size: 25px; }
