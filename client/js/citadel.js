@@ -74,6 +74,7 @@ export function buildCitadel(ctx) {
     silver: std({ color: 0xc8ccd0, roughness: 0.35, metalness: 0.75, name: 'aircraft' }),
     olive: std({ color: 0x4f5b3a, roughness: 0.7, name: 'olive' }),
     board: std({ map: boardTexture(), roughness: 0.7, name: 'citadelBoard' }),
+    plaster: std({ map: stoneTexture(), color: 0x97938a, roughness: 0.96, name: 'gatePlaster' }),
     flags: std({ map: festivalFlag(), roughness: 0.8, side: THREE.DoubleSide, name: 'festivalFlag' }),
   };
   const rod = (mat, A, B, r, seg = 6) => {
@@ -164,7 +165,13 @@ export function buildCitadel(ctx) {
       for (let s = 0; s <= 1.001; s += 1 / 8) { const [x, z] = lerp2(P, Q, s); b.box(m.stone, 0.34, 1.25, 0.34, x, 0.72, z, { ry }); }
       ctx.coll.seg(P, Q, 0.4, -2, 1.4);
     }
-    for (let k = 1; k < 5; k++) { const q = lerp2(mi, mo, k / 5); rod(m.laterite, [q[0], -1.8, q[1]], [q[0], -0.3, q[1]], 0.55, 8); }
+    {   // the body of the bridge: red brick with three low arches over the water
+      const sh = new THREE.Shape(), h0 = -1.9, h1 = -0.36, n = 3, sp = L / n; sh.moveTo(-L / 2, h0);
+      for (let k = 0; k < n; k++) { const c = -L / 2 + sp * (k + 0.5), rx = sp / 2 - 0.9; sh.lineTo(c - rx, h0); sh.absellipse(c, h0, rx, 1.4, Math.PI, 0, true); }
+      sh.lineTo(L / 2, h0); sh.lineTo(L / 2, h1); sh.lineTo(-L / 2, h1); sh.closePath();
+      const bg = new THREE.ExtrudeGeometry(sh, { depth: w - 0.1, bevelEnabled: false, curveSegments: 10 }); bg.translate(0, 0, -(w - 0.1) / 2); uvScale(bg, 1 / 1.2);
+      b.geo(m.brick, bg, [cx, 0, cz], [0, ry, 0]);
+    }
     // the steel arch at the town end
     const P0 = lerp2(mi, mo, 0.86), sx = -dz, sz = dx, hw = w / 2 + 0.25, top = 4.6;
     const leg = (s) => [P0[0] + sx * hw * s, P0[1] + sz * hw * s];
@@ -216,31 +223,48 @@ export function buildCitadel(ctx) {
   const GW = 12.4, GD = 7.4, GH = 6.6, PA = 1.75, PH = 2.7;       // gate block; passage half width and springing height
   for (const g of gates) {
     const [tx, tz] = g.t, ax = -tz, az = tx, ry = Math.atan2(tx, tz), [gx, gz] = g.c;
-    const sh = new THREE.Shape(); sh.moveTo(-GW / 2, 0); sh.lineTo(-PA, 0); sh.lineTo(-PA, PH); sh.absarc(0, PH, PA, Math.PI, 0, true); sh.lineTo(PA, 0); sh.lineTo(GW / 2, 0); sh.lineTo(GW / 2, GH); sh.lineTo(-GW / 2, GH); sh.closePath();
+    const H = g.tree ? 5.5 : GH, body = g.pavilion ? m.plaster : m.laterite, ryA = Math.atan2(-az, ax);     // the old gates are lower, their top broken
+    const sh = new THREE.Shape(); sh.moveTo(-GW / 2, 0); sh.lineTo(-PA, 0); sh.lineTo(-PA, PH); sh.absarc(0, PH, PA, Math.PI, 0, true); sh.lineTo(PA, 0); sh.lineTo(GW / 2, 0); sh.lineTo(GW / 2, H); sh.lineTo(-GW / 2, H); sh.closePath();
     const eg = new THREE.ExtrudeGeometry(sh, { depth: GD, bevelEnabled: false, curveSegments: 14 }); eg.translate(0, 0, -GD / 2); uvScale(eg, 1 / 1.6);
-    b.geo(m.laterite, eg, [gx, 0, gz], [0, ry, 0]);
+    b.geo(body, eg, [gx, 0, gz], [0, ry, 0]);
     // brick lining of the vault and a band over the arch on both faces
     const ring = new THREE.Shape(); ring.absarc(0, PH, PA + 0.45, 0, Math.PI, false); ring.absarc(0, PH, PA + 0.02, Math.PI, 0, true); ring.closePath();
     const rg = new THREE.ExtrudeGeometry(ring, { depth: GD + 0.3, bevelEnabled: false, curveSegments: 14 }); rg.translate(0, 0, -(GD + 0.3) / 2); uvScale(rg, 1 / 1.2);
     b.geo(m.brick, rg, [gx, 0, gz], [0, ry, 0]);
     for (const s of [-1, 1]) {
-      b.box(m.laterite, GW + 0.5, 0.6, 0.6, gx + tx * s * (GD / 2 - 0.3), GH + 0.3, gz + tz * s * (GD / 2 - 0.3), { ry: Math.atan2(-az, ax), tile: 1.6 });
+      if (!g.tree && !g.pavilion) b.box(m.laterite, GW + 0.5, 0.6, 0.6, gx + tx * s * (GD / 2 - 0.3), H + 0.3, gz + tz * s * (GD / 2 - 0.3), { ry: ryA, tile: 1.6 });
       const cx = gx + ax * s * (PA + (GW / 2 - PA) / 2), cz = gz + az * s * (PA + (GW / 2 - PA) / 2);
-      ctx.coll.box(cx, cz, (GW / 2 - PA) / 2, GD / 2, ax, az, 0, GH + 1.5);
+      ctx.coll.box(cx, cz, (GW / 2 - PA) / 2, GD / 2, ax, az, 0, H + 1.5);
+      // the wooden leaves of the gate, swung open against the sides of the passage
+      b.box(m.wood, 0.1, PH + 0.9, 1.7, gx + ax * s * (PA - 0.08) + tx * 0.6, (PH + 0.9) / 2, gz + az * s * (PA - 0.08) + tz * 0.6, { ry: ryA });
     }
     res.paved.push([[gx + ax * PA - tx * 12, gz + az * PA - tz * 12], [gx - ax * PA - tx * 12, gz - az * PA - tz * 12], [gx - ax * PA + tx * 16, gz - az * PA + tz * 16], [gx + ax * PA + tx * 16, gz + az * PA + tz * 16]]);
-    if (g.pavilion) {                 // rebuilt gates: a small watch pavilion with a curved roof
-      for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.geo(m.wood, new THREE.CylinderGeometry(0.2, 0.22, 3, 10), [gx + ax * su * 2.4 + tx * sv * 1.6, GH + 1.5, gz + az * su * 2.4 + tz * sv * 1.6]);
-      b.box(m.lattice, 5.2, 0.5, 3.6, gx, GH + 2.85, gz, { ry: Math.atan2(-az, ax) });
-      b.geo(m.roof, templeRoof(8.2, 6.2, 1.9, { lift: 0.8 }), [gx, GH + 3.05, gz], [0, Math.atan2(-az, ax), 0]);
-      b.box(m.cream, 3.0, 0.3, 0.3, gx, GH + 5.05, gz, { ry: Math.atan2(-az, ax) });
-    }
-    if (g.tree) {                     // the two old gates: a banyan grown over the masonry, roots down the outer face
+    if (g.pavilion) {                 // rebuilt gates, as they stand today: grey plaster, a cornice, a baluster rail round the terrace,
+      // a small closed watch house (vọng lâu) under a curved roof, two old cannons in front
+      b.box(m.plaster, GW + 0.7, 0.35, GD + 0.7, gx, H - 0.1, gz, { ry: ryA }); b.box(m.plaster, GW + 0.3, 0.25, GD + 0.3, gx, H - 0.75, gz, { ry: ryA });
+      const K = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sv]) => [gx + ax * su * (GW / 2 - 0.1) + tx * sv * (GD / 2 - 0.1), gz + az * su * (GW / 2 - 0.1) + tz * sv * (GD / 2 - 0.1)]);
+      for (let i = 0; i < 4; i++) {
+        const P = K[i], Q = K[(i + 1) % 4], n = Math.round(dist(P, Q) / 0.55);
+        b.span(m.stone, P, Q, H + 0.08, H + 0.22, 0.3, { tile: 1 }); b.span(m.stone, P, Q, H + 0.85, H + 1.0, 0.3, { tile: 1 });
+        for (let k = 0; k <= n; k++) { const q = lerp2(P, Q, k / n), post = k === 0; b.box(m.stone, post ? 0.36 : 0.13, post ? 1.25 : 0.66, post ? 0.36 : 0.13, q[0], H + (post ? 0.62 : 0.53), q[1], { ry: ryA }); }
+      }
+      b.box(m.plaster, 4.0, 2.3, 2.9, gx, H + 1.15, gz, { ry: ryA }); b.box(m.wood, 1.15, 1.75, 2.98, gx, H + 0.88, gz, { ry: ryA });
+      b.box(m.lattice, 4.4, 0.3, 3.3, gx, H + 2.4, gz, { ry: ryA });
+      b.geo(m.roof, templeRoof(6.6, 5.2, 1.6, { lift: 0.7 }), [gx, H + 2.5, gz], [0, ryA, 0]);
+      b.box(m.cream, 2.4, 0.28, 0.28, gx, H + 4.2, gz, { ry: ryA });
+      for (const s of [-1, 1]) {
+        const x = gx + ax * s * 4.3 - tx * (GD / 2 + 2.4), z = gz + az * s * 4.3 - tz * (GD / 2 + 2.4);
+        b.box(M.woodDark, 0.9, 0.5, 1.5, x, 0.25, z, { ry: ryA }); rod(m.iron, [x + tx * 1.0, 0.62, z + tz * 1.0], [x - tx * 1.4, 0.92, z - tz * 1.4], 0.17, 10);
+        for (const k of [-1, 1]) b.geo(M.woodDark, new THREE.CylinderGeometry(0.42, 0.42, 0.1, 12), [x + ax * k * 0.52, 0.42, z + az * k * 0.52], [0, ryA, Math.PI / 2]);
+        ctx.coll.box(x, z, 0.6, 1.3, ax, az, 0, 1);
+      }
+    }    if (g.tree) {                     // the two old gates: a banyan grown over the masonry, roots down the outer face; the top is broken, block by block
+      for (let k = 0; k < 8; k++) { const u = -GW / 2 + 0.9 + k * (GW - 1.8) / 7, hh = 0.25 + hash(k, gz, 3) * 0.95, ww = 1.3 + hash(k, gx, 5) * 0.6; b.box(m.laterite, ww, hh, GD * (0.7 + hash(k, 9) * 0.3), gx + ax * u, H + hh / 2, gz + az * u, { ry: ryA, tile: 1.6 }); }
       const o = [gx - tx * 1.2 + ax * 2.2, gz - tz * 1.2 + az * 2.2];
-      rod(M.bark, [o[0], GH - 0.5, o[1]], [o[0] + ax * 0.6, GH + 5.5, o[1] + az * 0.6], 0.55, 9);
-      rod(M.bark, [o[0] + ax * 0.6, GH + 4.5, o[1] + az * 0.6], [o[0] - ax * 3.5, GH + 8, o[1] - az * 3.5 + tz], 0.3, 7);
-      for (const [du, dy, dv, r] of [[0.6, 8.2, 0, 4.2], [-3.4, 8.8, 1, 3.4], [3.2, 7.4, -1.5, 3.2], [-0.5, 10.6, -1, 3.0], [1.5, 7.2, 2.6, 2.8]]) b.geo(m.leaf, new THREE.IcosahedronGeometry(r, 1), [o[0] + ax * du + tx * dv, GH + dy - 1.5, o[1] + az * du + tz * dv], [du, dv, 0], [1, 0.72, 1]);
-      for (let k = 0; k < 7; k++) { const s = -0.8 + k * 0.75 + hash(k, gx) * 0.4, f = -GD / 2 - 0.12; rod(M.bark, [o[0] + ax * s + tx * (f + 1.2), GH + 0.3, o[1] + az * s + tz * (f + 1.2)], [o[0] + ax * (s + hash(k, 3) * 0.8 - 0.4) + tx * (f + 1.2), hash(k, 5) * 2.2, o[1] + az * (s + hash(k, 3) * 0.8 - 0.4) + tz * (f + 1.2)], 0.07 + hash(k, 7) * 0.07, 5); }
+      rod(M.bark, [o[0], H - 0.5, o[1]], [o[0] + ax * 0.6, H + 5.5, o[1] + az * 0.6], 0.55, 9);
+      rod(M.bark, [o[0] + ax * 0.6, H + 4.5, o[1] + az * 0.6], [o[0] - ax * 3.5, H + 8, o[1] - az * 3.5 + tz], 0.3, 7);
+      for (const [du, dy, dv, r] of [[0.6, 8.2, 0, 4.2], [-3.4, 8.8, 1, 3.4], [3.2, 7.4, -1.5, 3.2], [-0.5, 10.6, -1, 3.0], [1.5, 7.2, 2.6, 2.8]]) b.geo(m.leaf, new THREE.IcosahedronGeometry(r, 1), [o[0] + ax * du + tx * dv, H + dy - 1.5, o[1] + az * du + tz * dv], [du, dv, 0], [1, 0.72, 1]);
+      for (let k = 0; k < 7; k++) { const s = -0.8 + k * 0.75 + hash(k, gx) * 0.4, f = -GD / 2 - 0.12; rod(M.bark, [o[0] + ax * s + tx * (f + 1.2), H + 0.3, o[1] + az * s + tz * (f + 1.2)], [o[0] + ax * (s + hash(k, 3) * 0.8 - 0.4) + tx * (f + 1.2), hash(k, 5) * 2.2, o[1] + az * (s + hash(k, 3) * 0.8 - 0.4) + tz * (f + 1.2)], 0.07 + hash(k, 7) * 0.07, 5); }
     }
   }
 
