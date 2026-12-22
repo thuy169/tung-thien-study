@@ -66,8 +66,13 @@ const MAJOR = { motorway: 1, trunk: 1, primary: 1, secondary: 2, tertiary: 3, tr
 const roads = [];
 for (const e of els) {
   const t = e.tags || {}; if (!t.highway || !WIDTH[t.highway] || !e.geometry || t.area === 'yes' || t.tunnel === 'yes') continue;
-  const pts = e.geometry.map(P), w = Math.min(22, parseFloat(t.width) || WIDTH[t.highway]);
-  let run = []; const flush = () => { if (run.length > 1) roads.push({ n: t.name || '', k: ['footway', 'path', 'steps', 'pedestrian'].includes(t.highway) ? 'f' : 'r', w, p: run, m: MAJOR[t.highway] || 9, ref: t.ref || '' }); run = []; };
+  const pts = e.geometry.map(P); if (t.oneway === '-1') pts.reverse();
+  // Main roads by their number of lanes. A divided road is mapped as two one-way carriageways: each is only its own half
+  // (o: 1), and the planted median is worked out below. The national roads have two lanes: 1 + 1, or 2 on each side of a median.
+  const main = /^(trunk|primary|secondary)$/.test(t.highway), one = main && (t.oneway === 'yes' || t.oneway === '-1'), lanes = parseInt(t.lanes) || 0;
+  let w = Math.min(22, parseFloat(t.width) || WIDTH[t.highway]);
+  if (one) w = t.highway === 'trunk' ? 7 : 3.5 * Math.min(3, Math.max(2, lanes)); else if (t.highway === 'trunk') w = lanes >= 4 ? 14 : 9;
+  let run = []; const flush = () => { if (run.length > 1) roads.push({ n: t.name || '', k: ['footway', 'path', 'steps', 'pedestrian'].includes(t.highway) ? 'f' : 'r', w, p: run, m: MAJOR[t.highway] || 9, ref: t.ref || '', o: one ? 1 : 0 }); run = []; };
   for (let i = 0; i < pts.length; i++) { if (i && banned([(pts[i][0] + pts[i - 1][0]) / 2, (pts[i][1] + pts[i - 1][1]) / 2])) { flush(); } run.push(pts[i]); }
   flush();
 }
@@ -77,6 +82,26 @@ for (const end of [[-299, -78], [299, -78]]) {
   let best = null, bd = 450;
   for (const r of roads) if (r.k === 'r' && r.w >= 5.5) for (const p of r.p) { if (inCampus([p[0] * 0.97, p[1] * 0.97])) continue; const d = Math.hypot(p[0] - end[0], p[1] - end[1]); if (d < bd) { bd = d; best = p; } }
   if (best) { roads.push({ n: '', k: 'r', w: 9, p: [end, best], m: 3, ref: '' }); console.log('link', end.join(','), '->', best.map(v => v.toFixed(0)).join(','), bd.toFixed(0) + ' m'); } else console.log('no link for', end.join(','));
+}
+
+// ---- medians: the strip between two opposite one-way carriageways
+const medians = [], OW = roads.filter(r => r.o);
+{
+  const opp = (x, z, ux, uz, self) => {      // the nearest opposite carriageway on the left-hand side: [distance, index]
+    let best = null;
+    OW.forEach((o, oi) => { if (o === self) return; for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], b = o.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1) continue; const vx = (b[0] - a[0]) / L, vz = (b[1] - a[1]) / L; if (vx * ux + vz * uz > -0.9) continue; const s = (x - a[0]) * vx + (z - a[1]) * vz; if (s < -0.5 || s > L + 0.5) continue; const qx = a[0] + vx * s - x, qz = a[1] + vz * s - z, d = Math.hypot(qx, qz); if (d > 24 || qx * uz - qz * ux < 0) continue; if (!best || d < best[0]) best = [d, oi]; } });
+    return best;
+  };
+  const walk = (r, fn) => { for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, n = Math.max(1, Math.round(L / 4)); for (let s = 0; s < n; s++) fn(a[0] + ux * L * s / n, a[1] + uz * L * s / n, ux, uz); fn(b[0], b[1], ux, uz); } };
+  // a carriageway is never wider than half the distance to the other one (less the kerb of the median)
+  const gaps = OW.map(r => { const g = []; walk(r, (x, z, ux, uz) => { const o = opp(x, z, ux, uz, r); if (o) g.push(o[0]); }); g.sort((a, b) => a - b); return g; });
+  OW.forEach((r, i) => { const g = gaps[i]; if (g.length > 4) r.w = Math.max(5.5, Math.min(r.w, Math.floor((g[Math.floor(g.length * 0.2)] - 0.8) * 2) / 2)); });
+  OW.forEach((r, ri) => {
+    let run = [], ws = []; const flush = () => { if (run.length > 2) { ws.sort((a, b) => a - b); medians.push({ w: +ws[ws.length >> 1].toFixed(1), p: run }); } run = []; ws = []; };
+    walk(r, (x, z, ux, uz) => { const o = opp(x, z, ux, uz, r); if (!o || o[1] < ri) { flush(); return; } const e = o[0] - r.w / 2 - OW[o[1]].w / 2; if (e < 0.4) { flush(); return; } const m = r.w / 2 + e / 2; if (ws.length && Math.abs(e - ws[0]) > 1.2) { const l = run.at(-1); flush(); run.push(l); } run.push([x + uz * m, z - ux * m]); ws.push(e); });
+    flush();
+  });
+  console.log('one-way carriageways', OW.length, 'medians', medians.length, 'widths', [...new Set(OW.map(r => r.w))].join(' '));
 }
 
 // ---- buildings
@@ -122,7 +147,8 @@ function splitLine(pts, emit) {   // cut a line into the cells it runs through
   if (cur && run.length > 1) emit(cur, run);
 }
 const inRange = (k) => k[0] >= X0 - 1 && k[0] <= X1 + 1 && k[1] >= Z0 - 1 && k[1] <= Z1 + 1 && !campusCell(k[0], k[1]);
-for (const r of roads) splitLine(r.p, (k, run) => { if (inRange(k)) cell(k[0], k[1]).roads.push({ n: r.n, k: r.k, w: r.w, p: thin(run, 0.05).map(q) }); });
+for (const r of roads) splitLine(r.p, (k, run) => { if (inRange(k)) cell(k[0], k[1]).roads.push({ n: r.n, k: r.k, w: r.w, ...(r.o ? { o: 1 } : {}), p: thin(run, 0.05).map(q) }); });
+for (const m of medians) splitLine(m.p, (k, run) => { if (inRange(k)) (cell(k[0], k[1]).med ||= []).push({ w: m.w, p: thin(run, 0.08).map(q) }); });
 // the old villages of Đường Lâm (laterite walls, low tiled roofs): houses near their communal houses are marked
 const OLD = [[21.15848, 105.47047, 420], [21.16164, 105.46812, 380], [21.1553, 105.4745, 300]].map(([lat, lon, r]) => [...P({ lat, lon }), r]);
 for (const b of B) { const k = ck(b.c); const o = { r: b.r.map(q), f: b.f.join('') }; if (OLD.some(v => Math.hypot(b.c[0] - v[0], b.c[1] - v[1]) < v[2])) o.v = 1; if (b.lv) o.lv = b.lv; if (b.h) o.h = b.h; if (b.n) o.n = b.n; if (b.kind) o.k = b.kind; cell(k[0], k[1]).buildings.push(o); }
