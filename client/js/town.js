@@ -74,6 +74,7 @@ export class Town {
     const root = this.root = new THREE.Group(); root.name = 'town-' + this.cfg.id; root.position.set(ox, 0, oz); root.rotation.y = rot; root.updateMatrix(); root.matrixAutoUpdate = false; W.root.add(root);
     const m = (p) => [p[0] / 10, p[1] / 10];
     this.roads = d.roads.map(r => ({ ...r, p: r.p.map(m) }));
+    this.med = (d.med || []).map(r => ({ w: r.w, p: r.p.map(m) }));
     this.houses = d.buildings.map(b => ({ ...b, r: b.r.map(m) }));
     this.green = d.green.map(g => ({ k: g.k, r: g.r.map(m) })); this.water = d.water.map(r => r.map(m)); this.plaza = d.plaza.map(r => r.map(m));
     this.rivers = d.rivers.map(r => ({ w: r.w, p: r.p.map(m) })); this.labels = d.labels.map(l => ({ ...l, p: m(l.p) }));
@@ -150,41 +151,62 @@ export class Town {
       else kerb.ribbon(r.p, r.w, 0.026, [1, 0.96, 0.9], 3);
     }
     for (const r of this.roads) if (r.k === 'r') asph.ribbon(r.p, r.w, 0.032, [1, 1, 1], 6);
-    for (const r of this.roads) {
-      if (r.k !== 'r' || r.w < 8) continue;
-      for (let i = 0; i < r.p.length - 1; i++) {
-        const a = r.p[i], c = r.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-        const nx = -(c[1] - a[1]) / L, nz = (c[0] - a[0]) / L, sh = (q, d) => [q[0] + nx * d, q[1] + nz * d];
-        if (r.w >= 15) {      // trunk road with a planted median: a solid line along the median, a broken lane line in each carriageway
-          for (const sd of [-1, 1]) {
-            paint.ribbon([sh(a, sd * 1.35), sh(c, sd * 1.35)], 0.15, 0.042, [0.95, 0.95, 0.92]);
-            for (let s = 2; s + 3 < L; s += 9) paint.ribbon([sh(lerp2(a, c, s / L), sd * (r.w / 4 + 0.7)), sh(lerp2(a, c, (s + 3) / L), sd * (r.w / 4 + 0.7))], 0.15, 0.042, [0.95, 0.95, 0.92]);
-          }
-        } else for (let s = 2; s + 3 < L; s += 9) paint.ribbon([lerp2(a, c, s / L), lerp2(a, c, (s + 3) / L)], 0.15, 0.042, [0.93, 0.8, 0.42]);     // town street: faded yellow centre line
-      }
-    }
-    // zebra crossings: where a street of 8 m or more meets another one, a crossing is painted across it just before the junction
-    const inOther = (x, z, self) => {
+    for (const r of this.med) if (r.w <= 7) asph.ribbon(r.p, r.w + 0.3, 0.031, [1, 1, 1], 6);      // where the median is open at a junction you drive across asphalt
+    // Is this spot (on a street running along ux, uz) inside a junction? Another street counts when it comes in at an angle, or when it
+    // is the opposite carriageway closing in; one that simply carries straight on under another name does not.
+    const junction = (x, z, ux, uz, self, minW = 8, pad = 0) => {
       for (const o of this.roads) {
-        if (o === self || o.k !== 'r' || o.w < 8 || (o.n && o.n === self.n)) continue;
-        for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], c = o.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < o.w / 2) return true; }
+        if (o === self || o.k !== 'r' || (o.w < minW && !o.o)) continue;
+        for (let i = 0; i < o.p.length - 1; i++) {
+          const a = o.p[i], c = o.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz; if (L < 0.01) continue;
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) >= o.w / 2 + pad) continue;
+          const dot = (dx * ux + dz * uz) / Math.sqrt(L); if (Math.abs(dot) < 0.9 || (self.o && o.o && dot < 0)) return true;
+        }
       }
       return false;
     };
+    const WHITE = [0.95, 0.95, 0.92], YELLOW = [0.93, 0.8, 0.42];
     for (const r of this.roads) {
-      if (r.k !== 'r' || r.w < 8) continue;
-      const pts = [];                                   // the street sampled every metre: [x, z, dx, dz, inside another street]
+      if (r.k !== 'r' || (r.w < 8 && !r.o)) continue;
+      for (let i = 0; i < r.p.length - 1; i++) {
+        const a = r.p[i], c = r.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.1) continue;
+        const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, at = (s, d) => [a[0] + ux * s - uz * d, a[1] + uz * s + ux * d];
+        // a painted line d metres off the centre; nothing is painted inside a junction
+        const line = (s0, s1, d, w, col) => { const m = at((s0 + s1) / 2, d); if (!junction(m[0], m[1], ux, uz, r, 8, 0.5)) paint.ribbon([at(s0, d), at(s1, d)], w, 0.042, col); };
+        const solid = (d, w, col) => { const n = Math.max(1, Math.ceil(L / 4)); for (let j = 0; j < n; j++) line(L * j / n, L * (j + 1) / n, d, w, col); };
+        const broken = (d, col) => { for (let s = 2; s + 3 < L; s += 9) line(s, s + 3, d, 0.15, col); };
+        if (r.o || r.w >= 14) {      // one half of a divided road: white broken lines between its lanes; an undivided four-lane road: a double yellow line and one broken line each side
+          const n = r.o ? Math.max(1, Math.round(r.w / 3.5)) : 4;
+          for (let j = 1; j < n; j++) { if (!r.o && j === 2) { solid(-0.14, 0.12, YELLOW); solid(0.14, 0.12, YELLOW); } else broken(-r.w / 2 + r.w * j / n, WHITE); }
+          if (r.o) solid(-r.w / 2 + 0.25, 0.13, WHITE);      // along the median
+        } else broken(0, YELLOW);     // town street: faded yellow centre line
+      }
+    }
+    // zebra crossings: where a street of 8 m or more meets another one, a crossing is painted across it just before the junction;
+    // never on short pieces between junctions, never on top of another street and never right beside another crossing
+    const zebras = [];
+    for (const r of this.roads) {
+      if (r.k !== 'r' || (r.w < 8 && !r.o)) continue;
+      const pts = [];                                   // the street sampled every metre: [x, z, dx, dz, inside a junction]
       for (let i = 0; i < r.p.length - 1; i++) {
         const a = r.p[i], c = r.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.5) continue;
         const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
-        for (let s = 0; s < L; s += 1) { const x = a[0] + dx * s, z = a[1] + dz * s; pts.push([x, z, dx, dz, inOther(x, z, r)]); }
+        for (let s = 0; s < L; s += 1) { const x = a[0] + dx * s, z = a[1] + dz * s; pts.push([x, z, dx, dz, junction(x, z, dx, dz, r)]); }
       }
-      const zebra = (k) => {
-        const q = pts[k]; if (!q || q[4] || !this.inB(q[0], q[1])) return;
+      const zebra = (k, dir) => {
+        const q = pts[k]; if (!q || !this.inB(q[0], q[1])) return;
+        for (let j = 0; j < 16; j++) { const e = pts[k + dir * j]; if (!e || e[4]) return; }
+        for (const s of [-1.6, 1.6]) for (const o of [-r.w / 2 + 0.6, 0, r.w / 2 - 0.6]) if (junction(q[0] + q[2] * s - q[3] * o, q[1] + q[3] * s + q[2] * o, q[2], q[3], r, 5)) return;
+        for (const e of zebras) {
+          const x = q[0] - e[0], z = q[1] - e[1], par = Math.abs(q[2] * e[2] + q[3] * e[3]) > 0.8, along = Math.abs(x * q[2] + z * q[3]), across = Math.abs(x * q[3] - z * q[2]);
+          if (par ? along < 14 && across < (r.w + e[4]) / 2 - 0.5 || along >= 4 && along < 14 && across < 14 : Math.hypot(x, z) < 8.5) return;
+        }
+        zebras.push([q[0], q[1], q[2], q[3], r.w]);
         for (let o = -r.w / 2 + 0.7; o <= r.w / 2 - 0.7; o += 0.9) { const x = q[0] - q[3] * o, z = q[1] + q[2] * o; paint.ribbon([[x - q[2] * 1.5, z - q[3] * 1.5], [x + q[2] * 1.5, z + q[3] * 1.5]], 0.45, 0.043, [0.96, 0.96, 0.93]); }
       };
-      for (let k = 1; k < pts.length; k++) { if (pts[k][4] && !pts[k - 1][4]) zebra(k - 4); else if (!pts[k][4] && pts[k - 1][4]) zebra(k + 3); }
+      for (let k = 1; k < pts.length; k++) { if (pts[k][4] && !pts[k - 1][4]) zebra(k - 4, -1); else if (!pts[k][4] && pts[k - 1][4]) zebra(k + 3, 1); }
     }
+    this.zebras = zebras;
     put(root, this.pav, ctx.SH.paver, { cast: false }); put(root, asph, ctx.SH.asphalt, { cast: false }); put(root, paint, ctx.SH.paint, { cast: false });
     // street-name plates on posts, trees and lamps along the wider streets
     const plates = new Mesher(), done = new Map();
@@ -202,23 +224,35 @@ export class Town {
           b.box(M.metal, 0.07, 2.9, 0.07, x, 1.45, z);
           for (const s of [1, -1]) plates.quad([x - dx * 0.62 * s - dz * 0.045 * s, 2.5, z - dz * 0.62 * s + dx * 0.045 * s], [x + dx * 0.62 * s - dz * 0.045 * s, 2.5, z + dz * 0.62 * s + dx * 0.045 * s], [x + dx * 0.62 * s - dz * 0.045 * s, 2.86, z + dz * 0.62 * s + dx * 0.045 * s], [x - dx * 0.62 * s - dz * 0.045 * s, 2.86, z - dz * 0.62 * s + dx * 0.045 * s], streetUV(ni), [1, 1, 1]);
         }
-        if (r.w >= 8) {
-          for (; nextTree <= acc + L; nextTree += 17, side = -side) { const [x, z] = at(nextTree - acc, side); if (!this.insideHouse(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 40) && !this.onRoad(x, z, 0.4)) ctx.trees.push([x, z, 0.8 + hash(x, z) * 0.5, 1]); }
-          for (; nextLamp <= acc + L; nextLamp += 34) { const sd = Math.round(nextLamp / 34) % 2 ? 1 : -1, [x, z] = at(nextLamp - acc, sd); if (!this.insideHouse(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 20) && !this.onRoad(x, z, 0.3)) ctx.lamps.push([x, z, Math.atan2(-dx * sd, dz * sd)]); }
+        if (r.w >= 8 || r.o) {
+          for (; nextTree <= acc + L; nextTree += r.o ? 22 : 17, side = r.o ? 1 : -side) { const [x, z] = at(nextTree - acc, side); if (!this.insideHouse(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 40) && !this.onRoad(x, z, 0.4)) ctx.trees.push([x, z, 0.8 + hash(x, z) * 0.5, 1]); }
+          for (; nextLamp <= acc + L; nextLamp += 34) { const sd = r.o || Math.round(nextLamp / 34) % 2 ? 1 : -1, [x, z] = at(nextLamp - acc, sd); if (!this.insideHouse(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 20) && !this.onRoad(x, z, 0.3)) ctx.lamps.push([x, z, Math.atan2(-dx * sd, dz * sd)]); }
         }
         acc += L;
       }
     }
     // as on the spot: a planted strip (kerb, clipped hedge, a small palm now and then) down the middle of the trunk roads,
-    // open at every junction; concrete power poles with their wires along one side of the ordinary streets
+    // open at every junction (this.med: the strips between two one-way carriageways); concrete power poles with their wires along one side of the ordinary streets
     const extra = new Mesher();
     const crossing = (x, z, self, pad) => {
       for (const o of this.roads) {
-        if (o === self || o.k !== 'r' || o.w < 5 || (o.n && o.n === self.n)) continue;
+        if (o === self || o.k !== 'r' || o.o || o.w < 5 || (o.n && o.n === self.n)) continue;
         for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], c = o.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < o.w / 2 + pad) return true; }
       }
       return false;
     };
+    for (const r of this.med) {
+      let n = 0; const hw = Math.min(r.w, 6) / 2 - 0.12;
+      for (let i = 0; i < r.p.length - 1; i++) {
+        const a = r.p[i], c = r.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.5) continue;
+        const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L, parts = Math.max(1, Math.round(L / 4)), h = L / parts / 2;
+        for (let j = 0; j < parts; j++, n++) {
+          const s = (j * 2 + 1) * h, x = a[0] + dx * s, z = a[1] + dz * s; if (!this.inB(x, z) || crossing(x, z, r, 4)) continue;
+          extra.box(x, z, dx, dz, h + 0.03, hw, 0.03, 0.2, [0.5, 0.5, 0.47]); extra.box(x, z, dx, dz, h + 0.03, Math.max(0.12, hw - 0.18), 0.2, hw > 0.5 ? 0.62 + hash(x, z) * 0.05 : 0.45, [0.05, 0.15, 0.04], [0.08, 0.22, 0.06]);
+          if (n % 6 === 3 && hw > 0.5) { extra.box(x, z, dx, dz, 0.1, 0.1, 0.6, 1.9, [0.16, 0.11, 0.07]); extra.box(x, z, dx, dz, 0.75, 0.75, 1.9, 2.15, [0.06, 0.2, 0.05]); extra.box(x, z, dx, dz, 0.4, 0.4, 2.15, 2.5, [0.09, 0.26, 0.07]); }
+        }
+      }
+    }
     for (const r of this.roads) {
       if (r.k !== 'r') continue;
       const len = r.p.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - r.p[i][0], p[1] - r.p[i][1]), 0);
@@ -226,14 +260,8 @@ export class Town {
       for (let i = 0; i < r.p.length - 1; i++) {
         const a = r.p[i], c = r.p[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.5) { acc += L; continue; }
         const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
-        if (r.w >= 15) {
-          for (let s = 2; s + 2 <= L; s += 4, n++) {
-            const x = a[0] + dx * s, z = a[1] + dz * s; if (!this.inB(x, z) || crossing(x, z, r, 6)) continue;
-            extra.box(x, z, dx, dz, 2, 0.55, 0.03, 0.2, [0.5, 0.5, 0.47]); extra.box(x, z, dx, dz, 1.9, 0.36, 0.2, 0.68 + hash(x, z) * 0.08, [0.05, 0.15, 0.04], [0.08, 0.22, 0.06]);
-            if (n % 6 === 3) { extra.box(x, z, dx, dz, 0.1, 0.1, 0.6, 1.9, [0.16, 0.11, 0.07]); extra.box(x, z, dx, dz, 0.75, 0.75, 1.9, 2.15, [0.06, 0.2, 0.05]); extra.box(x, z, dx, dz, 0.4, 0.4, 2.15, 2.5, [0.09, 0.26, 0.07]); }
-          }
-        } else if (r.w >= 5 && r.w <= 13 && len > 60) {
-          const e = r.w / 2 + 0.8;
+        if (r.w >= 5 && r.w <= 13 && len > 60) {
+          const e = (r.w / 2 + 0.8) * (r.o ? -1 : 1);      // a one-way half has its outer side on the right
           for (; nextPole <= acc + L; nextPole += 38) {
             const s = nextPole - acc, x = a[0] + dx * s + dz * e, z = a[1] + dz * s - dx * e;
             if (this.insideHouse(x, z) || !this.inB(x, z, this.cfg.rect ? 4 : 20) || this.onRoad(x, z, 0.15)) continue;

@@ -72,7 +72,9 @@ export class Police {
     const pts = Math.abs(p.x) < 420 && Math.abs(p.z) < 420 ? [...CAMPUS_POSTS] : [], R = this.region;
     if (R?.ready) for (const c of R.cells.values()) { if (!c.ready) continue; for (const q of (c._posts ||= postsOf(c))) pts.push(q); }
     for (const q of pts) q[3] = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2;
-    this.near = pts.sort((a, b) => a[3] - b[3]).slice(0, NPOST);
+    pts.sort((a, b) => a[0] - b[0]); const kept = [];      // where several streets meet, one officer is enough: at least 45 m between two posts
+    for (const q of pts) { let ok = true; for (let i = kept.length - 1; i >= 0 && q[0] - kept[i][0] < 45; i--) if (Math.hypot(q[0] - kept[i][0], q[1] - kept[i][1]) < 45) { ok = false; break; } if (ok) kept.push(q); }
+    this.near = kept.sort((a, b) => a[3] - b[3]).slice(0, NPOST);
     this.posts.forEach((b, i) => { const q = this.near[i]; b.g.visible = !!q; if (q) { b.g.position.set(q[0], 0, q[1]); b.g.rotation.y = q[2]; b.rider.visible = true; } });
   }
   /** What is the player doing wrong? null when everything is fine. */
