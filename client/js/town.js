@@ -8,6 +8,7 @@ import { Builder, pointInPoly } from './kit.js';
 import { Mesher, hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, frontAtlas, frontMaterial, signAtlas, signUV, SIGNS, COMMON_SIGNS, INSIDE, streetAtlas, streetUV, roofTileTexture } from './townkit.js';
 import { buildCitadel, CITADEL } from './citadel.js';
 import { OPEN_SHOPS } from './streetshops.js';
+import { buildLandmark } from './landmarks.js';
 
 export const SONTAY = { id: 'sontay', name: 'Sơn Tây', ox: 1812, oz: -3322, radius: 470, file: 'data/sontay.json' };
 const G0 = 3.6, FLOOR = 3.3;
@@ -105,6 +106,8 @@ export class Town {
     this.buildGround(ctx, cit);
     this.buildRoads(ctx);
     this.buildHouses(ctx);
+    this.marks = (d.lm || []).flatMap(l => l[7].map(r => r.map(m)));      // footprints of the hand-made places, for the small map
+    for (const l of d.lm || []) buildLandmark(ctx, l);
     this.buildGreenery(ctx, cit);
 
     put(root, ctx.plain, ctx.SH.plain); put(root, ctx.tiled, ctx.SH.tiled);

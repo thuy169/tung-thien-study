@@ -53,7 +53,7 @@ export class MiniMap {
       const kind = r.k !== 'r' ? 0 : r.w >= 8 ? 2 : 1; if (kind !== pass) continue;
       g.strokeStyle = kind === 2 ? C_MAIN : kind === 1 ? C_ROAD : C_LANE; g.lineWidth = Math.max(r.w, 1.6 / s); line(r.p);
     }
-    if (R < 200) { g.fillStyle = C_HOUSE; for (const k of cells) for (const h of k.houses) { const a = h.r[0]; if (Math.abs(a[0] - px) > R + 30 || Math.abs(a[1] - pz) > R + 30) continue; poly(h.r); g.fill(); } }
+    if (R < 200) { g.fillStyle = C_HOUSE; for (const k of cells) for (const h of k.houses) { const a = h.r[0]; if (Math.abs(a[0] - px) > R + 30 || Math.abs(a[1] - pz) > R + 30) continue; poly(h.r); g.fill(); } for (const k of cells) for (const r of k.marks || []) { poly(r); g.fill(); } }
     g.restore();
     // blips: drawn upright, kept on the rim when they are outside the circle
     const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw), blink = Math.floor(performance.now() / 250) % 2;
