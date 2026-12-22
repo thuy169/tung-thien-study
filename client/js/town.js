@@ -2,6 +2,7 @@
 // © OpenStreetMap contributors, ODbL – see tools/bake-region.mjs). region.js builds the 300 m cells around the
 // player with it (cfg.rect, data already in the school's coordinates) and, once, the old citadel of Sơn Tây
 // (cfg.citadel: local axes x = east, z = south from the middle of the citadel, turned by cfg.rot into the world).
+import { rowRings, unpackRow } from './rows.js';
 import * as THREE from 'three';
 import { Builder, pointInPoly } from './kit.js';
 import { Mesher, hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, frontAtlas, frontMaterial, signAtlas, signUV, SIGNS, streetAtlas, streetUV, roofTileTexture } from './townkit.js';
@@ -76,6 +77,9 @@ export class Town {
     this.roads = d.roads.map(r => ({ ...r, p: r.p.map(m) }));
     this.med = (d.med || []).map(r => ({ w: r.w, p: r.p.map(m) }));
     this.houses = d.buildings.map(b => ({ ...b, r: b.r.map(m) }));
+    // rows of houses put along the streets where the map data has none (tools/fill-houses.mjs), and low walls where no house can stand
+    for (const w of d.fill || []) for (const q of rowRings(unpackRow(w.p), w.d)) this.houses.push({ r: q, f: (w.s || hash(q[0][0], q[0][1], 7) < 0.22 ? '2' : '3') + '000', row: 1, ...(w.v ? { v: 1 } : {}) });
+    this.walls = (d.wall || []).map(unpackRow);
     this.green = d.green.map(g => ({ k: g.k, r: g.r.map(m) })); this.water = d.water.map(r => r.map(m)); this.plaza = d.plaza.map(r => r.map(m));
     this.rivers = d.rivers.map(r => ({ w: r.w, p: r.p.map(m) })); this.labels = d.labels.map(l => ({ ...l, p: m(l.p) }));
     // helpers shared with citadel.js
@@ -277,6 +281,10 @@ export class Town {
         }
         acc += L;
       }
+    }
+    for (const w of this.walls) for (let i = 0; i < w.length - 1; i++) {
+      const a = w[i], c = w[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.2) continue; const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L, x = (a[0] + c[0]) / 2, z = (a[1] + c[1]) / 2;
+      extra.box(x, z, dx, dz, L / 2 + 0.05, 0.09, 0, 0.95, [0.72, 0.69, 0.6]); extra.box(x, z, dx, dz, L / 2 + 0.09, 0.14, 0.95, 1.05, [0.5, 0.48, 0.43]); ctx.coll.seg(a, c, 0.24, 0, 1.6);
     }
     put(root, extra, ctx.SH.plain);
     if (plates.p.length) { const pm = new THREE.MeshStandardMaterial({ map: streetAtlas(names), roughness: 0.5, vertexColors: true, name: 'townPlates' }); this.own.push(pm); root.add(plates.build(pm, { cast: false })); }

@@ -3,6 +3,7 @@
 // The map is cut into 300 m cells; the cells near the player are built as they come close and taken out again
 // when they are far away, so you can walk, cycle or drive from the school gate to the old citadel and beyond.
 import { Town } from './town.js';
+import { campusData } from './campusrows.js';
 
 const R_BUILD = 340, R_DROP = 640, CAMPUS = 300;
 const EMPTY = { roads: [], buildings: [], green: [], water: [], plaza: [], rivers: [], labels: [] };
@@ -50,12 +51,18 @@ export class Region {
     const t = new Town(this.world, { id: 'c' + w.k, ox: 0, oz: 0, data, rect: [w.cx * C, (w.cx + 1) * C, w.cz * C, (w.cz + 1) * C], noGround: this.citCells.has(w.k), blocked: (x, z) => !!s.citadel && s.citadel.blocked(...s.Tinv(x, z)) });
     t.build(); t.ready = true; t.cx = w.cx; t.cz = w.cz; this.cells.set(w.k, t);
   }
+  /** The rows of houses along the streets inside the school's square (it has no cells of its own). */
+  buildCampus() {
+    const t = new Town(this.world, { id: 'campus', ox: 0, oz: 0, data: this.campus ||= campusData(this.world.coll), rect: [-CAMPUS, CAMPUS, -CAMPUS, CAMPUS], noGround: true });
+    t.build(); t.ready = true; t.cx = t.cz = -0.5; this.cells.set('campus', t);
+  }
   /** Called every frame: builds at most one cell at a time, the nearest first. */
   update(pos) {
     if (!this.index) return;
     const now = performance.now(); if (now < this.next) return; this.next = now + 120;
     const { x, z } = pos;
     if (!this.site.ready && this.nearCitadel(x, z, 1150)) { this.buildSite(); this.next = now + 250; return; }
+    if (!this.cells.has('campus') && Math.max(Math.abs(x), Math.abs(z)) < CAMPUS + 120) { this.buildCampus(); return; }
     for (const w of this.wanted(x, z, R_BUILD)) {
       if (this.cells.has(w.k)) continue;
       const t = this.tile(w.cx, w.cz); if (!t.data) continue;      // still loading: try the next one meanwhile
