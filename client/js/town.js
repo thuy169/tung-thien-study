@@ -255,7 +255,7 @@ export class Town {
         for (let j = 0; j < parts; j++, n++) {
           const s = (j * 2 + 1) * h, x = a[0] + dx * s, z = a[1] + dz * s; if (!this.inB(x, z) || crossing(x, z, r, 4)) continue;
           extra.box(x, z, dx, dz, h + 0.03, hw, 0.03, 0.2, [0.5, 0.5, 0.47]); extra.box(x, z, dx, dz, h + 0.03, Math.max(0.12, hw - 0.18), 0.2, hw > 0.5 ? 0.62 + hash(x, z) * 0.05 : 0.45, [0.05, 0.15, 0.04], [0.08, 0.22, 0.06]);
-          if (n % 6 === 3 && hw > 0.5) { extra.box(x, z, dx, dz, 0.1, 0.1, 0.6, 1.9, [0.16, 0.11, 0.07]); extra.box(x, z, dx, dz, 0.75, 0.75, 1.9, 2.15, [0.06, 0.2, 0.05]); extra.box(x, z, dx, dz, 0.4, 0.4, 2.15, 2.5, [0.09, 0.26, 0.07]); }
+          if (n % 6 === 3 && hw > 0.5 && !(this.data.palm || []).length) { extra.box(x, z, dx, dz, 0.1, 0.1, 0.6, 1.9, [0.16, 0.11, 0.07]); extra.box(x, z, dx, dz, 0.75, 0.75, 1.9, 2.15, [0.06, 0.2, 0.05]); extra.box(x, z, dx, dz, 0.4, 0.4, 2.15, 2.5, [0.09, 0.26, 0.07]); }
         }
       }
     }
