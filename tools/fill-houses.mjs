@@ -1,4 +1,5 @@
 // Lines every street with houses where the map data has none, so that no street runs through nothing (run after clear-roads.mjs):
+// (and after apply-survey.mjs: nothing is invented inside the zones of a surveyed street, nor in front of a house that is in the map data)
 //   node tools/fill-houses.mjs <folder with raw *.json> <client/data/region>
 // These rows are NOT surveyed houses. A row follows its street exactly: neighbours share their side walls and stand at one distance
 // from the kerb. A cell gets  fill: { d: depth, s: 1 on a shopping street, v: 1 in the old village, p: packed points between the
@@ -25,7 +26,7 @@ class Grid {
 const hitPoly = (G, x, z) => G.at(x, z).some(r => inPoly(x, z, r));
 
 // ---- what is there already
-const pieces = [], HG = new Grid(16), NO = new Grid(40), RG = new Grid(24), RV = new Grid(24), FG = new Grid(16);
+const pieces = [], HG = new Grid(16), NO = new Grid(40), RG = new Grid(24), RV = new Grid(24), FG = new Grid(16), ZN = [];
 const segs = (G, p, w, pad, o) => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; G.add(Math.min(a[0], b[0]) - w / 2 - pad, Math.max(a[0], b[0]) + w / 2 + pad, Math.min(a[1], b[1]) - w / 2 - pad, Math.max(a[1], b[1]) + w / 2 + pad, [a, b, w, o]); } };
 const spots = ix.places.map(p => [p.x, p.z, 16]);
 for (const t of tiles) for (const k in t) {
@@ -33,6 +34,7 @@ for (const t of tiles) for (const k in t) {
   for (const r of c.roads) { const p = r.p.map(m), o = { ...r, p }; pieces.push(o); segs(RG, p, r.w, 9, o); }
   for (const b of c.buildings) HG.poly(b.r.map(m));
   for (const w of c.water) NO.poly(w.map(m)); for (const w of c.plaza) NO.poly(w.map(m));
+  for (const w of c.zone || []) { const z = w.map(m); NO.poly(z); ZN.push(z); }
   for (const g of c.green) if (g.k !== 'f') NO.poly(g.r.map(m));
   for (const r of c.rivers) segs(RV, r.p.map(m), r.w, 3);
   for (const l of c.labels) spots.push([l.p[0] / 10, l.p[1] / 10, 24]);
@@ -77,11 +79,14 @@ streets.sort((a, b) => b.w - a.w);      // the main streets get their rows first
 const cellOf = new Map(); tiles.forEach(t => { for (const k in t) cellOf.set(k, t[k]); });
 const keyOf = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
 const pack = (pts) => { const o = []; let x = 0, z = 0; for (const p of pts) { const a = Math.round(p[0] * 10), b = Math.round(p[1] * 10); o.push(a - x, b - z); x = a; z = b; } return o; };
+/** Does a house of the map data stand behind this point of a street's side (nx, nz = away from the street)? Then that is the real row, set back behind its pavement. */
+const real = (x, z, nx, nz) => { for (let d = 0; d <= 16; d += 1) if (hitPoly(HG, x + nx * d, z + nz * d)) return true; return false; };
 /** Do two convex plots overlap? */
 const cut = (A, B) => { for (const [X, Y] of [[A, B], [B, A]]) for (let i = 0; i < X.length; i++) { const a = X[i], b = X[(i + 1) % X.length], nx = a[1] - b[1], nz = b[0] - a[0]; let hi = -1e9; for (const p of Y) hi = Math.max(hi, (p[0] - a[0]) * nx + (p[1] - a[1]) * nz); if (hi <= 0.05 * Math.hypot(nx, nz)) return false; } return true; };
 /** May a house stand on this plot? */
 const free = (q, own, w) => {
   let A = 0;
+  { const a = q[0], b = q[1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; for (const t of [0.1, 0.5, 0.9]) if (real(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, nx, nz)) return false; }
   for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4]; A += a[0] * b[1] - b[0] * a[1]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 3.2 || (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) <= 0) return false; }
   if (A / 2 < 16) return false;
   const near = new Set(), look = (x, z) => { if (special(x, z) || hitPoly(HG, x, z) || hitPoly(NO, x, z) || wet(x, z)) return false; for (const f of FG.at(x, z)) near.add(f); for (const h of HG.at(x, z)) for (const v of h) if (inPoly(v[0], v[1], q)) return false; return true; };
@@ -122,11 +127,12 @@ for (const st of streets) for (const side of st.o ? [1] : [1, 0]) {
     if (run.length > 2) { const u = [run[0]]; for (let i = 1; i < run.length - 1; i++) { const a = u.at(-1), b = run[i + 1]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 24 || sdist(run[i][0], run[i][1], a, b) > 0.12) u.push(run[i]); } u.push(run.at(-1)); const c = cellOf.get(keyOf(run[0][0], run[0][1])); if (c) { (c.wall ||= []).push(pack(u)); nWall++; mWall += run.length; } }
     run = [];
   };
+  const behind = (q) => { const c = pos(q), f = front(q); return real(f[0], f[1], (f[0] - c[0]) / off, (f[1] - c[1]) / off); };
   let ci = 0, len = 0;
   for (let q = 0.5; q < L; q += 1) {
     while (ci < covered.length && covered[ci][1] < q) ci++;
     const [x, z] = front(q), inRow = ci < covered.length && covered[ci][0] < q;
-    if (inRow || toRoad(x, z, st.own) < 5 || toRoad(x, z) < back(st.w) - 0.5 || hitPoly(HG, x, z) || hitPoly(FG, x, z) || special(x, z)) { end(); len = 0; continue; }
+    if (inRow || toRoad(x, z, st.own) < 5 || toRoad(x, z) < back(st.w) - 0.5 || hitPoly(HG, x, z) || hitPoly(FG, x, z) || special(x, z) || ZN.some(r => inPoly(x, z, r)) || behind(q)) { end(); len = 0; continue; }
     if (++len % 32 === 0) { end(); q += 1; continue; }      // a way through on foot
     run.push([x, z]);
   }
