@@ -46,8 +46,6 @@ export default {
     [291.7, 2, '#9a6a48', 'r', 'x', 'b', -1, '#5f7fb0'], [296, 2, '#a89f92', 'f', 'x', 'w', [57, 1.5, '#f08a3a'], '#5f7fb0'], [300.6, 2, '#efe6c8', 't', 'x', 'b', -1, '#8a96a2'],
     [322.7, 1, '#b0885a', 'm', 'x', 'n', -1, 0], [327, 2, '#d8cfa8', 'f', 'x', 'n', [57, 1.4, '#e3c83a'], 0], [335, 1, '#4c524c', 'm', 'g', 'n', [10, 1.3, '#1f7a50'], 0], [342, 2, '#4a4d52', 'f', 'g', 'n', [5, 2, '#3c3f45'], 0], [347, 4, '#e6e8e6', 'f', 'x', 'b', [17, 1.2, '#1f7a50'], 0], [350, 3, '#d8cdb8', 'f', 'x', 'w', [41, 0.9, '#cf2f2a'], '#9aa4ae'], [354, 1, '#9a958c', 'm', 'x', 'n', [13, 0.9, '#c8a020'], 0], [358, 1, '#d9b45a', 't', 'g', 'n', [60, 1, '#c8322c'], 0],
   ],
-  // the two-storey offices behind a brick and cream fence on the west side
-  school: [265, 2, '#e4d8b4'],
   // boxes: [s, e, half length along the street, half depth, y0, y1, colour, 1 = solid]
   boxes: [
     // yellow garden wall and the white five-storey block behind it at the north end
@@ -59,8 +57,6 @@ export default {
     [65, -36.6, 20, 0.12, 0, 2.4, '#d9d0b4', 1], [50.6, -18.2, 0.5, 0.18, 0, 4.4, '#2f5f9e', 1], [93, -19, 6.8, 0.12, 0, 2.3, '#dcd4bb', 1],
     // green yard gate between the low shops
     [181, -18.8, 1.45, 0.08, 0, 2.7, '#4e7a58', 1],
-    // offices: gate with its blue board, orange coping
-    [290.2, -18.6, 0.35, 0.35, 0, 4, '#c9c4b4', 1], [295.4, -18.6, 0.35, 0.35, 0, 4, '#c9c4b4', 1], [292.8, -18.6, 3, 0.3, 3.5, 4.3, '#2456a6', 0], [292.8, -18.6, 3.4, 0.7, 4.3, 4.6, '#c8674a', 0], [288.7, -17, 1.2, 0.12, 0, 1.5, '#d9cfae', 1],
     // east side: yellow walls and the green gate at the north end; painted wall and gate at the south end
     [39.5, 17.6, 11.5, 0.12, 0, 2.2, '#e3bf62', 1], [52.6, 17.6, 1.5, 0.08, 0, 2.3, '#2f5a45', 1], [50.9, 17.6, 0.3, 0.3, 0, 2.8, '#e3bf62', 1], [54.3, 17.6, 0.3, 0.3, 0, 2.8, '#e3bf62', 1], [58.8, 17.6, 4.2, 0.12, 0, 2.2, '#e3a94e', 1],
     // second petrol station, red: canopy set back from the street, two fat red pillars, pumps, low kiosk behind
@@ -70,7 +66,7 @@ export default {
     [425.6, 18, 1.5, 0.4, 0, 6, '#a9a59c', 1], [434.8, 18, 1.3, 0.4, 0, 6, '#a9a59c', 1], [430.2, 17.7, 6, 0.15, 4.6, 6.4, '#e87a4a', 0], [425.6, 17.5, 1.1, 0.06, 1, 3.2, '#e2683c', 0], [434.8, 17.5, 1, 0.06, 1, 3.2, '#e2683c', 0], [429, 17.9, 1.9, 0.08, 0.2, 1.3, '#d8dadc', 1], [430.2, 34, 6.4, 5, 0, 21, '#9c8a72', 1], [430.2, 28.9, 6.4, 0.1, 4, 4.6, '#8a2f28', 0],
     [462.4, 17.8, 5.8, 0.12, 0, 2, '#d3c6a4', 1], [462.4, 17.75, 5.6, 0.1, 2, 3.6, '#8fa3b8', 0],
   ],
-  // fence of the offices: posts every 3.6 m on a low wall with a brick band: s0, s1, e
+  // fence of the old school (the school itself: zz-landmarks.mjs): posts every 3.6 m on a low wall with a brick band: s0, s1, e
   fence: [[239.5, 287.5, -17]],
   // big shade trees on the pavements: [side e, every … m, from, to, gaps left at lanes and gates]
   trees: { size: 1.55, rows: [[-14, 9, 90, 470], [-20.6, 9, 12, 44], [13.6, 9.5, 88, 470], [13.6, 11, 14, 48]], gaps: [[-1, 313, 322], [-1, 289, 297], [-1, 181, 186], [1, 109, 115], [1, 149, 154.5], [1, 190, 196], [1, 233, 239], [1, 316, 320], [1, 360, 364.5], [1, 426, 435]] },
