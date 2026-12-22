@@ -36,7 +36,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST') { res.writeHead(405, cors); return res.end(); }
       const ip = String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '');
       let r;
-      try { r = await accountApi(JSON.parse(await readBody(req, 24000)), ip); }
+      try { r = await accountApi(JSON.parse(await readBody(req, 90000)), ip); }
       catch (e) { if (!e.status) { console.warn('account:', e.message); if (!acc.note) acc.note = String(e.message).slice(0, 140); } r = [e.status || 500, e.status === 413 ? 'Dữ liệu quá lớn.' : e.status === 400 ? 'Yêu cầu không hợp lệ.' : 'Máy chủ đang bận, thử lại sau nhé.']; }
       res.writeHead(r[0], { ...cors, 'content-type': 'application/json; charset=utf-8' });
       return res.end(JSON.stringify(typeof r[1] === 'string' ? { ok: false, msg: r[1] } : { ok: true, ...r[1] }));
@@ -167,8 +167,9 @@ function cleanData(d) {
   const o = {}, m = Number(d?.money);
   o.money = Number.isFinite(m) ? Math.max(-1e9, Math.min(1e13, Math.round(m))) : 100000;
   for (const k of ['look', 'gifts', 'phone']) if (d?.[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) o[k] = d[k];
+  if (d?.goods && typeof d.goods === 'object' && !Array.isArray(d.goods)) o.goods = Object.fromEntries(Object.entries(d.goods).filter(([k, n]) => k.length < 60 && Number.isInteger(n) && n > 0 && n < 1e6).slice(0, 700));
   if (Array.isArray(d?.owned)) o.owned = [...new Set(d.owned.filter(x => typeof x === 'string' && x.length < 40))].slice(0, 200);
-  if (JSON.stringify(o).length > 12000) throw Object.assign(new Error('too big'), { status: 413 });
+  if (JSON.stringify(o).length > 40000) throw Object.assign(new Error('too big'), { status: 413 });
   return o;
 }
 const BAD_LOGIN = 'Sai tên đăng nhập hoặc mật khẩu.';
