@@ -45,9 +45,10 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
   let nNew = 0, nKnown = 0; const made = [];
   for (const side of rows) for (const h of side.list) {
     const o = Math.sign(side.e), [s0, s1, ...rest] = h, f = side.e, b = side.e + o * side.d;
-    const g = B ? B.at((s0 + s1) / 2) : undefined; let r = [[s0, f], [s1, f], [s1, b], [s0, b]].map(q => P(...q, g)), code = '2000';
+    // side.at: these houses stand along the stretch at that s (corner of a fork)
+    const g = B ? B.at(side.at ?? (s0 + s1) / 2) : undefined; let r = [[s0, f], [s1, f], [s1, b], [s0, b]].map(q => P(...q, g)), code = '2000';
     if (area(r) < 0) { r = [r[1], r[0], r[3], r[2]]; }
-    const m = P((s0 + s1) / 2, (f + b) / 2), c = cell(m); if (!c) continue;
+    const m = P((s0 + s1) / 2, (f + b) / 2, g), c = cell(m); if (!c) continue;
     const hit = c.buildings.find(x => !x.sv && (inPoly(m[0], m[1], x.r.map(p => [p[0] / 10, p[1] / 10])) || inPoly(x.r[0][0] / 10, x.r[0][1] / 10, r)));
     if (hit) { console.log('on top of a mapped house', s0, s1); continue; }
     if (B && onRoad(r)) { console.log('on a road', s0, s1); continue; }
