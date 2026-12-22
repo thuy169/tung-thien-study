@@ -223,7 +223,7 @@ async function joinRoom(code) {
 
 function enterRoom(w) {
   const r = w.room;
-  S.inRoom = true; S.me = w.id; S.code = r.code; S.hostId = r.hostId; S.ai = !!w.ai;
+  give.to = null; give.sent = 0; S.inRoom = true; S.me = w.id; S.code = r.code; S.hostId = r.hostId; S.ai = !!w.ai;
   voice = new Voice((t, d) => net?.send(t, d), updateVoiceHud);
   calls = new Calls({ voice, send: (t, d) => net?.send(t, d), nameOf: (id) => S.players.get(id)?.name, toast, onState: updateVoiceHud });
   updateVoiceHud();
@@ -327,7 +327,7 @@ function bindNet(n) {
   n.on('answer', (m) => { const r = asks.get(m.rid); if (r) { asks.delete(m.rid); r(m.text || null, m); } });
   n.on('sig', ({ from, k, d, ch }) => { if (['offer', 'answer', 'ice', 'bye'].includes(k)) voice?.onSignal(from, k, d, ch); else calls?.onSig(from, k); });
   n.on('gave', ({ to, n: sum, err }) => {
-    give.busy = 0;
+    give.sent = 0; renderGive();
     if (err) { audio.wrong(); if ($('giveModal').classList.contains('hidden')) toast(esc(err), 'bad'); else $('giveError').textContent = err; return; }
     addMoney(-sum); audio.pop(); toast(`💸 Bạn đã cho <b>${esc(S.players.get(to)?.name || 'bạn ấy')}</b> ${vnd(sum)}. Ví còn ${vnd(settings.money)}.`, 'ok', 5000);
     if (!$('giveModal').classList.contains('hidden')) { $('giveModal').classList.add('hidden'); updateControlState(); player.lock(); }
@@ -384,7 +384,7 @@ const rewardFor = (q) => { const base = [20000, 50000, 100000][Math.max(1, Math.
 /** The wallet in the top bar: every digit where there is room, else "10.000 tỷ" (small windows, phones); pointing at it always shows the exact sum. */
 function showMoney(bump = false) {
   const el = $('money'), m = settings.money; el.textContent = el.title = vnd(m); el.style.color = m < 0 ? '#ff6b81' : '';
-  if (m >= 1e9) { const keys = document.querySelector('.t-top')?.getBoundingClientRect(), end = keys?.width ? keys.left : innerWidth; if (el.closest('.tb-right').getBoundingClientRect().right > end - 6) el.textContent = (m < 1e12 ? Math.floor(m / 1e7) / 100 : Math.floor(m / 1e9)).toLocaleString('vi-VN') + ' tỷ'; }
+  if (m >= 1e9) { const keys = document.querySelector('.t-top')?.getBoundingClientRect(), end = keys?.width ? keys.left : innerWidth; if (Math.max(el.closest('.tb-right').getBoundingClientRect().right, $('timerBox').getBoundingClientRect().right) > end - 6) el.textContent = (m < 1e12 ? Math.floor(m / 1e7) / 100 : Math.floor(m / 1e9)).toLocaleString('vi-VN') + ' tỷ'; }
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
 addEventListener('resize', () => { if (S.inRoom) showMoney(); });
@@ -392,7 +392,7 @@ function addMoney(n) { settings.money = Math.min(MONEY_MAX, settings.money + n);
 function reward(q) { const n = rewardFor(q); addMoney(n); toast(`💰 Trả lời đúng, được cộng <b>${vnd(n)}</b>. Ví: ${vnd(settings.money)}`, 'ok'); return n; }
 function pay(price, what) {
   if (!(price > 0)) return true;
-  if (settings.money < price) { audio.wrong(); toast(`💸 Không đủ tiền mua <b>${esc(what)}</b>: cần ${vnd(price)}, ví có ${vnd(settings.money)}. Trả lời đúng câu hỏi (Tab) để kiếm thêm nhé!`, 'bad', 6000); return false; }
+  if (settings.money - give.sent < price) { audio.wrong(); toast(`💸 Không đủ tiền mua <b>${esc(what)}</b>: cần ${vnd(price)}, ví có ${vnd(settings.money)}. Trả lời đúng câu hỏi (Tab) để kiếm thêm nhé!`, 'bad', 6000); return false; }
   addMoney(-price); return true;
 }
 const FINES = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000];
@@ -411,26 +411,26 @@ function fine() {
 }
 
 // ---- give money to another player: pick who and how much; the wallet is charged when the server says it went through
-const give = { to: null, n: 0, busy: 0 };
+const give = { to: null, n: 0, sent: 0 };      // sent: a gift the server has not answered yet; it is already spoken for
 const GIVE_MIN = 1000, GIVE_QUICK = [10000, 50000, 100000, 500000, 1000000, 10000000], GIVE_BIG = [1e8, 1e9, 1e10, 1e11, 1e12];   // the big ones show up only in a wallet that can pay them
 function openGive() { give.n = 0; $('giveAmount').value = ''; $('giveError').textContent = ''; openModal('giveModal'); renderGive(); updateControlState(); audio.click(); }
 function renderGive() {
   if ($('giveModal').classList.contains('hidden')) return;
   const dist = (p) => { const o = p.avatar?.root?.position; return o ? Math.hypot(o.x - player.pos.x, o.z - player.pos.z) : 1e9; };
   const list = [...S.players.values()].filter(p => p.id !== S.me).sort((a, b) => dist(a) - dist(b));
-  if (!list.some(p => p.id === give.to)) give.to = list.length === 1 ? list[0].id : null;   // several people: never guess who
+  if (!list.some(p => p.id === give.to)) give.to = list.length === 1 && !give.n ? list[0].id : null;   // several people, or the chosen one has just left: never guess who
   $('giveWallet').textContent = vnd(settings.money);
   $('giveWho').innerHTML = list.length ? list.map(p => `<button class="pill ${p.id === give.to ? 'active' : ''}" style="--c:${esc(p.color)}" data-who="${p.id}"><i></i>${esc(p.name)} <small>${Math.round(dist(p))} m</small></button>`).join('') : '<span class="muted">Chưa có ai khác trong trường. Rủ bạn bè vào chơi cùng nhé!</span>';
   $('giveQuick').innerHTML = [...GIVE_QUICK, ...GIVE_BIG.filter(n => n <= settings.money)].map(n => `<button class="pill ${n === give.n ? 'active' : ''}" data-n="${n}" ${n > settings.money ? 'disabled' : ''}>${n >= 1e9 ? (n / 1e9).toLocaleString('vi-VN') + ' tỷ' : vnd(n)}</button>`).join('');
   const who = S.players.get(give.to);
-  $('giveSend').disabled = !who || !(give.n > 0);
-  $('giveSend').textContent = who && give.n > 0 ? `Cho ${who.name} ${vnd(give.n)}` : !who ? 'Chọn người nhận' : 'Chọn số tiền';
+  $('giveSend').disabled = !who || !(give.n > 0) || !!give.sent;
+  $('giveSend').textContent = give.sent ? 'Đang chuyển tiền…' : who && give.n > 0 ? `Cho ${who.name} ${vnd(give.n)}` : !who ? 'Chọn người nhận' : 'Chọn số tiền';
 }
 function sendGive() {
-  if ($('giveSend').disabled || performance.now() - give.busy < 4000) return;
+  if ($('giveSend').disabled || give.sent) return;
   if (!(give.n >= GIVE_MIN)) { $('giveError').textContent = `Số tiền ít nhất là ${vnd(GIVE_MIN)}.`; return; }
   if (give.n > settings.money) { $('giveError').textContent = `Ví của bạn chỉ có ${vnd(settings.money)}.`; return; }
-  $('giveError').textContent = ''; give.busy = performance.now(); net?.send('give', { to: give.to, n: give.n });
+  $('giveError').textContent = ''; give.sent = give.n; net?.send('give', { to: give.to, n: give.n }); renderGive();
 }
 function setupGive() {
   $('giveBtn').onclick = () => { $('giveBtn').blur(); openGive(); };
@@ -972,7 +972,7 @@ function openGarage() {
 }
 function buyVehicle(id) {
   const V = VEHICLES[id]; if (!V || ownVehicles().includes(id)) return;
-  if (settings.money < V.price) { toast('💸 Chưa đủ tiền mua ' + V.name.toLowerCase() + '.'); return; }
+  if (settings.money - give.sent < V.price) { toast('💸 Chưa đủ tiền mua ' + V.name.toLowerCase() + '.'); return; }
   settings.money -= V.price; settings.owned = [...new Set([...(settings.owned || []), 'veh:' + id])]; saveSettings(settings); showMoney(true);
   audio.pop(); toast(`${V.icon} Đã mua <b>${V.name}</b>! Bấm <b>Gọi xe</b> để xe tới chỗ bạn.`, 'ok', 5000); openGarage();
 }
@@ -1215,6 +1215,7 @@ function refresh() {
   else mini.classList.add('hidden');
   renderStudy();
   world.drawAllScreens({ packTitle: S.pack?.title, session: s, players: S.players.size });
+  requestAnimationFrame(() => { if (S.inRoom) showMoney(); });
 }
 
 function updateTimer() {
