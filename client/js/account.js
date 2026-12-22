@@ -4,7 +4,7 @@ import { modal, show } from './rooms.js';
 
 const KEY = 'tts.account.v1';
 /** What belongs to the account (everything else in the settings belongs to the device). */
-const SYNC = ['money', 'look', 'gifts', 'phone', 'owned'];
+const SYNC = ['money', 'look', 'gifts', 'phone', 'owned', 'goods'];
 const START = { money: 100000 };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

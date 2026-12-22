@@ -29,6 +29,7 @@ import { openChemLab, openPhysLab, openBioLab } from './labs.js';
 import { openPaint } from './paint.js';
 import { openWall, renderWall, drawWallTexture } from './wall.js';
 import { openShop } from './shops.js';
+import { openStreetShop } from './streetshops.js';
 import { Traffic, VEHICLES, VEHICLE_BY_CODE, vehicleSeats } from './traffic.js';
 import { Jobs } from './jobs.js';
 let miniMap = null, jobs = null, friendRide = null, nearFriend = null;
@@ -720,6 +721,8 @@ function shopCtx() {
     openBook: () => openBook(),
     openWall: () => openWallBoard(),
     bikeService: () => { S.bikeBoost = 1.15; applyGifts(); },
+    goods: () => settings.goods || {},
+    addGoods: (names) => { if (!names.length) return; const g = settings.goods = { ...(settings.goods || {}) }; for (const n of names) g[n] = (g[n] || 0) + 1; saveSettings(settings); audio.pop(); },
     phone: () => settings.phone || null,
     buyPhone: (id) => { settings.phone = { id }; saveSettings(settings); },
     openPhone: () => setTimeout(() => openPhoneUI(), 0),
@@ -1034,6 +1037,7 @@ function interact() {
     setVehicle(it.parked?.kind || '');
     player.ground = false; player.bike = true; applyGifts(); audio.pop(); if (player.vehicle) { toast(`${VEHICLES[player.vehicle].icon} Lên xe! W để chạy, Shift tăng tốc, E xuống xe.`, 'ok', 4000); return; } toast('🚲 Đã lấy xe đạp! W để đạp, Shift đạp nhanh, giữ <b>R</b> để bốc đầu, E để xuống xe. Nhớ đi đúng phần đường bên phải nhé.', 'ok', 6000); }
   if (it.type === 'shop') { openShop(it.shop, shopCtx()); updateControlState(); }
+  if (it.type === 'street') { openStreetShop(it.shop, shopCtx()); updateControlState(); }
   if (it.type === 'teacher') openTeacher(it.tid);
   if (it.type === 'home') { openHome(it.home, homeCtx()); updateControlState(); }
   if (it.type === 'ped') {

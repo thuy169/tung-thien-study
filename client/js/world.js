@@ -622,6 +622,11 @@ export class World {
     if (!this.iGrid.has(k)) this.iGrid.set(k, []);
     this.iGrid.get(k).push(it);
   }
+  removeInteracts(list) {
+    if (!list.length) return; const gone = new Set(list);
+    this.interactables = this.interactables.filter(it => !gone.has(it));
+    for (const it of list) { const k = Math.floor(it.pos.x / 4) + ',' + Math.floor(it.pos.z / 4), c = this.iGrid.get(k); if (c) { const l = c.filter(o => o !== it); if (l.length) this.iGrid.set(k, l); else this.iGrid.delete(k); } }
+  }
   addTube(f, u, v, yTop) {
     const [x, z] = f.p(u, v);
     this.b.box(this.M.white, 1.25, 0.04, 0.16, x, yTop - 0.02, z, { ry: f.ry, tile: 1 });

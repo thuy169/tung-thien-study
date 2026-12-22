@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Builder, pointInPoly } from './kit.js';
 import { Mesher, hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, frontAtlas, frontMaterial, signAtlas, signUV, SIGNS, COMMON_SIGNS, INSIDE, streetAtlas, streetUV, roofTileTexture } from './townkit.js';
 import { buildCitadel, CITADEL } from './citadel.js';
+import { OPEN_SHOPS } from './streetshops.js';
 
 export const SONTAY = { id: 'sontay', name: 'Sơn Tây', ox: 1812, oz: -3322, radius: 470, file: 'data/sontay.json' };
 const G0 = 3.6, FLOOR = 3.3;
@@ -43,7 +44,7 @@ const put = (root, mesher, mat, opt) => { if (mesher.p.length) root.add(mesher.b
 
 export class Town {
   constructor(world, cfg = SONTAY) {
-    this.world = world; this.cfg = cfg; this.ready = false; this.loading = null; this.data = cfg.data || (cfg.file ? null : EMPTY); this.colls = []; this.own = [];
+    this.world = world; this.cfg = cfg; this.ready = false; this.loading = null; this.data = cfg.data || (cfg.file ? null : EMPTY); this.colls = []; this.own = []; this.acts = [];
     const rot = cfg.rot || 0, cs = Math.cos(rot), sn = Math.sin(rot);
     this.T = (p) => [cfg.ox + p[0] * cs + p[1] * sn, cfg.oz - p[0] * sn + p[1] * cs];
     this.Tinv = (x, z) => { const dx = x - cfg.ox, dz = z - cfg.oz; return [dx * cs - dz * sn, dx * sn + dz * cs]; };
@@ -54,6 +55,7 @@ export class Town {
   /** Take this piece out of the world again. */
   dispose() {
     this.world.coll.removeAll(this.colls); this.colls = [];
+    this.world.removeInteracts(this.acts); for (const it of this.acts) OPEN_SHOPS.delete(it.shop); this.acts = [];
     if (!this.root) return;
     this.root.traverse(o => { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); });
     for (const m of this.own) { m.map?.dispose(); m.dispose(); }
@@ -295,6 +297,12 @@ export class Town {
     put(root, extra, ctx.SH.plain);
     if (plates.p.length) { const pm = new THREE.MeshStandardMaterial({ map: streetAtlas(names), roughness: 0.5, vertexColors: true, name: 'townPlates' }); this.own.push(pm); root.add(plates.build(pm, { cast: false })); }
   }
+  /** A house with a sign is a shop you can use: a place to press E every few metres along its front. */
+  shopDoor(h, trade, L, V) {
+    const n = Math.max(1, Math.round(L / 3.5)), name = SIGNS[trade][0];
+    if (!h.shop) { const m = this.T([V(0.5, 0)[0], V(0.5, 0)[2]]); h.shop = { trade, x: m[0], z: m[1] }; OPEN_SHOPS.add(h.shop); }
+    for (let k = 0; k < n; k++) { const v = V((k + 0.5) / n, 0, 0.7), w = this.T([v[0], v[2]]), it = { type: 'street', shop: h.shop, pos: new THREE.Vector3(w[0], 0, w[1]), label: 'Vào cửa hàng: ' + name }; this.world.addInteract(it); this.acts.push(it); }
+  }
   onRoad(x, z, pad = 0, paths = false) {
     for (const r of this.roads) { if (r.k !== 'r' && !paths) continue; for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], c = r.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r.w / 2 + pad) return true; } }
     return false;
@@ -355,6 +363,7 @@ export class Town {
         }
         if (f === 2 && !pub && !church && L > (a ? 1.8 : 2.6)) {      // shop sign over the door, sometimes a canvas awning
           const si = a ? Math.max(0, a.s) : Math.floor(hash(hi, i, 9) * COMMON_SIGNS), y0 = g0 - 0.62, y1 = g0 + 0.18, o = 0.16;
+          if (a ? a.s >= 0 : hash(hi, i, 5) < 0.8) this.shopDoor(h, si, L, V);
           if (a?.b && a.s >= 0) {      // a big board covering part of the storey above
             const top = Math.min(H + PAR + 0.6, y0 + a.b), col = lin(a.bc || SIGNS[si][1]), sh = Math.min((top - y0) * 0.62, L * 0.17), ym = (y0 + top) / 2, o2 = 1.02;
             plain.quad(V(0.02, y0, o2), V(0.98, y0, o2), V(0.98, top, o2), V(0.02, top, o2), null, col, face); plain.quad(V(0.02, top, 0), V(0.98, top, 0), V(0.98, top, o2), V(0.02, top, o2), null, CEMENT, [0, 1, 0]); plain.quad(V(0.02, y0, 0), V(0.98, y0, 0), V(0.98, y0, o2), V(0.02, y0, o2), null, CEMENT, [0, -1, 0]);
