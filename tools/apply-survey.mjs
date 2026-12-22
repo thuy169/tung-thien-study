@@ -29,6 +29,13 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
   const back = B ? B.back : (x, z) => { const X = x - OX, Z = z - OZ; return [n0 - (-S * X - C * Z), C * X - S * Z - e0]; };      // game -> s, e
   const cell = (p) => cells.get(Math.floor(p[0] / CELL) + ',' + Math.floor(p[1] / CELL)), add = (p, k, v) => { const c = cell(p); if (c) (c[k] ||= []).push(v); };
   const axis = (s) => { if (B) { const g = B.at(s); return [g.dx, g.dz]; } const a = P(0, 0), b = P(1, 0); return [b[0] - a[0], b[1] - a[1]]; };
+  // V.lanes: the two halves of a divided street, [side, from, to, distance of their middle from the line, width]; side streets that end on them follow
+  if (V.lanes) {
+    const key = (p) => p[0] + ',' + p[1], moved = new Map(), own = (r) => r.n === V.name && r.o, all = [...cells.values()].flatMap(c => c.roads);
+    const lane = (p) => { const q = back(p[0] / 10, p[1] / 10); return Math.abs(q[1]) > 12 ? null : { q, l: V.lanes.find(l => l[0] * q[1] > 1 && q[0] >= l[1] && q[0] <= l[2]) }; };
+    for (const r of all) if (own(r)) { const ls = r.p.map(lane), l = ls[0]?.l; if (l && ls.every(x => x && x.l === l)) r.w = l[4]; r.p.forEach((p, i) => { if (ls[i]?.l) moved.set(key(p), P(ls[i].q[0], ls[i].l[3]).map(T)); }); }
+    for (const r of all) r.p = r.p.map(p => moved.get(key(p)) || p);
+  }
   const rows = V.rows || [V.west, V.east], drop = V.drop || [];
   if (drop.length) for (const c of cells.values()) c.buildings = c.buildings.filter(b => { const q = b.r.map(p => back(p[0] / 10, p[1] / 10)), s = q.reduce((a, p) => a + p[0], 0) / q.length, e = q.reduce((a, p) => a + p[1], 0) / q.length; return !drop.some(d => s > d[0] && s < d[1] && e > d[2] && e < d[3]); });
   const look = ([lv, c, t, g, u, sg, aw]) => ({ lv, c, t, g: G[g], u: U[u], s: sg, ...(aw ? { w: aw } : {}) });
@@ -47,8 +54,10 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
     c.buildings.push({ r: r.map(p => p.map(T)), f: code, sv: 1, a: look(rest) }); made.push(r); nNew++;
   }
   // houses of the map data: the nearest one whose front faces this street
-  const row = []; for (const c of cells.values()) for (const b of c.buildings) { if (b.sv) continue; const q = b.r.map(p => back(p[0] / 10, p[1] / 10)), s = q.reduce((a, p) => a + p[0], 0) / q.length, lo = Math.min(...q.map(p => Math.abs(p[1]))); if (s > 0 && s < V.len && lo < 24) row.push({ b, s, e: q[0][1], lo }); }
-  for (const k of V.known) { const s = k[0], o = B ? k[1] : 1, rest = k.slice(B ? 2 : 1); const x = row.filter(r => r.e * o > 0 && !r.b.a).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0]; if (!x || Math.abs(x.s - s) > 4) { console.log('no mapped house at', s); continue; } x.b.a = look(rest); nKnown++; }
+  const row = []; for (const c of cells.values()) for (const b of c.buildings) { if (b.sv) continue; const q = b.r.map(p => back(p[0] / 10, p[1] / 10)), s = q.reduce((a, p) => a + p[0], 0) / q.length, lo = Math.min(...q.map(p => Math.abs(p[1]))); if (s > 0 && s < V.len && lo < (V.reach || 24)) row.push({ b, s, e: q[0][1], lo }); }
+  // the wall towards this street is the shop front, also when the map data had its front on another side or none
+  const front = (b) => { const q = b.r.map(p => back(p[0] / 10, p[1] / 10)), w = q.map((p, i) => { const o = q[(i + 1) % q.length]; return { m: Math.abs(p[1] + o[1]) / 2, along: Math.abs(p[0] - o[0]) > Math.max(1, Math.abs(p[1] - o[1])) }; }), lo = Math.min(...w.filter(x => x.along).map(x => x.m)); b.f = w.map((x, i) => x.along && x.m < lo + 1.5 ? '2' : b.f[i]).join(''); };
+  for (const k of V.known) { const s = k[0], o = B ? k[1] : 1, rest = k.slice(B ? 2 : 1); const x = row.filter(r => r.e * o > 0 && !r.b.a).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0]; if (!x || Math.abs(x.s - s) > 4) { console.log('no mapped house at', s); continue; } x.b.a = look(rest); front(x.b); nKnown++; }
   if (V.school) { const x = row.filter(r => r.e < 0).sort((a, b) => Math.abs(a.s - V.school[0]) - Math.abs(b.s - V.school[0]))[0]; if (x) x.b.a = { lv: V.school[1], c: V.school[2], t: 'f' }; }
   const box = (s, e, hs, he, y0, y1, col, solid) => { const n = Math.max(1, Math.ceil(hs / 20)); for (let i = 0; i < n; i++) { const p = P(s - hs + hs * (2 * i + 1) / n, e); const [ax, az] = axis(s); add(p, 'box', [T(p[0]), T(p[1]), +ax.toFixed(4), +az.toFixed(4), +(hs / n).toFixed(2), he, y0, y1, col, solid]); } };
   // the fuel station is drawn with boxes: its mapped outline goes
