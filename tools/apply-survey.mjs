@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), D = process.argv[2], CELL = 300;
 const files = fs.readdirSync(D).filter(f => /^r_.*\.json$/.test(f)), tiles = files.map(f => JSON.parse(fs.readFileSync(D + '/' + f, 'utf8'))), ix = JSON.parse(fs.readFileSync(D + '/index.json', 'utf8'));
-const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t[k]; cells.set(k, c); c.buildings = c.buildings.filter(b => !b.sv); for (const b of c.buildings) delete b.a; for (const n of ['box', 'pave', 'tree', 'palm', 'zone', 'nt']) delete c[n]; }
+const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t[k]; cells.set(k, c); c.buildings = c.buildings.filter(b => !b.sv); for (const b of c.buildings) delete b.a; for (const n of ['box', 'pave', 'tree', 'palm', 'zone', 'nt', 'lm']) delete c[n]; }
 const LAT0 = 21.109138, LON0 = 105.487021, C = Math.cos(ix.rot), S = Math.sin(ix.rot), kx = 111320 * Math.cos(LAT0 * Math.PI / 180), ky = 110750;
 const [OX, OZ] = (() => { const e = (105.50446885198836 - LON0) * kx, n = (21.139130699774267 - LAT0) * ky; return [ix.citadel.x - (C * e - S * n), ix.citadel.z - (-S * e - C * n)]; })();
 const T = (v) => Math.round(v * 10), area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
@@ -25,6 +25,30 @@ const bent = (line) => {
 const inPoly = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsWith('.mjs'))) {
   const V = (await import(pathToFileURL(path.join(here, 'survey', file)).href)).default;
+  // places with a building of their own (client/js/landmarks.js): lm = [kind, x, z, ux, uz, vx, vz, footprints]
+  if (V.land) {
+    for (const l of V.land) {
+      const g = (e, n) => [C * e - S * n, -S * e - C * n], o0 = g((l.at[1] - LON0) * kx + l.at[2], (l.at[0] - LAT0) * ky + l.at[3]), o = [o0[0] + OX, o0[1] + OZ], dir = (d) => { const q = g(...d), m = Math.hypot(...q); return [q[0] / m, q[1] / m]; }, u = dir(l.u), v = dir(l.v);
+      const Q = ([a, b]) => [o[0] + u[0] * a + v[0] * b, o[1] + u[1] * a + v[1] * b], A = l.area.map(Q), xs = A.map(p => p[0]), zs = A.map(p => p[1]), key = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL), m = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+      let nB = 0, nR = 0;
+      for (const c of cells.values()) {
+        c.buildings = c.buildings.filter(b => { if (b.sv) return true; const x = b.r.reduce((s, p) => s + p[0], 0) / b.r.length / 10, z = b.r.reduce((s, p) => s + p[1], 0) / b.r.length / 10; if (!inPoly(x, z, A)) return true; nB++; return false; });
+        c.roads = c.roads.flatMap(r => {
+          if (!r.p.some((p, i) => i && [0, 0.25, 0.5, 0.75, 1].some(t => inPoly((r.p[i - 1][0] + (p[0] - r.p[i - 1][0]) * t) / 10, (r.p[i - 1][1] + (p[1] - r.p[i - 1][1]) * t) / 10, A)))) return [r];
+          nR++; const parts = []; let cur = [];      // walk along it in half metres and keep what is outside
+          for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5)); for (let k = i === 1 ? 0 : 1; k <= n; k++) { const q = [Math.round(a[0] + (b[0] - a[0]) * k / n), Math.round(a[1] + (b[1] - a[1]) * k / n)]; if (inPoly(q[0] / 10, q[1] / 10, A)) { if (cur.length > 1) parts.push(cur); cur = []; } else { if (cur.length > 1 && !cur.corner) cur.pop(); cur.push(q); cur.corner = k === n; } } }
+          if (cur.length > 1) parts.push(cur);
+          return parts.filter(p => Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[1] - p[0][1]) > 30).map(p => ({ ...r, p: [...p] }));
+        });
+      }
+      const near = new Set(A.map(p => key(...p))); near.add(key(...m)); for (const k of near) { const c = cells.get(k); if (c) (c.zone ||= []).push(A.map(p => p.map(T))); }
+      const c = cells.get(key(...m)); if (!c) { console.log('no cell for', l.kind); continue; }
+      (c.lm ||= []).push([l.kind, ...o.map(x => +x.toFixed(2)), ...[...u, ...v].map(x => +x.toFixed(5)), l.marks.map(r => r.map(q => Q(q).map(T)))]);
+      if (l.place) { const [name, a, b, ta, tb] = l.place, p = Q([a, b]), t = Q([ta, tb]), e = { name, x: +p[0].toFixed(1), z: +p[1].toFixed(1), yaw: +Math.atan2(p[0] - t[0], p[1] - t[1]).toFixed(2), group: 'Các khu của Sơn Tây' }, i = ix.places.findIndex(q => q.name === name); if (i < 0) ix.places.push(e); else ix.places[i] = e; }
+      console.log(`${l.kind}: ${nB} mapped houses and ${nR} mapped lanes make room, cell ${key(...m)}`);
+    }
+    fs.writeFileSync(D + '/index.json', JSON.stringify(ix)); continue;
+  }
   const B = V.line && bent(V.line), e0 = B ? 0 : (V.lon - LON0) * kx, n0 = B ? 0 : (V.lat - LAT0) * ky, P = B ? B.P : (s, e) => { const E = e0 + e, N = n0 - s; return [C * E - S * N + OX, -S * E - C * N + OZ]; };
   const back = B ? B.back : (x, z) => { const X = x - OX, Z = z - OZ; return [n0 - (-S * X - C * Z), C * X - S * Z - e0]; };      // game -> s, e
   const cell = (p) => cells.get(Math.floor(p[0] / CELL) + ',' + Math.floor(p[1] / CELL)), add = (p, k, v) => { const c = cell(p); if (c) (c[k] ||= []).push(v); };
