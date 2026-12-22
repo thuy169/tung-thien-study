@@ -8,6 +8,8 @@ import { makeVehicle } from './traffic.js';
 import * as THREE from 'three';
 import { buildTray, buildHeld, setHeldLevel } from './food.js';
 import * as B from './body.js';
+import { DIST, Figure, Joints, makeForm, eachPiece, bodyMaterial, sweep } from './bodylod.js';
+import { lightBicycle } from './lightbikes.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOEL } from './noel-config.js';
 
@@ -38,8 +40,6 @@ function mesh(g, m, parent, x = 0, y = 0, z = 0) {
 function bone(parent, len, r, m) { return mesh(capsuleGeo(r, len), m, parent, 0, -len / 2, 0); }
 function joint(parent, y) { const g = new THREE.Group(); g.position.y = y; parent.add(g); return g; }
 
-const bindCache = {};
-const bindInv = (girl) => (bindCache[girl] ||= B.bindInverses(girl));
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 
 // ------------------------------------------------------------------ name tag / emote bubble
@@ -124,24 +124,26 @@ export function noelHat(color = 0xc62828, k = 1) {
 const { HIP_Y, THIGH, SHIN, UPPER, FORE, SHOULDER_Y, SPINE_Y } = B;
 /** Where the viewer is: avatars further away use a lighter mesh. Set once per frame by main.js. */
 export const viewer = new THREE.Vector3(0, -999, 0);
+let uniforms = ['An', 'Hoa'];      // (a boy and a girl: their clothes are cut while the menu is open, so that the first friend and the own body are dressed as soon as the room opens)
+B.everyFrame(() => { if (viewer.y < -900) return; sweep(viewer); for (const n of uniforms) new Avatar(n, '#5b8cff', { showLabel: false }).figure.ahead(); uniforms = []; });
 export const AVATAR_HEIGHT = 1.62;
 
 /** Freezes a posed avatar: hands every visible piece (world-space geometry + colour) to add(). Low-detail meshes are used. */
 export function bakeFigure(av, add) {
-  for (const [o, part] of av.parts) o.geometry = part[1]();
-  av.root.updateMatrixWorld(true); const v = new THREE.Vector3(), skin = av.parts.map(([o]) => o);
-  av.root.traverse((o) => {
-    if (!o.isMesh || !o.visible || o.material.transparent) return;
-    const g = new THREE.BufferGeometry(), p = o.geometry.attributes.position, a = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld).toArray(a, i * 3); }
+  av.root.updateMatrixWorld(true); const v = new THREE.Vector3(), w = new THREE.Vector3(), K = av.skeleton, pose = K.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, K.boneInverses[i]));
+  eachPiece(av.form, (o, bone) => {
+    if (o.material.transparent) return;
+    const from = o.userData.part ? o.userData.part[1]() : o.geometry, g = new THREE.BufferGeometry(), { position: p, skinIndex: J, skinWeight: W } = from.attributes, a = new Float32Array(p.count * 3), out = o.userData.lift ? 0.006 : 0;      // (belts and ties would sink into the thinned-out cloth)
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (out) { const k = 1 + out / Math.hypot(v.x, v.z); v.x *= k; v.z *= k; } if (J) { w.set(0, 0, 0); for (let k = 0; k < 4; k++) { const n = W.getComponent(i, k); if (n) w.addScaledVector(_q.copy(v).applyMatrix4(pose[J.getComponent(i, k)]), n); } w.toArray(a, i * 3); } else v.applyMatrix4(pose[bone]).toArray(a, i * 3); }
     // thin the mesh out: points closer together than 2 cm become one
     const cell = new Map(), sum = [], to = new Uint32Array(p.count), K = 1 / 0.02;
     for (let i = 0; i < p.count; i++) { const key = Math.round(a[i * 3] * K) + '_' + Math.round(a[i * 3 + 1] * K) + '_' + Math.round(a[i * 3 + 2] * K); let c = cell.get(key); if (c === undefined) { cell.set(key, c = sum.length); sum.push([0, 0, 0, 0]); } const q = sum[c]; q[0] += a[i * 3]; q[1] += a[i * 3 + 1]; q[2] += a[i * 3 + 2]; q[3]++; to[i] = c; }
-    const src = o.geometry.index, n = src ? src.count : p.count, idx = []; for (let i = 0; i < n; i += 3) { const [A, B2, C] = [0, 1, 2].map(j => to[src ? src.getX(i + j) : i + j]); if (A !== B2 && B2 !== C && A !== C) idx.push(A, B2, C); }
+    const src = from.index, n = src ? src.count : p.count, idx = []; for (let i = 0; i < n; i += 3) { const [A, B2, C] = [0, 1, 2].map(j => to[src ? src.getX(i + j) : i + j]); if (A !== B2 && B2 !== C && A !== C) idx.push(A, B2, C); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(sum.flatMap(q => [q[0] / q[3], q[1] / q[3], q[2] / q[3]]), 3)); g.setIndex(idx); g.computeVertexNormals(); if (!idx.length) return;
     add(g, o === av.headMesh ? av.skinHex : o.material.color.getHex());
-  }); void skin;
+  });
 }
+const _q = new THREE.Vector3(), NOTHING = new THREE.BufferGeometry();
 
 /** A city bicycle: { g, wheels, crank }. Also used for the bikes that riders leave standing around (bikes.js). */
 export function makeBicycle(color) {
@@ -175,6 +177,7 @@ export function makeBicycle(color) {
   for (const sx of [-1, 1]) { mesh(boxGeo(0.014, 0.17, 0.022), metal, crank, sx * 0.068, sx * 0.08, 0); mesh(boxGeo(0.085, 0.018, 0.06), dark, crank, sx * 0.115, sx * 0.16, 0); }
   return { g, wheels, crank };
 }
+const bicycle = lightBicycle(makeBicycle);
 
 export class Avatar {
   /**
@@ -202,38 +205,40 @@ export class Avatar {
     this.arms = [-1, 1].map(side => { const sh = new THREE.Group(); sh.position.set(side * B.shoulderX(girl), SHOULDER_Y, 0); this.spine.add(sh); return { sh, elbow: joint(sh, -UPPER), side }; });
     this.legs = [-1, 1].map(side => { const thigh = new THREE.Group(); thigh.position.set(side * 0.078, -0.01, 0); this.hips.add(thigh); const knee = joint(thigh, -THIGH); return { thigh, knee, ankle: joint(knee, -SHIN) }; });
     const [AL, AR] = this.arms, [LL, LR] = this.legs;
-    this.skeleton = new THREE.Skeleton([this.hips, this.spine, AL.sh, AL.elbow, AR.sh, AR.elbow, LL.thigh, LL.knee, LR.thigh, LR.knee], bindInv(girl));
-    this.parts = []; this.lod = 1; this.skinHex = skinHex;
+    this.skeleton = new Joints([this.hips, this.spine, AL.sh, AL.elbow, AR.sh, AR.elbow, LL.thigh, LL.knee, LR.thigh, LR.knee, this.head, LL.ankle, LR.ankle], girl, this.root);
+    this.skinHex = skinHex;
 
-    // clothes
+    // clothes: they hang on a dummy (F) that is never drawn; bodylod.js sews one mesh from them
+    const F = this.form = makeForm(girl);
     const so = this.so = { girl, sleeve: adult ? (adult.rolled ? 'rolled' : 'long') : 'short', coat: !!noel?.coat, santa: !!noel?.santa };
-    this.cloth = B.shirtField(so); const po = { girl, wide: !!adult?.aodai }, pf = B.pantsField(po);
+    this.cloth = B.shirtField(so); const po = { girl, wide: !!adult?.aodai, boots: !!noel?.santa }, pf = B.pantsField(po), skull = B.headField(girl);
     this.wear = (x, y, z) => Math.min(this.cloth(x, y, z), pf(x, y, z));
+    this.covers = { cloth: ['c' + JSON.stringify(so), this.cloth], neck: ['n' + JSON.stringify(so), this.cloth, 0.015], sock: ['s', B.sockField, -0.0015], head: ['k' + girl, (x, y, z) => skull(x, y - SPINE_Y - B.HEAD_Y, z), 0, 1], panel: ['p', B.panelField, 0, 2], boot: ['b', B.bootField], hair: null };      // what hides other pieces from view: [name, field, extra depth, how], see uncovered() in bodylod.js (the neck turns, so more of it stays)
     this.add(B.shirtPart(so), shirt);
-    if (!noel?.scarf && !adult?.track && !adult?.aodai) { this.add(B.collarPart(girl), shirt, this.spine); this.wings = true; }
+    if (!noel?.scarf && !adult?.track && !adult?.aodai) { this.add(B.collarPart(girl), shirt, F.spine); this.wings = true; }
     if (this.wings) for (const s of [-1, 1]) this.strip('wing' + s, [[s * 0.026, 1.322, 1.1], [s * 0.034, 1.29, 0.8], [s * 0.043, 1.262, 0.05]], 0.036, shirt, 0.008);
-    this.add(B.armsPart(girl), skin);
+    this.add(B.armsPart(girl), skin).userData.under = ['cloth'];
     if (skirtGirl) {
-      this.add(B.skirtPart(), skirtM).receiveShadow = false;
-      this.add(B.legsPart(), skin); this.add(B.socksPart(), std(0xf2f2f2, 0.9));
-    } else this.add(B.pantsPart(po), pants);
-    if (!so.coat && !adult?.aodai) this.rigid(B.bandGeometry('belt' + girl + skirtGirl, this.wear, 0.9, 0.016, 0.005, { round: false }), adult?.track ? pants : skirtGirl ? skirtM : std(0x151515, 0.4), this.hips, HIP_Y);
+      this.add(B.skirtPart(), skirtM);
+      this.add(B.legsPart(), skin).userData.under = ['sock']; this.add(B.socksPart(), std(0xf2f2f2, 0.9));
+    } else this.add(B.pantsPart(po), pants).userData.under = adult?.aodai ? ['panel'] : po.boots ? ['boot'] : [];
+    if (!so.coat && !adult?.aodai) this.rigid(B.bandGeometry('belt' + girl + skirtGirl, this.wear, 0.9, 0.016, 0.005, { round: false }), adult?.track ? pants : skirtGirl ? skirtM : std(0x151515, 0.4), F.hips, HIP_Y).userData.far = skirtGirl ? 0 : 0.012;      // (thin, but a black line round a uniform; one belt fits all, so one rule for all)
     const shoes = B.shoePart(...(adult ? (noel?.santa ? ['#17181b', '#0c0c0d'] : adult.track ? ['#f1f1f1', '#d33a2c'] : girl ? ['#3a2a24', '#1a1210'] : ['#1c1a19', '#0d0c0c']) : [['#f4f4f4', '#e4e4e4'], ['#22252c', '#f0f0f0'], ['#2c4a86', '#f3f3f3']][(h >>> 4) % 3]));
-    this.shoeDefault = shoes; this.shoeMeshes = this.legs.map(l => this.add(shoes, mat('shoe', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })), l.ankle));
+    this.shoeDefault = shoes; this.shoeMeshes = F.legs.map(l => this.add(shoes, mat('shoe', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })), l.ankle));
 
     if (!adult) {
       this.placket(shirt);
-      mesh(boxGeo(0.032, 0.026, 0.003), std(0x1d4fbf, 0.4), this.spine, -0.04, 0.35, this.front(-0.04, 0.35) - 0.002);        // school badge
-      mesh(boxGeo(0.024, 0.005, 0.004), std(0xf7d774, 0.4), this.spine, -0.04, 0.353, this.front(-0.04, 0.35) - 0.002);
-      this.add(B.packPart(), this.packMat, this.spine);
-      this.add(B.strapPart(so), std(0x2d2f35, 0.8), this.spine);
+      mesh(boxGeo(0.032, 0.026, 0.003), std(0x1d4fbf, 0.4), F.spine, -0.04, 0.35, this.front(-0.04, 0.35) - 0.002).userData.lift = true;        // school badge
+      mesh(boxGeo(0.024, 0.005, 0.004), std(0xf7d774, 0.4), F.spine, -0.04, 0.353, this.front(-0.04, 0.35) - 0.002);
+      this.add(B.packPart(), this.packMat, F.spine).userData.under = ['cloth'];
+      const straps = this.add(B.strapPart(so), std(0x2d2f35, 0.8), F.spine).userData; straps.lift = true; straps.under = ['cloth'];
     } else this.dressAdult(adult, shirt);
 
     // head: the face is painted on the sculpted head
     const faceOpt = { old, hair: adult?.hairColor || '#16110e' };
-    const face = (closed) => mat(`face${skinHex}${girl}${closed}${old}`, () => new THREE.MeshStandardMaterial({ map: B.faceTexture(skinHex, girl, { ...faceOpt, closed }), roughness: 0.56 }));
+    const face = (closed) => mat(`face${skinHex}${girl}${closed}${old}`, () => bodyMaterial(B.faceTexture(skinHex, girl, { ...faceOpt, closed })));
     this.faces = [face(false), face(true)]; this.blinkT = 1 + (h % 40) / 10;
-    this.headMesh = this.add(B.headPart(girl), this.faces[0], this.head);
+    this.headMesh = this.add(B.headPart(girl), std(0xffffff, 0.56), F.head); this.headMesh.userData.under = ['hair', 'neck'];      // (its colour is in the picture)
     // hair: built by buildHair() so the barber shop can restyle it
     this.hairMat = new THREE.MeshStandardMaterial({ color: 0x16110e, roughness: 0.5 });
     this.look = { hair: adult?.hair || (girl ? 'pony' : 'short'), hairColor: adult?.hairColor || '#16110e', pack: color };
@@ -241,15 +246,15 @@ export class Avatar {
     this.buildHair();
     if (adult?.glasses) {   // thin metal frames
       const fr = std(0x2b2b2b, 0.3, { metalness: 0.6 });
-      for (const sx of [-0.033, 0.033]) { const r = mesh(geo('lens', () => new THREE.TorusGeometry(0.0215, 0.0014, 8, 30)), fr, this.head, sx, 0.078, -0.103); r.scale.y = 0.84; r.rotation.y = -sx * 5; mesh(geo('lensG', () => new THREE.CircleGeometry(0.021, 24)), std(0xdfefff, 0.05, { transparent: true, opacity: 0.16, side: THREE.DoubleSide }), this.head, sx, 0.078, -0.103).scale.y = 0.84; }
-      mesh(boxGeo(0.02, 0.0028, 0.0028), fr, this.head, 0, 0.083, -0.107);
-      for (const sx of [-1, 1]) { const t = mesh(boxGeo(0.0026, 0.0035, 0.108), fr, this.head, sx * 0.0715, 0.084, -0.046); t.rotation.y = -sx * 0.24; }
+      for (const sx of [-0.033, 0.033]) { const r = mesh(geo('lens', () => new THREE.TorusGeometry(0.0215, 0.0014, 8, 30)), fr, F.head, sx, 0.078, -0.103); r.scale.y = 0.84; r.rotation.y = -sx * 5; mesh(geo('lensG', () => new THREE.CircleGeometry(0.021, 24)), std(0xdfefff, 0.05, { transparent: true, opacity: 0.16, side: THREE.DoubleSide }), F.head, sx, 0.078, -0.103).scale.y = 0.84; }
+      mesh(boxGeo(0.02, 0.0028, 0.0028), fr, F.head, 0, 0.083, -0.107);
+      for (const sx of [-1, 1]) { const t = mesh(boxGeo(0.0026, 0.0035, 0.108), fr, F.head, sx * 0.0715, 0.084, -0.046); t.rotation.y = -sx * 0.24; }
     }
     if (adult?.cap) {        // army cap (GDQP)
       const c = std(adult.cap, 0.8);
-      mesh(geo('capTop', () => new THREE.LatheGeometry([[0.104, -0.035], [0.108, 0.0], [0.13, 0.034], [0.128, 0.046], [0.09, 0.056], [0, 0.058]].map(p => new THREE.Vector2(...p)), 30)), c, this.head, 0, 0.175, 0.012);
-      const brim = mesh(geo('capBrim', () => new THREE.CylinderGeometry(0.118, 0.122, 0.008, 26, 1, false, Math.PI * 0.64, Math.PI * 0.72)), std(0x14161a, 0.35), this.head, 0, 0.142, -0.026); brim.rotation.x = -0.22;
-      mesh(sphereGeo(0.014), std(0xd4a017, 0.3, { metalness: 0.6 }), this.head, 0, 0.19, -0.108);
+      mesh(geo('capTop', () => new THREE.LatheGeometry([[0.104, -0.035], [0.108, 0.0], [0.13, 0.034], [0.128, 0.046], [0.09, 0.056], [0, 0.058]].map(p => new THREE.Vector2(...p)), 30)), c, F.head, 0, 0.175, 0.012);
+      const brim = mesh(geo('capBrim', () => new THREE.CylinderGeometry(0.118, 0.122, 0.008, 26, 1, false, Math.PI * 0.64, Math.PI * 0.72)), std(0x14161a, 0.35), F.head, 0, 0.142, -0.026); brim.rotation.x = -0.22;
+      mesh(sphereGeo(0.014), std(0xd4a017, 0.3, { metalness: 0.6 }), F.head, 0, 0.19, -0.108);
     }
     if (adult) this.root.scale.setScalar(adult.scale || 1.07);
 
@@ -258,7 +263,7 @@ export class Avatar {
     if (showLabel) { this.label = labelSprite(name, color); this.label.position.y = 1.9; this.root.add(this.label); }
     this.emote = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
     this.emote.visible = false; this.emote.position.y = 2.25; this.root.add(this.emote);
-    this.emoteT = 0; this.emoteKey = null;
+    this.emoteT = 0; this.emoteKey = null; this.figure = new Figure(this, this.faces[0]); this.tick = h % 6; this.late = this.way = 0;
     this.chat = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false, fog: false }));
     this.chat.visible = false; this.chat.renderOrder = 10; this.root.add(this.chat); this.chatT = 0;
 
@@ -269,63 +274,63 @@ export class Avatar {
     this.hasTarget = false;
   }
 
-  /** Skinned part (no parent) or a part fixed to one joint. */
-  add(part, m, parent = null) {
-    let o;
-    if (!parent) { o = new THREE.SkinnedMesh(part[this.lod](), m); o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.4); this.root.add(o); o.bind(this.skeleton, new THREE.Matrix4()); }
-    else { o = new THREE.Mesh(part[this.lod](), m); parent.add(o); }
-    o.castShadow = o.receiveShadow = true; this.parts.push([o, part]); return o;
-  }
+  /** Part of the body (body.js) on the dummy: skinned (no parent) or fixed to one joint. */
+  add(part, m, parent = this.form.root) { const o = mesh(NOTHING, m, parent); o.userData.part = part; return o; }
+  /** Something about the clothes has changed: they are sewn again before the next picture (or, for people close by, as soon as that is done). */
+  restyle() { if (this.figure) this.figure.stale = true; }
   /** Geometry made in standing-pose space, fixed to a joint that stands at height y0. */
-  rigid(g, m, parent, y0) { return mesh(g, m, parent, 0, -y0, 0); }
+  rigid(g, m, parent, y0) { const o = mesh(g, m, parent, 0, -y0, 0); o.userData.lift = true; return o; }
   /** Front of the clothes at (x, y) in spine space. */
   front(x, y) { return B.frontZ(this.wear, x, y + SPINE_Y); }
-  strip(key, pts, width, m, lift = 0.003) { return this.rigid(B.stripGeometry(key + JSON.stringify(this.so) + width, this.wear, pts, width, lift), m, this.spine, SPINE_Y); }
+  strip(key, pts, width, m, lift = 0.003) { return this.rigid(B.stripGeometry(key + JSON.stringify(this.so) + width, this.wear, pts, width, lift), m, this.form.spine, SPINE_Y); }
   placket(shirt) {
-    this.strip('placket', [[0, 1.305], [0, 0.912]], 0.026, shirt, 0.0018);
-    for (const y of [0.42, 0.34, 0.26, 0.18, 0.1]) { const b = mesh(sphereGeo(0.0052), std(0xe4e4e0, 0.3), this.spine, 0, y, this.front(0, y) - 0.002); b.scale.z = 0.5; }
+    this.strip('placket', [[0, 1.305], [0, 0.912]], 0.026, shirt, 0.0018).userData.trim = true;
+    for (const y of [0.42, 0.34, 0.26, 0.18, 0.1]) { const b = mesh(sphereGeo(0.0052), std(0xe4e4e0, 0.3), this.form.spine, 0, y, this.front(0, y) - 0.002); b.scale.z = 0.5; }
   }
-  updateLod() {
-    const p = this.root.position, d = viewer.y < -900 ? 0 : p.distanceTo(viewer), k = d > (this.lod ? 9 : 11) ? 1 : 0;
-    if (k === this.lod) return;
-    if (k === 0) { let wait = false; for (const [, part] of this.parts) if (!part[0].ready) { B.wantPart(part); wait = true; } if (wait) return; }
-    this.lod = k; for (const [o, part] of this.parts) o.geometry = part[k]();
+  /** Name tag, bubbles and food (d = distance from the camera, k = quality): drawn only as far as they are of use, and growing with the distance so that they stay readable. */
+  tags(d, k) {
+    const L = this.label, friend = !this.adult, talk = d < DIST.talk, big = Math.max(1, d / 5); let top = 2.03;
+    if (L) { L.visible = d < (friend ? DIST.friend : DIST.tag * k) * (L.visible ? 1.05 : 1); const s = Math.max(1, Math.min(friend ? 12 : 4, d / 6)); L.scale.set(s, s * 0.25, 1); L.position.y = 1.775 + s * 0.125; if (L.visible) top = 1.78 + s * 0.25; }
+    this.big = big; this.chat.visible = talk && this.chatT > 0; if (this.chat.visible) { const w = 1.7 * big, h = w * this.chatH; this.chat.scale.set(w, h, 1); this.chat.position.y = top + 0.09 + h / 2; }
+    this.emote.visible = talk && this.emoteT > 0; this.emote.position.y = top + 0.01 + 0.21 * big;
+    if (this.micIcon) { this.micIcon.visible = this.mic && talk; this.micIcon.scale.set(0.26 * big, 0.26 * big, 1); this.micIcon.position.y = top - 0.04 + 0.13 * big; }
+    if (this.tray) { const c = this.tray.children, all = d < DIST.food * k; this.tray.visible = d < (this.handFood ? DIST.mid : DIST.tray) * k; if (c.length && c[c.length - 1].visible !== all) for (let i = 3; i < c.length; i++) c[i].visible = all; }      // (from afar the bare tray: its board and two rims)
   }
 
   /** Teacher clothes: áo dài panels, tie, lanyard + staff card, sports stripes, whistle, rank patches. */
   dressAdult(a, shirt) {
     if (a.aodai) {
-      this.add(B.skirtPart({ panel: true }), mat('aodai' + a.aodai, () => new THREE.MeshStandardMaterial({ color: a.aodai, roughness: 0.55, side: THREE.DoubleSide }))).receiveShadow = false;
-      mesh(geo('aoNeck', () => new THREE.CylinderGeometry(0.0515, 0.058, 0.05, 26, 1, true)), mat('aodai' + a.aodai), this.spine, 0, 0.5, 0.012);   // high collar
-      if (a.pattern) for (let i = 0; i < 9; i++) { const x = -0.06 + ((i * 5) % 7) * 0.02, y = 0.4 - i * 0.045, f = mesh(sphereGeo(0.011), std(a.pattern, 0.5), this.spine, x, y, this.front(x, y) - 0.001); f.scale.z = 0.25; }
+      this.add(B.skirtPart({ panel: true }), mat('aodai' + a.aodai, () => new THREE.MeshStandardMaterial({ color: a.aodai, roughness: 0.55, side: THREE.DoubleSide }))).userData.lift = true;
+      mesh(geo('aoNeck', () => new THREE.CylinderGeometry(0.0515, 0.058, 0.05, 26, 1, true)), mat('aodai' + a.aodai), this.form.spine, 0, 0.5, 0.012);   // high collar
+      if (a.pattern) for (let i = 0; i < 9; i++) { const x = -0.06 + ((i * 5) % 7) * 0.02, y = 0.4 - i * 0.045, f = mesh(sphereGeo(0.011), std(a.pattern, 0.5), this.form.spine, x, y, this.front(x, y) - 0.001); f.scale.z = 0.25; f.userData.lift = true; }
     } else if (!a.noel?.coat) {
       if (!a.track) this.placket(shirt);
-      if (a.tie) { const m = std(a.tie, 0.6); this.strip('tie', [[0, 1.302, 0.75], [0, 1.275, 0.55], [0, 1.0, 1], [0, 0.95, 0.15]], 0.06, m, 0.007); const k = mesh(sphereGeo(0.016), m, this.spine, 0, 0.465, this.front(0, 0.45) - 0.008); k.scale.set(1, 1, 0.6); }
-      if (a.track) { const w = std(0xffffff, 0.6); for (const s of [-1, 1]) this.strip('track' + s, [[s * 0.075, 1.27], [s * 0.1, 0.9]], 0.016, w); this.strip('zip', [[0, 1.31], [0, 0.885]], 0.008, std(0xc9ced4, 0.3, { metalness: 0.7 }), 0.003); mesh(geo('tCollar', () => new THREE.CylinderGeometry(0.056, 0.064, 0.05, 26, 1, true)), mat('tc' + a.shirt, () => new THREE.MeshStandardMaterial({ color: a.shirt, roughness: 0.8, side: THREE.DoubleSide })), this.spine, 0, 0.49, 0.013); }
-      if (a.rank) for (const sx of [-1, 1]) { const r = mesh(boxGeo(0.085, 0.006, 0.042), std(a.rank, 0.4), this.spine, sx * 0.118, 0.462, 0.008); r.rotation.z = -sx * 0.42; mesh(boxGeo(0.02, 0.007, 0.012), std(0xf2c94c, 0.3), r, 0, 0.002, 0); }
+      if (a.tie) { const m = std(a.tie, 0.6); this.strip('tie', [[0, 1.302, 0.75], [0, 1.275, 0.55], [0, 1.0, 1], [0, 0.95, 0.15]], 0.06, m, 0.007); const k = mesh(sphereGeo(0.016), m, this.form.spine, 0, 0.465, this.front(0, 0.45) - 0.008); k.scale.set(1, 1, 0.6); }
+      if (a.track) { const w = std(0xffffff, 0.6); for (const s of [-1, 1]) this.strip('track' + s, [[s * 0.075, 1.27], [s * 0.1, 0.9]], 0.016, w); this.strip('zip', [[0, 1.31], [0, 0.885]], 0.008, std(0xc9ced4, 0.3, { metalness: 0.7 }), 0.003); mesh(geo('tCollar', () => new THREE.CylinderGeometry(0.056, 0.064, 0.05, 26, 1, true)), mat('tc' + a.shirt, () => new THREE.MeshStandardMaterial({ color: a.shirt, roughness: 0.8, side: THREE.DoubleSide })), this.form.spine, 0, 0.49, 0.013); }
+      if (a.rank) for (const sx of [-1, 1]) { const r = mesh(boxGeo(0.085, 0.006, 0.042), std(a.rank, 0.4), this.form.spine, sx * 0.118, 0.462, 0.008); r.rotation.z = -sx * 0.42; mesh(boxGeo(0.02, 0.007, 0.012), std(0xf2c94c, 0.3), r, 0, 0.002, 0); }
     }
     if (a.apron) {
       const m = mat('apron' + a.apron, () => new THREE.MeshStandardMaterial({ color: a.apron, roughness: 0.85, side: THREE.DoubleSide }));
       this.strip('bib', [[0, 1.2, 0.62], [0, 1.0, 0.8], [0, 0.93, 1], [0, 0.6, 1.02]], 0.27, m, 0.012);
-      this.rigid(B.bandGeometry('apronTie' + this.girl, this.wear, 0.945, 0.012, 0.006, { round: false }), m, this.spine, SPINE_Y);
+      this.rigid(B.bandGeometry('apronTie' + this.girl, this.wear, 0.945, 0.012, 0.006, { round: false }), m, this.form.spine, SPINE_Y);
       for (const s of [-1, 1]) this.strip('bibS' + s, [[s * 0.05, 1.3], [s * 0.076, 1.19]], 0.014, m, 0.004);
     }
     if (a.whistle) {
       for (const s of [-1, 1]) this.strip('cord' + s, [[s * 0.05, 1.3], [s * 0.004, 1.17]], 0.006, std(0x1565c0, 0.5), 0.005);
-      mesh(capsuleGeo(0.009, 0.026), std(0xc0c4c8, 0.2, { metalness: 0.8 }), this.spine, 0, 0.318, this.front(0, 0.318) - 0.01).rotation.z = Math.PI / 2;
+      mesh(capsuleGeo(0.009, 0.026), std(0xc0c4c8, 0.2, { metalness: 0.8 }), this.form.spine, 0, 0.318, this.front(0, 0.318) - 0.01).rotation.z = Math.PI / 2;
     } else if (a.lanyard !== false) {
       for (const s of [-1, 1]) this.strip('lan' + s, [[s * 0.052, 1.3], [s * 0.005, 1.09]], 0.011, std(0xc62828, 0.6), 0.008);
-      const z = this.front(0, 0.2) - 0.012;
-      mesh(boxGeo(0.055, 0.078, 0.003), std(0xffffff, 0.4), this.spine, 0, 0.21, z); mesh(boxGeo(0.055, 0.016, 0.0036), std(0x1d4fbf, 0.4), this.spine, 0, 0.241, z); mesh(boxGeo(0.02, 0.026, 0.0036), std(0xd9b38c, 0.5), this.spine, -0.012, 0.21, z);
+      const z = this.front(0, 0.2) - 0.012, S = this.form.spine;
+      mesh(boxGeo(0.055, 0.078, 0.003), std(0xffffff, 0.4), S, 0, 0.21, z); mesh(boxGeo(0.055, 0.016, 0.0036), std(0x1d4fbf, 0.4), S, 0, 0.241, z); mesh(boxGeo(0.02, 0.026, 0.0036), std(0xd9b38c, 0.5), S, -0.012, 0.21, z);
     }
   }
 
   /** Hat: a colour (Santa hat), 'antlers', or 'none'. */
   setHat(hat) {
-    if (hat === this.hat) return; this.hat = hat;
-    if (this.hatGroup) this.head.remove(this.hatGroup);
+    if (hat === this.hat) return; this.hat = hat; this.restyle();
+    this.hatGroup?.removeFromParent();
     this.hatGroup = null; if (!hat || hat === 'none') return;
-    const g = this.hatGroup = new THREE.Group(); this.head.add(g);
+    const g = this.hatGroup = new THREE.Group(); this.form.head.add(g);
     const [kind, col] = String(hat).split(':');
     if (kind === 'cap') {          // baseball cap
       const c = std(new THREE.Color(col).getHex(), 0.8);
@@ -347,17 +352,17 @@ export class Avatar {
     const brown = std(0x6b4423, 0.8); mesh(geo('antBand', () => new THREE.TorusGeometry(0.108, 0.007, 8, 28, Math.PI)), std(0xc62828, 0.6), g, 0, 0.105, 0.012);
     for (const s of [-1, 1]) {
       const a = new THREE.Group(); a.position.set(s * 0.055, 0.2, 0.012); a.rotation.z = -s * 0.35; g.add(a);
-      const limb = (r0, r1, len, x, y, rz) => { const m = mesh(geo(`ant${r0}${len}`, () => new THREE.CylinderGeometry(r1, r0, len, 10).translate(0, len / 2, 0)), brown, a, x, y, 0); m.rotation.z = rz; mesh(sphereGeo(r1), brown, m, 0, len, 0); };
+      const limb = (r0, r1, len, x, y, rz) => { const m = mesh(geo(`ant${r0}${len}`, () => new THREE.CylinderGeometry(r1, r0, len, 10).translate(0, len / 2, 0)), brown, a, x, y, 0); m.rotation.z = rz; m.userData.far = 0.005; mesh(sphereGeo(r1), brown, m, 0, len, 0); };
       limb(0.011, 0.007, 0.17, 0, 0, 0); limb(0.008, 0.005, 0.08, 0, 0.06, -s * 0.9); limb(0.007, 0.0045, 0.07, 0, 0.11, s * 0.8);
     }
     mesh(sphereGeo(0.015), std(0xd62828, 0.35), g, 0, 0.05, -0.112);   // red nose
   }
   /** Glasses from the clothes shop: 'round' (thin metal frames), 'sun' (dark lenses) or 'none'. */
   setGlasses(kind) {
-    if (kind === (this.glasses || 'none')) return; this.glasses = kind;
-    if (this.glassGroup) this.head.remove(this.glassGroup);
+    if (kind === (this.glasses || 'none')) return; this.glasses = kind; this.restyle();
+    this.glassGroup?.removeFromParent();
     this.glassGroup = null; if (kind !== 'round' && kind !== 'sun') return;
-    const g = this.glassGroup = new THREE.Group(), sun = kind === 'sun', fr = std(sun ? 0x111214 : 0x2b2b2b, 0.3, { metalness: 0.6 }); this.head.add(g);
+    const g = this.glassGroup = new THREE.Group(), sun = kind === 'sun', fr = std(sun ? 0x111214 : 0x2b2b2b, 0.3, { metalness: 0.6 }); this.form.head.add(g);
     const lens = sun ? std(0x0c0d10, 0.15, { transparent: true, opacity: 0.9, side: THREE.DoubleSide }) : std(0xdfefff, 0.05, { transparent: true, opacity: 0.16, side: THREE.DoubleSide });
     for (const sx of [-0.033, 0.033]) { const r = mesh(geo('lens', () => new THREE.TorusGeometry(0.0215, 0.0014, 8, 30)), fr, g, sx, 0.078, -0.103); r.scale.y = 0.84; r.rotation.y = -sx * 5; if (sun) r.scale.multiplyScalar(1.12); const l = mesh(geo('lensG', () => new THREE.CircleGeometry(0.021, 24)), lens, g, sx, 0.078, -0.103); l.scale.y = 0.84; if (sun) l.scale.multiplyScalar(1.12); }
     mesh(boxGeo(0.02, 0.0028, 0.0028), fr, g, 0, 0.083, -0.107);
@@ -365,22 +370,21 @@ export class Avatar {
   }
   /** Shoes from the clothes shop (a key of SHOES) or 'default'. */
   setShoes(id) {
-    if (!this.shoeMeshes || id === (this.shoes || 'default')) return; this.shoes = id;
+    if (!this.shoeMeshes || id === (this.shoes || 'default')) return; this.shoes = id; this.restyle();
     const part = SHOES[id] ? B.shoePart(...SHOES[id]) : this.shoeDefault, m = this.shoeMeshes[0].material;
     for (const o of this.shoeMeshes) o.removeFromParent();
-    this.parts = this.parts.filter(p => !this.shoeMeshes.includes(p[0]));
-    this.shoeMeshes = this.legs.map(l => this.add(part, m, l.ankle));
+    this.shoeMeshes = this.form.legs.map(l => this.add(part, m, l.ankle));
   }
   /** Knitted scarf in any colour (null = take it off). */
   setScarf(hex) {
-    if (hex === this.scarf) return; this.scarf = hex;
-    if (this.scarfGroup) this.spine.remove(this.scarfGroup);
+    if (hex === this.scarf) return; this.scarf = hex; this.restyle();
+    this.scarfGroup?.removeFromParent();
     this.scarfGroup = null; if (!hex) return;
-    const g = this.scarfGroup = new THREE.Group(), m = std(new THREE.Color(hex).getHex(), 1), fur = std(0xf8f6f0, 1); this.spine.add(g);
+    const g = this.scarfGroup = new THREE.Group(), m = std(new THREE.Color(hex).getHex(), 1), fur = std(0xf8f6f0, 1); this.form.spine.add(g);
     const ring = geo('scarf', () => { const t = new THREE.TorusGeometry(0.066, 0.027, 14, 60), p = t.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), r = Math.hypot(p.getX(i), p.getY(i)), q = r + 0.002 * Math.sin(a * 46 + p.getZ(i) * 160) + 0.005 * Math.sin(a * 3 + 1); p.setXYZ(i, Math.cos(a) * q, Math.sin(a) * q, p.getZ(i) * 1.25 + 0.006 * Math.sin(a * 2)); } t.computeVertexNormals(); return t; });
     const o = mesh(ring, m, g, 0, 0.485, 0.008); o.rotation.x = Math.PI / 2 - 0.12;
-    const key = JSON.stringify(this.so), end = mesh(B.stripGeometry('scarfEnd' + key, this.wear, [[0.035, 1.3, 1], [0.045, 1.14, 1.05], [0.05, 1.02, 1.1]], 0.062, 0.016), m, g, 0, -SPINE_Y, 0); void end;
-    for (let i = 0; i < 3; i++) mesh(B.stripGeometry('scarfBar' + i + key, this.wear, [[0.049, 1.1 - i * 0.026, 1], [0.0495, 1.09 - i * 0.026, 1]], 0.066, 0.0175), fur, g, 0, -SPINE_Y, 0);
+    const key = JSON.stringify(this.so), end = mesh(B.stripGeometry('scarfEnd' + key, this.wear, [[0.035, 1.3, 1], [0.045, 1.14, 1.05], [0.05, 1.02, 1.1]], 0.062, 0.016), m, g, 0, -SPINE_Y, 0); end.userData.lift = true;
+    for (let i = 0; i < 3; i++) mesh(B.stripGeometry('scarfBar' + i + key, this.wear, [[0.049, 1.1 - i * 0.026, 1], [0.0495, 1.09 - i * 0.026, 1]], 0.066, 0.0175), fur, g, 0, -SPINE_Y, 0).userData.lift = true;
   }
 
   /** Christmas clothes: hat or antlers, scarf, coat with white fur trim; santa = belly, beard, boots. */
@@ -389,15 +393,15 @@ export class Avatar {
     this.setHat(n.antlers ? 'antlers' : n.hat ? '#' + new THREE.Color(n.hat).getHexString() : 'none');
     if (n.scarf) this.setScarf('#' + new THREE.Color(n.scarf).getHexString());
     if (n.coat) {
-      const hem = B.skinShirt(B.bandGeometry('hem' + key, this.cloth, 0.705, 0.024, 0.017), this.so); const hg = () => hem; hg.ready = true; this.add([hg, hg], fur);
+      this.add(B.hemPart(key, () => B.bandGeometry('hem' + key, this.cloth, 0.705, 0.024, 0.017), this.so), fur);
       this.strip('trim', [[0, 1.3], [0, 1.0], [0, 0.86], [0, 0.72]], 0.05, fur, 0.016);
-      for (const a of this.arms) { const c = mesh(geo('cuff', () => new THREE.TorusGeometry(0.04, 0.0155, 10, 26)), fur, a.elbow, 0, -FORE + 0.008, 0); c.rotation.x = Math.PI / 2; c.scale.z = 1.5; }
-      this.rigid(B.bandGeometry('nbelt' + key, this.cloth, n.santa ? 0.915 : 0.9, n.santa ? 0.027 : 0.02, 0.008, { round: false, zc: n.santa ? -0.02 : 0 }), dark, this.spine, SPINE_Y);
-      const y = (n.santa ? 0.915 : 0.9) - SPINE_Y, b = mesh(boxGeo(n.santa ? 0.085 : 0.055, n.santa ? 0.068 : 0.048, 0.012), gold, this.spine, 0, y, this.front(0, y) - 0.014); mesh(boxGeo(n.santa ? 0.05 : 0.03, n.santa ? 0.036 : 0.026, 0.013), dark, b, 0, 0, -0.001);
+      for (const a of this.form.arms) { const c = mesh(geo('cuff', () => new THREE.TorusGeometry(0.04, 0.0155, 10, 26)), fur, a.elbow, 0, -FORE + 0.008, 0); c.rotation.x = Math.PI / 2; c.scale.z = 1.5; }
+      this.rigid(B.bandGeometry('nbelt' + key, this.cloth, n.santa ? 0.915 : 0.9, n.santa ? 0.027 : 0.02, 0.008, { round: false, zc: n.santa ? -0.02 : 0 }), dark, this.form.spine, SPINE_Y);
+      const y = (n.santa ? 0.915 : 0.9) - SPINE_Y, b = mesh(boxGeo(n.santa ? 0.085 : 0.055, n.santa ? 0.068 : 0.048, 0.012), gold, this.form.spine, 0, y, this.front(0, y) - 0.014); mesh(boxGeo(n.santa ? 0.05 : 0.03, n.santa ? 0.036 : 0.026, 0.013), dark, b, 0, 0, -0.001);
     }
     if (n.santa) {
-      this.add(B.beardPart(), fur, this.head);
-      for (const l of this.legs) { mesh(geo('boot', () => new THREE.CylinderGeometry(0.072, 0.06, 0.21, 24, 1, true)), mat('boot', () => new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.42, side: THREE.DoubleSide })), l.knee, 0, -SHIN + 0.075, 0.005); const c = mesh(geo('bootFur', () => new THREE.TorusGeometry(0.07, 0.018, 10, 24)), fur, l.knee, 0, -SHIN + 0.18, 0.005); c.rotation.x = Math.PI / 2; }
+      this.add(B.beardPart(), fur, this.form.head);
+      for (const l of this.form.legs) { mesh(geo('boot', () => new THREE.CylinderGeometry(0.072, 0.06, 0.21, 24, 1, true)), mat('boot', () => new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.42, side: THREE.DoubleSide })), l.knee, 0, -SHIN + 0.075, 0.005); const c = mesh(geo('bootFur', () => new THREE.TorusGeometry(0.07, 0.018, 10, 24)), fur, l.knee, 0, -SHIN + 0.18, 0.005); c.rotation.x = Math.PI / 2; }
     }
   }
 
@@ -411,7 +415,7 @@ export class Avatar {
     const clean = String(text).replace(/\$+/g, '').trim(); if (!clean) return;
     const { tex, aspect } = chatTexture(clean);
     this.chat.material.map?.dispose(); this.chat.material.map = tex; this.chat.material.needsUpdate = true;
-    const w = 1.7; this.chat.scale.set(w, w * aspect, 1);
+    const w = 1.7; this.chat.scale.set(w, w * aspect, 1); this.chatH = aspect;
     this.chat.position.y = 2.12 + w * aspect / 2;
     this.chat.visible = true; this.chatT = Math.min(10, 5 + clean.length / 15);
     if (this.emote.visible) this.emoteT = Math.min(this.emoteT, 0.3);
@@ -422,7 +426,7 @@ export class Avatar {
     if (kind === (this.vehKind || '')) return;
     if (this.bikeMesh) { this.root.remove(this.bikeMesh); this.bikeMesh = null; this.wheelie = 0; }
     this.vehKind = kind; this.veh = null; if (!kind) return;
-    if (kind === 'bike') { const b = makeBicycle(this.color); this.bikeMesh = b.g; this.bikeWheels = b.wheels; this.bikeCrank = b.crank; this.root.add(b.g); return; }
+    if (kind === 'bike') { const b = bicycle(this.color); this.bikeMesh = b.g; this.bikeWheels = b.wheels; this.bikeCrank = b.crank; this.root.add(b.g); return; }
     // a motorbike or car of the player's own (see traffic.js): the avatar is the rider / driver
     const v = makeVehicle(kind); this.veh = v; this.bikeMesh = v.g; this.bikeWheels = v.wheels; this.bikeCrank = null;
     if (v.car) v.g.position.set(...v.off);
@@ -431,8 +435,8 @@ export class Avatar {
 
   /** Hair styles: short, pony, buzz, bob, bun, long, spiky. */
   buildHair() {
-    if (this.hairMesh) { this.head.remove(this.hairMesh); this.parts = this.parts.filter(p => p[0] !== this.hairMesh); }
-    this.hairMesh = this.add(B.hairPart(this.look.hair), this.hairMat, this.head);
+    this.hairMesh?.removeFromParent(); const f = B.hairField(this.look.hair), y0 = SPINE_Y + B.HEAD_Y; this.covers.hair = ['h' + this.look.hair, (x, y, z) => f(x, y - y0, z), 0.002];
+    this.hairMesh = this.add(B.hairPart(this.look.hair), this.hairMat, this.form.head); this.hairMesh.userData.under = ['head']; this.restyle();
   }
   /** Apply a look {hair, hairColor, pack} (barber shop / stationery shop). */
   setLook(look) {
@@ -447,11 +451,12 @@ export class Avatar {
     if (look.glasses) this.setGlasses(look.glasses);
     if (look.scarf !== undefined) this.setScarf(look.scarf === 'none' ? null : look.scarf);
     if (look.hair && look.hair !== prev.hair) this.buildHair();
+    this.restyle();
   }
 
   /** Small microphone icon above the name tag while this player's mic is on. */
   setMic(on) {
-    on = !!on;
+    on = this.mic = !!on;
     if (!this.micIcon) {
       if (!on) return;
       this.micIcon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emoteTexture('mic'), transparent: true, depthWrite: false }));
@@ -474,6 +479,7 @@ export class Avatar {
     if (this.tray) { this.root.remove(this.tray); this.tray = null; }
     if (items && hand) { this.tray = new THREE.Group(); for (const id of items) this.tray.add(buildHeld(id)); this.root.add(this.tray); }
     else if (items) { this.tray = buildTray(items); this.root.add(this.tray); }
+    this.tray?.traverse((o) => { o.castShadow = false; });      // (one mesh per person throws the shadow)
     if (items && !hand && !this.holding) this.holding = 'tray';
     if ((!items || hand) && this.holding === 'tray') this.holding = null;
   }
@@ -482,6 +488,7 @@ export class Avatar {
 
   /** Network target. */
   setState(x, y, z, ry, sit, seats, air = 0) {
+    if (Math.hypot(x - this.target.x, z - this.target.z) > 40) this.jump = true;
     this.target.set(x, y, z); this.targetRy = ry;
     const seat = sit >= 0 ? seats[sit] : null;
     this.ground = sit === -2;      // sitting on the ground, anywhere
@@ -492,24 +499,23 @@ export class Avatar {
 
   /** Smooth toward network target (remote players). */
   updateRemote(dt) {
-    const p = this.root.position;
-    const before = p.clone();
-    if (p.distanceTo(this.target) > 6) p.copy(this.target);
+    const p = this.root.position, x0 = p.x, z0 = p.z;
+    if (this.jump || p.distanceTo(this.target) > 40) { p.copy(this.target); this.jump = false; }
     else p.lerp(this.target, 1 - Math.exp(-dt * 12));
     let d = this.targetRy - this.ry; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.ry += d * (1 - Math.exp(-dt * 12));
     this.root.rotation.y = this.ry;
-    const v = Math.hypot(p.x - before.x, p.z - before.z) / Math.max(dt, 1e-3);
+    const v = Math.hypot(p.x - x0, p.z - z0) / Math.max(dt, 1e-3);
     this.animate(dt, v);
   }
 
   /** Drive directly from local player state. */
   updateLocal(dt, pos, yaw, moving, seat, air = false) {
     this.sitting = !!seat; this.ground = !!seat?.ground; this.seatY = seat ? seat.seatY : 0; this.air = air;
-    const before = this.root.position.clone();
+    const { x: x0, z: z0 } = this.root.position; this.own = true;
     this.root.position.copy(pos);
     this.root.rotation.y = yaw;
-    const v = moving ? Math.hypot(pos.x - before.x, pos.z - before.z) / Math.max(dt, 1e-3) : 0;
+    const v = moving ? Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-3) : 0;
     this.animate(dt, v);
   }
 
@@ -526,8 +532,10 @@ export class Avatar {
   }
 
   animate(dt, speed) {
-    this.updateLod();
-    this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2.2 + Math.random() * 3.5; this.headMesh.material = this.faces[1]; } else if (this.headMesh.material === this.faces[1] && this.blinkT < 90) { this.shutT = (this.shutT || 0) + dt; if (this.shutT > 0.12) { this.shutT = 0; this.headMesh.material = this.faces[0]; } }
+    // further away the joints move in fewer, longer steps (a ball in the hands needs every one); out of sight only the bubbles run out
+    const rate = this.holding ? 1 : this.figure.rate, skin = this.figure.mesh; this.late += dt; this.way += speed * dt; if (++this.tick % (rate || 30)) return; dt = this.late; if (dt) speed = this.way / dt; this.late = this.way = 0;      // (the mean speed since the last step: people from the network come in little pushes, and every second frame would only see the strong or the weak ones)
+    if (!rate) { this.chatT -= dt; this.emoteT -= dt; return; } this.skeleton.moved = true;
+    this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2.2 + Math.random() * 3.5; if (!this.figure.level) skin.material = this.faces[1]; } else if (skin.material === this.faces[1]) { this.shutT = (this.shutT || 0) + dt; if (this.shutT > 0.12) { this.shutT = 0; skin.material = this.faces[0]; } }
     this.speed += (speed - this.speed) * Math.min(1, dt * 8);
     const s = this.speed;
     const [L, R] = this.arms;
@@ -680,7 +688,7 @@ export class Avatar {
       this.emoteT -= dt;
       const t = 2.6 - this.emoteT;
       const pop = Math.min(1, t * 6);
-      this.emote.scale.setScalar(0.42 * (0.6 + 0.4 * pop) * (this.emoteT < 0.3 ? this.emoteT / 0.3 : 1));
+      this.emote.scale.setScalar(0.42 * (this.big || 1) * (0.6 + 0.4 * pop) * (this.emoteT < 0.3 ? this.emoteT / 0.3 : 1));
       const side = this.sitting || !!this.bikeMesh, k = this.emoteKey;
       if (this.emoteT > 0.35) {   // (the last moments are the way back to the normal pose)
         if (k === 'wave') { R.sh.rotation.set(0.28, 0, 2.05 + Math.sin(t * 9) * 0.07); R.elbow.rotation.set(0.25, 0, 0.6 + Math.sin(t * 9 - 0.6) * 0.42); this.head.rotation.z = -0.07; this.spine.rotation.z += 0.04; }
@@ -723,7 +731,7 @@ export class Avatar {
 
   dispose() {
     // geometries/materials are shared; only the per-avatar backpack material + label are freed
-    this.packMat.dispose(); this.hairMat.dispose(); this.shirtMat?.dispose(); this.pantsMat?.dispose(); this.skeleton.dispose();
+    this.figure.dispose(); this.packMat.dispose(); this.hairMat.dispose(); this.shirtMat?.dispose(); this.pantsMat?.dispose(); this.skeleton.dispose();
     if (this.label) { this.label.material.map.dispose(); this.label.material.dispose(); }
     this.chat.material.map?.dispose(); this.chat.material.dispose();
     this.root.removeFromParent();

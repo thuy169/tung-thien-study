@@ -5,6 +5,7 @@ import { EAST_LEN, eastAt, eastNear, eastSide, FRONT, front, frontLocal } from '
 import { fresh, unseen } from './npc-questions.js';
 import { Avatar } from './avatars.js';
 import { makePoliceBike } from './traffic.js';
+import { PoliceBikes } from './lightbikes.js';
 import { modal, show } from './rooms.js';
 
 // pedestrian crossings: [road axis, position along it ('z': in front coordinates, see roads.js)] – painted by world.js
@@ -54,28 +55,26 @@ export class Police {
   constructor(scene) {
     this.man = new Avatar('CSGT', '#c9a55a', { adult: { girl: false, shirt: 0xc8a661, pants: 0xc8a661, cap: 0xc8a661, whistle: true, hair: 'short', lanyard: false } });
     this.man.root.position.set(POST.x, 0.18, POST.z); this.man.ry = POST.yaw; scene.add(this.man.root);
-    this.bike = makePoliceBike(); scene.add(this.bike.g);
-    this.posts = Array.from({ length: NPOST }, () => { const b = makePoliceBike(); b.g.visible = false; scene.add(b.g); return b; }); this.near = []; this.scan = 0; this.region = null;
+    this.bikes = new PoliceBikes(scene, makePoliceBike, NPOST); this.bike = this.bikes.own; this.near = []; this.scan = 0; this.region = null;
     this.x = this.home.x; this.z = this.home.z; this.yaw = FRONT.ry; this.v = 0;
     this.state = 'post'; this.bad = 0; this.level = 0; this.calm = 0; this.immune = 0; this.t = 0; this.place();
   }
   get home() { return { x: HOME[0], z: HOME[1] }; }
   place() {
     this.bike.g.position.set(this.x, 0, this.z); this.bike.g.rotation.y = this.yaw;
-    const riding = this.state === 'chase' || this.state === 'back'; this.bike.rider.visible = riding; this.man.root.visible = this.state !== 'chase' && this.state !== 'back';
+    const riding = this.state === 'chase' || this.state === 'back'; this.bike.rider.visible = riding; this.man.root.visible = this.state !== 'chase' && this.state !== 'back'; this.bikes.dress(riding);
   }
   /** On a street of the big map (outside the school's own ground)? */
   road(p, pad = 0) { const R = this.region; if (!R?.ready || !R.has(p.x, p.z)) return false; const c = R.cells.get(Math.floor(p.x / R.C) + ',' + Math.floor(p.z / R.C)); return !!c && c.onRoad(p.x, p.z, pad); }
   /** Officers on motorbikes at the kerb of the streets around the player. */
   patrol(dt, p) {
-    this.scan -= dt; if (this.scan > 0) return; this.scan = 0.8;
+    this.bikes.stand(this.near, p); this.scan -= dt; if (this.scan > 0) return; this.scan = 0.8;
     const pts = Math.abs(p.x) < 420 && Math.abs(p.z) < 420 ? [...CAMPUS_POSTS] : [], R = this.region;
     if (R?.ready) for (const c of R.cells.values()) { if (!c.ready) continue; for (const q of (c._posts ||= postsOf(c))) pts.push(q); }
     for (const q of pts) q[3] = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2;
     pts.sort((a, b) => a[0] - b[0]); const kept = [];      // where several streets meet, one officer is enough: at least 45 m between two posts
     for (const q of pts) { let ok = true; for (let i = kept.length - 1; i >= 0 && q[0] - kept[i][0] < 45; i--) if (Math.hypot(q[0] - kept[i][0], q[1] - kept[i][1]) < 45) { ok = false; break; } if (ok) kept.push(q); }
     this.near = kept.sort((a, b) => a[3] - b[3]).slice(0, NPOST);
-    this.posts.forEach((b, i) => { const q = this.near[i]; b.g.visible = !!q; if (q) { b.g.position.set(q[0], 0, q[1]); b.g.rotation.y = q[2]; b.rider.visible = true; } });
   }
   /** What is the player doing wrong? null when everything is fine. */
   offence(player) {

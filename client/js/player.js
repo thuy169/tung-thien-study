@@ -37,9 +37,14 @@ export class Player {
     // (right after locking, on alt-tab, or with high-polling mice): those spikes are dropped.
     this.lockedAt = 0;
     document.addEventListener('pointerlockchange', () => { this.lockedAt = performance.now(); });
+    document.addEventListener('pointerlockerror', () => { this.lockFailed = true; this.onLockFail?.(); });
+    // where the mouse cannot be locked (or before it is): hold the left button and drag to look around
+    this.drag = 0; this.canvas.addEventListener('mousedown', (e) => { if (e.button === 0 && !this.locked && !this.touch) this.drag = 1; });
+    window.addEventListener('mouseup', () => { if (this.drag) setTimeout(() => { this.drag = 0; }, 0); });      // after the click event
     document.addEventListener('mousemove', (e) => {
-      if (document.pointerLockElement !== this.canvas) return;
-      if (performance.now() - this.lockedAt < 120) return;
+      if (!this.locked && !(this.drag && this.enabled && e.buttons & 1)) return;
+      if (this.locked && performance.now() - this.lockedAt < 120) return;
+      if (this.drag) this.drag += Math.abs(e.movementX) + Math.abs(e.movementY);
       const mx = e.movementX, my = e.movementY;
       if (Math.abs(mx) > 220 || Math.abs(my) > 220) return;
       const s = 0.0022 * this.sensitivity;
@@ -54,7 +59,7 @@ export class Player {
     // raw (unaccelerated) mouse input where supported, plain lock otherwise
     let p;
     try { p = this.canvas.requestPointerLock({ unadjustedMovement: true }); } catch { p = null; }
-    if (p && p.catch) p.catch(() => { const q = this.canvas.requestPointerLock(); q?.catch?.(() => {}); });
+    if (p && p.catch) p.catch(() => { const q = this.canvas.requestPointerLock(); q?.catch?.(() => { this.lockFailed = true; this.onLockFail?.(); }); });
   }
   unlock() { if (this.locked) document.exitPointerLock(); }
 

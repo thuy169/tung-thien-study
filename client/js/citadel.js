@@ -2,10 +2,10 @@
 // Plan (banks of the moat, bridges, flag tower, the two ponds, Vọng Cung gate, Kính Thiên hall, the aircraft on
 // show) follows the OpenStreetMap survey; the look follows photographs: laterite walls about 5 m high, a moat
 // about 20–30 m wide, the 18 m brick flag tower on a two-step base, the hall with its double curved roof,
-// and the curved bridges with a steel arch and stays at the Tiền and Hậu gates.
+// and the humped bridges with a white arch and stays at the Tiền and Hậu gates (seen on photographs of today).
 import * as THREE from 'three';
 import { pointInPoly } from './kit.js';
-import { hash, lerp2, polyArea, lateriteTexture, brickTexture, roofTileTexture, stoneTexture, templeRoof, uvScale } from './townkit.js';
+import { hash, lerp2, polyArea, lateriteTexture, brickTexture, roofTileTexture, stoneTexture, templeRoof, uvScale, mossy, Mesher } from './townkit.js';
 
 const C = (e, n) => [e + 24, 92 - n];       // survey metres (east, north of the data origin) → town-local x, z
 // inner bank of the moat (the citadel's own ground), clockwise from the south-east corner
@@ -32,7 +32,7 @@ export const CITADEL = {
   places: [
     place('Thành cổ Sơn Tây – cầu Cửa Tiền', 0, -36, ...FW),
     place('Cột cờ Sơn Tây (Kỳ đài)', 0, 62, ...FW),
-    place('Điện Kính Thiên – cửa Vọng Cung', 0, 110, ...FW),
+    place('Điện Kính Thiên – cửa Vọng Cung', 0, 126.5, ...FW),
     place('Khu trưng bày máy bay (trong thành)', -32, 296, -RT[0] * 0.6 + FW[0], -RT[1] * 0.6 + FW[1]),
     place('Cửa Hữu – cổng thành cổ phía Tây', -160, 199, -RT[0], -RT[1]),
     place('Cửa Tả – cổng thành phía Đông', 160, 210, ...RT),
@@ -54,23 +54,27 @@ function inset(poly, d) {
 }
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
+/** Does a spot (axes of the citadel) lie on one of the streets round the moat? They belong to the cells of the map; their lines come with the index of the map. */
+function onStreet(ctx, x, z, pad) {
+  return (ctx.town?.cfg.ring || []).some(([w, p]) => p.some((_, i) => { if (!i) return false; const a = ctx.town.Tinv(...p[i - 1]), b = ctx.town.Tinv(...p[i]), ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t) < w / 2 + pad; }));
+}
 export function buildCitadel(ctx) {
   const { b, M, world, ox, oz } = ctx, std = (o) => new THREE.MeshStandardMaterial(o);
   const lat = lateriteTexture(), brk = brickTexture(), tile = roofTileTexture();
   const m = {
-    laterite: std({ map: lat, roughness: 1, name: 'laterite' }),
+    laterite: mossy(std({ map: lat, roughness: 1, name: 'laterite' })),
     brick: std({ map: brk, roughness: 0.95, name: 'oldBrick' }),
     towerBrick: std({ map: brickTexture('#a8372b', '#c9a58f'), color: 0xffffff, roughness: 0.9, name: 'towerBrick' }),
-    roof: std({ map: tile, color: 0x8a3d2b, roughness: 0.85, side: THREE.DoubleSide, name: 'templeRoof' }),
+    roof: std({ map: tile, color: 0xa84a2c, roughness: 0.85, side: THREE.DoubleSide, name: 'templeRoof' }),
     stone: std({ map: stoneTexture(), roughness: 0.9, name: 'paleStone' }),
     cream: std({ color: 0xf1e4bf, roughness: 0.8, name: 'cream' }),
     gold: std({ color: 0xe0b23c, roughness: 0.45, metalness: 0.5, name: 'gold' }),
     wood: std({ color: 0x4a2f20, roughness: 0.8, name: 'templeWood' }),
     lattice: std({ color: 0x5a3522, roughness: 0.85, name: 'lattice' }),
-    steel: std({ color: 0x9da7ab, roughness: 0.45, metalness: 0.55, name: 'bridgeSteel' }),
+    steel: std({ color: 0xe8eae8, roughness: 0.5, metalness: 0.05, name: 'bridgeWhite' }),
     cable: std({ color: 0xd7dadb, roughness: 0.4, metalness: 0.6, name: 'cable' }),
     iron: std({ color: 0x23262a, roughness: 0.55, metalness: 0.6, name: 'iron' }),
-    leaf: std({ color: 0x2f5d2a, roughness: 1, flatShading: true, name: 'banyan' }),
+    green: std({ color: 0x1f4d38, roughness: 0.6, name: 'lampGreen' }),
     silver: std({ color: 0xc8ccd0, roughness: 0.35, metalness: 0.75, name: 'aircraft' }),
     olive: std({ color: 0x4f5b3a, roughness: 0.7, name: 'olive' }),
     board: std({ map: boardTexture(), roughness: 0.7, name: 'citadelBoard' }),
@@ -99,7 +103,7 @@ export function buildCitadel(ctx) {
       void a;
     }
   };
-  const res = { moatOuter: [...OUT_W, ...OUT_E.slice().reverse()], water: [], lawns: [], paved: [], bank: BANK };
+  const res = { moatOuter: [...OUT_W, ...OUT_E.slice().reverse()], water: [], lawns: [], paved: [], bank: BANK, inside: (x, z) => pointInPoly(x, z, BANK) };
   const blockers = [];      // [u0,u1,v0,v1] where no tree may stand
   const noTree = (u0, u1, v0, v1) => blockers.push([u0, u1, v0, v1]);
 
@@ -157,18 +161,27 @@ export function buildCitadel(ctx) {
   for (const br of BRIDGES) {
     const [ia, oa, ob, ib] = br, mi = lerp2(ia, ib, 0.5), mo = lerp2(oa, ob, 0.5), L = dist(mi, mo), dx = (mo[0] - mi[0]) / L, dz = (mo[1] - mi[1]) / L, w = dist(ia, ib);
     const ry = Math.atan2(-dz, dx), cx = (mi[0] + mo[0]) / 2, cz = (mi[1] + mo[1]) / 2;
-    b.box(M.concrete, L + 3, 0.5, w, cx, -0.13, cz, { ry, tile: 2 });
-    ctx.floor([ia, oa, ob, ib].map(p => p), 0.12);
-    { const a = lerp2(mi, mo, -0.12), c = lerp2(mi, mo, 1.12), hx = -dz * w / 2, hz = dx * w / 2; ctx.floor([[a[0] + hx, a[1] + hz], [c[0] + hx, c[1] + hz], [c[0] - hx, c[1] - hz], [a[0] - hx, a[1] - hz]], 0.12); }
-    for (const [P, Q] of [[ia, oa], [ib, ob]]) {
-      b.span(m.stone, P, Q, 0.1, 0.85, 0.22, { tile: 1 }); b.span(m.stone, P, Q, 0.85, 1.0, 0.36, { tile: 1 });
-      for (let s = 0; s <= 1.001; s += 1 / 8) { const [x, z] = lerp2(P, Q, s); b.box(m.stone, 0.34, 1.25, 0.34, x, 0.72, z, { ry }); }
-      ctx.coll.seg(P, Q, 0.4, -2, 1.4);
+    const hump = (t) => 0.75 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))), NS = 14, X = (t, k) => [mi[0] + (mo[0] - mi[0]) * t - dz * w / 2 * k, mi[1] + (mo[1] - mi[1]) * t + dx * w / 2 * k];
+    for (let i = 0; i < NS; i++) {      // the deck rises to the middle of the moat
+      const t0 = i / NS, t1 = (i + 1) / NS, h0 = hump(t0), h1 = hump(t1), tm = (t0 + t1) / 2, [px, pz] = X(tm, 0), len = L / NS;
+      b.box(M.concrete, Math.hypot(len, h1 - h0) + 0.03, 0.3, w, px, (h0 + h1) / 2 - 0.03, pz, { ry, rz: Math.atan2(h1 - h0, len), tile: 2 });
+      ctx.floor([X(t0, 1), X(t1, 1), X(t1, -1), X(t0, -1)], 0.12 + (h0 + h1) / 2);
     }
-    {   // the body of the bridge: red brick with three low arches over the water
-      const sh = new THREE.Shape(), h0 = -1.9, h1 = -0.36, n = 3, sp = L / n; sh.moveTo(-L / 2, h0);
-      for (let k = 0; k < n; k++) { const c = -L / 2 + sp * (k + 0.5), rx = sp / 2 - 0.9; sh.lineTo(c - rx, h0); sh.absellipse(c, h0, rx, 1.4, Math.PI, 0, true); }
-      sh.lineTo(L / 2, h0); sh.lineTo(L / 2, h1); sh.lineTo(-L / 2, h1); sh.closePath();
+    { const a = lerp2(mi, mo, -0.12), c = lerp2(mi, mo, 1.12), hx = -dz * w / 2, hz = dx * w / 2; ctx.floor([[a[0] + hx, a[1] + hz], [c[0] + hx, c[1] + hz], [c[0] - hx, c[1] - hz], [a[0] - hx, a[1] - hz]], 0.12); }
+    for (const [P, Q] of [[ia, oa], [ib, ob]]) {      // stone balustrade: posts, hand rail, panels pierced by an oval
+      const n = 10, pl = L / n; ctx.coll.seg(P, Q, 0.4, -2, 2.4);
+      for (let i = 0; i < n; i++) {
+        const y0 = hump(i / n), y1 = hump((i + 1) / n), tilt = Math.atan2(y1 - y0, pl), [x, z] = lerp2(P, Q, (i + 0.5) / n), s = new THREE.Shape(); s.moveTo(-pl / 2, 0); s.lineTo(pl / 2, 0); s.lineTo(pl / 2, 0.62); s.lineTo(-pl / 2, 0.62); s.closePath();
+        for (const u of [-pl / 4, pl / 4]) { const o = new THREE.Path(); o.absellipse(u, 0.31, pl / 6.5, 0.17, 0, Math.PI * 2, true); s.holes.push(o); }
+        const g = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: false, curveSegments: 9 }); g.translate(0, 0, -0.08); b.geo(m.stone, g, [x, (y0 + y1) / 2 + 0.14, z], [0, ry, tilt]);
+        b.box(m.stone, pl + 0.04, 0.15, 0.32, x, (y0 + y1) / 2 + 0.83, z, { ry, rz: tilt });
+      }
+      for (let i = 0; i <= n; i++) { const [x, z] = lerp2(P, Q, i / n), y = hump(i / n); b.box(m.stone, 0.32, 1.1, 0.32, x, y + 0.6, z, { ry }); b.geo(m.stone, new THREE.SphereGeometry(0.17, 10, 7), [x, y + 1.24, z]); }
+    }
+    {   // the body of the bridge: red brick with one wide arch over the water
+      const sh = new THREE.Shape(), h0 = -1.9, h1 = -0.12, rx = L / 2 - 2.2; sh.moveTo(-L / 2, h0);
+      sh.lineTo(-rx, h0); sh.absellipse(0, h0, rx, 2.05, Math.PI, 0, true);
+      sh.lineTo(L / 2, h0); for (let k = 0; k <= NS; k++) sh.lineTo(L / 2 - L * k / NS, h1 + hump(1 - k / NS)); sh.closePath();
       const bg = new THREE.ExtrudeGeometry(sh, { depth: w - 0.1, bevelEnabled: false, curveSegments: 10 }); bg.translate(0, 0, -(w - 0.1) / 2); uvScale(bg, 1 / 1.2);
       b.geo(m.brick, bg, [cx, 0, cz], [0, ry, 0]);
     }
@@ -182,12 +195,12 @@ export function buildCitadel(ctx) {
       rod(m.steel, [x, top - 0.4, z], [x - sx * 0.2 * s, top + 3.9, z - sz * 0.2 * s], 0.17, 8);
       const tip = [x + sx * 1.5 * s, top + 3.9, z + sz * 1.5 * s];
       for (const k of [0.08, 0.3, 0.52]) { const q = lerp2(mi, mo, k); rod(m.cable, tip, [q[0] + sx * hw * s, 1.0, q[1] + sz * hw * s], 0.03, 5); }
-      for (const k of [1.25, 1.5]) { const q = lerp2(mi, mo, k); rod(m.cable, tip, [q[0] + sx * (hw + 2.5) * s, 0.2, q[1] + sz * (hw + 2.5) * s], 0.03, 5); }
+      for (const k of [1.25, 1.5]) { const q = lerp2(mi, mo, k), f = [q[0] + sx * (hw + 2.5) * s, q[1] + sz * (hw + 2.5) * s]; if (!onStreet(ctx, f[0], f[1], 0.4)) rod(m.cable, tip, [f[0], 0.2, f[1]], 0.03, 5); }
       ctx.coll.box(x, z, 0.4, 0.3, dx, dz, 0, top);
     }
     const arch = new THREE.TorusGeometry(hw, 0.3, 8, 20, Math.PI); arch.scale(1, 0.62, 1);
     b.geo(m.steel, arch, [P0[0], top - 0.35, P0[1]], [0, Math.atan2(-sz, sx), 0]);
-    b.geo(m.steel, new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), [P0[0], top - 0.35 + hw * 0.62 - 0.25, P0[1]]);
+    { const y = top - 0.35 + hw * 0.62 - 0.1, face = Math.atan2(-sz, sx); b.geo(m.steel, new THREE.CylinderGeometry(0.72, 0.72, 0.36, 24).rotateX(Math.PI / 2), [P0[0], y, P0[1]], [0, face, 0]); b.geo(m.gold, new THREE.CylinderGeometry(0.52, 0.52, 0.42, 24).rotateX(Math.PI / 2), [P0[0], y, P0[1]], [0, face, 0]); }
     res.paved.push([lerp2(ia, oa, 1), lerp2(ib, ob, 1), lerp2(ib, ob, 1.5), lerp2(ia, oa, 1.5)]);
   }
 
@@ -209,17 +222,21 @@ export function buildCitadel(ctx) {
     res.paved.push([side(x.o, 1), side(x.o, -1), side([x.o[0] + d[0] * 9, x.o[1] + d[1] * 9], -1), side([x.o[0] + d[0] * 9, x.o[1] + d[1] * 9], 1)]);
   }
   // ---------------------------------------------------------------- walls and the four gates
+  const OUT = polyArea(BANK) > 0 ? -1 : 1, earth = new Mesher();      // OUT: which side of a wall segment looks at the moat
   for (let i = 0; i < WALL.length; i++) {
     const P = WALL[i], Q = WALL[(i + 1) % WALL.length], L = dist(P, Q), n = Math.max(1, Math.ceil(L / 3));
     for (let k = 0; k < n; k++) {
       const A = lerp2(P, Q, k / n), B = lerp2(P, Q, (k + 1) / n), mid = lerp2(A, B, 0.5);
       if (gates.some(g => dist(mid, g.c) < 6.2)) continue;
       b.span(m.laterite, A, B, 0, WH, WT, { tile: 1.6 });
-      b.span(m.laterite, A, B, WH, WH + 0.55, 0.7, { tile: 1.6, off: (polyArea(BANK) > 0 ? -1 : 1) * (WT / 2 - 0.35) });   // parapet on the outer edge
+      const ph = 0.25 + hash(i, k, 21) * 0.45; if (hash(i, k, 22) > 0.12) b.span(m.laterite, A, B, WH, WH + ph, 0.8, { tile: 1.6, off: OUT * (WT / 2 - 0.4) });   // parapet on the outer edge, worn down unevenly
+      if (hash(i, k, 23) < 0.2) ctx.trees.push([mid[0], mid[1], 0.22 + hash(i, k, 24) * 0.26, 2, hash(i, k, 25) < 0.4 ? 'da' : 'xacu', WH - 0.1]);
+      { const ux = (Q[0] - P[0]) / L, uz = (Q[1] - P[1]) / L, nx = uz * OUT, nz = -ux * OUT, o = WT / 2 - 0.1, V = (p, d, y) => [p[0] + nx * d, y, p[1] + nz * d]; earth.quad(V(A, o + 6.5, 0.01), V(B, o + 6.5, 0.01), V(B, o, 3.3), V(A, o, 3.3), [0, 0, 1, 2], [0.8, 0.95, 0.7], [0, 1, 0]); ctx.coll.seg([A[0] + nx * 3, A[1] + nz * 3], [B[0] + nx * 3, B[1] + nz * 3], 4.6, 0, 3); }
       ctx.coll.seg(A, B, WT, 0, WH + 1.5);
     }
     if (!gates.some(g => dist(P, g.c) < 7)) b.geo(m.laterite, uvScale(new THREE.CylinderGeometry(WT / 2, WT / 2, WH, 10), 2), [P[0], WH / 2, P[1]]);
   }
+  ctx.root.add(earth.build(ctx.SH.lawn, { cast: false }));
   const GW = 12.4, GD = 7.4, GH = 6.6, PA = 1.75, PH = 2.7;       // gate block; passage half width and springing height
   for (const g of gates) {
     const [tx, tz] = g.t, ax = -tz, az = tx, ry = Math.atan2(tx, tz), [gx, gz] = g.c;
@@ -248,7 +265,8 @@ export function buildCitadel(ctx) {
         b.span(m.stone, P, Q, H + 0.08, H + 0.22, 0.3, { tile: 1 }); b.span(m.stone, P, Q, H + 0.85, H + 1.0, 0.3, { tile: 1 });
         for (let k = 0; k <= n; k++) { const q = lerp2(P, Q, k / n), post = k === 0; b.box(m.stone, post ? 0.36 : 0.13, post ? 1.25 : 0.66, post ? 0.36 : 0.13, q[0], H + (post ? 0.62 : 0.53), q[1], { ry: ryA }); }
       }
-      b.box(m.plaster, 4.0, 2.3, 2.9, gx, H + 1.15, gz, { ry: ryA }); b.box(m.wood, 1.15, 1.75, 2.98, gx, H + 0.88, gz, { ry: ryA });
+      for (const su of [-1, 0, 1]) for (const sv of [-1, 1]) { const x = gx + ax * su * 2 + tx * sv * 1.35, z = gz + az * su * 2 + tz * sv * 1.35; if (su || sv) b.box(m.plaster, 0.34, 2.4, 0.34, x, H + 1.2, z, { ry: ryA }); }
+      b.box(m.plaster, 4.9, 0.3, 3.6, gx, H + 0.15, gz, { ry: ryA }); b.box(m.wood, 6.0, 0.08, 4.6, gx, H + 2.52, gz, { ry: ryA });
       b.box(m.lattice, 4.4, 0.3, 3.3, gx, H + 2.4, gz, { ry: ryA });
       b.geo(m.roof, templeRoof(6.6, 5.2, 1.6, { lift: 0.7 }), [gx, H + 2.5, gz], [0, ryA, 0]);
       b.box(m.cream, 2.4, 0.28, 0.28, gx, H + 4.2, gz, { ry: ryA });
@@ -261,10 +279,8 @@ export function buildCitadel(ctx) {
     }    if (g.tree) {                     // the two old gates: a banyan grown over the masonry, roots down the outer face; the top is broken, block by block
       for (let k = 0; k < 8; k++) { const u = -GW / 2 + 0.9 + k * (GW - 1.8) / 7, hh = 0.25 + hash(k, gz, 3) * 0.95, ww = 1.3 + hash(k, gx, 5) * 0.6; b.box(m.laterite, ww, hh, GD * (0.7 + hash(k, 9) * 0.3), gx + ax * u, H + hh / 2, gz + az * u, { ry: ryA, tile: 1.6 }); }
       const o = [gx - tx * 1.2 + ax * 2.2, gz - tz * 1.2 + az * 2.2];
-      rod(M.bark, [o[0], H - 0.5, o[1]], [o[0] + ax * 0.6, H + 5.5, o[1] + az * 0.6], 0.55, 9);
-      rod(M.bark, [o[0] + ax * 0.6, H + 4.5, o[1] + az * 0.6], [o[0] - ax * 3.5, H + 8, o[1] - az * 3.5 + tz], 0.3, 7);
-      for (const [du, dy, dv, r] of [[0.6, 8.2, 0, 4.2], [-3.4, 8.8, 1, 3.4], [3.2, 7.4, -1.5, 3.2], [-0.5, 10.6, -1, 3.0], [1.5, 7.2, 2.6, 2.8]]) b.geo(m.leaf, new THREE.IcosahedronGeometry(r, 1), [o[0] + ax * du + tx * dv, H + dy - 1.5, o[1] + az * du + tz * dv], [du, dv, 0], [1, 0.72, 1]);
-      for (let k = 0; k < 7; k++) { const s = -0.8 + k * 0.75 + hash(k, gx) * 0.4, f = -GD / 2 - 0.12; rod(M.bark, [o[0] + ax * s + tx * (f + 1.2), H + 0.3, o[1] + az * s + tz * (f + 1.2)], [o[0] + ax * (s + hash(k, 3) * 0.8 - 0.4) + tx * (f + 1.2), hash(k, 5) * 2.2, o[1] + az * (s + hash(k, 3) * 0.8 - 0.4) + tz * (f + 1.2)], 0.07 + hash(k, 7) * 0.07, 5); }
+      ctx.trees.push([o[0], o[1], 1.35, 2, 'da', H - 0.7], [gx - ax * 3.6 + tx, gz - az * 3.6 + tz, 0.75, 2, 'da', H - 0.4]);
+      for (let k = 0; k < 14; k++) { const s = -6.5 + k * 0.75 + hash(k, gx) * 0.4, f = -GD / 2 - 0.12; if (Math.abs(s + 2.2) < PA + 0.7) continue; rod(M.bark, [o[0] + ax * s + tx * (f + 1.2), H + 0.3, o[1] + az * s + tz * (f + 1.2)], [o[0] + ax * (s + hash(k, 3) * 0.8 - 0.4) + tx * (f + 1.2), hash(k, 5) * 2.2, o[1] + az * (s + hash(k, 3) * 0.8 - 0.4) + tz * (f + 1.2)], 0.07 + hash(k, 7) * 0.07, 5); }
     }
   }
 
@@ -289,34 +305,38 @@ export function buildCitadel(ctx) {
     box(m.towerBrick, 10, T2 - T1, 10, 0, (T1 + T2) / 2, v, 0.7); ctx.floor(rect(-5, 5, v - 5, v + 5), T2); collBox(-5, 5, v - 5, v + 5, T1, T2 - 0.45);
     box(m.stone, 17.4, 0.14, 17.4, 0, T1 + 0.02, v, 1); box(m.stone, 10.3, 0.14, 10.3, 0, T2 + 0.02, v, 1);
     // stairs on the east and west sides, then up to the second step on the north and south
-    for (const s of [-1, 1]) { stairs(m.laterite, s * (8.5 + 4.4), v, 'u', -s, 3.2, 11, 0, 0.2, 0.4, 1.6); stairs(m.towerBrick, 0, v + s * (5 + 3.6), 'v', -s, 2.6, 9, T1, 0.2, 0.4, 0.7); }
+    for (const s of [-1, 1]) { stairs(m.laterite, s * (8.5 + 4.4), v, 'u', -s, 3.2, 11, 0, 0.2, 0.4, 1.6); stairs(m.towerBrick, 0, v + s * (5 + 2.34), 'v', -s, 2.6, 9, T1, 0.2, 0.26, 0.7); }
     // cream balustrades round both steps (open where the stairs arrive)
+    const balus = (u, w, len, y, along) => {      // rail, sill and turned balusters
+      const B = (l, h, t, du, yy) => along ? box(m.stone, l, h, t, u + du, yy, w) : box(m.stone, t, h, l, u, yy, w + du);
+      B(len, 0.12, 0.24, 0, y + 0.06); B(len, 0.13, 0.26, 0, y + 0.82); const n = Math.max(1, Math.round(len / 0.34)); for (let i = 0; i < n; i++) B(0.13, 0.66, 0.13, -len / 2 + len * (i + 0.5) / n, y + 0.43);
+    };
     const rail = (half, y, gapU, gapV) => {
       for (const s of [-1, 1]) {
-        for (const [a0, a1] of gapV ? [[-half, -gapV], [gapV, half]] : [[-half, half]]) { box(m.cream, a1 - a0, 0.85, 0.22, (a0 + a1) / 2, y + 0.43, v + s * (half - 0.11)); collBox(a0, a1, v + s * (half - 0.11) - 0.12, v + s * (half - 0.11) + 0.12, y, y + 1.2); }
-        for (const [a0, a1] of gapU ? [[-half, -gapU], [gapU, half]] : [[-half, half]]) { box(m.cream, 0.22, 0.85, a1 - a0, s * (half - 0.11), y + 0.43, v + (a0 + a1) / 2); collBox(s * (half - 0.11) - 0.12, s * (half - 0.11) + 0.12, v + a0, v + a1, y, y + 1.2); }
+        for (const [a0, a1] of gapV ? [[-half, -gapV], [gapV, half]] : [[-half, half]]) { balus((a0 + a1) / 2, v + s * (half - 0.11), a1 - a0, y, true); collBox(a0, a1, v + s * (half - 0.11) - 0.12, v + s * (half - 0.11) + 0.12, y, y + 1.2); }
+        for (const [a0, a1] of gapU ? [[-half, -gapU], [gapU, half]] : [[-half, half]]) { balus(s * (half - 0.11), v + (a0 + a1) / 2, a1 - a0, y, false); collBox(s * (half - 0.11) - 0.12, s * (half - 0.11) + 0.12, v + a0, v + a1, y, y + 1.2); }
         for (const t of [-1, 1]) box(m.cream, 0.42, 1.15, 0.42, s * (half - 0.2), y + 0.57, v + t * (half - 0.2));
       }
     };
     rail(8.5, T1, 1.7, 0); rail(5, T2, 0, 1.4);
     // the hexagonal brick shaft with its rows of round openings, the lantern and the flag
     const SH = 11.2, R0 = 2.35, R1 = 1.85;
-    geo(m.towerBrick, uvScale(new THREE.CylinderGeometry(R1, R0, SH, 6), 3), 0, T2 + SH / 2, v);
+    const wrap = (g, a, b) => { const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, q.getX(i) * a, q.getY(i) * b); return g; };
+    geo(m.towerBrick, wrap(new THREE.CylinderGeometry(R1, R0, SH, 6), 12, 9.3), 0, T2 + SH / 2, v);
     geo(m.cream, new THREE.CylinderGeometry(R0 + 0.25, R0 + 0.35, 0.5, 6), 0, T2 + 0.25, v);
     for (let f = 0; f < 6; f++) for (let k = 0; k < 6; k++) {
-      const y = 1.5 + k * 1.6, r = (R0 + (R1 - R0) * (y / SH)) * Math.cos(Math.PI / 6) + 0.03, a = f * Math.PI / 3 + Math.PI / 6;
+      const y = 1.5 + k * 1.6 + (f % 2) * 0.1, r = (R0 + (R1 - R0) * (y / SH)) * Math.cos(Math.PI / 6) + 0.03, a = f * Math.PI / 3 + Math.PI / 6;
       geo(m.cream, new THREE.CircleGeometry(0.3, 12), Math.sin(a) * r, T2 + y, v - Math.cos(a) * r, a);
       geo(m.iron, new THREE.CircleGeometry(0.13, 10), Math.sin(a) * (r + 0.012), T2 + y, v - Math.cos(a) * (r + 0.012), a);
     }
     const y1 = T2 + SH;
-    geo(m.gold, new THREE.CylinderGeometry(R1 + 0.5, R1 + 0.1, 0.5, 6), 0, y1 + 0.25, v);
-    geo(m.cream, new THREE.CylinderGeometry(R1 + 0.35, R1 + 0.5, 0.25, 6), 0, y1 + 0.62, v);
-    geo(m.gold, new THREE.CylinderGeometry(1.15, 1.3, 1.5, 6), 0, y1 + 1.5, v);
-    geo(m.towerBrick, new THREE.ConeGeometry(1.5, 0.9, 6), 0, y1 + 2.7, v);
-    geo(M.steel, new THREE.CylinderGeometry(0.05, 0.06, 5.4, 8), 0, y1 + 5.4, v);
-    geo(M.flag, new THREE.PlaneGeometry(2.7, 1.8), 1.4, y1 + 7.1, v);
+    for (const [r0, r1, h, y] of [[R1 + 0.02, R1 + 0.14, 0.14, -1.5], [R1, R1 + 0.3, 0.3, 0.15], [R1 + 0.3, R1 + 0.3, 0.14, 0.37]]) geo(m.cream, new THREE.CylinderGeometry(r1, r0, h, 6), 0, y1 + y, v);
+    geo(m.towerBrick, wrap(new THREE.CylinderGeometry(R1 + 0.12, R1 + 0.12, 0.9, 6), 12, 0.75), 0, y1 + 0.85, v); geo(m.cream, new THREE.CylinderGeometry(R1 + 0.22, R1 + 0.22, 0.12, 6), 0, y1 + 1.35, v);
+    geo(M.steel, new THREE.CylinderGeometry(0.05, 0.08, 6.4, 8), 0, y1 + 4.5, v);
+    geo(M.flag, new THREE.PlaneGeometry(3, 2), 1.55, y1 + 6.5, v);
     collBox(-2.2, 2.2, v - 2.2, v + 2.2, T2, y1);
-    noTree(-16, 16, v - 16, v + 16);
+    noTree(-16, 16, v - 16, v + 16); noTree(-13, 13, v - 42, v - 14);
+    for (const su of [-1, 1]) for (const d of [-7.4, -3, 3, 7.4]) { box(m.stone, 0.8, 0.5, 0.8, su * 7.4, T1 + 0.25, v + d); const [x, z] = F(su * 7.4, v + d); ctx.trees.push([x, z, 0.2, 1, 'sau', T1 + 0.45]); }      // bonsai in pots
     // old cannons at the corners of the terrace
     for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       box(M.woodDark, 0.9, 0.5, 1.5, su * 11.5, 0.25, v + sv * 11.5); const [x, z] = F(su * 11.5, v + sv * 11.5);
@@ -329,7 +349,7 @@ export function buildCitadel(ctx) {
     const v = GATE_V, H = 4.3;
     for (const [u0, u1] of [[-5.6, -4.3], [-2.7, -1.35], [1.35, 2.7], [4.3, 5.6]]) { box(m.brick, u1 - u0, H, 4, (u0 + u1) / 2, H / 2, v, 0.7); collBox(u0, u1, v - 2, v + 2, 0, H); }
     box(m.brick, 11.2, 1.1, 4, 0, H - 0.55, v, 0.7); box(m.brick, 1.6, 0.9, 4, -3.5, 2.95, v, 0.7); box(m.brick, 1.6, 0.9, 4, 3.5, 2.95, v, 0.7);
-    geo(m.roof, templeRoof(13.6, 7, 2, { lift: 0.9 }), 0, H, v);
+    box(m.brick, 11.2, 0.9, 3.4, 0, H + 0.4, v, 0.7); box(m.wood, 12.4, 0.1, 5.8, 0, H - 0.02, v); geo(m.roof, templeRoof(13.6, 7, 2, { lift: 0.9 }), 0, H, v);
     box(m.lattice, 4.6, 1.3, 2.4, 0, H + 2.2, v); geo(m.roof, templeRoof(7.4, 4.6, 1.5, { lift: 0.7 }), 0, H + 2.85, v);
     box(m.cream, 3.4, 0.3, 0.3, 0, H + 4.45, v);
     noTree(-9, 9, v - 6, v + 6);
@@ -356,10 +376,16 @@ export function buildCitadel(ctx) {
     for (let i = 0; i < 6; i++) geo(m.wood, new THREE.CylinderGeometry(0.2, 0.23, EH, 10), -7.6 + i * 3.04, y0 + EH / 2, f - 1.5);   // veranda columns
     collBox(-W / 2, W / 2, f, v + D / 2, PY, PY + EH);
     // the double roof (chồng diêm): wide lower roof, a lattice band, the upper roof with its ridge
-    geo(m.roof, templeRoof(W + 4.2, D + 5.4, 2.6, { ridge: 13, lift: 1.25 }), 0, y0 + EH, v - 0.6);
+    const EV = v - 0.6, eave = y0 + EH; box(m.wood, W + 3.4, 0.12, D + 4.6, 0, eave - 0.04, EV); box(m.brick, W - 1, 1.1, D - 2, 0, eave + 0.5, v, 0.7);      // boarded eaves; the end walls run up under the tiles
+    for (const s of [-1, 1]) { box(m.wood, W - 0.6, 0.34, 0.24, 0, eave - 0.28, f - 1.5); for (let i = 0; i < 5; i++) geo(m.wood, new THREE.CylinderGeometry(0.18, 0.2, EH, 10), s * (W / 2 + 0.95), y0 + EH / 2, v - 4.8 + i * 2.4); box(m.wood, 0.22, 0.32, 10.4, s * (W / 2 + 0.95), eave - 0.28, v); }
+    for (let i = 0; i < 44; i++) for (const s of [-1, 1]) box(m.wood, 0.09, 0.09, 1.3, -W / 2 - 1.3 + i * (W + 2.6) / 43, eave - 0.12, EV + s * (D / 2 + 1.7));      // rafter ends
+    geo(m.roof, templeRoof(W + 4.2, D + 5.4, 2.6, { ridge: 13, lift: 1.25 }), 0, eave, EV);
     box(m.lattice, 14.5, 1.5, 6.2, 0, y0 + EH + 2.3, v - 0.6);
     for (let i = 0; i < 13; i++) for (const s of [-1, 1]) box(m.wood, 0.1, 1.2, 0.08, -6.9 + i * 1.15, y0 + EH + 2.35, v - 0.6 + s * 3.13);
+    box(m.wood, 17.4, 0.1, 8.8, 0, y0 + EH + 3.0, v - 0.6);
     geo(m.roof, templeRoof(19, 10.4, 2.3, { ridge: 10, lift: 1.1 }), 0, y0 + EH + 3.05, v - 0.6);
+    for (const [w, d, y, l] of [[W + 4.2, D + 5.4, eave, 1.25], [19, 10.4, eave + 3.05, 1.1]]) for (const su of [-1, 1]) for (const sv of [-1, 1]) { const g = new THREE.TorusGeometry(0.42, 0.09, 6, 10, Math.PI * 1.2); geo(m.cream, g, su * (w / 2 - 0.05), y + l + 0.3, v - 0.6 + sv * (d / 2 - 0.05), su > 0 ? Math.PI : 0); }      // curled finials (đầu đao)
+    { const [x, z] = F(0, v - 12.2); b.box(m.stone, 1.5, 0.9, 0.9, x, 0.45, z, { ry: RY }); b.box(m.stone, 1.8, 0.14, 1.15, x, 0.95, z, { ry: RY }); b.geo(m.stone, new THREE.CylinderGeometry(0.36, 0.26, 0.42, 14), [x, 1.23, z]); ctx.coll.box(x, z, 0.8, 0.5, RT[0], RT[1], 0, 1.4); }      // stone altar
     box(m.cream, 10.4, 0.45, 0.4, 0, y0 + EH + 5.5, v - 0.6);
     for (const s of [-1, 1]) { const t = new THREE.TorusGeometry(0.55, 0.13, 6, 12, Math.PI * 1.4); geo(m.cream, t, s * 5.5, y0 + EH + 6.0, v - 0.6, s > 0 ? Math.PI : 0); }
     // festival flags in the brick courtyard, two classic lamp posts
@@ -369,7 +395,7 @@ export function buildCitadel(ctx) {
   // classic lamp posts with five globes (as in the photo by the pond)
   const lampPost = (u, v) => {
     const [x, z] = F(u, v);
-    b.geo(m.iron, new THREE.CylinderGeometry(0.07, 0.13, 3.5, 10), [x, 1.75, z]); b.geo(m.iron, new THREE.CylinderGeometry(0.2, 0.26, 0.5, 10), [x, 0.25, z]);
+    b.geo(m.green, new THREE.CylinderGeometry(0.07, 0.13, 3.5, 10), [x, 1.75, z]); b.geo(m.green, new THREE.CylinderGeometry(0.2, 0.26, 0.5, 10), [x, 0.25, z]);
     b.geo(M.lamp, new THREE.SphereGeometry(0.24, 12, 10), [x, 3.85, z]);
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6, px = x + Math.cos(a) * 0.55, pz = z + Math.sin(a) * 0.55; rod(m.iron, [x, 2.95, z], [px, 3.15, pz], 0.03, 5); b.geo(M.lamp, new THREE.SphereGeometry(0.19, 10, 8), [px, 3.38, pz]); }
     ctx.coll.box(x, z, 0.15, 0.15, 1, 0, 0, 3);
@@ -403,29 +429,14 @@ export function buildCitadel(ctx) {
   }
   { const [x, z] = F(7.5, -30.5); b.box(m.stone, 3.4, 0.5, 0.6, x, 0.25, z, { ry: RY }); b.box(m.stone, 3.0, 1.7, 0.28, x, 1.35, z, { ry: RY }); b.geo(m.board, new THREE.PlaneGeometry(2.8, 1.5), [x - FW[0] * 0.15, 1.35, z - FW[1] * 0.15], [0, RY, 0]); ctx.coll.box(x, z, 1.7, 0.35, RT[0], RT[1], 0, 2.3); }
 
-  // ---------------------------------------------------------------- Ngô Quyền monument in the flower garden north of the citadel
-  {
-    const [x, z] = C(47, 347), bronze = std({ color: 0x6b4a2b, roughness: 0.45, metalness: 0.7, name: 'bronze' });
-    b.box(m.stone, 9, 0.4, 9, x, 0.2, z); b.box(m.stone, 6.4, 0.4, 6.4, x, 0.6, z); b.box(m.stone, 3, 3.6, 3, x, 2.6, z); b.box(m.stone, 3.5, 0.3, 3.5, x, 4.55, z);
-    ctx.floor([[x - 4.5, z - 4.5], [x + 4.5, z - 4.5], [x + 4.5, z + 4.5], [x - 4.5, z + 4.5]], 0.4); ctx.floor([[x - 3.2, z - 3.2], [x + 3.2, z - 3.2], [x + 3.2, z + 3.2], [x - 3.2, z + 3.2]], 0.8);
-    ctx.coll.box(x, z, 1.5, 1.5, 1, 0, 0.8, 6);
-    b.geo(bronze, new THREE.CylinderGeometry(0.42, 0.72, 2.3, 12), [x, 5.85, z]);                       // robe
-    b.geo(bronze, new THREE.CylinderGeometry(0.5, 0.42, 1.1, 12), [x, 7.5, z]);                         // chest
-    b.geo(bronze, new THREE.SphereGeometry(0.33, 14, 10), [x, 8.4, z]); b.geo(bronze, new THREE.ConeGeometry(0.36, 0.32, 10), [x, 8.78, z]);   // head, helmet
-    b.box(bronze, 1.5, 2.6, 0.12, x, 6.6, z - 0.5);                                                        // cloak
-    rod(bronze, [x - 0.5, 7.8, z], [x - 0.75, 6.7, z + 0.35], 0.14, 8); rod(bronze, [x + 0.5, 7.8, z], [x + 0.8, 6.9, z + 0.5], 0.14, 8);
-    rod(bronze, [x + 0.8, 4.75, z + 0.55], [x + 0.8, 7.6, z + 0.55], 0.05, 6);                             // sword resting on the plinth
-    const c = document.createElement('canvas'); c.width = 384; c.height = 192; const g = c.getContext('2d'); g.fillStyle = '#5a1f17'; g.fillRect(0, 0, 384, 192); g.fillStyle = '#f4dc8c'; g.textAlign = 'center'; g.font = '800 52px "Segoe UI", Arial'; g.fillText('NGÔ QUYỀN', 192, 88); g.font = '600 34px "Segoe UI", Arial'; g.fillText('898 – 944', 192, 146);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    b.geo(std({ map: t, roughness: 0.6, name: 'ngoQuyenPlate' }), new THREE.PlaneGeometry(2.2, 1.1), [x, 2.9, z + 1.52]);
-  }
   // ---------------------------------------------------------------- the walk round the moat, as it is in the street today:
   // a wide walk paved in red brick between the street and the balustrade, a row of old trees, festival banners on
   // posts; and trees on the inner bank, so that from the street the wall is half hidden behind them
   {
     const cen = BANK.reduce((s, p) => [s[0] + p[0] / BANK.length, s[1] + p[1] / BANK.length], [0, 0]), ref = Math.sign(polyArea(rect(0, 1, 0, 1)));
     const nearGate = (p, r) => BRIDGES.some(br => br.some(q => dist(p, q) < r)) || CROSS.some(x => dist(p, x.a) < r || dist(p, x.o) < r);
-    const onRoad = (x, z, pad) => !!ctx.town?.onRoad?.(x, z, pad);
+    const ring = (ctx.town?.cfg.ring || []).map(([w, p]) => [w / 2, p.map(q => ctx.town.Tinv(q[0], q[1]))]);      // the streets round the moat belong to the cells of the map
+    const onRoad = (x, z, pad) => ring.some(([h, p]) => p.some((b, i) => { if (!i) return false; const a = p[i - 1], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t) < h + pad; }));
     const WALK = 8; let k = 0;
     for (const line of [OUT_W, OUT_E]) for (let i = 0; i < line.length - 1; i++) {
       const P = line[i], Q = line[i + 1], L = dist(P, Q); if (L < 1) continue;
@@ -433,8 +444,8 @@ export function buildCitadel(ctx) {
       const quad = [P, Q, [Q[0] + nx * WALK, Q[1] + nz * WALK], [P[0] + nx * WALK, P[1] + nz * WALK]]; if (Math.sign(polyArea(quad)) !== ref) quad.reverse();
       quad.col = [1, 0.7, 0.58]; res.paved.push(quad);
       for (let s = 3; s < L; s += 10, k++) {
-        const [x, z] = lerp2(P, Q, s / L), tx = x + nx * 3.2, tz = z + nz * 3.2;
-        if (!nearGate([tx, tz], 9) && !onRoad(tx, tz, 0.6)) ctx.trees.push([tx, tz, 1.5 + hash(k, 61) * 0.6, 2]);
+        const [x, z] = lerp2(P, Q, s / L), to = [3.2, 2.3, 1.5].find(d => !onRoad(x + nx * d, z + nz * d, 0.7)), tx = x + nx * (to || 0), tz = z + nz * (to || 0);
+        if (to && !nearGate([tx, tz], 9)) ctx.trees.push([tx, tz, 1.45 + hash(k, 61) * 0.5, 2, hash(k, 62) < 0.7 ? 'xacu' : 'sau']);
         const fx = x + nx * 6.4 + (Q[0] - P[0]) / L * 5, fz = z + nz * 6.4 + (Q[1] - P[1]) / L * 5;
         if (k % 3 === 0 && !nearGate([fx, fz], 7) && !onRoad(fx, fz, 0.4)) {
           rod(m.iron, [fx, 0, fz], [fx, 4.4, fz], 0.04, 6); const ry = Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]);
@@ -443,9 +454,11 @@ export function buildCitadel(ctx) {
       }
     }
     const slope = inset(BANK, 2.8);
+    // water lettuce and lily pads in patches along the banks
+    for (let i = 0; i < BANK.length; i++) { const P = BANK[i], Q = BANK[(i + 1) % BANK.length], L = dist(P, Q), nx = (Q[1] - P[1]) / L * -OUT, nz = -(Q[0] - P[0]) / L * -OUT; for (let s = 4; s < L - 3; s += 7) { if (hash(i, s, 31) > 0.55) continue; const [cx, cz] = lerp2(P, Q, s / L); if (nearGate([cx, cz], 8)) continue; for (let j = 0; j < 16; j++) { const a = hash(i, s, j) * 6.28, r = Math.sqrt(hash(s, j, i)) * 2.6, x = cx + nx * (3.4 + Math.cos(a) * r * 0.9) + (Q[0] - P[0]) / L * Math.sin(a) * r, z = cz + nz * (3.4 + Math.cos(a) * r * 0.9) + (Q[1] - P[1]) / L * Math.sin(a) * r, q = 0.16 + hash(j, s) * 0.3, g = 0.7 + hash(j, i) * 0.5; ctx.plain.poly(Array.from({ length: 7 }, (_, e) => [x + Math.cos(e * 0.9) * q, z + Math.sin(e * 0.9) * q]), -0.87, [0.08 * g, 0.2 * g, 0.05 * g]); } } }
     for (let i = 0; i < slope.length; i++) {
       const P = slope[i], Q = slope[(i + 1) % slope.length], L = dist(P, Q);
-      for (let s = 2; s < L; s += 8, k++) { const p = lerp2(P, Q, s / L); if (!nearGate(p, 13) && !gates.some(g => dist(p, g.c) < 14)) ctx.trees.push([p[0], p[1], 1.2 + hash(k, 67) * 0.5, 2]); }
+      for (let s = 2; s < L; s += 8, k++) { const p = lerp2(P, Q, s / L); if (!nearGate(p, 13) && !gates.some(g => dist(p, g.c) < 14)) ctx.trees.push([p[0], p[1], 1.0 + hash(k, 67) * 0.5, 2, ['da', 'xacu', 'sau', 'phuong', 'tre'][Math.floor(hash(k, 68) * 5)]]); }
     }
   }
   // ---------------------------------------------------------------- old trees inside the walls
@@ -453,7 +466,7 @@ export function buildCitadel(ctx) {
   res.blocked = (x, z) => { if (!pointInPoly(x, z, res.moatOuter)) return false; if (!pointInPoly(x, z, inner)) return true; const [u, v] = UV(x, z); return blockers.some(r => u > r[0] && u < r[1] && v > r[2] && v < r[3]); };
   for (let i = 0; i < 900 && ctx.trees.length < 4000; i++) {
     const u = (hash(i, 41) - 0.5) * 420, v = hash(i, 43) * 400, [x, z] = F(u, v);
-    if (hash(i, 47) < 0.72 && pointInPoly(x, z, inner) && !res.blocked(x, z)) ctx.trees.push([x, z, 1.1 + hash(i, 53) * 0.9, 2]);
+    if (hash(i, 47) < 0.72 && pointInPoly(x, z, inner) && !res.blocked(x, z)) ctx.trees.push([x, z, 1.1 + hash(i, 53) * 0.7, 2, ['da', 'xacu', 'sau', 'phuong', 'bang', 'xacu', 'lim'][Math.floor(hash(i, 54) * 7)]]);
   }
   void world; void ox; void oz;
   return res;

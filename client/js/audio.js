@@ -36,6 +36,11 @@ export class AudioEngine {
     this.humGain = ctx.createGain(); this.humGain.gain.value = 0;
     hum.connect(this.humGain).connect(this.master); hum.start();
     this.birdTimer = 2;
+    // rain, water, insects: silent until nature() turns them up
+    const loop = (type, f, q, brown) => { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise(4, brown); s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(this.master); s.start(); return g; };
+    this.rainGain = loop('highpass', 1800, 0.5, false); this.waterGain = loop('bandpass', 520, 0.7, true); this.frogTimer = 1;
+    this.bugGain = ctx.createGain(); this.bugGain.gain.value = 0; this.bugGain.connect(this.master);
+    for (const [f, beat] of [[4200, 23], [4550, 29]]) { const o = ctx.createOscillator(), a = ctx.createGain(), p = ctx.createOscillator(), d = ctx.createGain(); o.frequency.value = f; p.frequency.value = beat; a.gain.value = d.gain.value = 0.5; p.connect(d).connect(a.gain); o.connect(a).connect(this.bugGain); o.start(); p.start(); }
   }
 
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
@@ -53,6 +58,13 @@ export class AudioEngine {
       this.birdTimer = 2.5 + Math.random() * 6;
       if (Math.random() < 0.35 + this.outdoor * 0.6) this.bird(0.02 + this.outdoor * 0.05);
     }
+  }
+
+  /** What is heard out of doors: rain and water 0..1, frogs where rice fields are, insects at night. Call it after update(). */
+  nature(dt, { rain = 0, water = 0, field = false, night = false } = {}) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, o = this.outdoor;
+    this.rainGain.gain.setTargetAtTime(rain * (0.012 + o * 0.05), t, 0.8); this.waterGain.gain.setTargetAtTime(water * o * 0.1, t, 0.8); this.bugGain.gain.setTargetAtTime(night && !rain ? o * 0.006 : 0, t, 1.5);
+    if (field && (night || rain) && (this.frogTimer -= dt) <= 0) { this.frogTimer = 0.6 + Math.random() * 2.2; const f = 180 + Math.random() * 60; for (let i = 0, n = 3 + Math.floor(Math.random() * 4); i < n; i++) this.tone(f, 0.07, { type: 'sawtooth', vol: 0.03 * o, delay: i * 0.11, slide: 0.8 }); }
   }
 
   bird(vol) {

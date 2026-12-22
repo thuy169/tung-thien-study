@@ -2,13 +2,15 @@
 //  - Mesher: one merged mesh with per-vertex colour (and atlas uv)   - canvas textures: house fronts, shop signs,
 //    laterite, brick, roof tiles                                     - templeRoof: curved Vietnamese hip roof
 import * as THREE from 'three';
+import { TILE, COLS, ROWS, paintHouses } from './housetiles.js';
 
 export const hash = (a, b = 0, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 export const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 export const polyArea = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], n = r[(i + 1) % r.length]; a += p[0] * n[1] - n[0] * p[1]; } return a / 2; };
 export const centroid = (r) => r.reduce((s, p) => [s[0] + p[0] / r.length, s[1] + p[1] / r.length], [0, 0]);
 const _c = new THREE.Color();
-export const lin = (hex) => { _c.set(hex); return [_c.r, _c.g, _c.b]; };
+/** '#rrggbb' → linear factors for the vertex colours; [r, g, b] passes through (values above 1 make a skin lighter than it is). */
+export const lin = (hex) => { if (Array.isArray(hex)) return hex; _c.set(hex); return [_c.r, _c.g, _c.b]; };
 
 export class Mesher {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; }
@@ -32,6 +34,22 @@ export class Mesher {
     const tris = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1]))));
     const all = [...pts, ...holes.flat()], V = (i) => [all[i][0], y, all[i][1]], U = (i) => [all[i][0] / tile, all[i][1] / tile];
     for (const t of tris) this.tri(V(t[0]), V(t[1]), V(t[2]), U(t[0]), U(t[1]), U(t[2]), col, [0, 1, 0]);
+  }
+  /** One corner with its own normal, uv and colour (three of them make a triangle, counter-clockwise seen from the front). */
+  vert(p, n, u, c) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.u.push(u[0], u[1]); this.c.push(c[0], c[1], c[2]); }
+  /** Curved surface fn(s, t) → [x, y, z], s and t from 0 to 1, with smooth normals. It looks towards `face`, or away from the point `from`.
+   *  uv(s, t) and col may be functions of s, t as well. */
+  grid(fn, nu, nv, { col = [1, 1, 1], uv = (s, t) => [s, t], face = null, from = null } = {}) {
+    const W = nu + 1, P = [], U = [], C = [], sub = (a, b) => [b[0] - a[0], b[1] - a[1], b[2] - a[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { P.push(fn(i / nu, j / nv)); U.push(uv(i / nu, j / nv)); C.push(typeof col === 'function' ? col(i / nu, j / nv) : col); }
+    let sum = 0;
+    const N = P.map((p, k) => {
+      const i = k % W, j = (k - i) / W, row = (q) => sub(P[q * W + Math.max(0, i - 1)], P[q * W + Math.min(nu, i + 1)]), b = sub(P[Math.max(0, j - 1) * W + i], P[Math.min(nv, j + 1) * W + i]);
+      let n = cross(row(j), b), l = Math.hypot(...n); if (l < 1e-7) { n = cross(row(j ? j - 1 : 1), b); l = Math.hypot(...n); } if (l < 1e-9) return [0, 1, 0];
+      n = n.map(v => v / l); const w = face || (from ? sub(from, p) : null); if (w) sum += n[0] * w[0] + n[1] * w[1] + n[2] * w[2]; return n;
+    });
+    const back = sum < 0; if (back) for (const n of N) { n[0] = -n[0]; n[1] = -n[1]; n[2] = -n[2]; }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * W + i, b = a + 1, c = b + W, d = a + W; for (const k of back ? [a, c, b, a, d, c] : [a, b, c, a, c, d]) this.vert(P[k], N[k], U[k], C[k]); }
   }
   /** Ribbon along a polyline (roads, paths) with round joints. */
   ribbon(line, w, y, col, tile = 6) {
@@ -65,18 +83,17 @@ export class Mesher {
 }
 
 // ------------------------------------------------------------------ canvas textures
-function canvasTex(w, h, draw, { repeat = false, srgb = true } = {}) {
+export function canvasTex(w, h, draw, { repeat = false, srgb = true } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-const TILE = 256, COLS = 4, ROWS = 6;
-/** uv rectangle of a house-front tile (see FRONT below). */
-export function tileUV(i) { const c = i % COLS, r = Math.floor(i / COLS), e = 0.006; return [c / COLS + e, 1 - (r + 1) / ROWS + e, (c + 1) / COLS - e, 1 - r / ROWS - e]; }
+/** uv rectangle of a house-front tile (see FRONT below; the larger pictures of the same texture: housetiles.js). */
+export function tileUV(i) { const c = i % COLS, r = Math.floor(i / COLS), e = 0.003, f = 0.0024; return [c / COLS + e, 1 - (r + 1) / ROWS + f, (c + 1) / COLS - e, 1 - r / ROWS - f]; }
 export const FRONT = { blank: 0, glass: 1, shutter: 2, balconyDoor: 3, shopOpen: 4, shopGlass: 5, shopShut: 6, door: 7, small: 8, aircon: 9, office: 10, entrance: 11, brick: 12, rail: 13, stained: 14, flowers: 15, eatery: 16, garage: 17, clothes: 18, salon: 19, clinic: 20, desk: 21, bakery: 22, gadgets: 23 };
 /** What is seen inside an open or glazed shop, by its sign (index into SIGNS); shops not listed show shelves of goods. */
-export const INSIDE = { 1: 16, 2: 16, 11: 16, 10: 16, 37: 16, 41: 16, 46: 16, 8: 17, 39: 17, 47: 17, 48: 17, 51: 17, 58: 17, 60: 16, 55: 21, 57: 21, 61: 21, 65: 21, 66: 21, 67: 21, 6: 18, 35: 18, 40: 18, 4: 19, 32: 19, 3: 20, 20: 20, 21: 20, 22: 20, 13: 21, 23: 21, 26: 21, 27: 21, 30: 21, 44: 21, 45: 21, 7: 22, 14: 22, 15: 22, 19: 22, 34: 22, 53: 22, 5: 23, 18: 23, 28: 23, 31: 23, 38: 23, 70: 23, 71: 21, 72: 16, 73: 23, 78: 18, 80: 23, 82: 18, 85: 20, 86: 20, 87: 21, 90: 17, 91: 17, 92: 17, 94: 21, 96: 19, 98: 21, 99: 23, 100: 16 };
+export const INSIDE = { 1: 16, 2: 16, 11: 16, 10: 16, 37: 16, 41: 16, 46: 16, 8: 17, 39: 17, 47: 17, 48: 17, 51: 17, 58: 17, 60: 16, 55: 21, 57: 21, 61: 21, 65: 21, 66: 21, 67: 21, 6: 18, 35: 18, 40: 18, 4: 19, 32: 19, 3: 20, 20: 20, 21: 20, 22: 20, 13: 21, 23: 21, 26: 21, 27: 21, 30: 21, 44: 21, 45: 21, 7: 22, 14: 22, 15: 22, 19: 22, 34: 22, 53: 22, 5: 23, 18: 23, 28: 23, 31: 23, 38: 23, 70: 23, 71: 21, 72: 16, 73: 23, 78: 18, 80: 23, 82: 18, 85: 20, 86: 20, 87: 21, 90: 17, 91: 17, 92: 17, 94: 21, 96: 19, 98: 21, 99: 23, 100: 16, 101: 22, 102: 20, 104: 17, 105: 19, 106: 19, 107: 16, 108: 18, 110: 16, 111: 22, 113: 18 };
 
 /**
  * One texture with every kind of bay of a Vietnamese town house (one bay ≈ 2.4 m wide, one storey high).
@@ -85,22 +102,22 @@ export const INSIDE = { 1: 16, 2: 16, 11: 16, 10: 16, 37: 16, 41: 16, 46: 16, 8:
 export function frontAtlas() {
   return canvasTex(TILE * COLS, TILE * ROWS, (g) => {
     const S = TILE, R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    const slab = () => { R('rgba(0,0,0,0.16)', 0, 0, S, 5); R('rgba(255,255,255,0.16)', 0, 5, S, 4); R('rgba(0,0,0,0.07)', 0, 9, S, 3); };
-    const glass = (x, y, w, h, dark = 0) => { const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, dark ? '#3b4f5e' : '#6d8ea4'); gr.addColorStop(0.5, dark ? '#5d7788' : '#a9c3d0'); gr.addColorStop(1, dark ? '#2c3b47' : '#5f7f93'); g.fillStyle = gr; g.fillRect(x, y, w, h); R('rgba(255,255,255,0.18)', x + w * 0.12, y, w * 0.1, h); };
+    const slab = () => { R('rgba(196,190,178,0.016)', 0, 0, S, S); R('rgba(0,0,0,0.16)', 0, 0, S, 5); R('rgba(255,255,255,0.16)', 0, 5, S, 4); R('rgba(0,0,0,0.07)', 0, 9, S, 3); };
+    const glass = (x, y, w, h, dark = 0) => { const gr = g.createLinearGradient(0, y, 0, y + h); (dark ? ['#5d6f79', '#36434b', '#1c2429'] : ['#93a8b3', '#5f737e', '#2f3b43']).forEach((c, i) => gr.addColorStop(i / 2, c)); g.fillStyle = gr; g.fillRect(x, y, w, h); if (w > 60) for (let i = 0; i < 4; i++) R(`rgba(222,210,184,${0.16 + (i % 2) * 0.1})`, x + w * (0.02 + i * 0.07), y, w * 0.07, h); g.fillStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(x + w * 0.5, y); g.lineTo(x + w * 0.72, y); g.lineTo(x + w * 0.4, y + h); g.lineTo(x + w * 0.18, y + h); g.fill(); R('rgba(0,0,0,0.34)', x, y, w, 3); R('rgba(0,0,0,0.2)', x, y, 3, h); };
     const frame = (c, x, y, w, h, t = 5) => { g.strokeStyle = c; g.lineWidth = t; g.strokeRect(x + t / 2, y + t / 2, w - t, h - t); };
-    const sill = (x, y, w) => { R('#d9d6cf', x - 8, y, w + 16, 9); R('rgba(0,0,0,0.22)', x - 8, y + 9, w + 16, 4); };
+    const sill = (x, y, w) => { R('#d3cec2', x - 8, y, w + 16, 8); R('rgba(255,255,255,0.35)', x - 8, y, w + 16, 2); R('rgba(0,0,0,0.26)', x - 8, y + 8, w + 16, 4); for (let i = 0; i < 6; i++) { const X = x + hash(i, x, 5) * w, l = 16 + hash(i, w, 6) * 40, gr = g.createLinearGradient(0, y + 12, 0, y + 12 + l); gr.addColorStop(0, 'rgba(60,52,42,0.22)'); gr.addColorStop(1, 'rgba(60,52,42,0)'); g.fillStyle = gr; g.fillRect(X, y + 12, 3 + hash(i, 7) * 5, l); } };
     const lintel = (x, y, w) => { R('rgba(0,0,0,0.20)', x - 4, y - 7, w + 8, 7); };
     const stains = (n, seed) => { for (let i = 0; i < n; i++) { const x = hash(i, seed) * S, w = 4 + hash(i, seed, 2) * 14, h = 30 + hash(i, seed, 3) * 120; const gr = g.createLinearGradient(0, 10, 0, 10 + h); gr.addColorStop(0, 'rgba(70,60,45,0.13)'); gr.addColorStop(1, 'rgba(70,60,45,0)'); g.fillStyle = gr; g.fillRect(x, 10, w, h); } };
     const room = (a, b) => { R('#8f9499', 8, 10, 240, 26); for (let y = 13; y < 34; y += 5) R('rgba(0,0,0,0.25)', 8, y, 240, 2); const gr = g.createLinearGradient(0, 36, 0, 256); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(14, 36, 228, 220); R('rgba(255,248,214,0.75)', 70, 42, 116, 6); };
-    const glassDoor = () => { R('rgba(200,225,240,0.13)', 14, 36, 228, 220); R('rgba(210,216,220,0.85)', 126, 36, 4, 220); R('rgba(255,255,255,0.14)', 34, 36, 16, 220); };
+    const glassDoor = () => { let q = g.createLinearGradient(0, 36, 0, 256); for (const [k, c] of [[0, 'rgba(10,10,12,0.42)'], [0.22, 'rgba(10,10,12,0.06)'], [0.8, 'rgba(10,10,12,0)'], [1, 'rgba(10,10,12,0.30)']]) q.addColorStop(k, c); g.fillStyle = q; g.fillRect(14, 36, 228, 220); R('rgba(200,225,240,0.07)', 14, 36, 228, 220); R('rgba(210,216,220,0.85)', 126, 36, 4, 220); R('rgba(255,255,255,0.14)', 34, 36, 16, 220); };
     const tiles = [
       () => { slab(); },
       () => { slab(); lintel(58, 62, 140); R('#f4f2ec', 58, 62, 140, 136); glass(66, 70, 124, 120); R('#f4f2ec', 125, 70, 6, 120); R('#f4f2ec', 66, 106, 124, 5); sill(58, 198, 140); },
       () => { slab(); lintel(56, 52, 144); R('#efe6cf', 56, 52, 144, 156); for (const x of [62, 130]) { R('#2f6b4f', x, 58, 64, 144); for (let y = 62; y < 200; y += 9) R('rgba(0,0,0,0.28)', x + 4, y, 56, 3); frame('#24553e', x, 58, 64, 144, 4); } sill(56, 208, 144); },
       () => { slab(); lintel(46, 40, 164); R('#efece4', 46, 40, 164, 216); glass(54, 48, 148, 44, 1); for (const x of [54, 130]) { glass(x, 98, 72, 158, 1); frame('#5a4636', x, 98, 72, 158, 6); R('#c9b27a', x === 54 ? 116 : 134, 176, 6, 22); } },
-      () => { R('#8f9499', 8, 10, 240, 26); for (let y = 13; y < 34; y += 5) R('rgba(0,0,0,0.25)', 8, y, 240, 2); const gr = g.createLinearGradient(0, 36, 0, 256); gr.addColorStop(0, '#1d1a18'); gr.addColorStop(1, '#4a4038'); g.fillStyle = gr; g.fillRect(14, 36, 228, 220); const C = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#fb8c00', '#8e24aa', '#f5f5f5', '#00acc1']; for (let r = 0; r < 3; r++) { R('#b9a98f', 24, 92 + r * 46, 208, 5); for (let i = 0; i < 13; i++) R(C[(i * 5 + r * 3) % 8], 26 + i * 16, 66 + r * 46 + (i % 3) * 3, 12, 26 - (i % 3) * 3); } R('#6d6157', 14, 232, 228, 24); R('#c9c3b8', 60, 200, 90, 34); R('rgba(255,236,170,0.5)', 70, 40, 116, 6); },
+      () => { R('#8f9499', 8, 10, 240, 26); for (let y = 13; y < 34; y += 5) R('rgba(0,0,0,0.25)', 8, y, 240, 2); const gr = g.createLinearGradient(0, 36, 0, 256); gr.addColorStop(0, '#1d1a18'); gr.addColorStop(1, '#4a4038'); g.fillStyle = gr; g.fillRect(14, 36, 228, 220); const C = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#fb8c00', '#8e24aa', '#f5f5f5', '#00acc1']; R('rgba(255,236,170,0.55)', 60, 42, 136, 5); for (let r = 0; r < 4; r++) { R('#8d8272', 84, 82 + r * 26, 150, 3); for (let i = 0; i < 18; i++) { const h = 8 + hash(i, r) * 11, w = 5 + hash(i, r, 2) * 3; g.globalAlpha = 0.72; R(C[Math.floor(hash(i, r, 3) * 8)], 86 + i * 8.2, 82 + r * 26 - h, w, h); g.globalAlpha = 1; } } for (let i = 0; i < 5; i++) for (let k = 0; k < 7; k++) { g.globalAlpha = 0.85; R(C[(i * 3 + Math.floor(k / 3)) % 8], 20 + i * 11, 46 + k * 15, 9, 12); g.globalAlpha = 1; } R('#7b5b3f', 14, 196, 120, 60); R('#a07a55', 14, 192, 124, 6); for (let i = 0; i < 6; i++) { g.fillStyle = ['#e9dfc8', '#d9c7a0', '#f3efe6'][i % 3]; g.beginPath(); g.ellipse(154 + i * 15, 236 - (i % 2) * 5, 11, 17, 0, 0, 7); g.fill(); } R('#1e88e5', 148, 176, 40, 26); R('#e53935', 194, 178, 40, 24); R('rgba(255,255,255,0.4)', 150, 184, 36, 5); },
       () => { R('#c9ced3', 10, 16, 236, 240); glass(18, 24, 106, 60); glass(132, 24, 106, 60); glass(18, 92, 106, 164); glass(132, 92, 106, 164); R('#aeb4ba', 124, 16, 8, 240); R('#e6e9ec', 112, 170, 6, 30); R('#e6e9ec', 138, 170, 6, 30); R('#d32f2f', 30, 110, 60, 34); R('#fff', 36, 120, 48, 5); R('#fff', 36, 131, 34, 5); R('#fbc02d', 150, 36, 70, 30); },
-      () => { R('#7f8a93', 10, 14, 236, 242); for (let y = 16; y < 256; y += 8) { R('rgba(255,255,255,0.16)', 10, y, 236, 2); R('rgba(0,0,0,0.25)', 10, y + 5, 236, 2); } R('#5f6870', 10, 14, 236, 14); R('#3c4248', 118, 232, 20, 12); },
+      () => { R('#8a9298', 10, 14, 236, 242); for (let y = 16; y < 256; y += 8) { R('rgba(255,255,255,0.18)', 10, y, 236, 2); R('rgba(0,0,0,0.13)', 10, y + 4, 236, 2); R('rgba(0,0,0,0.32)', 10, y + 6, 236, 2); } R('#5f6870', 10, 14, 236, 14); const gr = g.createLinearGradient(0, 180, 0, 256); gr.addColorStop(0, 'rgba(84,70,50,0)'); gr.addColorStop(1, 'rgba(84,70,50,0.42)'); g.fillStyle = gr; g.fillRect(10, 180, 236, 76); stains(8, 9); R('#3c4248', 118, 232, 20, 12); R('#b9bec1', 125, 236, 6, 5); },
       () => { slab(); lintel(66, 50, 124); R('#e8dfc8', 66, 50, 124, 206); glass(74, 58, 108, 34, 1); for (const x of [74, 130]) { R('#7a4a28', x, 98, 52, 158); frame('#5b3418', x, 98, 52, 158, 4); R('rgba(0,0,0,0.2)', x + 8, 108, 36, 60); R('rgba(0,0,0,0.2)', x + 8, 178, 36, 66); } R('#d9b65a', 124, 176, 8, 10); },
       () => { slab(); lintel(88, 92, 80); R('#efede6', 88, 92, 80, 72); glass(94, 98, 68, 60, 1); for (let x = 104; x < 160; x += 12) R('#3a3d42', x, 98, 3, 60); sill(88, 164, 80); },
       () => { slab(); lintel(40, 70, 80); R('#efede6', 40, 70, 80, 80); glass(46, 76, 68, 68, 1); R('#efede6', 78, 76, 4, 68); sill(40, 150, 80); R('#eef0f1', 150, 168, 76, 50); R('rgba(0,0,0,0.25)', 150, 218, 76, 5); g.fillStyle = '#8f979d'; g.beginPath(); g.arc(188, 193, 18, 0, 7); g.fill(); g.fillStyle = '#d5dade'; g.beginPath(); g.arc(188, 193, 5, 0, 7); g.fill(); R('#9aa1a6', 226, 150, 4, 106); },
@@ -128,6 +145,7 @@ export function frontAtlas() {
       () => { room('#dfe5ea', '#ffffff'); for (const x of [26, 98, 170]) { R('#1565c0', x, 62, 60, 16); R('#fff', x + 8, 68, 44, 4); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { R('#1b1f24', x + 3 + i * 15, 86 + r * 28, 10, 20); R(['#64b5f6', '#ffb74d', '#ba68c8', '#81c784'][(i + r) % 4], x + 5 + i * 15, 89 + r * 28, 6, 13); } } R('#cfe0ea', 22, 186, 212, 34); R('#f4f7f9', 22, 220, 212, 30); for (let i = 0; i < 11; i++) R('#2a2f35', 30 + i * 18, 196, 11, 16); glassDoor(); },
     ];
     g.clearRect(0, 0, S * COLS, S * ROWS);
+    paintHouses(g, hash);
     tiles.forEach((fn, i) => { g.save(); g.translate((i % COLS) * S, Math.floor(i / COLS) * S); g.beginPath(); g.rect(0, 0, S, S); g.clip(); fn(); g.restore(); });
   });
 }
@@ -144,7 +162,9 @@ export function frontMaterial(map) {
 }
 export const SIGNS = [['TẠP HÓA THANH HÀ', '#c62828', '#fff'], ['PHỞ BÒ GIA TRUYỀN', '#f9a825', '#7a1010'], ['CAFÉ GÓC PHỐ', '#3e2723', '#ffe0b2'], ['NHÀ THUỐC TÂM AN', '#1b8a4b', '#fff'], ['CẮT TÓC NAM NỮ', '#1565c0', '#fff'], ['ĐIỆN THOẠI · PHỤ KIỆN', '#111827', '#fdd835'], ['THỜI TRANG MAI', '#ad1457', '#fff'], ['BÁNH MÌ · XÔI NÓNG', '#ef6c00', '#fff'], ['SỬA XE MÁY', '#263238', '#ffeb3b'], ['VĂN PHÒNG PHẨM', '#00838f', '#fff'], ['TRÀ SỮA · NƯỚC ÉP', '#f06292', '#fff'], ['BÚN CHẢ · NEM RÁN', '#b71c1c', '#ffeb3b'], ['ĐIỆN NƯỚC DÂN DỤNG', '#0d47a1', '#fff'], ['PHOTOCOPY · IN ẤN', '#4527a0', '#fff'], ['BÁNH TẺ SƠN TÂY', '#2e7d32', '#fff9c4'], ['CHÈ LAM · KẸO LẠC', '#6d4c41', '#fff3e0'], ['GIẶT LÀ', '#0288d1', '#fff'], ['HOA TƯƠI', '#e91e63', '#fff'], ['MẮT KÍNH', '#37474f', '#fff'], ['VÀNG BẠC', '#ffd54f', '#b71c1c'],
   // from here on only for surveyed streets (tools/survey), so that every shop shows its real trade
-  ['NHA KHOA', '#4a3528', '#fff'], ['PHÒNG KHÁM', '#0d62b8', '#fff'], ['TIÊM CHỦNG VẮC XIN', '#143f94', '#fff'], ['NGÂN HÀNG', '#eceff1', '#c62828'], ['PHÒNG TẬP GYM', '#c4202f', '#fff'], ['SỮA BỘT · BỈM', '#f4511e', '#fff'], ['XUẤT KHẨU LAO ĐỘNG', '#eef0f2', '#0d47a1'], ['IN ẤN · QUẢNG CÁO', '#12397a', '#ffd54f'], ['MÁY TÍNH · CAMERA', '#c62828', '#fff'], ['HẢI SẢN TƯƠI SỐNG', '#1565c0', '#ffeb3b'], ['CHUYỂN PHÁT NHANH', '#e01b2f', '#fff'], ['MỸ PHẨM', '#f3efe6', '#7a5a2a'], ['THẨM MỸ · SPA', '#3f4d57', '#f3dca6'], ['THIẾT BỊ VỆ SINH', '#5b5450', '#fff'], ['TIỆM BÁNH NGỌT', '#22a04a', '#fff'], ['GIÀY THỂ THAO', '#cfd3d6', '#22262a'], ['ĐỒ GỖ · NỘI THẤT', '#efece4', '#6d4c41'], ['BIA HƠI', '#e9b52c', '#7a1010'], ['KHÓA CỬA ĐIỆN TỬ', '#e8e4d8', '#33302c'], ['PHỤ TÙNG MÁY', '#d81f3a', '#ffeb3b'], ['MẸ VÀ BÉ', '#ef5b2a', '#fff'], ['QUÁN ĂN', '#2f7d3a', '#ffeb3b'], ['TRÀ · CHÈ KHÔ', '#1f8f3f', '#ffeb3b'], ['DAO KÉO', '#efe9d6', '#b71c1c'], ['KHÁCH SẠN', '#8e1f26', '#ffe9a8'], ['CÔNG TY', '#2c2a28', '#e8cf8a'], ['NHÀ HÀNG', '#7a2a1c', '#ffe9a8'], ['XE MÁY', '#d32f2f', '#fff'], ['RỬA XE', '#1976d2', '#fff'], ['ĐẠI LÝ TẠP HÓA', '#d3202a', '#ffeb3b'], ['CÂU LẠC BỘ', '#f2f2ef', '#1c1c1c'], ['XE ĐẠP ĐIỆN', '#2e9a4a', '#fff'], ['SIÊU THỊ MINI', '#d5202f', '#fff'], ['BÁNH SINH NHẬT', '#d3262c', '#ffeb3b'], ['SƠN NƯỚC', '#1f5fb0', '#fff'], ['VÉ XE KHÁCH', '#e8e4d6', '#1d7a3e'], ['TRÁI CÂY TƯƠI', '#1f8a4c', '#ffeb3b'], ['LỚP HỌC THÊM', '#2aa7a0', '#fff'], ['XE ĐẠP THỂ THAO', '#c9302c', '#fff'], ['ĐỒ GIA DỤNG', '#d2392f', '#fff'], ['CHÁO DINH DƯỠNG', '#c8322c', '#ffeb3b'], ['INTERNET · GAME', '#c0392b', '#fff'], ['GAS · MÁY LỌC NƯỚC', '#e8c42a', '#b71c1c'], ['CỬA THÉP · CỬA CUỐN', '#f2f0ea', '#b3261e'], ['TÔN · SẮT THÉP', '#1f56ad', '#ffeb3b'], ['NHÀ ĐẤT', '#c8201f', '#ffeb3b'], ['VĂN PHÒNG LUẬT', '#1f3f9a', '#fff'], ['LUYỆN VIẾT CHỮ ĐẸP', '#b5302a', '#ffe9a8'], ['CHĂN GA GỐI ĐỆM', '#2c4f9e', '#fff'], ['GẠCH ỐP LÁT', '#d3202a', '#ffe9a8'], ['ĐỒNG HỒ', '#c8282f', '#ffeb3b'], ['CHỤP ẢNH THẺ', '#2a55b0', '#ffeb3b'], ['BÁNH BAO', '#eceae4', '#b71c1c'], ['SỬA TIVI · ĐIỆN TỬ', '#2a55b0', '#ff8a80'], ['HIỆU SÁCH', '#c8282f', '#ffeb3b'], ['GHẾ MASSAGE · TẬP GYM', '#d3202a', '#fff'], ['ĐỒ CÂU CÁ', '#2a55b0', '#fff'], ['ĐÈN TRANG TRÍ', '#d3202a', '#fff'], ['VẢI · MAY ĐO', '#7a1f2a', '#ffe9a8'], ['GỐM SỨ PHONG THỦY', '#c8282f', '#ffe082'], ['LOA · ÂM THANH', '#1f1d1c', '#f2f2f2'], ['GIỎ QUÀ TẾT', '#c8282f', '#ffeb3b'], ['TÚI · VÍ · THẮT LƯNG', '#e8e6e0', '#b71c1c'], ['ĐIỆN LẠNH · MÁY GIẶT', '#2a62b0', '#fff'], ['ĐẠI LÝ GẠO', '#3a7fa0', '#fff'], ['THẢO DƯỢC', '#2a55b0', '#fff'], ['TRẠM Y TẾ', '#e4edf4', '#c62828'], ['DỊCH THUẬT', '#e08a2a', '#7a1010'], ['RÈM CỬA', '#c8282f', '#fff'], ['THUỐC THÚ Y', '#1f5a44', '#fff'], ['NỘI THẤT Ô TÔ', '#d3202a', '#ffeb3b'], ['LỐP XE · ẮC QUY', '#1f4fa8', '#fff'], ['GARA Ô TÔ', '#2f3236', '#fff'], ['VẬT LIỆU XÂY DỰNG', '#5a2f22', '#fff'], ['BẢO HIỂM', '#1f3f9a', '#fff'], ['DÂY CÁP ĐIỆN', '#d3202a', '#ffeb3b'], ['TRANG ĐIỂM CÔ DÂU', '#1f3a44', '#fff'], ['VẬT TƯ NÔNG NGHIỆP', '#1f56ad', '#ffeb3b'], ['DIỆT MỐI TẬN GỐC', '#f0ede4', '#c62828'], ['ĐIỆN MÁY', '#2a62b8', '#ffa726'], ['CƠM CHAY', '#e3b82c', '#1f6a34']];
+  ['NHA KHOA', '#4a3528', '#fff'], ['PHÒNG KHÁM', '#0d62b8', '#fff'], ['TIÊM CHỦNG VẮC XIN', '#143f94', '#fff'], ['NGÂN HÀNG', '#eceff1', '#c62828'], ['PHÒNG TẬP GYM', '#c4202f', '#fff'], ['SỮA BỘT · BỈM', '#f4511e', '#fff'], ['XUẤT KHẨU LAO ĐỘNG', '#eef0f2', '#0d47a1'], ['IN ẤN · QUẢNG CÁO', '#12397a', '#ffd54f'], ['MÁY TÍNH · CAMERA', '#c62828', '#fff'], ['HẢI SẢN TƯƠI SỐNG', '#1565c0', '#ffeb3b'], ['CHUYỂN PHÁT NHANH', '#e01b2f', '#fff'], ['MỸ PHẨM', '#f3efe6', '#7a5a2a'], ['THẨM MỸ · SPA', '#3f4d57', '#f3dca6'], ['THIẾT BỊ VỆ SINH', '#5b5450', '#fff'], ['TIỆM BÁNH NGỌT', '#22a04a', '#fff'], ['GIÀY THỂ THAO', '#cfd3d6', '#22262a'], ['ĐỒ GỖ · NỘI THẤT', '#efece4', '#6d4c41'], ['QUÁN ĂN VẶT', '#e9b52c', '#7a1010'], ['KHÓA CỬA ĐIỆN TỬ', '#e8e4d8', '#33302c'], ['PHỤ TÙNG MÁY', '#d81f3a', '#ffeb3b'], ['MẸ VÀ BÉ', '#ef5b2a', '#fff'], ['QUÁN ĂN', '#2f7d3a', '#ffeb3b'], ['TRÀ · CHÈ KHÔ', '#1f8f3f', '#ffeb3b'], ['DAO KÉO', '#efe9d6', '#b71c1c'], ['KHÁCH SẠN', '#8e1f26', '#ffe9a8'], ['CÔNG TY', '#2c2a28', '#e8cf8a'], ['NHÀ HÀNG', '#7a2a1c', '#ffe9a8'], ['XE MÁY', '#d32f2f', '#fff'], ['RỬA XE', '#1976d2', '#fff'], ['ĐẠI LÝ TẠP HÓA', '#d3202a', '#ffeb3b'], ['CÂU LẠC BỘ', '#f2f2ef', '#1c1c1c'], ['XE ĐẠP ĐIỆN', '#2e9a4a', '#fff'], ['SIÊU THỊ MINI', '#d5202f', '#fff'], ['BÁNH SINH NHẬT', '#d3262c', '#ffeb3b'], ['SƠN NƯỚC', '#1f5fb0', '#fff'], ['VÉ XE KHÁCH', '#e8e4d6', '#1d7a3e'], ['TRÁI CÂY TƯƠI', '#1f8a4c', '#ffeb3b'], ['LỚP HỌC THÊM', '#2aa7a0', '#fff'], ['XE ĐẠP THỂ THAO', '#c9302c', '#fff'], ['ĐỒ GIA DỤNG', '#d2392f', '#fff'], ['CHÁO DINH DƯỠNG', '#c8322c', '#ffeb3b'], ['INTERNET · GAME', '#c0392b', '#fff'], ['GAS · MÁY LỌC NƯỚC', '#e8c42a', '#b71c1c'], ['CỬA THÉP · CỬA CUỐN', '#f2f0ea', '#b3261e'], ['TÔN · SẮT THÉP', '#1f56ad', '#ffeb3b'], ['NHÀ ĐẤT', '#c8201f', '#ffeb3b'], ['VĂN PHÒNG LUẬT', '#1f3f9a', '#fff'], ['LUYỆN VIẾT CHỮ ĐẸP', '#b5302a', '#ffe9a8'], ['CHĂN GA GỐI ĐỆM', '#2c4f9e', '#fff'], ['GẠCH ỐP LÁT', '#d3202a', '#ffe9a8'], ['ĐỒNG HỒ', '#c8282f', '#ffeb3b'], ['CHỤP ẢNH THẺ', '#2a55b0', '#ffeb3b'], ['BÁNH BAO', '#eceae4', '#b71c1c'], ['SỬA TIVI · ĐIỆN TỬ', '#2a55b0', '#ff8a80'], ['HIỆU SÁCH', '#c8282f', '#ffeb3b'], ['GHẾ MASSAGE · TẬP GYM', '#d3202a', '#fff'], ['ĐỒ CÂU CÁ', '#2a55b0', '#fff'], ['ĐÈN TRANG TRÍ', '#d3202a', '#fff'], ['VẢI · MAY ĐO', '#7a1f2a', '#ffe9a8'], ['GỐM SỨ PHONG THỦY', '#c8282f', '#ffe082'], ['LOA · ÂM THANH', '#1f1d1c', '#f2f2f2'], ['GIỎ QUÀ TẾT', '#c8282f', '#ffeb3b'], ['TÚI · VÍ · THẮT LƯNG', '#e8e6e0', '#b71c1c'], ['ĐIỆN LẠNH · MÁY GIẶT', '#2a62b0', '#fff'], ['ĐẠI LÝ GẠO', '#3a7fa0', '#fff'], ['THẢO DƯỢC', '#2a55b0', '#fff'], ['TRẠM Y TẾ', '#e4edf4', '#c62828'], ['DỊCH THUẬT', '#e08a2a', '#7a1010'], ['RÈM CỬA', '#c8282f', '#fff'], ['THUỐC THÚ Y', '#1f5a44', '#fff'], ['NỘI THẤT Ô TÔ', '#d3202a', '#ffeb3b'], ['LỐP XE · ẮC QUY', '#1f4fa8', '#fff'], ['GARA Ô TÔ', '#2f3236', '#fff'], ['VẬT LIỆU XÂY DỰNG', '#5a2f22', '#fff'], ['BẢO HIỂM', '#1f3f9a', '#fff'], ['DÂY CÁP ĐIỆN', '#d3202a', '#ffeb3b'], ['TRANG ĐIỂM CÔ DÂU', '#1f3a44', '#fff'], ['VẬT TƯ NÔNG NGHIỆP', '#1f56ad', '#ffeb3b'], ['DIỆT MỐI TẬN GỐC', '#f0ede4', '#c62828'], ['ĐIỆN MÁY', '#2a62b8', '#ffa726'], ['CƠM CHAY', '#e3b82c', '#1f6a34'],
+  // streets round the old citadel
+  ['KEM TƯƠI', '#2f62b0', '#fff'], ['SÂM · YẾN SÀO', '#24402f', '#e8cf8a'], ['ĐỒ CHO THÚ CƯNG', '#e88aa8', '#fff'], ['MŨ BẢO HIỂM', '#e8b52c', '#b71c1c'], ['TỔ CHỨC TIỆC CƯỚI', '#2f7f7c', '#fff'], ['NAIL · MI', '#f2f2ee', '#1c1c1c'], ['GÀ RÁN', '#b8281f', '#ffe082'], ['ÁO DÀI', '#1d1c1c', '#ffe9a8'], ['THỰC PHẨM SẠCH', '#eef2ea', '#2e7d32'], ['NƯỚC MÍA', '#e6c83c', '#2e7d32'], ['QUÀ TẶNG', '#e57fa4', '#fff'], ['HÀNG THÁI', '#1d1a18', '#e8cf8a'], ['QUẦN ÁO TRẺ EM', '#f0cf2e', '#c62828']];
 export const COMMON_SIGNS = 20;      // the first ones also stand on houses nobody has looked at yet
 const SIGN_ROWS = 64, SIGN_V = 0.128 / SIGN_ROWS;
 export function signUV(i) { const c = i % 2, r = Math.floor(i / 2) % SIGN_ROWS; return [c / 2 + 0.004, 1 - (r + 1) / SIGN_ROWS + SIGN_V, (c + 1) / 2 - 0.004, 1 - r / SIGN_ROWS - SIGN_V]; }
@@ -175,19 +195,27 @@ export function streetAtlas(names) {
 }
 const speckle = (g, w, h, n, colors, r0, r1, seed) => { for (let i = 0; i < n; i++) { g.fillStyle = colors[Math.floor(hash(i, seed) * colors.length)]; const r = r0 + hash(i, seed, 2) * (r1 - r0); g.beginPath(); g.ellipse(hash(i, seed, 3) * w, hash(i, seed, 4) * h, r, r * (0.6 + hash(i, seed, 5) * 0.6), hash(i, seed, 6) * 3, 0, 7); g.fill(); } };
 /** Laterite (đá ong): big rust-brown blocks, pitted like a honeycomb. One tile = 1.6 m. */
-export function lateriteTexture() {
+export function lateriteTexture({ joint = '#2f2018', cols = ['#6b402a', '#5f3824', '#754a31', '#57331f', '#694330', '#7c5138'], gap = 3, pale = 0.36 } = {}) {
   return canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#7b4a2d'; g.fillRect(0, 0, w, h);
-    const bw = 128, bh = 64;
-    for (let r = 0; r < h / bh; r++) for (let c = -1; c < w / bw + 1; c++) {
-      const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * bh, k = hash(r, c, 7);
-      g.fillStyle = ['#8a5433', '#7a4526', '#955f3a', '#6e3f24', '#84502f'][Math.floor(k * 5)]; g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    g.fillStyle = joint; g.fillRect(0, 0, w, h); if (gap > 3) speckle(g, w, h, 1500, ['rgba(120,104,80,0.3)', 'rgba(240,226,196,0.25)'], 1, 4, 19);
+    const bh = 64;
+    for (let r = 0; r < h / bh; r++) {      // four or five blocks in a course, none like the next; the last one runs over the edge of the tile
+      const cut = [0, 0.27, 0.5, 0.74].map((t, i) => (t + (hash(r, i, 7) - 0.5) * 0.12 + (r % 2) * 0.12) * w);
+      for (let i = 0; i < 4; i++) { const x0 = cut[i], x1 = i < 3 ? cut[i + 1] : cut[0] + w, k = hash(r, i, 9), e = hash(r, i, 8) * 3; g.fillStyle = cols[Math.floor(k * cols.length)]; for (const o of [0, -w]) { const X = x0 + gap / 2 + o, Y = r * bh + gap / 2 + e * 0.4, W = x1 - x0 - gap, H = bh - gap - e * 0.5; if (gap > 3) { g.beginPath(); g.roundRect(X, Y, W, H, 7); g.fill(); } else g.fillRect(X, Y, W, H); } }
     }
-    speckle(g, w, h, 2600, ['rgba(40,20,10,0.55)', 'rgba(55,28,14,0.45)', 'rgba(30,14,8,0.5)'], 1.2, 3.6, 11);
-    speckle(g, w, h, 500, ['rgba(190,130,80,0.35)', 'rgba(170,110,70,0.3)'], 1, 3, 13);
-    speckle(g, w, h, 60, ['rgba(70,90,50,0.22)', 'rgba(60,80,45,0.18)'], 10, 28, 17);
-    g.fillStyle = 'rgba(30,16,8,0.55)'; for (let r = 0; r <= h / bh; r++) { g.fillRect(0, r * bh - 1, w, 3); for (let c = -1; c < w / bw + 1; c++) g.fillRect(c * bw + (r % 2 ? bw / 2 : 0) - 1, r * bh, 3, bh); }
+    speckle(g, w, h, gap > 3 ? 2600 : 3600, ['rgba(28,15,9,0.6)', 'rgba(40,21,12,0.5)', 'rgba(24,12,7,0.55)'].map(c => gap > 3 ? c.replace(/0\.\d+\)/, pale + ')') : c), 1, 3.3, 11);
+    speckle(g, w, h, 700, ['rgba(176,118,76,0.38)', 'rgba(150,96,62,0.34)'], 0.8, 2.6, 13);
+    speckle(g, w, h, 70, ['rgba(52,60,38,0.26)', 'rgba(36,38,30,0.24)'], 8, 26, 17);
   }, { repeat: true });
+}
+/** Damp: moss and black mould at the foot and along the top of old walls (heights in metres). */
+export function mossy(m, top = 5.6) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWet;').replace('#include <project_vertex>', '#include <project_vertex>\nvWet = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWet;\nfloat wetH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }\nfloat wetN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( wetH( i ), wetH( i + vec2( 1, 0 ) ), f.x ), mix( wetH( i + vec2( 0, 1 ) ), wetH( i + vec2( 1, 1 ) ), f.x ), f.y ); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 q = vec2( vWet.x + vWet.z, vWet.y ); float n = wetN( q * 1.3 ) * 0.6 + wetN( q * 4.1 ) * 0.4, run = wetN( vec2( q.x * 2.2, q.y * 0.35 ) );\n float wet = clamp( ( 1.1 - vWet.y ) * 0.55 + n - 0.45, 0.0, 0.75 ) + clamp( ( vWet.y - ' + (top - 1.6).toFixed(2) + ' ) * 0.5 + run - 0.55, 0.0, 0.8 );\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.045, 0.062, 0.03 ), clamp( wet, 0.0, 0.82 ) ); }');
+  };
+  m.customProgramCacheKey = () => 'mossy' + top; return m;
 }
 /** Old red brick. One tile = 1.2 m. */
 export function brickTexture(base = '#9a3f30', mortar = '#d2c2ae') {

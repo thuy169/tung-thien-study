@@ -2,8 +2,10 @@
 // a wing is a centreline polyline; corridor (open balcony) on one side, rooms on the other.
 // Every bay on every floor gets a slab, walls with doors/windows, a function (room type) and furniture.
 import { FH, floorY, Frame } from './kit.js';
+import { dressBay, weather, footCap, wallFrame, course, wellBand, edgeBeam, bentParapet } from './campusclass.js';
+import { without } from './campuskit.js';
 
-const SLAB = 0.3;
+const SLAB = 0.3, FOOT = [0.7, 0.14];      // paving round the houses: width, height
 
 export function buildWing(W, spec) {
   const { path, D, cw, s, floors: F } = spec;
@@ -57,35 +59,40 @@ export function buildWing(W, spec) {
         W.slab([C0, C1, W1, W0], k, { roof, corridor: true });
         if (b.type === 'stair' && k > 0 && !roof) {
           const S0 = corner(b, b.u0, cw + 1.6), S1 = corner(b, b.u1, cw + 1.6);
-          W.slab([W0, W1, S1, S0], k, {});
+          W.slab([W0, W1, S1, S0], k, {}); wellBand(W, [S0, B0, B1, S1], [b.prev ? W.M.wall : W.M.ext, W.M.ext, b.next ? W.M.wall : W.M.ext], y);
         } else W.slab([W0, W1, B1, B0], k, { roof, mat: room.floorMat });
       }
+      if (k > 0) {      // outer walls: a string course hides the joint at the slab
+        const { dx, dz, nx, nz } = sg.fv, first = !b.prev && spec.capStart !== 'round', last = !b.next && spec.capEnd !== 'round', bend = (o) => (o && o.seg !== b.seg ? 0.016 : 0);
+        course(W, B0, B1, [nx, nz], y, first ? 0.135 : bend(b.prev), last ? 0.135 : bend(b.next)); if (first) course(W, W0, B0, [-dx, -dz], y); if (last) course(W, W1, B1, [dx, dz], y);
+      }
       if (roof) {
-        W.parapet(C0, C1, y, 0.9); W.parapet(B0, B1, y, 0.9);
+        W.parapet(C0, C1, y, 0.9); edgeBeam(W, C0, C1, [-sg.fv.nx, -sg.fv.nz], y); W.parapet(B0, B1, y, 0.9); weather(W, C0, C1, [-sg.fv.nx, -sg.fv.nz], y, y + 0.9, b.index * 2.7); weather(W, B0, B1, [sg.fv.nx, sg.fv.nz], y, y + 0.9, b.index * 4.3);
         if (spec.solar && b.type !== 'stair' && b.type !== 'joint') W.solar([W0, W1, B1, B0], y + 0.6);
         continue;
       }
       // ---- corridor edge: columns, parapet balcony upstairs (open where another building joins)
       const open = spec.openEdge && spec.openEdge(k, b);
       if (!open) {
-        W.column(C0, y, wallTop, k === 0 ? 0.45 : 0.32);
-        if (!b.next) W.column(C1, y, wallTop, k === 0 ? 0.45 : 0.32);
+        W.column(C0, y, wallTop, k === 0 ? 0.45 : 0.32, sg.fv.ry);
+        if (!b.next) W.column(C1, y, wallTop, k === 0 ? 0.45 : 0.32, sg.fv.ry);
         if (k > 0 && !skip) W.parapet(C0, C1, y, 1.05, true);
       }
       if (spec.louvers && k > 0 && spec.louvers(b, k)) W.louvers(C0, C1, y + 1.05, floorY(k + 1) - SLAB, sg.fv);
       // ---- walls
-      const t = room.type;
-      if (t !== 'joint') W.wall(W.M.wall, W0, W1, y, wallTop, corridorOpenings(t, dist(W0, W1), y));
-      W.wall(W.M.ext, B0, B1, y, wallTop, backOpenings(t, dist(B0, B1), y, wallTop, spec.tallBack), { out: [sg.fv.nx, sg.fv.nz], depth: D - cw });
-      W.wall(b.prev ? W.M.wall : W.M.ext, W0, B0, y, wallTop, []);
-      if (!b.next) W.wall(W.M.ext, W1, B1, y, wallTop, []);
+      const t = room.type, doors = t === 'joint' ? [] : corridorOpenings(t, dist(W0, W1), y), back = backOpenings(t, dist(B0, B1), y, wallTop, spec.tallBack);
+      if (t !== 'joint') W.wall(W.M.wall, W0, W1, y, wallTop, doors, { between: true });
+      W.wall(W.M.ext, B0, B1, y, wallTop, back, { between: true, out: [sg.fv.nx, sg.fv.nz], depth: D - cw });
+      W.wall(b.prev ? W.M.wall : W.M.ext, W0, B0, y, wallTop, [], { between: true });
+      if (!b.next) W.wall(W.M.ext, W1, B1, y, wallTop, [], { between: true });
       if (!b.prev && spec.capStart !== 'round' && k > 0) W.parapet(C0, W0, y, 1.05, true);
       if (!b.next && spec.capEnd !== 'round' && k > 0) W.parapet(C1, W1, y, 1.05, true);
+      dressBay(W, { k, F, y, top: wallTop, t, C0, C1, W0, W1, B0, B1, E0: corner(b, b.u0, -FOOT[0]), E1: corner(b, b.u1, -FOOT[0]), G0: corner(b, b.u0, D + FOOT[0]), G1: corner(b, b.u1, D + FOOT[0]), f: sg.fv, bay: b, open: open || (skip && k > 0), foot: FOOT[1], doors, back });
       // ---- interior
       const rf = sg.fv.sub(b.u0, cw);
       const uLen = b.u1 - b.u0, vLen = D - cw;
       if (b.type === 'stair') stairs(W, rf, uLen, vLen, k, F);
-      else if (!skip || room.double) W.furnish(room, rf, uLen, vLen, y, wallTop, { k, wing: spec.name, corridorPoint: sg.fv.p((b.u0 + b.u1) / 2, cw) });
+      else if (!skip || room.double) W.furnish(room, rf, uLen, vLen, y, wallTop, { k, wing: spec.name, corridorPoint: sg.fv.p((b.u0 + b.u1) / 2, cw), w0: wallFrame(rf, W0, B0, 0), w1: wallFrame(rf, W1, B1, uLen), doors, back, B0, B1 });      // (w0, w1: the party walls, which stand askew at the bends)
       if (room.label && t !== 'joint') {
         const [lx, lz] = sg.fv.p(b.u0 + Math.min(2.2, uLen / 2), cw - 0.115);
         W.addLabel(room.label, room.sub || '', lx, y + 2.6, lz, sg.fv.planeRy(0, -1));
@@ -104,8 +111,9 @@ export function buildWing(W, spec) {
         pts.push([P[0] + (dir * ca * sg.fv.dx + sa * sg.fv.nx) * (D / 2), P[1] + (dir * ca * sg.fv.dz + sa * sg.fv.nz) * (D / 2)]);
       }
       W.slab(pts, k, { roof });
-      if (k > 0) for (let i = 0; i < pts.length - 1; i++) W.parapet(pts[i], pts[i + 1], y, roof ? 0.9 : 1.05, !roof);
-      else for (let i = 0; i < pts.length; i += 4) W.column(pts[i], y, floorY(1) - SLAB, 0.35);
+      if (k > 0) bentParapet(W, pts, y, roof ? 0.9 : 1.05, !roof);
+      if (k > 0) for (let i = 0; i < pts.length - 1; i++) { const m = [(pts[i][0] + pts[i + 1][0]) / 2 - P[0], (pts[i][1] + pts[i + 1][1]) / 2 - P[1]], l = Math.hypot(...m); weather(W, pts[i], pts[i + 1], [m[0] / l, m[1] / l], y, y + (roof ? 0.9 : 1.05), i * 0.98 + k * 1.7); }
+      else { for (let i = 0; i < pts.length; i += 4) W.column(pts[i], y, floorY(1) - SLAB, 0.35, 0, true); footCap(W, pts, P, ...FOOT); }
     }
   }
   if (spec.backFins) {
@@ -162,10 +170,10 @@ function stairs(W, rf, uLen, vLen, k, F) {
     for (let j = 0; j < steps; j++) {
       const ta = y + (rise * (j + 1)) / steps, va = v1 + (run * (j + 0.5)) / steps;
       const [ax, az] = rf.p((A[0] + A[1]) / 2, va);
-      W.b.box(M.stair, A[1] - A[0], 0.32, run / steps, ax, ta - 0.16, az, { ry: rf.ry, tile: 1 });
+      without(W.b.box(M.stair, A[1] - A[0], 0.32, run / steps, ax, ta - 0.16, az, { ry: rf.ry, tile: 1 }), 0, 1);      // (the ends of the steps are 2 and 5 cm away from walls)
       const tb = y + rise + (rise * (j + 1)) / steps, vb = v2 - (run * (j + 0.5)) / steps;
       const [bx, bz] = rf.p((B[0] + B[1]) / 2, vb);
-      W.b.box(M.stair, B[1] - B[0], 0.32, run / steps, bx, tb - 0.16, bz, { ry: rf.ry, tile: 1 });
+      without(W.b.box(M.stair, B[1] - B[0], 0.32, run / steps, bx, tb - 0.16, bz, { ry: rf.ry, tile: 1 }), 0, 1);
       // each step is solid: you climb it along the ramp but cannot walk into it from below or the side
       const dv = run / steps / 2;
       W.coll.frameBox(rf, A[0], A[1], va - dv, va + dv, ta - 0.32, ta - 0.1);

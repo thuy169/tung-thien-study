@@ -39,7 +39,12 @@ import { NOEL } from './noel-config.js';
 import { Noel } from './noel.js';
 import { openSanta, openBag, giveGift, bagOf, GIFTS } from './gifts.js';
 import { Boats } from './boats.js';
-import { SnowTracks } from './tracks.js';
+import { Weather, WEATHER, seasonWeather } from './weather.js';
+import { landing } from './arrival.js';
+import { Horizon } from './horizon.js';
+import { placeText } from './heritage/facts.js';
+import { RefCam } from './refcam.js';
+import { worldToLonLat, yawToHeading } from './geo.js';
 import { Police } from './police.js';
 import { HomeInteriors, openHome, openPed } from './homes.js';
 import { isTouch, touchText, touchPrompt, TouchUI } from './touch.js';
@@ -58,7 +63,7 @@ const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadT
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ------------------------------------------------------------------ state
-let traffic = null, teachers = null, voice = null, calls = null, noel = null, homes = null, boats = null, tracks = null, police = null;
+let traffic = null, teachers = null, voice = null, calls = null, noel = null, homes = null, boats = null, weather = null, police = null, horizon = null, refCam = null, stats = false;
 const asks = new Map(); let askId = 0;
 const S = {
   wall: [],
@@ -99,9 +104,11 @@ async function boot() {
   jobs = new Jobs({ world, player, region: town, settings, save: () => saveSettings(settings), addMoney, toast, get audio() { return audio; }, vnd, openInfo });
   player.onTeleport = () => police.stop(); player.touch = isTouch; player.onWet = () => toast('🛟 Hồ sâu lắm! Đã đưa bạn về bến thuyền.');
   teachers = new Teachers(gfx.scene, world); homes = new HomeInteriors(world, gfx.scene);
-  if (NOEL) { progress(86, 'Trang trí Noel, rắc tuyết…'); await nextFrame(); noel = new Noel({ renderer: gfx.renderer, scene: gfx.scene, world, quality: settings.quality }); tracks = new SnowTracks(gfx.scene, noel); document.body.classList.add('noel'); }
+  if (NOEL) { progress(86, 'Trang trí Noel…'); await nextFrame(); noel = new Noel({ scene: gfx.scene, world, quality: settings.quality }); document.body.classList.add('noel'); }
+  weather = new Weather({ renderer: gfx.renderer, scene: gfx.scene, world, region: town }); applyWeather();
+  horizon = new Horizon(gfx.scene, lighting); refCam = new RefCam({ camera: gfx.camera, player, world, town });
   refreshWall();
-  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, get boats() { return boats; }, get teachers() { return teachers; }, get voice() { return voice; }, get calls() { return calls; }, get noel() { return noel; }, get tracks() { return tracks; }, get police() { return police; }, throwSnow, world, gfx };
+  if (/[?&]debug\b/.test(location.search)) window.__tt = { get player() { return player; }, get avatar() { return localAvatar; }, get traffic() { return traffic; }, get boats() { return boats; }, get teachers() { return teachers; }, get voice() { return voice; }, get calls() { return calls; }, get noel() { return noel; }, get police() { return police; }, throwSnow, world, gfx };
   player.sensitivity = settings.sensitivity;
   player.thirdPerson = settings.thirdPerson;
   audio = new AudioEngine(); audio.volume = settings.volume;
@@ -182,8 +189,14 @@ function normaliseSafe(s) { try { return normaliseServerUrl(s); } catch { return
 
 function applyQuality(q) {
   settings.quality = q; saveSettings(settings);
-  gfx.setQuality(q); lighting.setQuality(q); lighting.setPixelScale(gfx.pixelRatio); noel?.setQuality(q);
+  gfx.setQuality(q); lighting.setQuality(q); lighting.setPixelScale(gfx.pixelRatio); noel?.setQuality(q); applyWeather();
   $('menuQuality').value = q; $('setQuality').value = q;
+}
+/** Real weather of the season (or the one chosen in the settings); with the Christmas decorations a little snow falls. */
+function applyWeather() {
+  const w = settings.weather in WEATHER && settings.weather !== 'auto' ? settings.weather : seasonWeather();
+  if (lighting.weather !== w) lighting.setWeather(w);
+  weather?.set(NOEL ? 'snow' : w === 'drizzle' ? 'rain' : '', settings.quality);
 }
 function applyLighting(p) {
   settings.lighting = p; saveSettings(settings);
@@ -488,7 +501,8 @@ function setupHud() {
   $('closeStudy').onclick = () => closeStudy(true);
   $('closeDrawer').onclick = () => closeDrawer(true);
   $('openNotesBtn').onclick = () => (S.drawerOpen ? closeDrawer() : openDrawer());
-  $('scene').addEventListener('click', () => { audio.init(); if (S.inRoom && !anyPanelOpen()) player.lock(); });
+  $('scene').addEventListener('click', () => { audio.init(); window.focus(); if (S.inRoom && !anyPanelOpen() && player.drag < 8) player.lock(); });      // a drag only turns the view
+  player.onLockFail = () => { $('clickHint').textContent = 'Giữ chuột trái và kéo để xoay góc nhìn · WASD để đi'; };
   document.addEventListener('pointerlockchange', updateControlState);
   document.addEventListener('keyup', (e) => { if (e.code === 'KeyE') releaseCharge(); if (e.code === 'KeyR') player.wheelieKey = false; });
   window.addEventListener('blur', () => { mouseEat = false; player.wheelieKey = false; });
@@ -499,7 +513,9 @@ function setupHud() {
   document.addEventListener('mouseup', (e) => { if (e.button === 0) { mouseEat = false; releaseCharge(); } });
 
   document.addEventListener('keydown', (e) => {
+    if (e.code === 'F3') { e.preventDefault(); stats = !stats; $('fps').classList.toggle('hidden', !stats && !settings.showFps); $('fps').classList.toggle('full', stats); return; }
     if (!S.inRoom) return;
+    if (e.code === 'F9') { e.preventDefault(); refCam.toggle(); return; }
     const modal = document.querySelector('.modal:not(.hidden)');
     if (e.key === 'Escape') {
       if (modal) { modal.classList.add('hidden'); updateControlState(); if (modal.id === 'teacherModal') window.speechSynthesis?.cancel(); }
@@ -821,6 +837,7 @@ function throwSnow() {
 }
 let jingleT = 4;
 function updateNoel(dt) {
+  weather?.update(dt, gfx.camera, gfx.renderer.domElement.height, settings.lighting === 'evening');
   if (!noel) return;
   noel.update(dt, { camera: gfx.camera, me: S.inRoom ? player.pos : null, pixelHeight: gfx.renderer.domElement.height, night: settings.lighting === 'evening' });
   if (!S.inRoom) return;
@@ -836,13 +853,7 @@ function updateNoel(dt) {
       snowScore.hit++; audio.pop(); toast(`🎯 Trúng <b>${esc(t.name)}</b>! (${snowScore.hit} lần trúng)`, 'ok');
     }
     if (t.npc) noel.react(t);
-  }, (pos) => { tracks.splat(pos, world.heightAt(pos.x, pos.z, pos.y + 0.3)); const d = pos.distanceTo(player.pos); if (d < 25) audio.snow(1 - d / 25); });
-  // footprints, tyre marks, traces of rolling balls
-  tracks.walk('me', player.pos, { air: player.airborne, bike: player.bike, still: player.seat >= 0 || player.ground || !!player.ride });
-  for (const p of S.players.values()) if (p.avatar && p.id !== S.me) { const a = p.avatar; tracks.walk(p.id, a.root.position, { air: !!a.air, bike: !!a.bikeMesh, still: a.sitting }); }
-  if (police.state === 'chase' || police.state === 'back') tracks.walk('police', police.bike.g.position, { bike: true });
-  for (const w of noel.walkers) if (w.av.root.visible) tracks.walk(w, w.av.root.position);
-  for (const b of world.balls) if (!b.holder && !b.sleep) tracks.roll(b, b.pos, b.r, world.heightAt(b.pos.x, b.pos.z, b.pos.y));
+  }, (pos) => { const d = pos.distanceTo(player.pos); if (d < 25) audio.snow(1 - d / 25); });
   // soft music near the big tree
   jingleT -= dt;
   if (jingleT <= 0) { const d = Math.hypot(player.pos.x - noel.big.x, player.pos.z - noel.big.z); if (d < 22) { audio.jingle(1 - d / 26); jingleT = 26; } else jingleT = 2; }
@@ -1056,6 +1067,7 @@ function interact() {
     })); updateControlState();
   }
   if (it.type === 'map') openMap();
+  if (it.type === 'info') { audio.click(); openInfo('DI TÍCH – ĐỊA DANH SƠN TÂY', it.title, placeText(it.text)); }
 }
 
 // ---------------------------------------------------------------- nhà dân trên phố
@@ -1152,19 +1164,31 @@ function openHonor() {
      <table><tr><th>#</th><th>Học sinh</th><th>Đúng</th><th>Đã trả lời</th></tr>${rows.map((r, i) => `<tr><td>${i + 1}</td><td><span style="color:${r.p.color}">●</span> ${esc(r.p.name)}</td><td>${r.s.correct ?? 0}</td><td>${r.s.answered ?? 0}</td></tr>`).join('')}</table>`);
 }
 function openMap() {
-  if (!campusMap) campusMap = new CampusMap($('mapCanvas'), $('mapPlaces'), world, async (p) => {
-    if (town.has(p.x, p.z)) {      // streets are built around the place you land on
-      toast('🗺️ Đang dựng phố xá quanh điểm đến…', '', 5000);
-      await new Promise(r => setTimeout(r, 60));
-      try { await town.ensureAround(p.x, p.z); } catch (e) { toast('⚠️ ' + esc(e.message || 'Không tải được bản đồ Sơn Tây.')); return; }
-    }
-    player.teleport(p.x, world.heightAt(p.x, p.z, (p.y || 0) + 0.5), p.z, p.yaw);
-    $('mapModal').classList.add('hidden'); updateControlState(); player.lock();
-    toast(`📍 ${esc(p.name)}`);
-  }, town);
+  if (!campusMap) campusMap = new CampusMap($('mapCanvas'), $('mapPlaces'), world, (p) => travel(p), town);
   campusMap.redraw = () => drawMap();
+  campusMap.list(player.pos);
   openModal('mapModal');
   drawMap();
+}
+/** Jump to a place: first the ground there is built (behind a veil), then a free spot is chosen, only then the player moves. */
+let trip = 0;
+async function travel(p) {
+  const my = ++trip, veil = $('travelVeil'), msg = $('travelText'), acts = $('travelActs');
+  msg.textContent = `Đang tới ${p.name}…`; acts.classList.add('hidden'); veil.classList.remove('hidden', 'bad');
+  await new Promise(r => setTimeout(r, 40));
+  try {
+    let timer; const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('Quá 15 giây mà chưa dựng xong khu này. Kiểm tra mạng rồi thử lại nhé.')), 15000); });
+    try { if (!p.room) await Promise.race([town.ensureAround(p.x, p.z), late]); } finally { clearTimeout(timer); }
+    if (my !== trip) return;
+    const at = landing(world, town, p); if (!at.ok) throw new Error('Không tìm được chỗ đứng trống quanh địa điểm này.');
+    player.teleport(at.x, at.y, at.z, at.yaw); player.pitch = p.tilt ? p.tilt * Math.PI / 180 : p.look ? 0.06 : -0.05; town.trim(at.x, at.z);
+    veil.classList.add('hidden'); $('mapModal').classList.add('hidden'); updateControlState(); player.lock();
+    toast(`📍 ${esc(p.name)}`);
+  } catch (e) {
+    if (my !== trip) return;
+    msg.textContent = '⚠️ ' + (e.message || 'Không tải được bản đồ Sơn Tây.'); veil.classList.add('bad'); acts.classList.remove('hidden');
+    $('travelRetry').onclick = () => travel(p); $('travelStop').onclick = () => { trip++; veil.classList.add('hidden'); };
+  }
 }
 function drawMap() {
   if (!campusMap || $('mapModal').classList.contains('hidden')) return;
@@ -1181,7 +1205,7 @@ function updateControlState() {
   player.enabled = S.inRoom && !open;
   if (open) player.unlock();
   $('crosshair').classList.toggle('hidden', open);
-  $('clickHint').classList.toggle('hidden', !S.inRoom || open || player.locked);
+  $('clickHint').classList.toggle('hidden', !S.inRoom || open || player.locked || player.touch);
   $('study').classList.toggle('with-drawer', S.drawerOpen);
 }
 function openStudy() { S.studyOpen = true; $('study').classList.remove('hidden'); study.key = null; renderStudy(); updateControlState(); audio.click(); }
@@ -1252,7 +1276,7 @@ function openModal(id) {
   if (id === 'settingsModal') {
     $('setQuality').value = settings.quality; $('setLighting').value = settings.lighting;
     $('setSens').value = settings.sensitivity; $('setVolume').value = settings.volume;
-    $('setFps').checked = settings.showFps; $('setThird').checked = player.thirdPerson;
+    $('setFps').checked = settings.showFps; $('setThird').checked = player.thirdPerson; $('setNoel').checked = settings.noel; $('setWeather').value = settings.weather;
   }
   updateControlState();
 }
@@ -1261,6 +1285,9 @@ function setupModals() {
   document.querySelectorAll('.modal [data-close]').forEach(b => b.onclick = () => { b.closest('.modal').classList.add('hidden'); updateControlState(); });
   $('setQuality').onchange = (e) => applyQuality(e.target.value);
   $('setLighting').onchange = (e) => applyLighting(e.target.value);
+  $('setWeather').innerHTML = Object.entries(WEATHER).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+  $('setWeather').onchange = (e) => { settings.weather = e.target.value; saveSettings(settings); applyWeather(); };
+  $('setNoel').onchange = (e) => { settings.noel = e.target.checked; saveSettings(settings); $('noelNote').classList.toggle('hidden', settings.noel === NOEL); };
   $('setSens').oninput = (e) => { settings.sensitivity = player.sensitivity = Number(e.target.value); saveSettings(settings); };
   $('setVolume').oninput = (e) => { settings.volume = Number(e.target.value); audio.setVolume(settings.volume); saveSettings(settings); };
   $('setFps').onchange = (e) => { settings.showFps = e.target.checked; saveSettings(settings); $('fps').classList.toggle('hidden', !settings.showFps); };
@@ -1318,7 +1345,7 @@ function checkPack() {
 
 // ------------------------------------------------------------------ main loop
 const clock = new THREE.Clock();
-let netAccum = 0, lastSent = '', fpsFrames = 0, fpsTime = 0, elapsed = 0;
+let netAccum = 0, lastSent = '', fpsFrames = 0, fpsTime = 0, elapsed = 0, natureT = 0, nature = {};
 const _tmpV = new THREE.Vector3(); let policeCtx = null;
 
 function loop() {
@@ -1409,8 +1436,13 @@ function loop() {
     updateTimer();
     // ambience: indoors (a slab overhead) vs. outdoors
     audio.update(dt, world.indoor(player.pos.x, player.pos.y, player.pos.z) ? 0.15 : 1, true);
+    if ((natureT -= dt) <= 0) {      // what can be heard from here: rain, water close by, frogs in the rice fields, insects at night
+      natureT = 0.5; const p = player.pos, i = town?.index ? [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14], [30, 0], [-30, 0], [0, 30], [0, -30]].findIndex(([x, z]) => town.waterAt(p.x + x, p.z + z)) : -1;
+      nature = { rain: lighting.weather === 'drizzle' && !NOEL ? 1 : 0, water: i < 0 ? 0 : i < 5 ? 1 : 0.45, field: !!world.carpet && [...world.carpet.pool.values()].some(q => q.n > 0), night: lighting.presetName === 'evening' };
+    }
+    audio.nature(dt, nature);
     if (Math.floor(elapsed * 4) !== Math.floor((elapsed - dt) * 4)) drawMap();
-    $('clickHint').classList.toggle('hidden', anyPanelOpen() || player.locked);
+    $('clickHint').classList.toggle('hidden', anyPanelOpen() || player.locked || player.touch || !$('prompt').classList.contains('hidden'));
   } else {
     // cinematic idle camera behind the menu
     const t = elapsed * 0.05;
@@ -1419,12 +1451,19 @@ function loop() {
     audio.update(dt, 0.1, true);
   }
 
+  if (S.inRoom) refCam?.update();
+  horizon?.update(gfx.camera.position);
   gfx.render();
   fpsFrames++; fpsTime += dt;
-  if (fpsTime > 0.5) { if (settings.showFps) $('fps').textContent = `${Math.round(fpsFrames / fpsTime)} FPS · ${QUALITY[settings.quality].label}`; fpsFrames = 0; fpsTime = 0; }
+  if (fpsTime > 0.5) { if (settings.showFps || stats) $('fps').textContent = `${Math.round(fpsFrames / fpsTime)} FPS · ${QUALITY[settings.quality].label}` + (stats ? statsText() : ''); fpsFrames = 0; fpsTime = 0; }
 }
 
+/** F3: what the picture costs, and where on the real map you are. */
+function statsText() {
+  const p = player.pos, [lon, lat] = worldToLonLat(p.x, p.z), h = horizon?.height(p.x, p.z);
+  return ` · ${gfx.stat.calls} lệnh vẽ · ${(gfx.stat.tris / 1e6).toFixed(2)} tr. tam giác · ${gfx.renderer.info.memory.geometries} khối, ${gfx.renderer.info.memory.textures} ảnh · ${town.cells.size} ô · ${lat.toFixed(6)}, ${lon.toFixed(6)} · hướng ${Math.round(yawToHeading(player.yaw))}°${h === null || h === undefined ? '' : ` · cao ${h} m`}`;
+}
 // Debug handle (handy in devtools): window.TTS
-window.TTS = { S, get town() { return town; },get noel() { return noel; }, get bikes() { return bikes; }, get police() { return police; }, get jobs() { return jobs; }, fine: () => fine(), get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
+window.TTS = { S, get town() { return town; },get noel() { return noel; }, get weather() { return weather; }, travel: (p) => travel(p), get bikes() { return bikes; }, get police() { return police; }, get jobs() { return jobs; }, fine: () => fine(), get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
 
 boot().catch((e) => { console.error(e); $('loadText').textContent = 'Lỗi khởi động: ' + e.message; });

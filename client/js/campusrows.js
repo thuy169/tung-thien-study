@@ -1,14 +1,14 @@
 // Houses along the streets inside the school's own square of ground (600 × 600 m), which has no cells of map data: world.js builds
 // the school, the lake, the shops and the first rows; the rest of the street sides is filled here, in the same form as
 // tools/fill-houses.mjs does it for the big map. What stands there already is found with the world's own colliders.
-import { EAST, eastNear } from './roads.js';
+import { EAST, eastNear, front as frontXZ } from './roads.js';
 import { FENCE } from './world.js';
 import { pointInPoly } from './kit.js';
 import { inWater } from './boats.js';
 import { rowRings, packRow } from './rows.js';
 
 const OFF = 9.5;      // centre line to house fronts: 6 m of road, 3 m of pavement
-const STREETS = [EAST, [[299.5, -78], [120, -78]]];
+const STREETS = [EAST, [[299.5, -78], [120, -78]]], GATE = frontXZ(76, 0);
 
 export function campusData(coll) {
   const fill = [], wall = [], plots = [];
@@ -43,7 +43,7 @@ export function campusData(coll) {
     let run = []; const end = () => { if (run.length > 2) for (let i = 0; i < run.length - 1; i += 8) { const r = run.slice(i, i + 9); if (r.length > 1) wall.push(packRow([r[0], r.at(-1)])); } run = []; };
     for (let q = 1; q < L; q += 1) {
       const [x, z] = front(q), c = pos(q), nx = (x - c[0]) / OFF, nz = (z - c[1]) / OFF;
-      let stop = covered.some(k => k[0] <= q && q <= k[1]) || onStreet(x, z, 1);
+      let stop = covered.some(k => k[0] <= q && q <= k[1]) || onStreet(x, z, 1) || Math.hypot(x - GATE[0], z - GATE[1]) < 9;      // (never across the school gate)
       for (let d = -0.4; d < 8 && !stop; d += 0.4) stop = coll.pointBlocked(x + nx * d, 0.8, z + nz * d, 0.2) || plots.some(p => pointInPoly(x + nx * d, z + nz * d, p));
       if (stop) end(); else run.push([x, z]);
     }

@@ -17,6 +17,17 @@ import { CROSSINGS } from './police.js';
 import { EAST, EAST_SEG, EAST_LEN, EAST_W, eastAt, eastNear, FRONT, front, frontLocal } from './roads.js';
 import { furnishHome, HOME_DOOR, HOME_ROOM, HOME_FLOOR } from './homes.js';
 import { productAtlas, foodAtlas, cellPlane, cellBand } from './props.js';
+import { CampusTrees, definePlanters, plantBed } from './campustrees.js';
+import { yardGround, stage, poleFoot, flowerBed, flowerMesh, pathWay, defineYard } from './campusyard.js';
+import { fenceRun, mainGate, northGate, guardHouse, gateApron, kerbCut, CUT_C, rods } from './campusgate.js';
+import { hallFront, hallLobby, defineSofa, definePot } from './campushall.js';
+import { sheetTexture, plate } from './campussheets.js';
+import { roomLandings, dressBoard, dressBack, curtains, skirting, railing, bentParapet } from './campusclass.js';
+import { washroom, sickRoom, canteenRoom, painting, palette } from './campusrooms.js';
+import { defineLabs, defineMusicArt, fumeCupboard, stillLife } from './campuslabs.js';
+import { basket, goalNet, volleyNet, umpireChair } from './campussport.js';
+import { bikeSheds, carPort, defineCar, defineHallChair, grandstand, pumpHouse, standRail } from './campussheds.js';
+import { openFrame, pane, tubeLamp, wallRim, raised, wallFaces, softBox, turned, without, runMould } from './campuskit.js';
 
 export { FY, FH, floorY };
 export const CY = FH - 0.3;
@@ -72,7 +83,7 @@ export class World {
     this.interactables = []; this.iGrid = new Map();
     this.seats = []; this.screens = []; this.animated = [];
     this.sunWindows = []; this.interiorLightSpots = []; this.lampSpots = [];
-    this.balls = []; this.fans = []; this.leafCards = [];
+    this.balls = []; this.fans = []; this.leafCards = []; this.trees = new CampusTrees();
     this.mapShapes = []; this.places = [];
     this.onBall = null; this.onScore = null;
     this.makeMaterials();
@@ -88,8 +99,8 @@ export class World {
   makeMaterials() {
     const std = (o) => new THREE.MeshStandardMaterial(o);
     const tx = (t) => ({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap || null });
-    const wood = T.woodTexture(512, [160, 104, 60]), woodDark = T.woodTexture(256, [110, 70, 42]);
-    const render = T.whiteRenderTexture(), conc = T.concreteTexture();
+    const wood = T.woodTexture(512, [184, 128, 78]), woodDark = T.woodTexture(256, [110, 70, 42]);
+    const render = T.whiteRenderTexture(), conc = T.concreteTexture(), ribs = T.ribTexture();
     const M = this.M = {
       ext: std({ ...tx(render), roughness: 0.85, name: 'ext' }),
       white: std({ ...tx(render), color: 0xf7f7f4, roughness: 0.7, name: 'white' }),
@@ -111,15 +122,17 @@ export class World {
       orange: std({ color: 0xe9782b, roughness: 0.55, name: 'orange' }),
       violet: std({ ...tx(render), color: 0x7073c4, roughness: 0.8, name: 'violet' }),
       violet2: std({ ...tx(render), color: 0x7073c4, roughness: 0.8, side: THREE.DoubleSide, name: 'violet2' }),
-      roofMetal: std({ color: 0xc9ccd0, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide, name: 'roofMetal' }),
+      roofMetal: std({ map: ribs, color: 0xc9ccd0, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide, name: 'roofMetal' }),
       black: std({ color: 0x15161a, roughness: 0.35, metalness: 0.2, name: 'black' }),
       red: std({ color: 0xc43b2f, roughness: 0.6, name: 'red' }),
-      blueRoof: std({ color: 0x2f6fbf, roughness: 0.45, metalness: 0.4, side: THREE.DoubleSide, name: 'blueRoof' }),
+      blueRoof: std({ map: ribs, color: 0x2f6fbf, roughness: 0.45, metalness: 0.4, side: THREE.DoubleSide, name: 'blueRoof' }),
       green: std({ color: 0x3f7d3a, roughness: 0.85, name: 'green' }),
-      lightBlue: std({ color: 0x9cc7e6, roughness: 0.8, name: 'lightBlue' }),
+      lightBlue: std({ color: 0x9cc7e6, roughness: 0.8, side: THREE.DoubleSide, name: 'lightBlue' }),
       grass: std({ ...tx(T.grassTexture()), roughness: 1, name: 'grass' }),
       pavers: std({ ...tx(T.circlePaverTexture()), roughness: 0.95, name: 'pavers' }),
       brick: std({ ...tx(T.brickPaverTexture()), roughness: 1, name: 'brick' }),
+      brickWall: std({ ...tx(T.brickWallTexture()), roughness: 1, name: 'brickWall' }),
+      drain: std({ map: T.drainTexture(), roughness: 0.95, name: 'drain' }),
       asphalt: std({ ...tx(T.asphaltTexture()), normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.95, name: 'asphalt' }),
       stone: std({ ...tx(T.tileWallTexture()), color: 0xb9b2a6, roughness: 0.9, name: 'stone' }),
       bark: std({ ...tx(T.barkTexture()), roughness: 1, name: 'bark' }),
@@ -127,11 +140,12 @@ export class World {
       chalk: std({ map: T.chalkboardTexture(), roughness: 0.92, name: 'chalk' }),
       banner: std({ map: T.bannerTexture('TIÊN HỌC LỄ – HẬU HỌC VĂN'), roughness: 0.7, name: 'banner' }),
       menuBoard: std({ map: menuBoardTexture(), roughness: 0.6, name: 'menuBoard' }),
+      sheets: std({ map: sheetTexture(), roughness: 0.78, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, name: 'sheets' }),      // doors, louvres, papers, streaks (campussheets.js)
       cork: std({ map: T.corkboardTexture(), roughness: 0.95, name: 'cork' }),
       book: std({ map: T.bookSpineTexture(), roughness: 0.8, name: 'book' }),
       flag: std({ map: T.flagTexture(), roughness: 0.8, side: THREE.DoubleSide, name: 'flagStatic' }),
       honor: std({ map: T.honorBoardTexture(), roughness: 0.5, name: 'honor' }),
-      olympic: std({ map: T.olympicPanelTexture(), roughness: 0.7, name: 'olympic' }),
+      sports: std({ map: T.sportsPanelTexture(), roughness: 0.7, name: 'sports' }),
       pcScreen: std({ color: 0xffffff, map: pcScreenTexture(), emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0.0, roughness: 0.25, name: 'pcScreen' }),
       periodic: std({ map: periodicTableTexture(), roughness: 0.7, name: 'periodic' }),
       posterPhys: std({ map: posterTexture('ĐƠN VỊ ĐO SI', ['Độ dài: mét (m)', 'Khối lượng: kilôgam (kg)', 'Thời gian: giây (s)', 'Cường độ dòng điện: ampe (A)', 'Nhiệt độ: kelvin (K)', 'Lượng chất: mol (mol)', 'Cường độ sáng: candela (cd)', 'g ≈ 9,8 m/s²  ·  c = 3·10⁸ m/s'], '#c2410c'), roughness: 0.7, name: 'posterPhys' }),
@@ -145,6 +159,7 @@ export class World {
       yellow: std({ color: 0xf2c230, roughness: 0.6, name: 'yellow' }),
       soil: std({ color: 0x4a3626, roughness: 1, name: 'soil' }),
       porcelain: std({ color: 0xf4f6f8, roughness: 0.25, name: 'porcelain' }),
+      net: std({ map: T.netTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.9, name: 'net' }),
     };
     M.tube = std({ color: 0xffffff, emissive: 0xf4f7ff, emissiveIntensity: 0.25, roughness: 0.3, name: 'tube' });
     M.tube.userData.noShadow = true;
@@ -171,25 +186,24 @@ export class World {
   // ---------------------------------------------------------------- furniture prototypes (front = -z)
   definePrototypes() {
     const I = this.inst, M = this.M;
-    const legs = (b, w, d, h, inset = 0.04, t = 0.035) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(M.metal, t, h, t, sx * (w / 2 - inset), h / 2, sz * (d / 2 - inset)); };
+    const legs = (b, w, d, h, inset = 0.04, t = 0.035) => b.add(M.metal, rods([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => [sx * (w / 2 - inset), sz * (d / 2 - inset)]), [[t / 2, 0], [t / 2, h]]));      // (open rods: 550 double desks have a lot of legs)
     I.define('desk2', b => {
       const w = 1.2, d = 0.45;
-      b.box(M.wood, w, 0.035, d, 0, 0.74, 0);
-      b.box(M.woodDark, w - 0.04, 0.3, 0.02, 0, 0.53, -d / 2 + 0.02);
-      b.box(M.woodDark, w - 0.06, 0.018, d - 0.1, 0, 0.6, 0);
+      without(b.box(M.wood, w, 0.035, d, 0, 0.74, 0), 3);
+      without(b.box(M.woodDark, w - 0.04, 0.3, 0.02, 0, 0.53, -d / 2 + 0.02), 2);
+      without(b.box(M.woodDark, w - 0.06, 0.018, d - 0.1, 0, 0.6, 0), 3, 5);
       legs(b, w, d, 0.72);
-      b.box(M.wood, w, 0.035, 0.28, 0, 0.44, 0.5);
+      without(b.box(M.wood, w, 0.035, 0.28, 0, 0.44, 0.5), 3);
       b.box(M.wood, w, 0.16, 0.025, 0, 0.75, 0.66);
       for (const sx of [-1, 1]) {
-        b.box(M.metal, 0.035, 0.44, 0.035, sx * (w / 2 - 0.05), 0.22, 0.4);
-        b.box(M.metal, 0.035, 0.84, 0.035, sx * (w / 2 - 0.05), 0.42, 0.64);
-        b.box(M.metal, 0.03, 0.03, 0.55, sx * (w / 2 - 0.05), 0.08, 0.22);
+        b.add(M.metal, rods([[sx * (w / 2 - 0.05), 0.4]], [[0.0175, 0], [0.0175, 0.44]])); b.add(M.metal, rods([[sx * (w / 2 - 0.05), 0.64]], [[0.0175, 0], [0.0175, 0.84]]));
+        without(b.box(M.metal, 0.03, 0.03, 0.55, sx * (w / 2 - 0.05), 0.08, 0.22), 3, 4, 5);
       }
     });
     const chair = (b, z = 0, mat = M.wood) => {
       b.box(mat, 0.42, 0.03, 0.4, 0, 0.45, z);
       b.box(mat, 0.42, 0.3, 0.025, 0, 0.72, z + 0.19);
-      for (const dx of [-0.18, 0.18]) for (const dz of [-0.17, 0.17]) b.box(M.metal, 0.03, dz > 0 ? 0.88 : 0.45, 0.03, dx, dz > 0 ? 0.44 : 0.225, z + dz);
+      for (const dz of [-0.17, 0.17]) b.add(M.metal, rods([[-0.18, z + dz], [0.18, z + dz]], [[0.015, 0], [0.015, dz > 0 ? 0.88 : 0.45]]));
     };
     I.define('chair', b => chair(b));
     I.define('chairBlue', b => chair(b, 0, M.fabric));
@@ -201,8 +215,8 @@ export class World {
       chair(b, 0.55);
     });
     I.define('stool', b => {
-      b.geo(M.black, new THREE.CylinderGeometry(0.17, 0.17, 0.04, 16), [0, 0.66, 0]);
-      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; b.box(M.steel, 0.025, 0.66, 0.025, Math.cos(a) * 0.12, 0.33, Math.sin(a) * 0.12); }
+      b.geo(M.black, turned([[0.12, 0.64], [0.165, 0.645], [0.17, 0.665], [0.155, 0.68], [0, 0.682]], 12), [0, 0, 0]);
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; without(b.box(M.steel, 0.025, 0.66, 0.025, Math.cos(a) * 0.12, 0.33, Math.sin(a) * 0.12), 2, 3); }
     });
     I.define('rtable', b => { b.box(M.wood, 2.0, 0.04, 0.9, 0, 0.75, 0); legs(b, 2.0, 0.9, 0.73, 0.1, 0.05); });
     I.define('shelf', b => {
@@ -212,17 +226,7 @@ export class World {
       for (let i = 0; i <= 5; i++) b.box(M.woodDark, w, 0.025, d, 0, 0.06 + i * 0.42, 0);
       for (let i = 0; i < 5; i++) b.geo(M.book, new THREE.PlaneGeometry(w - 0.06, 0.34), [0, 0.06 + i * 0.42 + 0.185, -0.08], [0, Math.PI, 0]);
     });
-    I.define('labBench', b => {
-      b.box(M.white, 2.4, 0.86, 0.7, 0, 0.43, 0);
-      b.box(M.black, 2.5, 0.04, 0.8, 0, 0.88, 0);
-      b.box(M.metal, 0.4, 0.02, 0.3, 0, 0.9, -0.1);
-      b.box(M.steel, 0.03, 0.35, 0.03, 0, 1.06, -0.3); b.box(M.steel, 0.03, 0.03, 0.18, 0, 1.22, -0.22);
-      for (const x of [-0.85, 0.75]) { b.geo(M.glass, new THREE.CylinderGeometry(0.05, 0.07, 0.18, 10), [x, 0.99, -0.15]); b.box(M.white, 0.3, 0.02, 0.2, x + 0.2, 0.91, 0.05); }
-    });
-    I.define('microscope', b => {
-      b.box(M.black, 0.16, 0.03, 0.2, 0, 0.92, 0); b.box(M.white, 0.04, 0.26, 0.05, 0, 1.05, 0.06);
-      b.geo(M.black, new THREE.CylinderGeometry(0.025, 0.025, 0.16, 8), [0, 1.16, 0], [0.5, 0, 0]);
-    });
+    defineLabs(I, M); defineMusicArt(I, M);      // labBench, microscope, stemBench, piano, guitarStand, easel
     I.define('pcDesk', b => {
       b.box(M.white, 1.6, 0.04, 0.6, 0, 0.74, 0); legs(b, 1.6, 0.6, 0.72);
       for (const x of [-0.4, 0.4]) {
@@ -333,18 +337,7 @@ export class World {
       b.box(M.black, 0.6, 1.8, 0.6, 0, 0.9, 0);
       for (let i = 0; i < 8; i++) { b.box(M.metal, 0.5, 0.08, 0.01, 0, 0.3 + i * 0.17, -0.301); for (let j = 0; j < 6; j++) b.box(i % 2 ? M.green : M.lightBlue, 0.012, 0.012, 0.004, -0.2 + j * 0.05, 0.3 + i * 0.17, -0.306); }
     });
-    I.define('printer', b => { b.box(M.white, 0.45, 0.25, 0.38, 0, 0.125, 0); b.box(M.black, 0.4, 0.02, 0.15, 0, 0.26, -0.08); b.box(M.white, 0.21, 0.004, 0.28, 0, 0.27, 0.05); });    I.define('piano', b => {
-      b.box(M.black, 1.5, 1.25, 0.6, 0, 0.62, 0);
-      b.box(M.white, 1.3, 0.03, 0.18, 0, 0.75, 0.38);
-      for (let i = 0; i < 18; i++) b.box(M.black, 0.03, 0.02, 0.1, -0.6 + i * 0.072, 0.775, 0.34);
-      b.box(M.black, 0.9, 0.45, 0.35, 0, 0.23, 0.72);
-    });
-    I.define('easel', b => {
-      b.box(M.wood, 0.04, 1.6, 0.04, -0.3, 0.8, 0, { rz: 0.12 }); b.box(M.wood, 0.04, 1.6, 0.04, 0.3, 0.8, 0, { rz: -0.12 });
-      b.box(M.wood, 0.04, 1.5, 0.04, 0, 0.72, 0.35, { rx: -0.3 });
-      b.box(M.white, 0.7, 0.9, 0.02, 0, 1.15, -0.03, { rx: -0.08 });
-      b.box(M.wood, 0.8, 0.03, 0.08, 0, 0.7, -0.03);
-    });
+    I.define('printer', b => { b.box(M.white, 0.45, 0.25, 0.38, 0, 0.125, 0); b.box(M.black, 0.4, 0.02, 0.15, 0, 0.26, -0.08); b.box(M.white, 0.21, 0.004, 0.28, 0, 0.27, 0.05); });
     // ---- music room instruments (player side = +z)
     I.define('drumKit', b => {
       b.geo(M.red, cyl(0.28, 0.28, 0.4, 20), [0, 0.3, -0.1], [Math.PI / 2, 0, 0]); b.geo(M.white, cyl(0.27, 0.27, 0.005, 20), [0, 0.3, 0.105], [Math.PI / 2, 0, 0]);
@@ -356,15 +349,6 @@ export class World {
       b.geo(M.steel, cyl(0.012, 0.012, 1.35, 6), [0.62, 0.68, -0.25]); b.geo(M.yellow, cyl(0.24, 0.24, 0.006, 20), [0.62, 1.36, -0.25], [0.25, 0, 0]);
       b.geo(M.black, cyl(0.17, 0.17, 0.08, 14), [0, 0.5, 0.62]); b.geo(M.steel, cyl(0.02, 0.02, 0.46, 6), [0, 0.23, 0.62]);
       for (const x of [-0.05, 0.05]) b.geo(M.wood, cyl(0.007, 0.007, 0.4, 5), [x, 0.71, 0.32], [1.2, 0, 0]);
-    });
-    I.define('guitarStand', b => {
-      b.box(M.black, 0.04, 0.02, 0.35, -0.12, 0.01, 0); b.box(M.black, 0.04, 0.02, 0.35, 0.12, 0.01, 0); b.geo(M.black, cyl(0.01, 0.01, 0.75, 6), [0, 0.37, -0.12], [-0.15, 0, 0]);
-      const body = M.orange, dark = M.woodDark;
-      b.geo(body, cyl(0.19, 0.19, 0.1, 20), [0, 0.28, 0.03], [Math.PI / 2 - 0.15, 0, 0]); b.geo(body, cyl(0.15, 0.15, 0.1, 20), [0, 0.55, -0.01], [Math.PI / 2 - 0.15, 0, 0]);
-      b.geo(M.black, cyl(0.05, 0.05, 0.004, 16), [0, 0.47, 0.06], [Math.PI / 2 - 0.15, 0, 0]);
-      b.box(dark, 0.055, 0.5, 0.025, 0, 0.92, -0.06, { rx: -0.15 }); b.box(dark, 0.08, 0.16, 0.02, 0, 1.24, -0.11, { rx: -0.15 });
-      b.box(dark, 0.1, 0.02, 0.03, 0, 0.22, 0.09, { rx: -0.15 });
-      for (let i = 0; i < 6; i++) b.box(M.steel, 0.002, 0.95, 0.002, -0.022 + i * 0.009, 0.72, 0.03, { rx: -0.15 });
     });
     I.define('xylophone', b => {
       for (const x of [-0.55, 0.55]) for (const z of [-0.15, 0.15]) b.geo(M.black, cyl(0.012, 0.012, 0.75, 6), [x, 0.375, z]);
@@ -403,74 +387,38 @@ export class World {
       for (const x of [-0.22, 0.22]) for (const z of [-0.22, 0.22]) b.box(M.black, 0.03, 0.55, 0.03, x, 0.275, z);
       b.box(M.black, 0.47, 0.03, 0.47, 0, 0.55, 0); b.box(M.black, 0.47, 0.06, 0.47, 0, 0.03, 0);
       b.box(M.steel, 0.32, 0.01, 0.32, 0, 0.16, 0); b.box(M.orange, 0.08, 0.06, 0.06, 0.05, 0.3, 0); b.box(M.steel, 0.44, 0.015, 0.015, 0, 0.32, 0);
-      b.box(M.orange, 0.06, 0.04, 0.06, -0.02, 0.19, 0.02); b.geo(M.green, cyl(0.1, 0.1, 0.06, 16), [0, 0.62, 0.15], [0, 0, Math.PI / 2]);
+      b.box(M.orange, 0.06, 0.04, 0.06, -0.02, 0.19, 0.02); b.geo(M.green, cyl(0.075, 0.075, 0.05, 14), [0, 0.665, 0.12], [0, 0, Math.PI / 2]); for (const x of [-0.03, 0.03]) b.geo(M.black, cyl(0.1, 0.1, 0.006, 14), [x, 0.665, 0.12], [0, 0, Math.PI / 2]);      // spool
       b.box(M.lightBlue, 0.1, 0.06, 0.005, 0.15, 0.08, 0.237);
     });
-    I.define('stemBench', b => {
-      b.box(M.wood, 1.6, 0.05, 0.8, 0, 0.88, 0); for (const x of [-0.75, 0.75]) for (const z of [-0.35, 0.35]) b.box(M.steel, 0.05, 0.86, 0.05, x, 0.43, z);
-      b.box(M.steel, 1.5, 0.03, 0.7, 0, 0.25, 0);
-      b.box(M.white, 1.6, 0.7, 0.03, 0, 1.25, -0.39); for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) b.box(M.black, 0.01, 0.01, 0.005, -0.7 + i * 0.13, 1.0 + j * 0.12, -0.372);
-      for (const [x, y, m, w, h] of [[-0.6, 1.3, M.red, 0.03, 0.18], [-0.5, 1.3, M.yellow, 0.03, 0.2], [-0.4, 1.32, M.lightBlue, 0.025, 0.16], [-0.2, 1.3, M.black, 0.12, 0.04], [0.1, 1.35, M.orange, 0.05, 0.22], [0.4, 1.3, M.steel, 0.2, 0.02]]) b.box(m, w, h, 0.02, x, y, -0.36);
-      b.box(M.green, 0.12, 0.012, 0.08, -0.45, 0.91, 0.05); b.box(M.white, 0.2, 0.015, 0.07, -0.2, 0.91, 0.08); for (let i = 0; i < 6; i++) b.box([M.red, M.yellow, M.green][i % 3], 0.003, 0.003, 0.06, -0.28 + i * 0.03, 0.925, 0.08);
-      b.box(M.yellow, 0.09, 0.15, 0.04, 0.15, 0.91, 0.05, { rx: -1.3 }); b.box(M.black, 0.06, 0.05, 0.004, 0.15, 0.925, 0.02, { rx: -1.3 });
-      b.box(M.lightBlue, 0.18, 0.08, 0.14, 0.5, 0.94, -0.1); b.geo(M.metal, cyl(0.006, 0.006, 0.18, 6), [0.5, 0.95, 0.08], [1.2, 0, 0]);
-      b.box(M.orange, 0.3, 0.06, 0.15, -0.6, 0.935, -0.2);
-    });    I.define('bed', b => {
+    I.define('bed', b => {
       b.box(M.steel, 0.95, 0.06, 2.0, 0, 0.5, 0); legs(b, 0.95, 2.0, 0.5, 0.05);
       b.box(M.mattress, 0.9, 0.14, 1.95, 0, 0.6, 0); b.box(M.white, 0.6, 0.1, 0.35, 0, 0.72, 0.75);
       b.box(M.steel, 0.95, 0.5, 0.04, 0, 0.8, 1.0);
     });
-    I.define('sofa', b => {
-      b.box(M.fabric, 2.0, 0.42, 0.85, 0, 0.21, 0); b.box(M.fabric, 2.0, 0.5, 0.2, 0, 0.62, 0.33);
-      b.box(M.fabric, 0.18, 0.62, 0.85, -0.95, 0.31, 0); b.box(M.fabric, 0.18, 0.62, 0.85, 0.95, 0.31, 0);
+    defineSofa(I, M);
+    I.define('cabinet', b => {      // cupboard: glazed doors with books and files above, panelled doors below
+      b.box(M.woodDark, 1.6, 1.86, 0.42, 0, 0.93, 0.01); b.box(M.woodDark, 1.66, 0.05, 0.47, 0, 1.885, 0); const back = [0, Math.PI, 0];
+      for (const x of [-0.395, 0.395]) { b.geo(M.woodDark, raised(0.74, 0.74, 0.035, 0.028), [x, 0.45, -0.2], back); b.geo(M.woodDark, wallRim(0.62, 0.86, 0.06, 0.03), [x, 1.35, -0.2], back); for (const y of [1.14, 1.57]) b.geo(M.book, new THREE.PlaneGeometry(0.62, 0.34), [x, y, -0.203], back); b.geo(M.glass, new THREE.PlaneGeometry(0.62, 0.86), [x, 1.35, -0.215], back); }
     });
-    I.define('cabinet', b => { b.box(M.woodDark, 1.6, 1.9, 0.45, 0, 0.95, 0); b.box(M.glass, 1.5, 0.9, 0.02, 0, 1.4, -0.23, { tile: 0 }); });
     I.define('ctable', b => {
       b.box(M.white, 1.8, 0.04, 0.8, 0, 0.75, 0); legs(b, 1.8, 0.8, 0.73, 0.1);
       for (const z of [-0.62, 0.62]) { b.box(M.seatRed, 1.8, 0.04, 0.3, 0, 0.45, z); for (const x of [-0.8, 0.8]) b.box(M.metal, 0.04, 0.44, 0.04, x, 0.22, z); }
       b.box(M.steel, 0.3, 0.03, 0.22, -0.45, 0.785, -0.2); b.box(M.steel, 0.3, 0.03, 0.22, 0.45, 0.785, 0.2);
     });
-    I.define('bike', b => {
-      for (const z of [-0.5, 0.5]) b.geo(M.rubber, new THREE.TorusGeometry(0.33, 0.025, 6, 18), [0, 0.35, z], [0, Math.PI / 2, 0]);
-      b.box(M.red, 0.04, 0.04, 0.8, 0, 0.55, 0, { rx: 0.25 }); b.box(M.red, 0.04, 0.5, 0.04, 0, 0.6, 0.15);
-      b.box(M.black, 0.1, 0.04, 0.22, 0, 0.86, 0.17); b.box(M.metal, 0.5, 0.03, 0.03, 0, 0.92, -0.42);
-      b.box(M.red, 0.04, 0.5, 0.04, 0, 0.62, -0.4);
-    });
-    I.define('car', b => {
-      b.box(M.white, 1.8, 0.65, 4.3, 0, 0.6, 0); b.box(M.curtain, 1.6, 0.5, 2.2, 0, 1.15, 0.2, { tile: 0 });
-      b.box(M.white, 1.62, 0.05, 2.0, 0, 1.42, 0.2);
-      for (const x of [-0.85, 0.85]) for (const z of [-1.35, 1.35]) b.geo(M.rubber, new THREE.CylinderGeometry(0.33, 0.33, 0.24, 14), [x, 0.33, z], [0, 0, Math.PI / 2]);
-    });
-    I.define('lampPost', b => {
-      b.geo(M.metal, new THREE.CylinderGeometry(0.06, 0.09, 4.2, 10), [0, 2.1, 0]);
-      b.box(M.metal, 0.08, 0.08, 0.7, 0, 4.15, -0.3);
-      b.box(M.lamp, 0.24, 0.1, 0.4, 0, 4.07, -0.6);
-    });
-    I.define('parkBench', b => {
-      b.box(M.wood, 1.6, 0.05, 0.42, 0, 0.45, 0); b.box(M.wood, 1.6, 0.3, 0.04, 0, 0.75, 0.2, { rx: -0.15 });
-      for (const x of [-0.7, 0.7]) b.box(M.metal, 0.06, 0.45, 0.4, x, 0.22, 0);
-    });
-    I.define('planter', b => {
-      b.box(M.wood, 3.2, 0.5, 3.2, 0, 0.25, 0); b.box(M.soil, 2.9, 0.02, 2.9, 0, 0.5, 0);
-    });
-    I.define('pot', b => {
-      b.geo(M.white, new THREE.CylinderGeometry(0.22, 0.17, 0.45, 12), [0, 0.225, 0]);
-      b.geo(M.green, new THREE.IcosahedronGeometry(0.42, 1), [0, 0.85, 0], [0, 0, 0], [1, 1.2, 1]);
-    });
+    defineCar(I, M); defineYard(I, M);
+    definePlanters(I, M);
+    definePot(I, M);
     I.define('case', b => { b.box(M.woodDark, 1.4, 0.9, 0.7, 0, 0.45, 0); b.box(M.glass, 1.36, 0.6, 0.66, 0, 1.2, 0, { tile: 0 }); b.box(M.yellow, 0.3, 0.25, 0.2, -0.3, 1.02, 0); b.box(M.red, 0.2, 0.35, 0.2, 0.35, 1.07, 0); });
-    I.define('hallChair', b => {
-      b.box(M.seatRed, 0.5, 0.08, 0.48, 0, 0.45, 0); b.box(M.seatRed, 0.5, 0.5, 0.08, 0, 0.75, 0.22, { rx: -0.12 });
-      b.box(M.metal, 0.04, 0.45, 0.4, -0.25, 0.22, 0); b.box(M.metal, 0.04, 0.45, 0.4, 0.25, 0.22, 0);
-    });
+    defineHallChair(I, M);
     I.define('roundTable', b => {
       b.geo(M.white, new THREE.CylinderGeometry(0.75, 0.75, 0.04, 24), [0, 0.75, 0]);
-      b.geo(M.metal, new THREE.CylinderGeometry(0.05, 0.05, 0.73, 8), [0, 0.37, 0]);
-      b.box(M.orange, 0.25, 0.18, 0.25, 0.2, 0.86, 0); b.box(M.lightBlue, 0.12, 0.12, 0.2, -0.25, 0.83, 0.1);
+      b.geo(M.metal, turned([[0.34, 0], [0.33, 0.02], [0.08, 0.05], [0.05, 0.1], [0.05, 0.73]], 12), [0, 0, 0]);
+      b.geo(M.orange, softBox(0.23, 0.06, 0.09, 0.025), [0.42, 0.8, 0.2], [0, 0.6, 0]); b.geo(M.lightBlue, softBox(0.21, 0.035, 0.29, 0.012), [-0.43, 0.79, 0.12], [0, -0.3, 0]);      // pencil case, book (the middle stays free for the robots)
     });
     I.define('sink', b => { b.box(M.porcelain, 0.55, 0.15, 0.45, 0, 0.82, 0); b.box(M.white, 0.1, 0.8, 0.1, 0, 0.4, 0.15); b.box(M.steel, 0.03, 0.2, 0.03, 0, 0.98, 0.15); });
     // solid props get a collider automatically wherever they are placed: [half width, half depth, height]
     // (classroom/hall chairs stay passable so every seat in a row can still be reached)
-    const solid = { drumKit: [0.75, 0.45, 1.1], xylophone: [0.62, 0.22, 0.95], danTranh: [0.72, 0.2, 0.7], organ: [0.5, 0.2, 0.95], speaker: [0.2, 0.18, 0.65], printer3d: [0.24, 0.24, 0.6], stemBench: [0.8, 0.4, 0.92], skeleton: [0.2, 0.2, 1.8], rack: [0.3, 0.3, 1.8], printer: [0.23, 0.2, 0.27], sofa: [1.0, 0.43, 0.9], bike: [0.08, 0.6, 1.0], parkBench: [0.8, 0.22, 0.9], case: [0.7, 0.35, 1.5], easel: [0.35, 0.3, 1.6], pot: [0.24, 0.24, 1.2], piano: [0.75, 0.32, 1.25], cabinet: [0.8, 0.23, 1.9], shelf: [0.98, 0.17, 2.2], bed: [0.45, 0.95, 0.6] };
+    const solid = { drumKit: [0.75, 0.45, 1.1], xylophone: [0.62, 0.22, 0.95], danTranh: [0.72, 0.2, 0.7], organ: [0.5, 0.2, 0.95], speaker: [0.2, 0.18, 0.65], printer3d: [0.24, 0.24, 0.6], stemBench: [0.8, 0.4, 0.92], skeleton: [0.2, 0.2, 1.8], rack: [0.3, 0.3, 1.8], printer: [0.23, 0.2, 0.27], sofa: [1.0, 0.43, 0.9], parkBench: [0.8, 0.22, 0.9], case: [0.7, 0.35, 1.5], easel: [0.35, 0.3, 1.6], pot: [0.24, 0.24, 1.2], piano: [0.75, 0.32, 1.25], cabinet: [0.8, 0.23, 1.9], shelf: [0.98, 0.17, 2.2], bed: [0.45, 0.95, 0.6] };
     const place = I.place.bind(I);
     I.place = (name, x, y, z, yaw = 0, s = 1) => {
       place(name, x, y, z, yaw, s);
@@ -482,15 +430,15 @@ export class World {
   }
 
   // ---------------------------------------------------------------- generic helpers used by buildings.js
-  slab(pts, k, { roof = false, corridor = false, mat = null } = {}) {
+  slab(pts, k, { roof = false, corridor = false, mat = null, sides = true } = {}) {      // sides: false = something stands in front of its edge all round
     const y = floorY(k);
-    if (roof) { this.b.prism(this.M.roof, pts, y - SLAB, y, { tile: 3 }); return; }
-    this.b.prism(this.M.ceil, pts, y - SLAB, y - 0.03, { top: false, tile: 3 });
-    this.b.prism(mat || (corridor ? this.M.corrFloor : this.M.floor), pts, y - 0.03, y, { bottom: false, tile: corridor ? 1.2 : 0.8 });
+    if (roof) { this.b.prism(this.M.ceil, pts, y - SLAB, y, { top: false, tile: 3 }); this.b.prism(this.M.roof, pts, y - SLAB, y, { bottom: false, sides: false, tile: 3 }); return; }      // (from inside it is a ceiling like the others)
+    this.b.prism(this.M.ceil, pts, y - SLAB, y - 0.03, { top: false, sides, tile: 3 });
+    this.b.prism(mat || (corridor ? this.M.corrFloor : this.M.floor), pts, y - 0.03, y, { bottom: false, sides, tile: corridor ? 1.2 : 0.8 });
     this.fl.poly(pts, y);
   }
-  parapet(P, Q, y, h, rail = false, mat = this.M.white) {
-    this.b.span(mat, P, Q, y, y + h, mat === this.M.steel ? 0.05 : 0.16, { tile: 2 });
+  parapet(P, Q, y, h, rail = false, mat = this.M.white) {      // mat null: only the collider
+    if (mat === this.M.steel) railing(this, P, Q, y, h); else if (mat) this.b.span(mat, P, Q, y, y + h, 0.16, { tile: 2 });
     if (rail && mat !== this.M.steel) this.b.span(this.M.steel, P, Q, y + h, y + h + 0.05, 0.08, { tile: 1 });
     const at = this.coll.autoTop; this.coll.autoTop = false;   // railings are never a walkway
     this.coll.seg(P, Q, 0.22, y, y + h + 0.1);
@@ -535,15 +483,14 @@ export class World {
       }
     }
     // back railing
-    const back = front - sgn * rows * dep, rb = R(lo, hi, back, back + sgn * 0.06);
-    boxR(M.steel, rb, top, top + 1.05, 1);
+    const back = front - sgn * rows * dep, rb = R(lo, hi, back, back + sgn * 0.06), bc = back + sgn * 0.03; standRail(this, alongX ? [lo + 0.03, top, bc] : [bc, top, lo + 0.03], alongX ? [hi - 0.03, top, bc] : [bc, top, hi - 0.03]);
     const at = this.coll.autoTop; this.coll.autoTop = false;
     this.coll.aabb(rb[0], rb[1], rb[2], rb[3], base, top + 1.1);
     this.coll.autoTop = at;
   }
-  column(P, y0, y1, s = 0.45) {
-    this.b.box(this.M.white, s, y1 - y0, s, P[0], (y0 + y1) / 2, P[1], { tile: 2 });
-    this.coll.aabb(P[0] - s / 2, P[0] + s / 2, P[1] - s / 2, P[1] + s / 2, y0, y1);
+  column(P, y0, y1, s = 0.45, ry = 0, round = false) {
+    if (round) this.b.geo(this.M.white, new THREE.CylinderGeometry(s / 2, s / 2, y1 - y0, 14, 1, true), [P[0], (y0 + y1) / 2, P[1]]); else without(this.b.box(this.M.white, s, y1 - y0, s, P[0], (y0 + y1) / 2, P[1], { ry, tile: 2 }), 2, 3);
+    this.coll.add(P[0], P[1], s / 2, s / 2, Math.cos(ry), -Math.sin(ry), y0, y1);
   }
   louvers(C0, C1, y0, y1, f) {
     const L = Math.hypot(C1[0] - C0[0], C1[1] - C0[1]), ux = (C1[0] - C0[0]) / L, uz = (C1[1] - C0[1]) / L;
@@ -564,14 +511,15 @@ export class World {
     }
   }
   /** Wall from P to Q (0.2 m thick) with openings (a along P->Q). Windows get frames + glass. */
-  wall(mat, P, Q, y0, y1, openings = [], { out = null, depth = 8, thick = 0.2, glass = this.M.glass, frame = this.M.frame } = {}) {
+  wall(mat, P, Q, y0, y1, openings = [], { out = null, depth = 8, thick = 0.2, glass = this.M.glass, frame = this.M.frame, between = false } = {}) {      // between = stands between two slabs
     const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
     if (L < 0.05) return;
     const ux = (Q[0] - P[0]) / L, uz = (Q[1] - P[1]) / L, ry = Math.atan2(-uz, ux);
     const at = (a) => [P[0] + ux * a, P[1] + uz * a];
-    for (const r of wallRectsLocal(L, y0, y1, openings)) {
+    const rects = wallRectsLocal(L, y0, y1, openings); if (between) this.b.geo(mat, wallFaces(L, rects, thick, 2), [P[0], 0, P[1]], [0, ry, 0]);
+    for (const r of rects) {
       const [cx, cz] = at((r.a0 + r.a1) / 2);
-      this.b.box(mat, r.a1 - r.a0, r.y1 - r.y0, thick, cx, (r.y0 + r.y1) / 2, cz, { ry, tile: 2 });
+      if (!between) this.b.box(mat, r.a1 - r.a0, r.y1 - r.y0, thick, cx, (r.y0 + r.y1) / 2, cz, { ry, tile: 2 });
       if (r.y1 > y0 + 0.4 && r.y0 < y0 + 1.8) this.coll.seg(at(r.a0), at(r.a1), thick + 0.02, r.y0, r.y1);
     }
     for (const o of openings) {
@@ -579,13 +527,8 @@ export class World {
       if (o.y0 > y0 + 0.01) this.coll.seg(at(o.a0), at(o.a1), thick + 0.02, y0, Math.max(o.y1, y0 + 2));
       const w = o.a1 - o.a0, h = o.y1 - o.y0, [mx, mz] = at((o.a0 + o.a1) / 2), ym = (o.y0 + o.y1) / 2, ft = 0.06;
       const door = o.y0 <= y0 + 0.01;
-      this.b.box(frame, w, ft, thick + 0.04, mx, o.y1 - ft / 2, mz, { ry });
-      const [ax, az] = at(o.a0 + ft / 2), [bx, bz] = at(o.a1 - ft / 2);
-      this.b.box(frame, ft, h, thick + 0.04, ax, ym, az, { ry }); this.b.box(frame, ft, h, thick + 0.04, bx, ym, bz, { ry });
-      if (door) continue;
-      this.b.box(frame, w, ft, thick + 0.04, mx, o.y0 + ft / 2, mz, { ry });
-      this.b.box(glass, w - 0.1, h - 0.1, 0.02, mx, ym, mz, { ry, tile: 0 });
-      if (w > 1.2 && !o.tall) this.b.box(frame, 0.04, h, 0.08, mx, ym, mz, { ry });
+      this.b.geo(frame, openFrame(w, h, ft, thick + 0.04, { door, post: !door && w > 1.2 && !o.tall }), [mx, ym, mz], [0, ry, 0]); if (door) continue;
+      this.b.geo(glass, pane(w - 0.1, h - 0.1), [mx, ym, mz], [0, ry, 0]);
       if (out) this.sunWindows.push({ c: [mx, ym, mz], u: [ux, uz], hw: w / 2 - 0.05, hh: h / 2 - 0.05, n: out, depth, base: y0 });
     }
   }
@@ -598,6 +541,8 @@ export class World {
     const [x, z] = f.p(u, v);
     this.b.geo(mat, new THREE.PlaneGeometry(w, h), [x, yc, z], [0, f.planeRy(fu, fv), 0]);
   }
+  /** Framed paper, clock … of campussheets.js on the wall u = const, facing along u. */
+  hang(name, w, h, f, u, v, yc, fu) { const [x, z] = f.p(u, v); this.b.geo(this.M.sheets, plate(name, w, h), [x, yc, z], [0, f.planeRy(fu, 0), 0]); }
   /** Instanced prop at (u,v) facing local direction (fu,fv). Returns world yaw. */
   put(name, f, u, v, y, fu, fv) {
     const [x, z] = f.p(u, v), yaw = f.yaw(fu, fv);
@@ -629,8 +574,7 @@ export class World {
   }
   addTube(f, u, v, yTop) {
     const [x, z] = f.p(u, v);
-    this.b.box(this.M.white, 1.25, 0.04, 0.16, x, yTop - 0.02, z, { ry: f.ry, tile: 1 });
-    this.b.box(this.M.tube, 1.2, 0.05, 0.05, x, yTop - 0.065, z, { ry: f.ry, tile: 0 });
+    const [box, tube] = tubeLamp(1.2), at = [x, yTop, z], r = [0, f.ry, 0]; this.b.geo(this.M.white, box, at, r); this.b.geo(this.M.tube, tube, at, r);
   }
   addLabel(text, sub, x, y, z, ry, w = 0.95, h = 0.3) {
     const [u0, v0, u1, v1] = this.atlas.add(text, sub);
@@ -659,8 +603,7 @@ export class World {
     this.buildBlock2(); this.zone();
     this.buildBlock6(); this.zone();
     this.buildCourtyard(); this.zone();
-    this.buildSports(); this.zone();
-    this.buildVolleyball(); this.zone();
+    this.buildSports(); this.buildVolleyball(); this.zone();
     this.buildGardens(); this.zone();
     this.buildService(); this.zone();
     this.buildFence(); this.zone();
@@ -668,18 +611,7 @@ export class World {
     // every low solid thing (desks, tables, benches, beds, planters, flower beds...) can be stood on
     for (const c of this.coll.list) if (c.top) this.fl.obox(c, c.top);
     // room teleports: pick a free floor spot inside the room (furniture is in place now), facing the board
-    for (const p of this.roomPlaces || []) {
-      const { f, uL, vL, y } = p; let found = null;
-      for (const dv of [0, 0.6, -0.6, 1.2, -1.2, 2.6, -2.6]) {
-        for (let u = Math.min(2.0, uL / 2); u < uL - 0.8 && !found; u += 0.35) {
-          const [x, z] = f.p(u, vL / 2 + dv);
-          if (!this.coll.pointBlocked(x, y + 1.0, z, 0.4) && !this.coll.pointBlocked(x, y + 0.4, z, 0.4) && Math.abs(this.heightAt(x, z, y + 0.3) - y) < 0.05) found = [x, z];
-        }
-        if (found) break;
-      }
-      if (found) { p.x = found[0]; p.z = found[1]; p.yaw = f.yaw(-1, 0); }
-      delete p.f;
-    }
+    roomLandings(this);
     this.finishTrees();
     this.buildFans();
   }
@@ -691,7 +623,7 @@ export class World {
     b.prism(M.grass, land, -1.2, 0, { tile: 3, bottom: false });
     // water
     const wn = T.waterNormalTexture();
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ name: 'water', color: 0x2f5a5c, roughness: 0.08, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.4 }));
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ name: 'water', color: 0x4f5f40, roughness: 0.3, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.4 }));
     water.rotation.x = -Math.PI / 2; water.position.y = -0.55; water.receiveShadow = true;
     this.root.add(water);
     this.animated.push((dt, t) => { wn.offset.set(t * 0.004, t * 0.006); });
@@ -710,7 +642,7 @@ export class World {
     buildDock(this);
     // roads & pavements
     // ĐT416 on its real line (roads.js): a strip of the given width beside the centre line, mitred at the bends
-    const strip = (mat, off, w, y0, y1, tile, gap = false) => {      // gap: left out where the north road joins
+    const strip = (mat, off, w, y0, y1, tile, cuts = null) => {      // cuts: [from, to] in z that are left out (the north road, the lowered kerb at the gate); only the pavements have them, and those are floors, too
       const n = EAST.length, pts = EAST.map((p, i) => {
         const a = EAST_SEG[Math.max(0, i - 1)], c = EAST_SEG[Math.min(n - 2, i)]; let nx = a.dz + c.dz, nz = -(a.dx + c.dx); const L = Math.hypot(nx, nz); nx /= L; nz /= L;
         const k = off / (nx * a.dz - nz * a.dx); return [p[0] + nx * k, p[1] + nz * k];
@@ -720,18 +652,19 @@ export class World {
         const e0 = ext(i), e1 = ext(i + 1);
         const A = [pts[i][0] - g.dx * e0, pts[i][1] - g.dz * e0], B = [pts[i + 1][0] + g.dx * e1, pts[i + 1][1] + g.dz * e1], y = y1 + (i % 2) * 0.002;
         const at = (z) => [A[0] + (B[0] - A[0]) * (z - A[1]) / (B[1] - A[1]), z];
-        if (!gap || B[1] < -84 || A[1] > -72) b.span(mat, A, B, y0, y, w, { tile });
-        else { if (A[1] < -84) b.span(mat, A, at(-84), y0, y, w, { tile }); if (B[1] > -72) b.span(mat, at(-72), B, y0, y, w, { tile }); }
+        const h = w / 2, put = (P, Q) => { b.span(mat, P, Q, y0, y, w, { tile }); if (cuts) this.fl.poly([[P[0] + g.dz * h, P[1] - g.dx * h], [Q[0] + g.dz * h, Q[1] - g.dx * h], [Q[0] - g.dz * h, Q[1] + g.dx * h], [P[0] - g.dz * h, P[1] + g.dx * h]], y1); };
+        let from = A; for (const [z0, z1] of cuts || []) { if (!from || z1 <= from[1] || z0 >= B[1]) continue; if (z0 > from[1]) put(from, at(z0)); from = z1 < B[1] ? at(z1) : null; } if (from) put(from, B);
       }
     };
     const road = M.asphalt.clone(); road.color.setRGB(1.75, 1.75, 1.72); road.name = 'streetAsphalt';      // the same sun-bleached grey as the streets of the big map
     strip(road, 0, EAST_W, 0, 0.04, 6);
-    strip(M.concrete, -7.4, 3, 0, 0.18, 2, true); strip(M.concrete, 7.5, 3, 0, 0.18, 2, true);
+    strip(M.concrete, -7.4, 3, 0, 0.18, 2, [[-84, -72], kerbCut()]); strip(M.concrete, 7.5, 3, 0, 0.18, 2, [[-84, -72]]);
     b.box(road, 600, 0.04, 12, 0, 0.02, -78, { tile: 6 });
-    for (const [a, c] of [[-300, 105], [119.5, 300]]) b.box(M.concrete, c - a, 0.183, 3, (a + c) / 2, 0.0915, -70.6, { tile: 2 });
-    for (let s = 10; s < EAST_LEN - 10; s += 6) { const c = eastAt(s); if (Math.abs(c.z) < 4.5 || Math.abs(c.z + 78) < 6.5) continue; b.span(M.white, [c.x - c.dx * 1.5, c.z - c.dz * 1.5], [c.x + c.dx * 1.5, c.z + c.dz * 1.5], 0.02, 0.047, 0.15, { tile: 1 }); }
-    for (const [axis, c] of CROSSINGS) for (let d = -2.4; d <= 2.41; d += 0.8) if (axis === 'z') { const [x, z] = front(86, c + d); b.box(M.white, 11.4, 0.05, 0.45, x, 0.026, z, { ry: FRONT.ry, tile: 1 }); } else b.box(M.white, 0.45, 0.05, 11.4, c + d, 0.026, -78, { tile: 1 });   // zebra crossings
-    for (let x = -290; x < 290; x += 6) b.box(M.white, 3, 0.045, 0.15, x, 0.025, -78, { tile: 1 });
+    for (const [a, c] of [[-300, CUT_C[0]], [CUT_C[1], 105], [119.5, 300]]) { b.box(M.concrete, c - a, 0.183, 3, (a + c) / 2, 0.0915, -70.6, { tile: 2 }); this.fl.poly([[a, -72.1], [c, -72.1], [c, -69.1], [a, -69.1]], 0.183); }
+    const topOnly = (g) => without(g, 0, 1, 3, 4, 5);      // paint on the road
+    for (let s = 10; s < EAST_LEN - 10; s += 6) { const c = eastAt(s); if (Math.abs(c.z) < 4.5 || Math.abs(c.z + 78) < 6.5) continue; topOnly(b.span(M.white, [c.x - c.dx * 1.5, c.z - c.dz * 1.5], [c.x + c.dx * 1.5, c.z + c.dz * 1.5], 0.02, 0.047, 0.15, { tile: 1 })); }
+    for (const [axis, c] of CROSSINGS) for (let d = -2.4; d <= 2.41; d += 0.8) if (axis === 'z') { const [x, z] = front(86, c + d); topOnly(b.box(M.white, 11.4, 0.05, 0.45, x, 0.026, z, { ry: FRONT.ry, tile: 1 })); } else topOnly(b.box(M.white, 0.45, 0.05, 11.4, c + d, 0.026, -78, { tile: 1 }));   // zebra crossings
+    for (let x = -290; x < 290; x += 6) topOnly(b.box(M.white, 3, 0.045, 0.15, x, 0.025, -78, { tile: 1 }));
     // far shore & surroundings trees
     const r = rng(11);
     for (let i = 0; i < 46; i++) {
@@ -1011,7 +944,7 @@ export class World {
       const vx = -uz * sgn, vz = ux * sgn, ry = Math.atan2(-uz, ux);
       const P = (u, v) => [ox + ux * u + vx * v, oz + uz * u + vz * v];
       const potted = (u, y, v, k) => {   // terracotta pot with a small bush
-        const [x, z] = P(u, v); b.geo(this.M.orange, new THREE.CylinderGeometry(0.17 * k, 0.12 * k, 0.26 * k, 14), [x, y + 0.13 * k, z]); b.geo(this.M.orange, new THREE.CylinderGeometry(0.19 * k, 0.185 * k, 0.05 * k, 14), [x, y + 0.26 * k, z]);
+        const [x, z] = P(u, v); b.geo(this.M.orange, new THREE.CylinderGeometry(0.17 * k, 0.12 * k, 0.26 * k, 9, 1, true), [x, y + 0.13 * k, z]); b.geo(this.M.orange, new THREE.CylinderGeometry(0.19 * k, 0.185 * k, 0.05 * k, 9), [x, y + 0.26 * k, z]);
         for (let i = 0; i < 7; i++) { const a = i * 2.4; this.leafCards.push({ p: [x + Math.cos(a) * 0.1 * k, y + (0.36 + (i % 3) * 0.13) * k, z + Math.sin(a) * 0.1 * k], r: [a * 1.7, a, a * 0.6], s: 0.46 * k, hue: [0.29 + (i % 2) * 0.03, 0.5, 0.33] }); }
       };
       const box = (mat, du, h, dv, u, y, v, tile = 1) => { const [x, z] = P(u, v); b.box(mat, du, h, dv, x, y, z, { ry, tile }); };
@@ -1151,7 +1084,7 @@ export class World {
     }
     void amph;
     for (const z of [-14, 14]) this.b.box(this.M.stone, 9, 2.6, 0.5, -16.4, 1.3, z, { tile: 1 }), this.coll.aabb(-20.9, -11.9, z - 0.25, z + 0.25, 0, 2.6);
-    this.places.push({ name: 'Vườn bậc thang', x: -14, z: 0, yaw: -Math.PI / 2 });
+    this.places.push({ name: 'Vườn bậc thang', x: -26.5, z: 10.5, yaw: -Math.PI / 2, look: [-14, 0] });      // from the lawn, looking up the terraces
   }
 
   buildRotunda() {
@@ -1159,39 +1092,37 @@ export class World {
     const th0 = Math.acos((xCut - cx) / R);
     const arc = (r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; });
     const poly = arc(R, -th0, th0, 48);
-    for (let k = 0; k <= 4; k++) this.slab(poly, k, { roof: k === 4, mat: k === 1 ? M.wood : null });
-    // facade: glass curtain wall with white spandrels, entrance to the east
-    const segs = arc(R - 0.1, -th0, th0, 48);
+    for (let k = 0; k <= 4; k++) this.slab(poly, k, { roof: k === 4, mat: k === 1 ? M.wood : null, sides: k === 4 });
+    // facade: glass curtain wall with white spandrels, entrance to the east (mitred bands, once on each side of the entrance on the ground floor)
+    const segs = arc(R - 0.1, -th0, th0, 48), e0 = segs.findIndex((_, i) => Math.abs(-th0 + (2 * th0) * (i + 0.5) / 48) < 0.2);
     for (let k = 0; k < 4; k++) {
-      const y = floorY(k), top = floorY(k + 1) - SLAB;
+      const y = floorY(k), top = floorY(k + 1) - SLAB, h = y + (k ? 0.9 : 0.15);
+      for (const way of k ? [segs] : [segs.slice(0, e0 + 1), segs.slice(48 - e0)]) b.add(M.white, runMould(way, [[0.1, y], [0.1, h], [-0.1, h], [-0.1, y]], { tile: 2, caps: true }));
       for (let i = 0; i < segs.length - 1; i++) {
         const P = segs[i], Q = segs[i + 1], am = -th0 + (2 * th0) * (i + 0.5) / 48;
         if (k === 0 && Math.abs(am) < 0.2) { this.b.span(M.frame, P, Q, top - 0.4, top, 0.12); continue; } // entrance
         const spand = k === 0 ? 0.15 : 0.9;
-        b.span(M.white, P, Q, y, y + spand, 0.2, { tile: 2 });
-        b.span(M.curtain, P, Q, y + spand, top, 0.03, { tile: 0 });
-        b.box(M.frame, 0.06, top - y - spand, 0.12, P[0], (y + spand + top) / 2, P[1]);
+        without(b.span(M.curtain, P, Q, y + spand, top, 0.03, { tile: 0 }), 0, 1, 2, 3);
+        without(b.box(M.frame, 0.06, top - y - spand, 0.12, P[0], (y + spand + top) / 2, P[1]), 2, 3);
         this.coll.seg(P, Q, 0.25, y, top);
         const n = [Math.cos(am), Math.sin(am)];
         const [mx, mz] = [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2], L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
         this.sunWindows.push({ c: [mx, (y + spand + top) / 2, mz], u: [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L], hw: L / 2, hh: (top - y - spand) / 2, n, depth: 12, base: y });
       }
       // edge band at each slab (white horizontal stripes)
-      const band = arc(R + 0.15, -th0, th0, 48);
-      if (k > 0) for (let i = 0; i < band.length - 1; i++) b.span(M.white, band[i], band[i + 1], floorY(k) - SLAB - 0.05, floorY(k) + 0.1, 0.3, { tile: 2 });
+      const lo = y - SLAB - 0.05;
+      if (k > 0) b.add(M.white, runMould(arc(R + 0.15, -th0, th0, 48), [[-0.15, lo + 0.06], [-0.15, lo], [0.15, lo], [0.15, y + 0.1], [-0.15, y + 0.1]], { tile: 2 }));
     }
     // roof parapet
-    const rp = arc(R - 0.05, -th0, th0, 48);
-    for (let i = 0; i < rp.length - 1; i++) this.parapet(rp[i], rp[i + 1], floorY(4), 1.3);
+    bentParapet(this, arc(R - 0.05, -th0, th0, 48), floorY(4), 1.3);
     // orange vertical fins (east half) — signature element of the front facade
     for (let a = -1.75; a <= 1.75; a += 0.055) {
       const r1 = R + 0.75, x = cx + Math.cos(a) * r1, z = cz + Math.sin(a) * r1;
       const y0 = floorY(1) - 0.6, y1 = floorY(4) + 1.3;
-      b.box(M.orange, 0.11, y1 - y0, 0.85, x, (y0 + y1) / 2, z, { ry: -a + Math.PI / 2, tile: 1 });
+      without(b.box(M.orange, 0.11, y1 - y0, 0.85, x, (y0 + y1) / 2, z, { ry: -a + Math.PI / 2, tile: 1 }), 2, 3);
     }
     for (const yy of [floorY(1) - 0.6, floorY(4) + 1.25]) {
-      const ring = arc(R + 0.75, -1.78, 1.78, 40);
-      for (let i = 0; i < ring.length - 1; i++) b.span(M.orange, ring[i], ring[i + 1], yy - 0.06, yy + 0.06, 0.9, { tile: 1 });
+      b.add(M.orange, runMould(arc(R + 0.75, -1.78, 1.78, 40), [[-0.45, yy - 0.06], [0.45, yy - 0.06], [0.45, yy + 0.06], [-0.45, yy + 0.06], [-0.45, yy - 0.06]], { caps: true }));
     }
     // red school name around the top
     const signTex = T.letterSignTexture('TRƯỜNG THPT TÙNG THIỆN');
@@ -1200,11 +1131,7 @@ export class World {
     sign.position.set(cx, floorY(4) + 2.55, cz);
     this.root.add(sign);
     for (let a = -0.9; a <= 0.95; a += 0.3) b.box(M.steel, 0.06, 1.3, 0.06, cx + Math.cos(a) * (R + 1.2), floorY(4) + 1.9, cz + Math.sin(a) * (R + 1.2));
-    // entrance canopy + steps
-    b.box(M.white, 3.4, 0.25, 6.5, cx + R + 1.6, floorY(1) - 0.5, cz, { tile: 2 });
-    for (const dz of [-3, 3]) this.column([cx + R + 3.0, cz + dz], 0, floorY(1) - 0.6, 0.3);
-    b.box(M.stair, 3, 0.15, 7, cx + R + 1.6, 0.075, cz, { tile: 1 });
-    this.fl.poly([[cx + R - 0.2, cz - 3.5], [cx + R + 3.1, cz - 3.5], [cx + R + 3.1, cz + 3.5], [cx + R - 0.2, cz + 3.5]], 0.15);
+    hallFront(this, { cx, cz, R, th0, y: floorY(0), top: floorY(1) - SLAB });      // portal, canopy, platform
     // central round column
     b.geo(M.white, new THREE.CylinderGeometry(0.45, 0.45, floorY(4), 20), [cx - 2, floorY(4) / 2, cz]);
     this.coll.add(cx - 2, cz, 0.45, 0.45, 1, 0, 0, floorY(4));
@@ -1213,21 +1140,18 @@ export class World {
     // ground floor lobby
     let y = floorY(0);
     const hb = new Frame(cx + 3.2, cz, 1, 0, 1);
-    b.box(M.woodDark, 0.25, 2.7, 4.4, cx + 3.2, y + 1.35, cz, { tile: 1 });
-    this.plane(M.honor, 4.2, 2.6, hb, 0.13, 0, y + 1.5, 1, 0);
-    this.plane(M.honor, 4.2, 2.6, hb, -0.13, 0, y + 1.5, -1, 0);
-    this.coll.aabb(cx + 3.05, cx + 3.35, cz - 2.2, cz + 2.2, y, y + 2.7);
+    hallLobby(this, { cx, cz, y, top: floorY(1) - SLAB });
+    this.plane(M.honor, 4.24, 2.4, hb, 0.1, 0, y + 1.5, 1, 0); this.planBoard = [cx + 3.1, y + 1.5, cz];      // (its back: the plan of the school, see buildFence)
+    this.coll.aabb(cx + 2.95, cx + 3.45, cz - 2.3, cz + 2.3, y, y + 2.7);
     this.addInteract({ type: 'honor', pos: new V3(cx + 4.4, y, cz), label: 'Xem Bảng vàng thành tích' });
     this.addInteract({ type: 'map', pos: new V3(cx + 2.0, y, cz), label: 'Xem bản đồ trường' });
-    b.box(M.woodDark, 0.7, 1.05, 3.2, cx - 5.5, y + 0.52, cz + 4, { tile: 1 }); // reception desk
-    this.coll.aabb(cx - 5.85, cx - 5.15, cz + 2.4, cz + 5.6, y, y + 1.1);
     for (const [px, pz, yaw] of [[cx + 1, cz - 5.5, 0], [cx + 1, cz + 5.5, Math.PI]]) {
       this.inst.place('sofa', px, y, pz, yaw);
       for (const dx of [-0.6, 0, 0.6]) { const [ox, oz] = rotY(dx, 0.05, yaw); this.seatAt(px + ox, y, pz + oz, yaw, 0.44); }
     }
     for (const [px, pz] of [[cx + 7.5, cz - 4], [cx + 7.5, cz + 4], [cx - 4, cz - 6.5], [cx - 4, cz + 6.5]]) this.inst.place('pot', px, y, pz, 0);
     this.addLabel('Sảnh chính', 'Khối 4 – Hiệu bộ', cx - 6.5, y + 2.6, cz - 4.2, Math.PI / 2, 1.3, 0.4);
-    this.places.push({ name: 'Sảnh chính', x: cx + 6, z: cz + 1.5, yaw: Math.PI / 2 });
+    this.places.push({ name: 'Sảnh chính', x: cx + 31, z: cz, yaw: Math.PI / 2, look: [cx, cz] });      // on the yard, 18 m in front of the canopy
     // floor 1: hội trường (assembly hall)
     y = floorY(1);
     b.box(M.wood, 2.4, 0.4, 9, cx + 6.2, y + 0.2, cz, { tile: 1 });
@@ -1267,8 +1191,8 @@ export class World {
     }
     this.addLabel('Phòng Sáng tạo', 'Khoa học – Công nghệ', cx - 6.5, y + 2.6, cz - 4.2, Math.PI / 2, 1.3, 0.4);
     for (let k = 0; k < 4; k++) {
-      for (const [a, r] of [[0, 4], [2.2, 5], [-2.2, 5], [1, 7], [-1, 7]]) this.b.box(M.tube, 1.2, 0.05, 0.05, cx + Math.cos(a) * r, floorY(k + 1) - SLAB - 0.05, cz + Math.sin(a) * r, { tile: 0 });
-      this.interiorLightSpots.push(new V3(cx, floorY(k + 1) - 0.9, cz));
+      if (k) for (const [a, r] of [[0, 4], [2.2, 5], [-2.2, 5], [1, 7], [-1, 7]]) this.b.box(M.tube, 1.2, 0.05, 0.05, cx + Math.cos(a) * r, floorY(k + 1) - SLAB - 0.05, cz + Math.sin(a) * r, { tile: 0 });
+      if (k) this.interiorLightSpots.push(new V3(cx, floorY(k + 1) - 0.9, cz));
     }
     void F;
     this.mapShapes.push({ kind: 'building', pts: poly, label: 'Sảnh', sub: 'Hội trường', color: '#f08a3c' });
@@ -1324,20 +1248,20 @@ export class World {
       this.b.box(this.M.brown, 3, 1.05, 0.1, x, floorY(k) + 0.525, z, { ry: f.ry, tile: 1 });
     }
     this.mapShapes.push({ kind: 'building', pts: res.outline, label: 'Khối 2', sub: 'Thư viện – bộ môn', color: '#b98559' });
-    const [x, z] = f.p(10, 1.2);
-    this.places.push({ name: 'Thư viện (khối 2)', x, z, yaw: f.yaw(1, 0) });
+    const [x, z] = f.p(4.3, -3.2);
+    this.places.push({ name: 'Thư viện (khối 2)', x, z, yaw: f.yaw(1, 1), look: f.p(13, 4) });      // on the lawn, looking through its door at the shelves
   }
 
   /** Canteen serving line: hot counter with sneeze guard and food pans, rice cooker, soup pots, tray stack,
    *  drinks fridge, cutlery, menu board, tray-return trolley and hand-wash sinks. E at the counter opens the menu UI. */
-  buildServingLine(xm, x1, z1, y) {
+  buildServingLine(xm, x1, z1, y, room) {
     const M = this.M, b = this.b, cx = (xm + x1) / 2 + 0.5, cz = z1 - 4, len = 12;
     const FA = foodAtlas();
-    const fm = new Map(); const food = (hex) => { if (!fm.has(hex)) fm.set(hex, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.8 })); return fm.get(hex); };
+    const P = palette(['#f0a43a', '#5f9e3c', '#d8b27a', '#c9ced6', '#ffffff', '#ffa726', '#2f80ed', '#e53935', '#81c784', '#fdd835']);      // (one material for all these small things)
     // counter body + top + kick plate
     b.box(M.steel, len, 0.88, 0.75, cx, y + 0.44, cz, { tile: 1 });
     b.box(M.black, len, 0.12, 0.7, cx, y + 0.06, cz - 0.03, { tile: 1 });
-    b.box(M.steel, len + 0.1, 0.04, 0.85, cx, y + 0.9, cz, { tile: 1 });
+    b.box(M.steel, len + 0.1, 0.04, 0.85, cx, y + 0.9, cz, { tile: 1 }); for (let i = 0; i < 8; i++) b.geo(M.steel, raised(1.38, 0.6, 0.03, 0.014), [cx - len / 2 + 0.75 + i * 1.5, y + 0.47, cz - 0.375], [0, Math.PI, 0]);
     // tray slide rail on the student side
     b.box(M.steel, len, 0.03, 0.32, cx, y + 0.86, cz - 0.56, { tile: 1 });
     for (let x = cx - len / 2 + 0.4; x < cx + len / 2; x += 1.5) b.box(M.steel, 0.03, 0.03, 0.3, x, y + 0.8, cz - 0.5);
@@ -1352,16 +1276,16 @@ export class World {
     }
     // glass sneeze guard on steel posts + heat-lamp bar
     b.box(M.glass, len - 2.5, 0.02, 0.5, cx - 1.1, y + 1.32, cz - 0.12, { tile: 0, rx: 0.25 });
-    for (let x = cx - len / 2 + 0.4; x < cx + len / 2 - 2.2; x += 1.6) b.box(M.steel, 0.03, 0.45, 0.03, x, y + 1.13, cz + 0.05);
+    for (let x = cx - len / 2 + 0.4; x < cx + len / 2 - 2.2; x += 1.6) b.box(M.steel, 0.03, 0.72, 0.03, x, y + 1.27, cz + 0.1);
     b.box(M.steel, len - 2.5, 0.06, 0.12, cx - 1.1, y + 1.65, cz + 0.12, { tile: 1 });
     b.box(M.lamp, len - 2.7, 0.015, 0.08, cx - 1.1, y + 1.615, cz + 0.12, { tile: 0 });
     // rice cooker cabinet + soup pots at the far (east) end of the counter
     const ex = cx + len / 2 - 1.2;
     b.box(M.steel, 0.9, 0.55, 0.6, ex, y + 1.2, cz + 0.05, { tile: 1 });
     for (const dy of [0.1, 0.32]) b.box(M.black, 0.8, 0.015, 0.01, ex, y + 1.05 + dy, cz - 0.25);
-    for (const [dx, c] of [[-0.45, '#f0a43a'], [0.45, '#5f9e3c']]) {
+    for (const [dx, c] of [[-0.9, '#f0a43a'], [0.7, '#5f9e3c']]) {      // (beside the cabinet, not in it)
       b.geo(M.steel, new THREE.CylinderGeometry(0.2, 0.2, 0.32, 18, 1, true), [ex + dx + 0.1, y + 1.08, cz - 0.95 + 0.9]);
-      b.geo(food(c), new THREE.CircleGeometry(0.19, 18), [ex + dx + 0.1, y + 1.2, cz - 0.05], [-Math.PI / 2, 0, 0]);
+      b.geo(P.mat, P.dab(new THREE.CircleGeometry(0.19, 18), c), [ex + dx + 0.1, y + 1.2, cz - 0.05], [-Math.PI / 2, 0, 0]);
     }
     // tray stack + cutlery holder at the start (west end), where the queue begins
     const sx = cx - len / 2 - 0.6;
@@ -1369,37 +1293,32 @@ export class World {
     for (let i = 0; i < 12; i++) b.box(M.steel, 0.46, 0.012, 0.34, sx, y + 0.9 + i * 0.016, cz - 0.2);
     for (const [dx, c] of [[-0.22, '#d8b27a'], [0.22, '#c9ced6']]) {
       b.geo(M.steel, new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12), [sx + dx, y + 0.97, cz + 0.05]);
-      for (let i = 0; i < 6; i++) b.box(food(c), 0.006, 0.22, 0.006, sx + dx + (i % 3 - 1) * 0.02, y + 1.06, cz + 0.05 + (i > 2 ? 0.02 : -0.02), { rz: (i - 2.5) * 0.04 });
+      for (let i = 0; i < 6; i++) b.geo(P.mat, P.dab(new THREE.BoxGeometry(0.006, 0.22, 0.006), c), [sx + dx + (i % 3 - 1) * 0.02, y + 1.06, cz + 0.05 + (i > 2 ? 0.02 : -0.02)], [0, 0, (i - 2.5) * 0.04]);
     }
     this.coll.aabb(sx - 0.35, sx + 0.35, cz - 0.5, cz + 0.1, y, y + 1.1);
     // drinks fridge (glass door, bottles + milk boxes) against the west wall behind the line
     const fx = xm + 0.75, fz = z1 - 1.4;
-    b.box(M.white, 1.0, 2.0, 0.7, fx, y + 1.0, fz, { tile: 1 });
+    for (const [w, h, d, dx, h0, dz] of [[1, 2, 0.06, 0, 0, 0.32], [0.06, 2, 0.64, -0.47, 0, 0], [0.06, 2, 0.64, 0.47, 0, 0], [1, 0.24, 0.7, 0, 1.78, 0], [1, 0.26, 0.7, 0, 0, 0], ...[0, 1, 2, 3].map(r => [0.88, 0.015, 0.5, 0, 0.3 + r * 0.38, 0.02])]) b.box(M.white, w, h, d, fx + dx, y + h0 + h / 2, fz + dz, { tile: 1 });      // open inside: one sees the bottles
     b.box(M.glass, 0.85, 1.6, 0.02, fx, y + 1.05, fz - 0.36, { tile: 0 });
     for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) {
       const c = ['#ffffff', '#ffa726', '#2f80ed', '#e53935', '#81c784', '#fdd835'][(r + i) % 6];
-      b.box(food(c), 0.07, 0.2, 0.07, fx - 0.3 + i * 0.12, y + 0.42 + r * 0.38, fz - 0.2, { tile: 0 });
+      b.geo(P.mat, P.dab(r % 2 ? new THREE.BoxGeometry(0.07, 0.2, 0.07).translate(0, 0.1, 0) : turned([[0.034, 0], [0.036, 0.14], [0.014, 0.2], [0.014, 0.24]], 7), c), [fx - 0.3 + i * 0.12, y + 0.315 + r * 0.38, fz - 0.14]);
     }
     // kitchen behind: back counter, stove with woks, hood
-    b.box(M.steel, len, 0.9, 0.7, cx, y + 0.45, z1 - 0.6, { tile: 1 });
-    for (let x = cx - 4; x <= cx + 4; x += 2) {
+    for (const [a, c] of [[cx - len / 2, x1 - 5.2], [x1 - 2.75, cx + len / 2]]) { b.box(M.steel, c - a, 0.9, 0.7, (a + c) / 2, y + 0.45, z1 - 0.6, { tile: 1 }); this.coll.aabb(a, c, z1 - 1.0, z1 - 0.2, y, y + 1.0); }      // (the back door between them stays free)
+    for (let x = cx - 4; x < cx + 1; x += 2) {
       b.geo(M.black, new THREE.CylinderGeometry(0.28, 0.18, 0.12, 16, 1, true), [x, y + 0.98, z1 - 0.6]);
       b.box(M.black, 0.5, 0.02, 0.5, x, y + 0.91, z1 - 0.6);
     }
     b.box(M.steel, len, 0.5, 0.9, cx, y + 2.6, z1 - 0.55, { tile: 1 });
-    this.coll.aabb(cx - len / 2, cx + len / 2, z1 - 1.0, z1 - 0.2, y, y + 1.0);
     // collider of the line (counter + sneeze guard): students stay on their side
     this.coll.aabb(cx - len / 2, cx + len / 2, cz - 0.72, cz + 0.4, y, y + 1.2);
     // menu board above the counter
-    this.plane(this.M.menuBoard, 3.6, 1.3, new Frame(cx, cz + 0.45, 1, 0, 1), 0, 0, y + 2.4, 0, -1);
-    // tray return trolley + hand-wash sinks near the exit (east side)
-    const rx = x1 - 1.0, rz = z1 - 8.5;
-    b.box(M.steel, 0.6, 1.3, 1.1, rx, y + 0.65, rz, { tile: 1 });
-    for (let i = 0; i < 4; i++) b.box(M.steel, 0.55, 0.012, 1.05, rx, y + 0.3 + i * 0.3, rz);
-    this.coll.aabb(rx - 0.3, rx + 0.3, rz - 0.55, rz + 0.55, y, y + 1.3);
-    this.addInteract({ type: 'trayReturn', pos: new V3(rx - 0.8, y, rz), label: 'Trả khay' });
-    for (let i = 0; i < 3; i++) { const sz = z1 - 12 + i * 0.8; this.inst.place('sink', x1 - 0.35, y, sz, Math.PI / 2); }
-    this.addLabel('Trả khay', 'Rửa tay', rx, y + 1.75, rz, -Math.PI / 2, 0.9, 0.3);
+    this.plane(this.M.menuBoard, 3.6, 1.3, new Frame(cx, cz + 0.45, 1, 0, 1), 0, 0, y + 2.4, 0, -1); b.box(M.black, 3.66, 1.36, 0.03, cx, y + 2.4, cz + 0.47); for (const dx of [-1.4, 1.4]) b.box(M.steel, 0.02, room.top - y - 3.07, 0.02, cx + dx, (room.top + y + 3.07) / 2, cz + 0.47);
+    // light walls and lamps, tray rack and wash trough near the exit (east side)
+    const [rx, rz] = canteenRoom(this, { xm, x1, z1, y, ...room });
+    this.addInteract({ type: 'trayReturn', pos: new V3(rx - 0.9, y, rz), label: 'Trả khay' });
+    this.addLabel('Trả khay', 'Rửa tay', x1 - 0.13, y + 1.85, rz, -Math.PI / 2, 0.9, 0.3);
     // where students stand to order
     for (let x = cx - len / 2 + 1.5; x < cx + len / 2; x += 3) this.addInteract({ type: 'food', pos: new V3(x, y, cz - 1.1), label: 'Chọn món – lấy khay cơm' });
   }
@@ -1415,32 +1334,35 @@ export class World {
     N([x0, z0], [xm, z0], gymTop, [{ a0: 8.5, a1: 11.5, y0: y, y1: y + 3 }, ...bands(20, gymTop).filter(o => o.a1 < 8 || o.a0 > 12)], [0, -1]);
     N([xm, z1], [x0, z1], gymTop, bands(20, gymTop), [0, 1]);
     N([x0, z1], [x0, z0], gymTop, bands(22, gymTop), [-1, 0]);
-    this.wall(M.white, [xm, z0], [xm, z1], y, gymTop, [{ a0: 4, a1: 6.5, y0: y, y1: y + 2.8 }, { a0: 15, a1: 17.5, y0: y, y1: y + 2.8 }]);
+    const gymDoors = [{ a0: 4, a1: 6.5, y0: y, y1: y + 2.8 }, { a0: 15, a1: 17.5, y0: y, y1: y + 2.8 }]; this.wall(M.white, [xm, z0], [xm, z1], y, gymTop, gymDoors);
     // canteen walls
-    N([xm, z0], [x1, z0], canTop, [{ a0: 5.5, a1: 8.5, y0: y, y1: y + 2.8 }, { a0: 1.2, a1: 4.5, y0: y + 1, y1: y + 3.4 }, { a0: 9.8, a1: 13, y0: y + 1, y1: y + 3.4 }], [0, -1]);
-    N([x1, z0], [x1, z1], canTop, [{ a0: 9.5, a1: 12.5, y0: y, y1: y + 2.8 }, { a0: 2, a1: 6, y0: y + 1, y1: y + 3.4 }, { a0: 15, a1: 19, y0: y + 1, y1: y + 3.4 }], [1, 0]);
-    N([x1, z1], [xm, z1], canTop, [{ a0: 3, a1: 5, y0: y, y1: y + 2.4 }], [0, 1]);
-    b.box(M.violet, 0.2, gymTop - canTop, z1 - z0, xm, (canTop + gymTop) / 2, (z0 + z1) / 2, { tile: 2 });
+    const walls = [      // from, to, openings, normal into the room
+      [[xm, z0], [x1, z0], [{ a0: 5.5, a1: 8.5, y0: y, y1: y + 2.8 }, { a0: 1.2, a1: 4.5, y0: y + 1, y1: y + 3.4 }, { a0: 9.8, a1: 13, y0: y + 1, y1: y + 3.4 }], [0, 1]],
+      [[x1, z0], [x1, z1], [{ a0: 9.5, a1: 12.5, y0: y, y1: y + 2.8 }, { a0: 2, a1: 6, y0: y + 1, y1: y + 3.4 }, { a0: 15, a1: 19, y0: y + 1, y1: y + 3.4 }], [-1, 0]],
+      [[x1, z1], [xm, z1], [{ a0: 3, a1: 5, y0: y, y1: y + 2.4 }], [0, -1]]];
+    for (const [P, Q, ops, n] of walls) N(P, Q, canTop, ops, [-n[0], -n[1]]); walls.push([[xm, z0], [xm, z1], gymDoors, [1, 0]]);
+    b.box(M.violet, 0.06, gymTop - canTop - 0.35, z1 - z0, xm + 0.13, (canTop + 0.35 + gymTop) / 2, (z0 + z1) / 2, { tile: 2 });      // cladding above the canteen roof, on the outside only
     // roofs: barrel roof over the gym, flat roof over the canteen
     const Rr = 16, half = (z1 - z0) / 2, beta = Math.asin(half / Rr), sag = Rr - Math.sqrt(Rr * Rr - half * half);
     const roof = new THREE.CylinderGeometry(Rr, Rr, xm - x0 + 1, 40, 1, true, Math.PI / 2 - beta, 2 * beta);
+    { const a = roof.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getY(i) * (xm - x0 + 1), a.getX(i) * 2 * beta * Rr); }      // the ribs run over the arch
     b.geo(M.roofMetal, roof, [(x0 + xm) / 2, gymTop - (Rr - sag), (z0 + z1) / 2], [0, 0, Math.PI / 2]);
-    for (const xx of [x0, xm]) {
+    for (const xx of [x0 - 0.102, xm + 0.162]) {      // gables, flush with the walls below
       const sh = new THREE.Shape(); sh.moveTo(-half, 0);
       for (let i = 0; i <= 20; i++) { const a = -beta + 2 * beta * i / 20; sh.lineTo(Rr * Math.sin(a), Rr * Math.cos(a) - (Rr - sag)); }
       sh.lineTo(half, 0);
       b.geo(M.violet2, new THREE.ShapeGeometry(sh), [xx, gymTop, (z0 + z1) / 2], [0, -Math.PI / 2, 0]);
     }
     this.slab(rect(xm, x1, z0, z1), 0, {}); // canteen floor (tiles)
-    b.prism(M.roof, rect(xm - 0.1, x1 + 0.3, z0 - 0.3, z1 + 0.3), canTop, canTop + 0.35, { tile: 3 });
-    // brown panel with Olympic rings on the north facade + white slats
-    this.plane(M.olympic, 9, 4.5, new Frame(x0 + 10, z0 - 0.13, 1, 0, 1), 0, 0, y + 6.2, 0, -1);
+    b.prism(M.roof, rect(xm + 0.05, x1 + 0.3, z0 - 0.3, z1 + 0.3), canTop, canTop + 0.35, { tile: 3 });      // (ends inside the gym wall)
+    // brown board with three balls on the north facade + white slats
+    this.plane(M.sports, 9, 4.5, new Frame(x0 + 10, z0 - 0.13, 1, 0, 1), 0, 0, y + 6.2, 0, -1);
     for (let x = x1 - 13.5; x < x1 - 0.5; x += 0.6) b.box(M.white, 0.08, 1.0, 0.3, x, canTop - 0.4, z0 - 0.25, { tile: 1 });
     // gym interior: court, hoops, bleacher bench
-    const court = new THREE.Mesh(new THREE.PlaneGeometry(20, 13), new THREE.MeshStandardMaterial({ map: T.courtTexture(28, 15), roughness: 0.6 }));
+    const court = new THREE.Mesh(new THREE.PlaneGeometry(20, 13), new THREE.MeshStandardMaterial({ map: T.courtTexture(20, 13, 6.25), roughness: 0.6 }));      // a small training court: the hall is only 22 m long
     court.rotation.set(-Math.PI / 2, 0, Math.PI / 2); court.position.set((x0 + xm) / 2, y + 0.012, (z0 + z1) / 2); court.receiveShadow = true;
     this.root.add(court);
-    this.hoop(-40, y, z0 + 1.0, 1); this.hoop(-40, y, z1 - 1.0, -1);
+    basket(this, -40, z0 + 1, 0, 1, y, 0.9); basket(this, -40, z1 - 1, 0, -1, y, 0.9);      // on brackets: the door below stays free
     this.bleachers(x0 + 0.25, x0 + 3.45, z0 + 2.2, z1 - 2.2, y, 'x+', 4, 'Ngồi khán đài nhà thi đấu');
 
     // a ball leaving the gym court (bleachers, doors…) is put back on the court
@@ -1449,19 +1371,18 @@ export class World {
     this.interiorLightSpots.push(new V3(-40, gymTop - 2, 41));
     this.addLabel('Nhà đa năng', 'Thể chất – thi đấu', xm + 0.12, y + 3.2, z0 + 5.2, Math.PI / 2, 1.3, 0.4);
     // canteen interior: serving counter + tables
-    this.buildServingLine(xm, x1, z1, y);
-    this.plane(M.banner, 6, 0.6, new Frame((xm + x1) / 2, z1 - 0.12, 1, 0, 1), 0, 0, y + 3.1, 0, -1);
+    this.buildServingLine(xm, x1, z1, y, { z0, top: canTop, walls });
+    this.plane(M.banner, 6, 0.6, new Frame((xm + x1) / 2, z1 - 0.14, 1, 0, 1), 0, 0, y + 3.85, 0, -1);
     for (let x = xm + 2.5; x < x1 - 1.5; x += 3.3) for (let z = z0 + 2.5; z < z1 - 7; z += 2.6) {
       this.inst.place('ctable', x, y, z, 0);
       this.coll.aabb(x - 0.9, x + 0.9, z - 0.4, z + 0.4, y, y + 0.8);
       for (const sz of [-0.62, 0.62]) for (const sx of [-0.5, 0.5]) this.seatAt(x + sx, y, z + sz, sz < 0 ? Math.PI : 0, 0.46);
     }
-    for (let x = xm + 2; x < x1; x += 3.2) for (let z = z0 + 3; z < z1; z += 4) this.b.box(M.tube, 1.2, 0.05, 0.08, x, canTop - 0.1, z, { tile: 0 });
     this.interiorLightSpots.push(new V3(-23, canTop - 0.8, 38), new V3(-23, canTop - 0.8, 46));
     this.addLabel('Nhà ăn', 'Bếp ăn bán trú', xm + 4, y + 3.3, z0 - 0.12, Math.PI, 1.3, 0.4);
     this.mapShapes.push({ kind: 'building', pts: rect(x0, x1, z0, z1), label: 'Khối 6', sub: 'Nhà ăn – đa năng', color: '#7073c4' });
-    this.places.push({ name: 'Nhà ăn', x: -24, z: z0 - 2, yaw: Math.PI });
-    this.places.push({ name: 'Nhà đa năng', x: -40, z: z0 - 2, yaw: Math.PI });
+    this.places.push({ name: 'Nhà ăn', x: -21.5, z: z0 - 11, yaw: Math.PI, look: [-22.5, z0] });
+    this.places.push({ name: 'Nhà đa năng', x: -41, z: z0 - 15.5, yaw: Math.PI, look: [-40, z0] });
   }
 
   /** Outdoor volleyball court (18 × 9 m) south of block 2, with a real net the ball has to clear. */
@@ -1485,25 +1406,18 @@ export class World {
     const court = new THREE.Mesh(new THREE.PlaneGeometry(24, 15), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
     court.rotation.x = -Math.PI / 2; court.position.set(cx, 0.03, cz); court.receiveShadow = true;
     this.root.add(court);
-    // posts + net (mesh texture with see-through holes) + white top band
+    // posts + net
     for (const s of [-1, 1]) {
       const pz = cz + s * (hz + 0.6);
       b.geo(M.steel, new THREE.CylinderGeometry(0.05, 0.05, netH + 0.15, 12), [cx, (netH + 0.15) / 2, pz]);
       this.coll.aabb(cx - 0.1, cx + 0.1, pz - 0.1, pz + 0.1, 0, netH + 0.15);
     }
-    const nc = document.createElement('canvas'); nc.width = 256; nc.height = 32;
-    const ng = nc.getContext('2d'); ng.strokeStyle = '#fff'; ng.lineWidth = 1.5;
-    for (let x = 0; x <= 256; x += 6) { ng.beginPath(); ng.moveTo(x, 0); ng.lineTo(x, 32); ng.stroke(); }
-    for (let y = 0; y <= 32; y += 6) { ng.beginPath(); ng.moveTo(0, y); ng.lineTo(256, y); ng.stroke(); }
-    const ntex = new THREE.CanvasTexture(nc); ntex.wrapS = ntex.wrapT = THREE.RepeatWrapping; ntex.repeat.set(4, 1);
-    const net = new THREE.Mesh(new THREE.PlaneGeometry(2 * hz + 1.2, 0.95), new THREE.MeshStandardMaterial({ color: 0x151515, alphaMap: ntex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.9 }));
-    net.rotation.y = Math.PI / 2; net.position.set(cx, netH - 0.5, cz);
-    this.root.add(net);
-    b.box(M.white, 0.03, 0.07, 2 * hz + 1.2, cx, netH - 0.035, cz, { tile: 1 });
+    for (const s of [-1, 1]) b.geo(M.blueRoof, softBox(0.22, 1.7, 0.22, 0.05), [cx, 0.9, cz + s * (hz + 0.6)]);      // padded posts
+    volleyNet(this, cx, cz, hz + 0.55, hz, netH);
     // the net stops players and low balls (players can still jump to spike over it)
     this.coll.aabb(cx - 0.03, cx + 0.03, cz - hz - 0.6, cz + hz + 0.6, netH - 0.95, netH);
     // referee chair + benches
-    b.box(M.steel, 0.6, 1.6, 0.6, cx, 0.8, cz - hz - 1.6, { tile: 1 }); this.coll.aabb(cx - 0.3, cx + 0.3, cz - hz - 1.9, cz - hz - 1.3, 0, 1.6);
+    umpireChair(this, cx, cz - hz - 1.6);
     for (const s of [-1, 1]) {
       const x = cx + s * 6;
       this.inst.place('parkBench', x, 0, cz + hz + 2.2, Math.PI);
@@ -1514,38 +1428,28 @@ export class World {
     this.places.push({ name: 'Sân bóng chuyền', x: cx - 7, z: cz + 1, yaw: -Math.PI / 2 });
   }
 
-  hoop(x, y, z, dir) {
-    const M = this.M, b = this.b;
-    b.box(M.metal, 0.15, 3.3, 0.15, x, y + 1.65, z - dir * 0.6);
-    b.box(M.metal, 0.08, 0.08, 1.0, x, y + 3.2, z - dir * 0.15);
-    b.box(M.white, 1.8, 1.05, 0.05, x, y + 3.45, z + dir * 0.32);
-    b.box(M.red, 0.6, 0.45, 0.055, x, y + 3.3, z + dir * 0.32);
-    b.geo(M.orange, new THREE.TorusGeometry(0.23, 0.015, 6, 20), [x, y + 3.05, z + dir * 0.6], [Math.PI / 2, 0, 0]);
-    this.coll.aabb(x - 0.12, x + 0.12, z - dir * 0.6 - 0.12, z - dir * 0.6 + 0.12, y, y + 3.3);
-    this.hoops = this.hoops || [];
-    this.hoops.push(new V3(x, y + 3.05, z + dir * 0.6));
-  }
-
   // ---------------------------------------------------------------- courtyard S, main gate side
   buildCourtyard() {
     const M = this.M, b = this.b;
     b.box(M.pavers, 76, 0.03, 58, 39, 0.015, 0, { tile: 1.2 });
     b.prism(M.pavers, [[77, -29], front(76, -27.45), front(76, 32.07), [77, 29]], 0, 0.03, { tile: 1.2 });      // up to the slanting fence
-    { const [x, z] = front(78, 0); b.box(M.brick, 4.5, 0.035, 14, x, 0.018, z, { ry: FRONT.ry, tile: 2.4 }); }
+    gateApron(this);
     // assembly circle + flagpole
     b.geo(M.stone, new THREE.CylinderGeometry(9, 9, 0.06, 64), [42, 0.03, 0]);
     b.geo(M.pavers, new THREE.CylinderGeometry(8.4, 8.4, 0.065, 64), [42, 0.035, 0]);
     this.flagpole(48, 0);
     this.guestbook(47, 18.4);
-    // rows of trees in wooden planter benches
+    // rows of trees in brick planters (their caps are the benches): phượng and bàng in turn
     for (const z of [-13, 13]) for (let x = 26; x <= 68; x += 7) {
       if (Math.abs(x - 47) < 3) continue;
       this.inst.place('planter', x, 0, z, 0);
       this.coll.aabb(x - 1.6, x + 1.6, z - 1.6, z + 1.6, 0, 0.5);
       this.fl.poly([[x - 1.6, z - 1.6], [x + 1.6, z - 1.6], [x + 1.6, z + 1.6], [x - 1.6, z + 1.6]], 0.5);
       for (const [dx, dz, yaw] of [[0, -1.35, 0], [0, 1.35, Math.PI]]) this.seatAt(x + dx, 0, z + dz, yaw, 0.5);
-      this.tree(x, z, 0.9, true, 'green', 0.5);
+      this.tree(x, z, 0.9, true, ((x - 26) / 7 + (z > 0 ? 1 : 0)) % 2 ? 'bang' : 'phuong', 0.45); plantBed(this.leafCards, x, z, 0.46, 1.08);
     }
+    // royal palms from the gate towards the round hall: beside the way (7 m to each side stay free), clear of the Christmas lights
+    for (const z of [-9.2, 9.2]) for (const x of [55.4, 60.6, 65.8]) { this.treeRing(x, z); this.tree(x, z, 0.95, true, 'cauvua', 0.26); }
     // lamp posts
     for (const z of [-22, 22]) for (let x = 22; x <= 70; x += 12) {
       this.inst.place('lampPost', x, 0, z, z < 0 ? Math.PI : 0);
@@ -1554,14 +1458,11 @@ export class World {
       this.coll.aabb(x - 0.1, x + 0.1, z - 0.1, z + 0.1, 0, 4);
     }
     // stage / tribune in front of the rotunda (lễ chào cờ)
-    b.box(M.stone, 5, 0.4, 10, 28, 0.2, 0, { tile: 1 });
-    this.fl.poly([[25.5, -5], [30.5, -5], [30.5, 5], [25.5, 5]], 0.4);
+    stage(this, 28, 0);
     this.places.push({ name: 'Sân trường (S)', x: 40, z: 8, yaw: Math.PI / 2 });
     this.mapShapes.push({ kind: 'paving', pts: [[12, -26], front(76, -24.37), front(76, 29), [12, 26]], label: 'Sân trường', sub: 'S' });
     // paths linking the blocks
-    for (const [P, Q, w] of [[[-8, -24], [-30, -30], 3], [[-8, 24], [-16, 30], 3], [[-12, -16], [-36, -16], 3], [[-12, 16], [-36, 16], 3], [[-36, -16], [-50, -8], 3], [[-36, 16], [-53, 24], 3], [[-52, 6], [-52, 18], 3], [[-8, 63], [-8, 71], 4], [[-8, 71], [-66, 70.5], 3], [[-56, 122], [-58, 140], 3], [[67, -28], [67, -46], 3], [[30, -42], [30, -68], 4], [[0, 26], [0, 46], 3]]) {
-      b.span(M.concrete, P, Q, 0, 0.04, w, { tile: 2 });
-    }
+    yardGround(this);
   }
 
   /** Bảng lưu bút: a roofed cork board on two posts; the face is a canvas redrawn from the shared notes. */
@@ -1582,7 +1483,7 @@ export class World {
 
   flagpole(x, z) {
     const M = this.M, b = this.b;
-    b.box(M.stone, 2.4, 0.3, 2.4, x, 0.15, z, { tile: 1 }); b.box(M.stone, 1.4, 0.3, 1.4, x, 0.45, z, { tile: 1 });
+    poleFoot(this, x, z, 11.6);
     this.coll.aabb(x - 1.2, x + 1.2, z - 1.2, z + 1.2, 0, 0.6);
     b.geo(M.steel, new THREE.CylinderGeometry(0.04, 0.07, 11, 16), [x, 6.1, z]);
     const geo = new THREE.PlaneGeometry(2.4, 1.6, 24, 12);
@@ -1609,8 +1510,7 @@ export class World {
       const gx = cx + dir * (L / 2 - 6), gz = cz;
       for (const dz of [-2.5, 2.5]) { b.box(M.white, 0.1, 2.1, 0.1, gx, 1.05, gz + dz); this.coll.aabb(gx - 0.06, gx + 0.06, gz + dz - 0.06, gz + dz + 0.06, 0, 2.1); }
       b.box(M.white, 0.1, 0.1, 5.1, gx, 2.1, gz);
-      b.box(M.steel, 1.4, 0.05, 5.0, gx + dir * 0.7, 2.05, gz, { rz: dir * 0.5 });
-      b.box(M.steel, 0.04, 2.0, 5.0, gx + dir * 1.4, 1.0, gz);
+      goalNet(this, gx, gz, dir, 2.5, 2.1);
       this.coll.aabb(Math.min(gx + dir * 1.4, gx + dir * 1.45) - 0.03, Math.max(gx + dir * 1.4, gx + dir * 1.45) + 0.03, gz - 2.5, gz + 2.5, 0, 2);
       this.goals.push({ x: gx, z: gz, dir });
     }
@@ -1622,18 +1522,7 @@ export class World {
       b.box(M.lamp, 2.2, 1.0, 0.05, x + Math.sign(cx - x) * 0.12, 16.2, z + Math.sign(cz - z) * 0.12, { ry: Math.atan2(cx - x, cz - z) + Math.PI / 2 });
       this.coll.aabb(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 0, 16);
     }
-    // grandstand with canopy (south side, facing the pitch)
-    const gz0 = cz + W / 2 + 3;
-    for (let i = 0; i < 4; i++) {
-      const h = 0.45 * (i + 1), zz = gz0 + i * 0.9;
-      b.box(M.concrete, 34, h, 0.9, cx, h / 2, zz + 0.45, { tile: 1.5 });
-      this.fl.poly([[cx - 17, zz], [cx + 17, zz], [cx + 17, zz + 0.9], [cx - 17, zz + 0.9]], h);
-      this.stepBlock(cx - 17, cx + 17, zz, zz + 0.9, 0, h);
-      for (let x = cx - 16; x <= cx + 16; x += 0.8) { b.box(i % 2 ? M.yellow : M.seatRed, 0.45, 0.06, 0.4, x, h + 0.03, zz + 0.4); this.seatAt(x, h, zz + 0.4, 0, 0.05, 'Ngồi khán đài'); }
-    }
-    for (const x of [cx - 16, cx, cx + 16]) { b.box(M.steel, 0.2, 6, 0.2, x, 3, gz0 + 4.2); this.coll.aabb(x - 0.1, x + 0.1, gz0 + 4.1, gz0 + 4.3, 0, 6); }
-    b.box(M.blueRoof, 36, 0.12, 5.5, cx, 5.6, gz0 + 1.9, { rx: -0.12, tile: 2 });
-    this.coll.aabb(cx - 17, cx + 17, gz0 + 3.6, gz0 + 4.3, 0, 2);
+    grandstand(this, cx, cz + W / 2 + 3, 'Ngồi khán đài');      // south side, facing the pitch
     this.mapShapes.push({ kind: 'pitch', pts: [[cx - L / 2, cz - W / 2], [cx + L / 2, cz - W / 2], [cx + L / 2, cz + W / 2], [cx - L / 2, cz + W / 2]], label: 'Sân bóng', sub: 'T' });
     this.places.push({ name: 'Sân bóng (T)', x: cx + 8, z: cz + 4, yaw: Math.PI / 2 });
     // basketball court
@@ -1641,7 +1530,7 @@ export class World {
     court.rotation.x = -Math.PI / 2; court.position.set(COURT.cx, 0.03, COURT.cz); court.receiveShadow = true;
     this.root.add(court);
     b.box(M.concrete, 31, 0.025, 18, COURT.cx, 0.012, COURT.cz, { tile: 2 });
-    this.hoopX(COURT.cx - 13.3, COURT.cz, 1); this.hoopX(COURT.cx + 13.3, COURT.cz, -1);
+    basket(this, COURT.cx - 14, COURT.cz, 1, 0); basket(this, COURT.cx + 14, COURT.cz, -1, 0);
     this.ball('basket', COURT.cx + 2, 0.3, COURT.cz + 1, { x0: COURT.cx - 15.5, x1: COURT.cx + 15.5, z0: COURT.cz - 9, z1: COURT.cz + 9, y: 0 });
     this.mapShapes.push({ kind: 'court', pts: [[COURT.cx - 14, COURT.cz - 7.5], [COURT.cx + 14, COURT.cz - 7.5], [COURT.cx + 14, COURT.cz + 7.5], [COURT.cx - 14, COURT.cz + 7.5]], label: 'Bóng rổ' });
     this.bleachers(COURT.cx - 12, COURT.cx + 12, COURT.cz + 9.6, COURT.cz + 12.8, 0, 'z-', 4, 'Ngồi khán đài bóng rổ');
@@ -1650,25 +1539,13 @@ export class World {
     for (let x = cx - L / 2; x <= cx + L / 2; x += 9) this.tree(x, cz - W / 2 - 6, 1.05, true, 'green');
     for (let z = cz - W / 2; z <= cz + W / 2; z += 9) this.tree(cx - L / 2 - 5, z, 1.1, true, z % 2 ? 'autumn' : 'green');
   }
-  hoopX(x, z, dir) {
-    const M = this.M, b = this.b, y = 0;
-    b.box(M.metal, 0.15, 3.3, 0.15, x - dir * 0.6, 1.65, z);
-    b.box(M.metal, 1.0, 0.08, 0.08, x - dir * 0.15, 3.2, z);
-    b.box(M.white, 0.05, 1.05, 1.8, x + dir * 0.32, 3.45, z);
-    b.box(M.red, 0.055, 0.45, 0.6, x + dir * 0.32, 3.3, z);
-    b.geo(M.orange, new THREE.TorusGeometry(0.23, 0.015, 6, 20), [x + dir * 0.6, 3.05, z], [Math.PI / 2, 0, 0]);
-    this.coll.aabb(x - dir * 0.6 - 0.12, x - dir * 0.6 + 0.12, z - 0.12, z + 0.12, y, 3.3);
-    this.hoops = this.hoops || [];
-    this.hoops.push(new V3(x + dir * 0.6, 3.05, z));
-  }
-
   // ---------------------------------------------------------------- gardens H, pergola, lake edge
   buildGardens() {
     const M = this.M, b = this.b, r = rng(29);
     // winding path through the south garden
     const path = [];
     for (let x = -12; x <= 72; x += 3) path.push([x, 55 + Math.sin(x * 0.11) * 4]);
-    for (let i = 0; i < path.length - 1; i++) b.span(M.brick, path[i], path[i + 1], 0, 0.05, 2.4, { tile: 2.4 });
+    pathWay(this, path, 2.4, M.brick, { y: 0.05, tile: 1.2 });
     // pergola walkway
     for (let x = 6; x <= 40; x += 2.2) {
       const z = 55 + Math.sin(x * 0.11) * 4;
@@ -1678,16 +1555,16 @@ export class World {
     }
     for (let x = 6; x <= 40; x += 0.7) { const z = 55 + Math.sin(x * 0.11) * 4; b.box(M.wood, 0.08, 0.08, 3.4, x, 2.78, z, { ry: -Math.cos(x * 0.11) * 0.44 }); }
     // grassy mounds + trees (autumn and green mix, as in the renders)
-    for (const [x, z, s] of [[52, 52, 5], [64, 58, 4], [-4, 58, 4.5], [70, -28, 3.5], [71, -39, 3]]) {
+    for (const [x, z, s] of [[52, 61, 4.6], [64, 51.2, 3.1], [-4, 60, 4.2], [72.5, -34, 3.5], [71.5, -40.5, 2.6]]) {      // (beside the paths, not on them)
       b.geo(M.grass, new THREE.SphereGeometry(s, 20, 10, 0, TAU, 0, Math.PI / 2), [x, -0.02, z], [0, 0, 0], [1, 0.28, 1]);
       this.fl.mound(x, z, s, s * 0.28 - 0.02);   // walk over the mound instead of sinking into it
     }
     for (let i = 0; i < 26; i++) {
       const x = -10 + r() * 84, z = 47 + r() * 15;
       if (Math.abs(z - (55 + Math.sin(x * 0.11) * 4)) < 2.5) continue;
-      const k = 0.8 + r() * 0.5, kind = r() < 0.5 ? 'autumn' : 'green'; if (eastNear(x, z).d > 11.5) this.tree(x, z, k, true, kind);
+      const k = 0.8 + r() * 0.5, kind = r() < 0.5 ? 'autumn' : 'green'; if (eastNear(x, z).d > 11.5) this.tree(x, z, k, true, kind, Math.max(0, this.fl.heightAt(x, z, 1.5) - 0.15));
     }
-    for (let i = 0; i < 10; i++) this.tree(66 + r() * 8, -44 + r() * 24, 0.8 + r() * 0.4, true, r() < 0.5 ? 'autumn' : 'green');
+    for (let i = 0; i < 10; i++) { const x = 66 + r() * 8, z = -44 + r() * 24, s = 0.8 + r() * 0.4, paved = z > -29.6 || Math.abs(x - 67) < 2.1; if (paved) this.treeRing(x, z); this.tree(x, z, s, true, r() < 0.5 ? 'autumn' : 'green', paved ? 0.26 : 0); }      // (four stand in the yard, one in the path to the car port)
     // garden benches along the path
     for (let x = 0; x <= 66; x += 11) {
       const z = 55 + Math.sin(x * 0.11) * 4 + 2.2;
@@ -1697,55 +1574,29 @@ export class World {
     // flower beds
     for (let i = 0; i < 18; i++) {
       const x = 16 + i * 3, z = 46.5;
-      b.box(i % 3 === 0 ? M.red : i % 3 === 1 ? M.yellow : M.orange, 2.2, 0.35, 1.1, x, 0.175, z, { tile: 1 });
-      this.coll.aabb(x - 1.1, x + 1.1, z - 0.55, z + 0.55, 0, 0.35);   // flower beds: solid sides, walkable top
+      flowerBed(this, x, z, [[0.99, 0.75, 0.42], [0.13, 0.95, 0.52], [0.055, 0.95, 0.52]][i % 3]);
     }
     this.mapShapes.push({ kind: 'garden', pts: [[-14, 46], [74, 46], [70.5, 63], [-14, 63]], label: 'Vườn – hồ', sub: 'H' });
-    this.places.push({ name: 'Vườn hoa – bờ hồ', x: 20, z: 58, yaw: 0 });
+    this.places.push({ name: 'Vườn hoa – bờ hồ', x: 45, z: 50.4, yaw: Math.PI / 2, look: [30, 50.4] });      // flower beds on one side, the pergola on the other
   }
 
   // ---------------------------------------------------------------- bike shed, parking, guard house, pump house, water tank
   buildService() {
     const M = this.M, b = this.b;
-    // student bike shed (8): long blue saw-tooth roofs
-    for (const z of [-58, -63]) {
-      for (let x = -4; x <= 52; x += 4) { b.box(M.steel, 0.12, 2.5, 0.12, x, 1.25, z - 1.6); b.box(M.steel, 0.12, 2.9, 0.12, x, 1.45, z + 1.6); this.coll.aabb(x - 0.08, x + 0.08, z - 1.68, z - 1.52, 0, 2.5); this.coll.aabb(x - 0.08, x + 0.08, z + 1.52, z + 1.68, 0, 2.9); }
-      for (let x = -4; x < 52; x += 4) b.box(M.blueRoof, 4, 0.06, 3.6, x + 2, 2.75, z, { rx: 0.11, tile: 2 });
-      for (let x = -3.2; x < 51.5; x += 0.75) this.inst.place('bike', x, 0, z, Math.PI / 2 * (z < -60 ? 1 : -1) + Math.PI / 2);
-    }
+    bikeSheds(this);      // (8)
     this.mapShapes.push({ kind: 'shed', pts: [[-5, -65], [53, -65], [53, -56], [-5, -56]], label: 'Nhà xe HS', sub: '8' });
     // take a bicycle and ride it (E again to get off)
-    for (let x = 0; x <= 48; x += 6) for (const z of [-55.4, -65.6]) this.addInteract({ type: 'bike', pos: new V3(x, 0, z), label: 'Lấy xe đạp – đạp quanh trường' });
-    this.places.push({ name: 'Nhà xe học sinh', x: 24, z: -53, yaw: Math.PI });
-    // teacher parking (9)
-    for (let x = 58; x <= 72; x += 3.2) {
-      b.box(M.steel, 0.1, 2.6, 0.1, x, 1.3, -48); b.box(M.steel, 0.1, 2.6, 0.1, x, 1.3, -54);
-    }
-    b.box(M.blueRoof, 16, 0.08, 7, 65, 2.65, -51, { tile: 2 });
-    const r = rng(5);
-    for (let x = 59.6; x < 72; x += 3.2) if (r() < 0.7) { this.inst.place('car', x, 0, -51, 0); this.coll.aabb(x - 0.9, x + 0.9, -53.2, -48.8, 0, 1.5); }
+    for (let x = 0; x <= 48; x += 6) for (const z of [-55.4, -65.6]) this.addInteract({ type: 'bike', pos: new V3(x === 30 ? 33.6 : x, 0, z), label: 'Lấy xe đạp – đạp quanh trường' });
+    this.places.push({ name: 'Nhà xe học sinh', x: -8.5, z: -55, yaw: 0, look: [12, -59.5] });
+    carPort(this);      // teachers' parking (9)
     this.mapShapes.push({ kind: 'shed', pts: [[57, -55], [73, -55], [73, -47], [57, -47]], label: 'Xe GV', sub: '9' });
-    // guard house at the main gate (1)
-    const G = (dx, dz) => front(70 + dx, -10.5 + dz), fry = FRONT.ry, [gx, gz] = G(0, 0);
-    this.wall(M.ext, G(-2, -1.5), G(2, -1.5), 0, 3, [{ a0: 1, a1: 3, y0: 1, y1: 2.3 }]);
-    this.wall(M.ext, G(2, -1.5), G(2, 1.5), 0, 3, [{ a0: 0.6, a1: 2.4, y0: 1, y1: 2.3 }]);
-    this.wall(M.ext, G(2, 1.5), G(-2, 1.5), 0, 3, [{ a0: 0.8, a1: 1.8, y0: 0, y1: 2.2 }]);
-    this.wall(M.ext, G(-2, 1.5), G(-2, -1.5), 0, 3, []);
-    b.box(M.red, 4.8, 0.2, 3.8, gx, 3.1, gz, { ry: fry, tile: 2 });
-    b.box(M.floor, 3.8, 0.05, 2.8, gx, 0.025, gz, { ry: fry, tile: 0.8 });
-    { const [x, z] = G(1.2, 0); this.inst.place('chair', x, 0, z, -Math.PI / 2 + fry); this.seatAt(x, 0, z, -Math.PI / 2 + fry, 0.46); }
-    { const [x, z] = G(0, 1.62); this.addLabel('Bảo vệ', 'Cổng chính', x, 2.6, z, fry); }
+    guardHouse(this, 70, -10.5);      // at the main gate (1)
     // pump house (7) + water tank (B)
     const px = -108, pz = 36;
-    this.wall(M.ext, [px - 3, pz - 2], [px + 3, pz - 2], 0, 3, []); this.wall(M.ext, [px + 3, pz - 2], [px + 3, pz + 2], 0, 3, [{ a0: 1.4, a1: 2.6, y0: 0, y1: 2.2 }]);
-    this.wall(M.ext, [px + 3, pz + 2], [px - 3, pz + 2], 0, 3, []); this.wall(M.ext, [px - 3, pz + 2], [px - 3, pz - 2], 0, 3, []);
-    b.box(M.roof, 6.6, 0.2, 4.6, px, 3.1, pz, { tile: 2 });
-    b.geo(M.steel, new THREE.CylinderGeometry(2.2, 2.2, 4, 24), [px + 8, 4.5, pz]);
-    for (const [dx, dz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) b.box(M.metal, 0.15, 2.5, 0.15, px + 8 + dx, 1.25, pz + dz);
-    this.coll.aabb(px + 6, px + 10, pz - 2, pz + 2, 0, 6);
+    pumpHouse(this, px, pz);
     this.mapShapes.push({ kind: 'shed', pts: [[px - 3, pz - 2], [px + 10.5, pz - 2], [px + 10.5, pz + 2], [px - 3, pz + 2]], label: 'Bơm – bể nước', sub: '7·B' });
     // trees along the north side
-    for (let x = -30; x <= 70; x += 10) this.tree(x, -66, 0.95, true, x % 20 ? 'green' : 'autumn');
+    for (let x = -30; x <= 70; x += 10) if (x !== 30) this.tree(x, -66, 0.95, true, x % 20 ? 'green' : 'autumn');      // (x = 30 is the middle of gate C)
     // the lawn of the southern part of the plot, and the old pitch ground
     const rs = rng(77);
     for (const [x0, x1, z0, z1, n] of [[20, 62, 67, 92, 16], [-118, -82, 56, 86, 14], [-112, -88, 2, 26, 7], [-100, -44, -34, -18, 0]]) for (let i = 0; i < n; i++) { const x = x0 + rs() * (x1 - x0), z = z0 + rs() * (z1 - z0); if (pointInPoly(x, z, FENCE)) this.tree(x, z, 0.85 + rs() * 0.5, true, rs() < 0.4 ? 'autumn' : 'green'); }
@@ -1754,40 +1605,17 @@ export class World {
   // ---------------------------------------------------------------- fence + gates 1 (east) and C (north)
   buildFence() {
     const M = this.M, b = this.b, { x1, z0 } = SITE;
-    const run = (P, Q, gaps = []) => {
-      const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
-      const pieces = []; let a = 0;
-      for (const [g0, g1] of gaps.sort((p, q) => p[0] - q[0])) { if (g0 > a) pieces.push([a, g0]); a = g1; }
-      if (a < L) pieces.push([a, L]);
-      const at = (t) => [P[0] + (Q[0] - P[0]) * t / L, P[1] + (Q[1] - P[1]) * t / L];
-      for (const [a0, a1] of pieces) {
-        const A = at(a0), B = at(a1);
-        b.span(M.ext, A, B, 0, 0.6, 0.25, { tile: 3 });
-        b.span(M.metal, A, B, 1.9, 1.95, 0.05);
-        for (let t = a0 + 0.1; t < a1; t += 0.2) { const p = at(t); b.box(M.metal, 0.025, 1.3, 0.025, p[0], 1.25, p[1]); }
-        for (let t = a0; t <= a1 + 0.01; t += 3) { const p = at(Math.min(t, a1)); b.box(M.ext, 0.35, 2.1, 0.35, p[0], 1.05, p[1], { tile: 3 }); }
-        this.coll.seg(A, B, 0.35, 0, 2.2);
-      }
-    };
     // the fence follows the real plot; openings: north gate (C), main gate (1), the gate to the boat landing
     const GATES = [[30, z0, 4], [...front(x1, 0), 7], [DOCK.x, 140.4, 2]];
     for (let i = 0; i < FENCE.length; i++) {
       const P = FENCE[i], Q = FENCE[(i + 1) % FENCE.length], dx = Q[0] - P[0], dz = Q[1] - P[1], L = Math.hypot(dx, dz), gaps = [];
       for (const [gx, gz, hw] of GATES) { const t = ((gx - P[0]) * dx + (gz - P[1]) * dz) / L, d = Math.abs((gx - P[0]) * dz - (gz - P[1]) * dx) / L; if (d < 1 && t > 0 && t < L) gaps.push([Math.max(0, t - hw), Math.min(L, t + hw)]); }
-      run(P, Q, gaps);
+      fenceRun(this, P, Q, gaps);
     }
     this.mapShapes.push({ kind: 'fence', pts: FENCE });
     // main gate (1): pillars, arch beam and the blue school sign
     const gx = x1, fry = FRONT.ry, fbox = (mat, sx, sy, sz, x, y, z, tile = 1) => { const [a, c] = front(x, z); b.box(mat, sx, sy, sz, a, y, c, { ry: fry, tile }); };      // (front coordinates)
-    for (const z of [-7.4, 7.4]) { fbox(M.ext, 0.9, 4.8, 0.9, gx, 2.4, z, 3); this.coll.add(...front(gx, z), 0.45, 0.45, FRONT.dx, FRONT.dz, 0, 4.8); }
-    fbox(M.white, 0.8, 1.0, 15.6, gx, 4.6, 0, 3);
-    fbox(M.orange, 1.1, 0.14, 16.2, gx, 5.15, 0, 2);
-    const tex = T.schoolSignTexture();
-    for (const [dx, ry] of [[0.41, Math.PI / 2], [-0.41, -Math.PI / 2]]) {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(13, 0.86), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
-      const [sx, sz] = front(gx + dx, 0); s.position.set(sx, 4.6, sz); s.rotation.y = ry + fry; this.root.add(s);
-    }
-    fbox(M.metal, 0.1, 1.8, 4.5, gx + 0.5, 0.95, 10.5); fbox(M.metal, 0.1, 1.8, 4.5, gx + 0.5, 0.95, -10.5);
+    mainGate(this, new THREE.MeshStandardMaterial({ map: T.schoolSignTexture(), roughness: 0.5 }));
     this.addInteract({ type: 'map', pos: new V3(front(gx - 3, 9)[0], 0, front(gx - 3, 9)[1]), label: 'Xem bản đồ trường' });
     {   // the map board inside the gate: the plan of the school is printed on both faces, readable while walking past
       const bx = gx - 3, bz = 9.8, BW = 3.3, BH = 2.3, cy = 1.85, cv = document.createElement('canvas'); cv.width = 1320; cv.height = 920;
@@ -1795,8 +1623,9 @@ export class World {
       fbox(M.woodDark, 0.14, BH + 0.24, BW + 0.24, bx, cy, bz);
       for (const dz of [-BW / 2 + 0.2, BW / 2 - 0.2]) fbox(M.woodDark, 0.16, cy - BH / 2, 0.16, bx, (cy - BH / 2) / 2, bz + dz);
       fbox(M.orange, 0.5, 0.1, BW + 0.6, bx, cy + BH / 2 + 0.2, bz);
+      const plan = new THREE.MeshBasicMaterial({ map: tex, color: 0xd8d8d8, toneMapped: false }), inHall = new THREE.Mesh(new THREE.PlaneGeometry(3.36, 2.34), plan); inHall.position.set(...this.planBoard); inHall.rotation.y = -Math.PI / 2; this.root.add(inHall);      // the same plan on the back of the honour board
       for (const [dx, ry] of [[0.075, Math.PI / 2], [-0.075, -Math.PI / 2]]) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: tex, color: 0xd8d8d8, toneMapped: false }));
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), plan);
         const [mx, mz] = front(bx + dx, bz); m.position.set(mx, cy, mz); m.rotation.y = ry + fry; this.root.add(m);
       }
       this.coll.add(...front(bx, bz), BW / 2 + 0.1, 0.12, FRONT.dx, FRONT.dz, 0, cy + BH / 2 + 0.3);
@@ -1832,11 +1661,10 @@ export class World {
         tex.needsUpdate = true;
       });
     }
-    this.places.push({ name: 'Cổng chính (1)', x: front(gx - 4, 0)[0], z: front(gx - 4, 0)[1], yaw: Math.PI / 2 + fry });
+    this.places.push({ name: 'Cổng chính (1)', x: front(gx + 17, 0)[0], z: front(gx + 17, 0)[1], yaw: Math.PI / 2 + fry, look: front(gx, 0) });      // on the pavement across the street, looking at the gate
     // north gate (C)
-    for (const x of [25.5, 34.5]) { b.box(M.ext, 0.8, 3.6, 0.8, x, 1.8, z0, { tile: 3 }); this.coll.aabb(x - 0.4, x + 0.4, z0 - 0.4, z0 + 0.4, 0, 3.6); }
-    b.box(M.white, 9.8, 0.7, 0.7, 30, 3.5, z0, { tile: 3 });
-    this.places.push({ name: 'Cổng phụ (C)', x: 30, z: z0 + 4, yaw: Math.PI });
+    northGate(this, 30, z0);
+    this.places.push({ name: 'Cổng phụ (C)', x: 30, z: z0 - 18.4, yaw: Math.PI, look: [30, z0] });      // on the pavement across the street, looking at the gate
     this.mapShapes.push({ kind: 'gate', pts: [front(gx - 1, -7.5), front(gx + 1, -7.5), front(gx + 1, 7.5), front(gx - 1, 7.5)], label: 'Cổng 1' });
     this.mapShapes.push({ kind: 'gate', pts: [[25.5, z0 - 1], [34.5, z0 - 1], [34.5, z0 + 1], [25.5, z0 + 1]], label: 'C' });
   }
@@ -1852,8 +1680,9 @@ export class World {
     if (ctx?.corridorPoint && ['lab', 'it', 'lang', 'music', 'art', 'stem', 'library', 'medical'].includes(t)) {
       const [cx, cz] = ctx.corridorPoint;
       this.roomPlaces = this.roomPlaces || [];
-      this.roomPlaces.push({ name: room.label + (t === 'library' ? ' – ' + room.sub : '') + ' · Tầng ' + (ctx.k + 1), x: cx, z: cz, y, yaw: Math.atan2(-(lx - cx), -(lz - cz)), room: true, f, uL, vL });
+      this.roomPlaces.push({ name: room.label + (t === 'library' ? ' – ' + room.sub : '') + ' · Tầng ' + (ctx.k + 1), x: cx, z: cz, y, yaw: Math.atan2(-(lx - cx), -(lz - cz)), room: true, f, uL, vL, t });
     }
+    if (ctx?.w0) { f.w0 = ctx.w0; f.w1 = ctx.w1; if (t !== 'wc' && t !== 'hallway') { skirting(this, f, uL, vL, y, ctx.doors.filter(o => o.y0 < y + 0.05)); curtains(this, ctx.B0, ctx.B1, f, y, ctx.back); } }
     // remember every teaching room: teachers.js puts each subject's teacher at the front of one
     if (!['wc', 'hallway'].includes(t)) (this.roomSpots = this.roomSpots || []).push({ type: t, lab: room.lab, label: room.label, sub: room.sub, f, uL, vL, y, floor: ctx?.k ?? 0 });
     switch (t) {
@@ -1867,18 +1696,18 @@ export class World {
       case 'meeting': case 'teachers': return this.fMeeting(f, uL, vL, y, top, room);
       case 'office': case 'union': return this.fOffice(f, uL, vL, y, top, room);
       case 'medical': return this.fMedical(f, uL, vL, y, top, room);
-      case 'wc': return this.fWC(f, uL, vL, y, top, room);
+      case 'wc': return washroom(this, f, uL, vL, y, ctx.doors);
       case 'hallway': return this.fHall(f, uL, vL, y, top, room);
     }
     void ctx;
   }
 
   boardWall(f, uL, vL, y, room, { chalk = true, screen = 'class' } = {}) {
-    const M = this.M, bv = vL / 2;
+    const M = this.M, bv = vL / 2; f = f.w0 || f;      // (in the frame of that wall: it stands askew at the bends)
     if (chalk) {
       this.plane(M.chalk, 3.4, 1.15, f, 0.12, bv - 0.7, y + 1.55, 1, 0);
       this.boxIn(M.woodDark, f, 0.1, 0.16, bv - 2.45, bv + 1.05, y + 0.95, y + 0.99);
-      this.plane(M.banner, 3.6, 0.36, f, 0.12, bv - 0.7, y + 2.6, 1, 0);
+      this.plane(M.banner, 3.5, 0.34, f, 0.12, bv - 0.7, y + 2.39, 1, 0); dressBoard(this, f, bv - 0.7, y, y + FH - SLAB, room.type === 'class');
     }
     if (screen) this.screenAt(screen, f, 0.12, chalk ? bv + 2.2 : bv, y + 1.55, room.label);
   }
@@ -1890,13 +1719,13 @@ export class World {
     }
   }
   fClass(f, uL, vL, y, top, room) {
-    const M = this.M;
+    const M = this.M, w0 = f.w0 || f, w1 = f.w1 || f;
     this.boardWall(f, uL, vL, y, room);
-    this.boxIn(M.floor, f, 0.1, 1.6, 0.6, vL - 0.6, y, y + 0.18, { tile: 0.8 });
-    this.fl.poly(quad(f, 0.1, 1.6, 0.6, vL - 0.6), y + 0.18);
-    const ty = this.put('tdesk', f, 0.95, 1.5, y + 0.18, 1, 0);
-    this.coll.frameBox(f, 0.62, 1.28, 0.8, 2.2, y, y + 0.95);
-    this.seatLocal(f, 0.95, 1.5, y + 0.18, ty, 0, 0.55, 0.46);
+    this.boxIn(M.floor, w0, 0.1, 1.6, 0.6, vL - 0.6, y, y + 0.18, { tile: 0.8 }); this.boxIn(M.stair, w0, 1.585, 1.625, 0.585, vL - 0.585, y + 0.13, y + 0.186);      // teacher's platform with a nosing
+    this.fl.poly(quad(w0, 0.1, 1.6, 0.6, vL - 0.6), y + 0.18);
+    const ty = this.put('tdesk', w0, 0.95, 1.5, y + 0.18, 1, 0);
+    this.coll.frameBox(w0, 0.62, 1.28, 0.8, 2.2, y, y + 0.95);
+    this.seatLocal(w0, 0.95, 1.5, y + 0.18, ty, 0, 0.55, 0.46);
     const sy = f.yaw(-1, 0);
     for (let u = 2.7; u + 0.75 < uL - 0.4; u += 1.25) for (const dv of [-2.3, 0, 2.3]) {
       const v = vL / 2 + dv;
@@ -1904,12 +1733,14 @@ export class World {
       this.coll.frameBox(f, u - 0.23, u + 0.23, v - 0.6, v + 0.6, y, y + 0.76);
       for (const sx of [-0.3, 0.3]) this.seatLocal(f, u, v, y, sy, sx, 0.5, 0.46);
     }
-    this.plane(M.cork, 2.4, 1.4, f, uL - 0.12, vL / 2, y + 1.8, -1, 0);
-    this.put('cabinet', f, uL - 0.35, vL - 1.2, y, -1, 0);
-    this.coll.frameBox(f, uL - 0.6, uL - 0.1, vL - 2.0, vL - 0.4, y, y + 1.9);
+    this.plane(M.cork, 2.4, 1.4, w1, uL - 0.12, vL / 2, y + 1.8, -1, 0); dressBack(this, w1, uL, vL, y, vL / 2);
+    this.put('cabinet', w1, uL - 0.35, vL - 1.2, y, -1, 0);
+    this.coll.frameBox(w1, uL - 0.6, uL - 0.1, vL - 2.0, vL - 0.4, y, y + 1.9);
     this.addFans(f, uL, vL, top);
+    { const [x, z] = f.p(1.78, 0.1); this.b.geo(M.sheets, plate('switches', 0.13, 0.13, 0.01), [x, y + 1.35, z], [0, f.planeRy(0, 1), 0]); }
   }
   fLab(f, uL, vL, y, top, room) {
+    const w1 = f.w1 || f;
     const LAB_LABEL = { chem: 'Làm thí nghiệm Hóa (ống nghiệm, đèn cồn, buret)', phys: 'Làm thí nghiệm Lý (mạch điện, con lắc, thấu kính)', bio: 'Soi kính hiển vi' };
     this.boardWall(f, uL, vL, y, room);
     const ty = this.put('tdesk', f, 0.95, 1.5, y, 1, 0);
@@ -1929,18 +1760,18 @@ export class World {
       }
       { const [bx, bz] = f.p(u + 0.75, v); this.addInteract({ type: 'act', act: room.lab || 'chem', pos: new V3(bx, y, bz), label: LAB_LABEL[room.lab || 'chem'] }); }
     }
-    if (room.lab === 'chem') { this.boxIn(this.M.white, f, uL - 1.0, uL - 0.15, 0.4, 1.8, y, y + 2.2, { collide: true }); this.boxIn(this.M.glass, f, uL - 1.05, uL - 1.0, 0.45, 1.75, y + 0.9, y + 1.8); }
-    this.put('cabinet', f, uL - 0.35, vL - 1.2, y, -1, 0);
-    this.coll.frameBox(f, uL - 0.6, uL - 0.1, vL - 2.0, vL - 0.4, y, y + 1.9);
-    { const [kx, kz] = f.p(uL - 1.2, vL - 1.2); this.addInteract({ type: 'labkit', lab: room.lab || 'chem', pos: new V3(kx, y, kz), label: 'Xem tủ dụng cụ – hóa chất thí nghiệm' }); }
+    if (room.lab === 'chem') fumeCupboard(this, w1, uL, 0.4, 1.8, y, top);
+    this.put('cabinet', w1, uL - 0.35, vL - 1.2, y, -1, 0);
+    this.coll.frameBox(w1, uL - 0.6, uL - 0.1, vL - 2.0, vL - 0.4, y, y + 1.9);
+    { const [kx, kz] = w1.p(uL - 1.2, vL - 1.2); this.addInteract({ type: 'labkit', lab: room.lab || 'chem', pos: new V3(kx, y, kz), label: 'Xem tủ dụng cụ – hóa chất thí nghiệm' }); }
     // wall posters (back wall), safety kit, anatomy models
     const poster = room.lab === 'chem' ? this.M.periodic : room.lab === 'phys' ? this.M.posterPhys : this.M.posterBio;
-    if (room.lab === 'chem') this.plane(poster, 2.6, 1.42, f, uL - 0.12, vL / 2 - 0.3, y + 1.85, -1, 0);
-    else this.plane(poster, 1.1, 1.42, f, uL - 0.12, vL / 2 - 0.3, y + 1.75, -1, 0);
-    this.plane(this.M.posterSafety, 0.85, 1.1, f, uL - 0.12, vL / 2 + 1.9, y + 1.7, -1, 0);
-    this.put('extinguisher', f, uL - 0.2, vL - 2.35, y, -1, 0);
-    if (room.lab === 'bio') { this.put('skeleton', f, uL - 0.55, 0.65, y, -1, 0); }
-    if (room.lab === 'phys') { this.put('rtable', f, uL - 0.75, 1.2, y, -1, 0); this.put('physSet', f, uL - 0.75, 1.2, y - 0.13, -1, 0); }
+    if (room.lab === 'chem') this.plane(poster, 2.6, 1.42, w1, uL - 0.12, vL / 2 - 0.3, y + 1.85, -1, 0);
+    else this.plane(poster, 1.1, 1.42, w1, uL - 0.12, vL / 2 - 0.3, y + 1.75, -1, 0);
+    this.plane(this.M.posterSafety, 0.85, 1.1, w1, uL - 0.12, vL / 2 + 1.9, y + 1.7, -1, 0);
+    this.put('extinguisher', w1, uL - 0.2, vL - 2.35, y, -1, 0);
+    if (room.lab === 'bio') { this.put('skeleton', w1, uL - 0.55, 0.65, y, -1, 0); }
+    if (room.lab === 'phys') { this.put('rtable', w1, uL - 0.75, 1.2, y, -1, 0); this.put('physSet', w1, uL - 0.75, 1.2, y - 0.13, -1, 0); }
   }
   fIT(f, uL, vL, y, top, room) {
     this.boardWall(f, uL, vL, y, room, { chalk: false });
@@ -1974,13 +1805,13 @@ export class World {
   }
   fMusic(f, uL, vL, y, top, room) {
     this.boardWall(f, uL, vL, y, room);
-    this.usable('piano', f, 1.1, 1.3, y, 1, 0, { type: 'inst', inst: 'piano', label: 'Chơi đàn piano' }, 0.75);
-    this.coll.frameBox(f, 0.8, 1.4, 0.55, 2.05, y, y + 1.3);
+    this.usable('piano', f, 6.05, 0.48, y, 0, -1, { type: 'inst', inst: 'piano', label: 'Chơi đàn piano' }, 0.75);      // (piano and drums used to stand in front of the two doors)
+    this.coll.frameBox(f, 5.3, 6.8, 0.15, 0.8, y, y + 1.3);
     this.usable('organ', f, 0.9, vL - 1.3, y, 1, 0, { type: 'inst', inst: 'organ', label: 'Chơi đàn organ' }, 0.6);
-    this.usable('drumKit', f, uL - 1.1, 1.35, y, -1, 0, { type: 'inst', inst: 'drums', label: 'Chơi bộ trống' }, 0.8);
+    this.usable('drumKit', f, uL - 1.1, 2.5, y, -1, 0, { type: 'inst', inst: 'drums', label: 'Chơi bộ trống' }, 0.8);
     this.usable('xylophone', f, uL - 0.9, vL / 2 + 0.2, y, -1, 0, { type: 'inst', inst: 'xylo', label: 'Gõ đàn mộc cầm (xylophone)' }, 0.6);
     this.usable('danTranh', f, uL - 0.9, vL - 1.25, y, -1, 0, { type: 'inst', inst: 'tranh', label: 'Gảy đàn tranh' }, 0.65);
-    for (const u of [2.9, 3.7, 4.5]) this.usable('guitarStand', f, u, 0.35, y, 0, 1, { type: 'inst', inst: 'guitar', label: 'Chơi đàn guitar' }, 0.7);
+    for (const u of [2.9, 3.7, 4.5]) this.usable('guitarStand', f, u, 0.35, y, 0, -1, { type: 'inst', inst: 'guitar', label: 'Chơi đàn guitar' }, 0.7);
     for (const v of [0.4, vL - 0.4]) this.put('speaker', f, 0.4, v, y, 1, 0);
     const sy = f.yaw(-1, 0);
     for (let u = 2.9; u < uL - 2.3; u += 1.2) for (let v = 1.5; v < vL - 0.8; v += 0.85) {
@@ -1991,12 +1822,11 @@ export class World {
   }
   fArt(f, uL, vL, y, top, room) {
     this.boardWall(f, uL, vL, y, room);
-    this.boxIn(this.M.white, f, 1.0, 1.8, vL / 2 - 0.5, vL / 2 + 0.5, y, y + 0.8, { collide: true });
-    this.boxIn(this.M.orange, f, 1.2, 1.5, vL / 2 - 0.2, vL / 2 + 0.1, y + 0.8, y + 1.1);
+    stillLife(this, f, 1.4, vL / 2, y);
     const sy = f.yaw(-1, 0);
     for (let u = 3.0; u < uL - 0.8; u += 1.6) for (let v = 1.3; v < vL - 0.9; v += 1.5) {
       const [x, z] = f.p(u, v);
-      this.inst.place('easel', x, y, z, sy);
+      this.inst.place('easel', x, y, z, sy); painting(this, x, y, z, sy, Math.round(u * 5 + v * 3));
       const [ox, oz] = rotY(0, 0.75, sy);
       this.inst.place('stool', x + ox, y, z + oz, sy); this.seatAt(x + ox, y, z + oz, sy, 0.68, 'Ngồi vẽ tranh').act = 'paint';
       this.coll.frameBox(f, u - 0.25, u + 0.2, v - 0.35, v + 0.35, y, y + 1.6);
@@ -2018,7 +1848,7 @@ export class World {
       k++;
     }
     // workbenches with pegboard, Arduino, breadboard, multimeter, soldering station
-    for (const v of [vL * 0.28, vL * 0.72]) this.usable('stemBench', f, uL - 0.55, v, y, -1, 0, { type: 'act', act: 'circuit', label: 'Lắp mạch điện – đo bằng đồng hồ vạn năng' }, 0.75);
+    for (const v of [vL * 0.28, vL * 0.72]) this.usable('stemBench', f, uL - 0.55, v, y, 1, 0, { type: 'act', act: 'circuit', label: 'Lắp mạch điện – đo bằng đồng hồ vạn năng' }, 0.75);
     // 3D printers on the side table near the board
     this.put('rtable', f, 1.0, vL - 1.0, y, 1, 0);
     this.coll.frameBox(f, 0.6, 1.4, vL - 1.5, vL - 0.5, y, y + 0.78);
@@ -2059,7 +1889,7 @@ export class World {
       this.inst.place('chairBlue', x, y, z, yaw); this.seatAt(x, y, z, yaw, 0.46);
     }
     this.plane(M.flag, 1.5, 1.0, f, uL - 0.12, vL / 2, y + 2.0, -1, 0);
-    this.put('cabinet', f, 0.4, vL - 0.8, y, 1, 0); this.coll.frameBox(f, 0.15, 0.65, vL - 1.6, vL, y, y + 1.9);
+    this.put('cabinet', f, 0.4, vL - 0.8, y, 1, 0); this.coll.frameBox(f, 0.15, 0.65, vL - 1.6, vL, y, y + 1.9); this.hang('timetable', 1.1, 0.77, f, uL - 0.1, vL / 2 - 2.2, y + 1.75, -1); this.hang('clock', 0.36, 0.36, f, uL - 0.1, vL / 2, y + 2.8, -1);
   }
   fOffice(f, uL, vL, y, top, room) {
     const M = this.M;
@@ -2067,13 +1897,13 @@ export class World {
     this.coll.frameBox(f, uL / 2 - 0.7, uL / 2 + 0.7, vL - 1.95, vL - 1.25, y, y + 0.8);
     this.seatLocal(f, uL / 2, vL - 1.6, y, dy, 0, 0.55, 0.46);
     for (const du of [-0.45, 0.45]) { const [x, z] = f.p(uL / 2 + du, vL - 2.5), yaw = f.yaw(0, 1); this.inst.place('chairBlue', x, y, z, yaw); this.seatAt(x, y, z, yaw, 0.46); }
-    this.plane(M.flag, 1.5, 1.0, f, uL / 2, vL - 0.12, y + 2.0, 0, -1);
+    this.plane(M.flag, 1.5, 1.0, f, 0.12, vL - 1.6, y + 2.0, 1, 0);      // (on the wall, the windows stay free)
     const sofaYaw = this.put('sofa', f, 1.2, 2.6, y, 1, 0);
     for (const lx of [-0.6, 0, 0.6]) this.seatLocal(f, 1.2, 2.6, y, sofaYaw, lx, 0.05, 0.44);
     this.coll.frameBox(f, 0.75, 1.65, 1.6, 3.6, y, y + 0.5);
     this.boxIn(M.woodDark, f, 2.0, 2.8, 2.2, 3.0, y, y + 0.42, { collide: true });
     this.put('cabinet', f, uL - 0.35, 1.6, y, -1, 0); this.coll.frameBox(f, uL - 0.6, uL - 0.1, 0.8, 2.4, y, y + 1.9);
-    this.put('pot', f, uL - 0.6, vL - 0.6, y, 0, 1);
+    this.put('pot', f, uL - 0.6, vL - 0.6, y, 0, 1); this.hang('notice', 1.7, 1.09, f, 0.1, 2.6, y + 1.62, 1); this.hang('timetable', 1.1, 0.77, f, uL - 0.1, vL / 2, y + 1.65, -1); this.hang('clock', 0.36, 0.36, f, uL - 0.1, vL / 2, y + 2.6, -1);
     if (room.principal) { const [hx, hz] = f.p(uL / 2, vL - 2.9); this.addInteract({ type: 'honor', pos: new V3(hx, y, hz), label: 'Xem Bảng vàng thành tích' }); }
     if (room.type === 'union') this.plane(M.banner, 3.2, 0.32, f, 0.12, vL / 2, y + 2.4, 1, 0);
   }
@@ -2084,18 +1914,7 @@ export class World {
       this.seatLocal(f, u, vL - 1.3, y, yaw, 0, 0.2, 0.62, 'Nằm nghỉ');
     }
     this.put('cabinet', f, 0.35, 1.8, y, 1, 0); this.coll.frameBox(f, 0.1, 0.6, 1.0, 2.6, y, y + 1.9);
-    const dy = this.put('tdesk', f, uL - 1.2, 1.5, y, -1, 0);
-    this.coll.frameBox(f, uL - 1.55, uL - 0.85, 0.8, 2.2, y, y + 0.8);
-    this.seatLocal(f, uL - 1.2, 1.5, y, dy, 0, 0.55, 0.46);
-  }
-  fWC(f, uL, vL, y) {
-    const M = this.M;
-    for (let u = 0.1; u < uL - 0.9; u += 1.1) {
-      this.boxIn(M.lightBlue, f, u, u + 0.05, vL - 1.6, vL, y, y + 2.0, { collide: true });
-      this.boxIn(M.porcelain, f, u + 0.35, u + 0.75, vL - 0.7, vL - 0.15, y, y + 0.42);
-    }
-    for (let u = 0.6; u < uL - 0.5; u += 0.9) this.put('sink', f, u, 0.45, y, 0, 1);
-    this.boxIn(M.steel, f, 0.3, uL - 0.3, 0.11, 0.13, y + 1.1, y + 1.9);
+    sickRoom(this, f, uL, vL, y);
   }
   fHall(f, uL, vL, y, top, room) {
     for (const v of [1.5, vL - 1.5]) {
@@ -2107,31 +1926,18 @@ export class World {
   }
 
   // ---------------------------------------------------------------- trees, fans, balls
+  /** kind: one of nature.js, or 'green' / 'autumn' = campustrees.js picks the kind that belongs there. */
   tree(x, z, s = 1, collide = true, kind = 'green', y0 = 0) {
-    const h = 3.6 * s;
-    this.b.geo(this.M.bark, new THREE.CylinderGeometry(0.13 * s, 0.22 * s, h, 8, 1), [x, y0 + h / 2, z]);
-    let seed = (Math.floor((x * 31 + z * 17) * 100) | 0) & 0x7fffffff || 7;
-    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-    // branches start ON the trunk and grow outward/upward into the crown (no floating sticks)
-    for (let i = 0; i < 3; i++) {
-      const a = rnd() * TAU, len = 1.5 * s, by = y0 + h * (0.68 + rnd() * 0.2);
-      const dir = new V3(Math.cos(a) * 0.72, 0.7, Math.sin(a) * 0.72).normalize();
-      const g = new THREE.CylinderGeometry(0.045 * s, 0.08 * s, len, 5);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), dir));
-      this.b.geo(this.M.bark, g, [x + dir.x * len / 2, by + dir.y * len / 2, z + dir.z * len / 2]);
-    }
-    const hue = kind === 'autumn' ? [0.02 + rnd() * 0.09, 0.7, 0.45] : [0.25 + rnd() * 0.06, 0.45, 0.38];
-    const cy = y0 + h + 0.8 * s, rx = 2.6 * s, ry = 1.8 * s;
-    for (let i = 0; i < 70; i++) {
-      const u = rnd() * 2 - 1, th = rnd() * TAU, r = Math.cbrt(rnd());
-      this.leafCards.push({ p: [x + Math.sqrt(1 - u * u) * Math.cos(th) * rx * r, cy + u * ry * r, z + Math.sqrt(1 - u * u) * Math.sin(th) * rx * r], r: [rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI], s: (1.2 + rnd() * 0.8) * s, hue });
-    }
-    if (collide) this.coll.aabb(x - 0.3 * s, x + 0.3 * s, z - 0.3 * s, z + 0.3 * s, y0, y0 + h);
+    this.trees.add(kind, x, y0, z, s);
+    if (collide) this.coll.aabb(x - 0.3 * s, x + 0.3 * s, z - 0.3 * s, z + 0.3 * s, y0, y0 + 3.6 * s);
   }
+  /** Small brick ring with plants round a tree that stands in the paving (foot of the tree: 0.26). */
+  treeRing(x, z) { this.inst.place('palmRing', x, 0, z, 0); this.fl.poly([[x - 0.62, z - 0.62], [x + 0.62, z - 0.62], [x + 0.62, z + 0.62], [x - 0.62, z + 0.62]], 0.3); plantBed(this.leafCards, x, z, 0.28, 0.34); }
   leafClump(x, y, z, size, hue) {
     for (let i = 0; i < 6; i++) this.leafCards.push({ p: [x + (Math.random() - 0.5) * size, y + Math.random() * 0.4, z + (Math.random() - 0.5) * size * 1.4], r: [Math.random() * 3, Math.random() * 3, Math.random() * 3], s: 1.0, hue: [hue, 0.5, 0.35] });
   }
   finishTrees() {
+    const all = this.leaves = new THREE.Group(); all.name = 'trees'; this.root.add(all); this.trees.build(all); if (this.flowers) all.add(flowerMesh(this.flowers));      // (weather.js hides this group while it looks for what lies under the sky)
     if (!this.leafCards.length) return;
     const lt = T.leafClusterTexture();
     const mat = new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 });
@@ -2145,7 +1951,7 @@ export class World {
     inst.castShadow = true; inst.receiveShadow = true;
     inst.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
     inst.computeBoundingSphere();
-    this.root.add(inst); this.leaves = inst;
+    all.add(inst);
   }
   buildFans() {
     if (!this.fans.length) return;
@@ -2430,6 +2236,7 @@ export class World {
 
   update(dt, t, player) {
     for (const f of this.animated) f(dt, t);
+    if (player) this.trees.update(player.pos.x, player.pos.z);
     this.updateBalls(dt, player);
   }
 }

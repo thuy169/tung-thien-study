@@ -9,12 +9,12 @@ function hash(x, y, seed) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 function smooth(t) { return t * t * (3 - 2 * t); }
-function vnoise(x, y, seed = 1, period = 0) {
+function vnoise(x, y, seed = 1, period = 0, periodY = period) {
   const xi = Math.floor(x), yi = Math.floor(y);
   const xf = x - xi, yf = y - yi;
-  const w = (a) => (period ? ((a % period) + period) % period : a);
-  const a = hash(w(xi), w(yi), seed), b = hash(w(xi + 1), w(yi), seed);
-  const c = hash(w(xi), w(yi + 1), seed), d = hash(w(xi + 1), w(yi + 1), seed);
+  const w = (a, p = period) => (p ? ((a % p) + p) % p : a), y0 = w(yi, periodY), y1 = w(yi + 1, periodY);
+  const a = hash(w(xi), y0, seed), b = hash(w(xi + 1), y0, seed);
+  const c = hash(w(xi), y1, seed), d = hash(w(xi + 1), y1, seed);
   const u = smooth(xf), v = smooth(yf);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
@@ -92,17 +92,14 @@ function pack(g, repeat = [1, 1]) {
 }
 
 // ------------------------------------------------------------------ material textures
+/** Varnished wood. The fibres run along u: growth rings, fine fibres and pores are all long in that direction (crossing them looks like wickerwork). */
 export function woodTexture(size = 512, tone = [150, 98, 58]) {
-  const dark = tone.map(v => v * 0.62);
+  const dark = tone.map(v => v * 0.6), grain = (u, v, nu, nv, seed, oct = 3) => { let s = 0, a = 0.5, n = 0; for (let i = 0, f = 1; i < oct; i++, f *= 2) { s += a * vnoise(u * nu * f, v * nv * f, seed + i * 17, nu * f, nv * f); n += a; a *= 0.55; } return s / n; };
   return pack(generate(size, (u, v) => {
-    const warp = fbm(u * 4, v * 30, 3, 4, 4) * 6;
-    const ring = Math.sin((v * 34 + warp) * Math.PI) * 0.5 + 0.5;
-    const fine = fbm(u * 64, v * 2, 7, 3, 64);
-    const t = clamp01(ring * 0.65 + fine * 0.35);
-    const c = mixc(tone, dark, Math.pow(t, 1.6));
-    const pore = fbm(u * 200, v * 8, 11, 2, 200) > 0.72 ? 0.85 : 1;
-    return [c[0] * pore, c[1] * pore, c[2] * pore, t * 0.25 + (pore < 1 ? -0.1 : 0), 0.45 + t * 0.2];
-  }, { normalStrength: 1.2, rough: true }));
+    const warp = grain(u, v, 2, 5, 3) * 9 + grain(u, v, 5, 12, 5, 2) * 1.6, ring = Math.pow(Math.sin((v * 22 + warp) * Math.PI) * 0.5 + 0.5, 2.2), fibre = grain(u, v, 5, 90, 7), broad = grain(u, v, 1, 3, 13, 2);
+    const t = clamp01(ring * 0.5 + (fibre - 0.28) * 0.75 + (broad - 0.5) * 0.35), c = mixc(tone, dark, t), pore = grain(u, v, 14, 220, 11, 1) > 0.86 ? 0.8 : 1;
+    return [c[0] * pore, c[1] * pore, c[2] * pore, 0.35 - t * 0.2 - (pore < 1 ? 0.15 : 0), 0.42 + t * 0.25];
+  }, { normalStrength: 0.9, rough: true }));
 }
 
 /** Cream ceramic floor tiles, 2x2 tiles per texture. */
@@ -236,15 +233,16 @@ export function bannerTexture(text, { bg = '#b3201b', fg = '#ffd54a', w = 2048, 
   return toTexture(c);
 }
 
+/** Centred line of text that is made smaller until it fits into maxW. */
+function fitText(ctx, s, x, y, px, maxW, font = 'bold', face = '"Segoe UI", Arial, sans-serif') { do { ctx.font = `${font} ${px}px ${face}`; } while (ctx.measureText(s).width > maxW && (px -= 2) > 10); ctx.fillText(s, x, y); }
+
 export function schoolSignTexture() {
-  const w = 2048, h = 420, c = mkCanvas(w, h), ctx = c.getContext('2d');
+  const w = 4096, h = 272, c = mkCanvas(w, h), ctx = c.getContext('2d');      // the board is 13 × 0.86 m: the same proportion, or the letters come out stretched
   const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1f4e9c'); g.addColorStop(1, '#173a76');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#f2d16b'; ctx.lineWidth = 10; ctx.strokeRect(18, 18, w - 36, h - 36);
-  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 70px "Segoe UI", Arial, sans-serif'; ctx.fillText('SỞ GIÁO DỤC VÀ ĐÀO TẠO HÀ NỘI', w / 2, 110);
-  ctx.fillStyle = '#ffe27a'; ctx.font = 'bold 150px "Segoe UI", Arial, sans-serif'; ctx.fillText('TRƯỜNG THPT TÙNG THIỆN', w / 2, 250);
-  ctx.fillStyle = '#dfe8ff'; ctx.font = '56px "Segoe UI", Arial, sans-serif'; ctx.fillText('Sơn Tây – Hà Nội', w / 2, 355);
+  ctx.strokeStyle = '#f2d16b'; ctx.lineWidth = 7; ctx.strokeRect(14, 14, w - 28, h - 28);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff'; fitText(ctx, 'SỞ GIÁO DỤC VÀ ĐÀO TẠO HÀ NỘI', w / 2, 72, 80, w * 0.8);
+  ctx.fillStyle = '#ffe27a'; fitText(ctx, 'TRƯỜNG THPT TÙNG THIỆN', w / 2, 184, 136, w * 0.8);
   return toTexture(c);
 }
 
@@ -254,7 +252,7 @@ export function corkboardTexture() {
   for (let i = 0; i < w * h; i++) { const n = Math.random(); img.data[i * 4] = 170 + n * 40; img.data[i * 4 + 1] = 125 + n * 30; img.data[i * 4 + 2] = 80 + n * 20; img.data[i * 4 + 3] = 255; }
   ctx.putImageData(img, 0, 0);
   ctx.fillStyle = '#b3201b'; ctx.fillRect(0, 0, w, 90);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 60px "Segoe UI", Arial'; ctx.textAlign = 'center'; ctx.fillText('BẢNG TIN LỚP 12A1', w / 2, 66);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 60px "Segoe UI", Arial'; ctx.textAlign = 'center'; ctx.fillText('BẢNG TIN', w / 2, 66);      // (one texture for all rooms)
   ctx.textAlign = 'left';
   const papers = [
     [40, 120, 280, 220, '#fdfbf3', 'Thời khóa biểu'], [350, 130, 300, 200, '#fff6d6', 'Lịch thi thử'], [690, 115, 290, 250, '#eef6ff', 'Nội quy lớp học'],
@@ -298,6 +296,28 @@ export function flagTexture() {
 }
 
 /** Leaf cluster billboard with alpha. */
+/** Net of white cord, 4 × 4 meshes, the holes transparent (a trace of white in them keeps the cords white from afar). */
+export function netTexture() {
+  const c = mkCanvas(128), g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,0.012)'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff';
+  for (let i = 0; i < 4; i++) { g.fillRect(i * 32 + 14, 0, 4, 128); g.fillRect(0, i * 32 + 14, 128, 4); } for (let i = 0; i < 16; i++) { g.beginPath(); g.arc((i % 4) * 32 + 16, Math.floor(i / 4) * 32 + 16, 4, 0, 7); g.fill(); }
+  return toTexture(c);
+}
+/** Ribbed sheet metal, 1 m wide: four ribs with a light and a dark flank, dirt running down. White – the material gives the colour. */
+export function ribTexture() {
+  const c = mkCanvas(128), g = c.getContext('2d'), grey = (v, x, w) => { g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, w, 128); }; grey(246, 0, 128);
+  for (let i = 0; i < 4; i++) { const x = i * 32 + 10; grey(214, x, 3); grey(255, x + 3, 8); grey(150, x + 11, 4); grey(204, x + 15, 3); }
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(96,84,66,${0.02 + (i % 5) * 0.012})`; g.fillRect((i * 47) % 128, 0, 1 + (i % 3) * 2, 128); }
+  return toTexture(c);
+}
+/** A handful of blossoms seen from above, white petals (coloured by the instance) round a dark yellow middle. */
+export function flowerTexture() {
+  const c = mkCanvas(256), g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,0.012)'; g.fillRect(0, 0, 256, 256);
+  for (const [x, y, r, a] of [[60, 66, 40, 0.2], [150, 48, 34, 0.9], [206, 112, 38, 0.4], [118, 122, 42, 1.3], [44, 164, 36, 0.7], [176, 190, 42, 0.1], [98, 212, 34, 0.5]]) {
+    for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 9; i++) { const t = a + (i + ring * 0.5) * 0.698, k = ring ? 0.62 : 1, v = ring ? 255 : 206 + (i % 3) * 14; g.save(); g.translate(x, y); g.rotate(t); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(r * 0.56 * k, 0, r * 0.44 * k, r * 0.23, 0, 0, 7); g.fill(); g.restore(); }
+    g.fillStyle = '#8f7a34'; g.beginPath(); g.arc(x, y, r * 0.2, 0, 7); g.fill();
+  }
+  return toTexture(c);
+}
 export function leafClusterTexture(size = 256) {
   const c = mkCanvas(size), ctx = c.getContext('2d');
   for (let i = 0; i < 170; i++) {
@@ -452,7 +472,7 @@ export function pitchTexture(W, H, track = 4.5) {
   return t;
 }
 
-export function courtTexture(W = 28, H = 15) {
+export function courtTexture(W = 28, H = 15, R3 = 6.75) {      // R3 = radius of the three-point line
   const ppm = 48, c = mkCanvas(W * ppm, H * ppm), ctx = c.getContext('2d'), px = (m) => m * ppm;
   ctx.fillStyle = '#3aa65a'; ctx.fillRect(0, 0, c.width, c.height);
   ctx.fillStyle = '#c84a3c';
@@ -467,10 +487,10 @@ export function courtTexture(W = 28, H = 15) {
   const arc = (x, r, a0, a1) => { ctx.beginPath(); ctx.arc(x, 0, r, a0, a1); ctx.stroke(); }, line = (...p) => { ctx.beginPath(); ctx.moveTo(px(p[0]), px(p[1])); ctx.lineTo(px(p[2]), px(p[3])); ctx.stroke(); };
   for (const s of [0, 1]) {
     ctx.save(); ctx.translate(s ? c.width : 0, c.height / 2); if (s) ctx.scale(-1, 1);
-    const hx = 1.6, cy = H / 2 - 0.9, q = Math.asin(cy / 6.75), ex = hx + 6.75 * Math.cos(q);
+    const hx = 1.575, cy = H / 2 - 0.9, q = Math.asin(cy / R3), ex = hx + R3 * Math.cos(q);
     ctx.strokeRect(px(0.1), px(-2.45), px(5.7), px(4.9)); arc(px(5.8), px(1.8), -Math.PI / 2, Math.PI / 2);
     ctx.save(); ctx.setLineDash([px(0.35), px(0.35)]); arc(px(5.8), px(1.8), Math.PI / 2, Math.PI * 1.5); ctx.restore();
-    arc(px(hx), px(6.75), -q, q); line(0.1, -cy, ex, -cy); line(0.1, cy, ex, cy); arc(px(hx), px(1.25), -Math.PI / 2, Math.PI / 2);
+    arc(px(hx), px(R3), -q, q); line(0.1, -cy, ex, -cy); line(0.1, cy, ex, cy); arc(px(hx), px(1.25), -Math.PI / 2, Math.PI / 2);
     for (const k of [-1, 1]) for (const x of [1.75, 2.6, 3.45, 4.3]) line(x, k * 2.45, x, k * 2.62);
     ctx.restore();
   }
@@ -488,15 +508,22 @@ export function letterSignTexture(text, color = '#d7261e') {
   return t;
 }
 
-export function olympicPanelTexture() {
+/** Board on the sports hall: a basketball, a volleyball and a football above the name of the hall. */
+export function sportsPanelTexture() {
   const c = mkCanvas(1024, 512), ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#8b5531'); g.addColorStop(1, '#7a4a2a');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 512);
   for (let x = 0; x < 1024; x += 64) { ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(x, 0, 3, 512); }
-  const cols = ['#0085c7', '#222', '#df0024', '#f4c300', '#009f3d'];
-  const pos = [[392, 180], [512, 180], [632, 180], [452, 230], [572, 230]];
-  ctx.lineWidth = 14;
-  pos.forEach(([x, y], i) => { ctx.strokeStyle = cols[i]; ctx.beginPath(); ctx.arc(x, y, 52, 0, Math.PI * 2); ctx.stroke(); });
+  const R = 74, ball = (x, fill, line, draw) => {
+    ctx.save(); ctx.translate(x, 190); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); ctx.save(); ctx.clip(); ctx.strokeStyle = line; ctx.lineWidth = 6; ctx.lineCap = 'round'; draw(); ctx.restore();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }, line = (...p) => { ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }, arc = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); };
+  ball(302, '#d8742f', '#3a2013', () => { line([-R, 0], [R, 0]); line([0, -R], [0, R]); arc(-R * 1.28, 0, R * 0.95); arc(R * 1.28, 0, R * 0.95); });
+  ball(512, '#f4f1e6', '#2f5f9e', () => { for (let k = 0; k < 3; k++) { ctx.save(); ctx.rotate(k * Math.PI * 2 / 3); arc(-R * 0.95, -R * 0.5, R * 1.08); arc(-R * 1.1, -R * 0.62, R * 0.94); ctx.restore(); } });
+  ball(722, '#f7f7f5', '#222', () => {
+    const at = (k, r) => [Math.sin(k * Math.PI * 2 / 5) * r, -Math.cos(k * Math.PI * 2 / 5) * r]; ctx.fillStyle = '#222'; ctx.beginPath(); for (let k = 0; k < 5; k++) ctx.lineTo(...at(k, R * 0.36)); ctx.fill();
+    for (let k = 0; k < 5; k++) { line(at(k, R * 0.36), at(k, R * 0.74)); line(at(k + 0.5, R * 0.86), at(k, R * 0.74), at(k - 0.5, R * 0.86)); ctx.beginPath(); ctx.moveTo(...at(k, R * 0.74)); ctx.lineTo(...at(k + 0.2, R)); ctx.lineTo(...at(k - 0.2, R)); ctx.fill(); }
+  });
   ctx.fillStyle = '#fff'; ctx.font = 'bold 54px "Segoe UI", Arial'; ctx.textAlign = 'center'; ctx.fillText('NHÀ ĐA NĂNG', 512, 380);
   return toTexture(c);
 }
@@ -506,10 +533,9 @@ export function honorBoardTexture() {
   const g = ctx.createLinearGradient(0, 0, 0, 640); g.addColorStop(0, '#8e1b14'); g.addColorStop(1, '#5e0f0b');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 640);
   ctx.strokeStyle = '#f2cf6b'; ctx.lineWidth = 16; ctx.strokeRect(20, 20, 984, 600);
-  ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.font = 'bold 84px "Times New Roman", serif';
-  ctx.fillText('BẢNG VÀNG THÀNH TÍCH', 512, 130);
-  ctx.font = '40px "Segoe UI", Arial'; ctx.fillStyle = '#ffeec2';
-  ['Nhấn E để xem kết quả các nhóm học', 'Học sinh giỏi Quốc tế – Quốc gia – Thành phố', 'Niềm tự hào Xứ Đoài'].forEach((s, i) => ctx.fillText(s, 512, 260 + i * 90));
+  ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; fitText(ctx, 'BẢNG VÀNG THÀNH TÍCH', 512, 130, 84, 880, 'bold', '"Times New Roman", serif');
+  ctx.fillStyle = '#ffeec2';
+  ['Nhấn E để xem kết quả các nhóm học', 'Học sinh giỏi Quốc tế – Quốc gia – Thành phố', 'Niềm tự hào Xứ Đoài'].forEach((s, i) => fitText(ctx, s, 512, 260 + i * 90, 40, 880, ''));
   return toTexture(c);
 }
 
@@ -517,15 +543,15 @@ export function honorBoardTexture() {
 export class LabelAtlas {
   constructor(cols = 8, rows = 24, cw = 256, ch = 80) {
     this.cols = cols; this.rows = rows; this.cw = cw; this.ch = ch; this.n = 0;
-    this.canvas = mkCanvas(cols * cw, rows * ch);
+    this.canvas = mkCanvas(cols * cw, rows * ch); this.at = new Map();
     this.ctx = this.canvas.getContext('2d');
     this.texture = toTexture(this.canvas);
     this.texture.wrapS = this.texture.wrapT = THREE.ClampToEdgeWrapping;
   }
   /** Draw a label; returns UV rect [u0, v0, u1, v1]. */
   add(text, sub = '', { bg = '#1f4e9c', fg = '#ffffff' } = {}) {
-    const i = this.n++ % (this.cols * this.rows);
-    const x = (i % this.cols) * this.cw, y = Math.floor(i / this.cols) * this.ch, ctx = this.ctx;
+    const key = text + '|' + sub + bg + fg, i = this.at.has(key) ? this.at.get(key) : this.n++ % (this.cols * this.rows), old = this.at.has(key); this.at.set(key, i);      // (WC, Lên tầng …: the same words share a cell)
+    const x = (i % this.cols) * this.cw, y = Math.floor(i / this.cols) * this.ch, ctx = this.ctx, uv = [x / this.canvas.width, 1 - (y + this.ch) / this.canvas.height, (x + this.cw) / this.canvas.width, 1 - y / this.canvas.height]; if (old) return uv;
     ctx.fillStyle = bg; ctx.fillRect(x, y, this.cw, this.ch);
     ctx.strokeStyle = '#f2d16b'; ctx.lineWidth = 4; ctx.strokeRect(x + 4, y + 4, this.cw - 8, this.ch - 8);
     ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -538,6 +564,26 @@ export class LabelAtlas {
     const W = this.canvas.width, H = this.canvas.height;
     return [x / W, 1 - (y + this.ch) / H, (x + this.cw) / W, 1 - y / H];
   }
+}
+
+/** Drain cover plates of cast concrete with slots, seen from above: 4 plates of 0.32 × 0.32 m per texture. */
+export function drainTexture() {
+  const c = mkCanvas(256, 64), ctx = c.getContext('2d'); ctx.fillStyle = '#8d8a83'; ctx.fillRect(0, 0, 256, 64);
+  const img = ctx.getImageData(0, 0, 256, 64); for (let i = 0; i < 256 * 64; i++) { const n = 0.86 + fbm((i % 256) / 6, Math.floor(i / 256) / 6, 141, 3) * 0.3; for (let k = 0; k < 3; k++) img.data[i * 4 + k] *= n; } ctx.putImageData(img, 0, 0);
+  for (let p = 0; p < 4; p++) { ctx.fillStyle = '#4a4843'; ctx.fillRect(p * 64, 0, 2, 64); ctx.fillStyle = '#24221f'; for (let i = 0; i < 6; i++) for (const y of [9, 36]) ctx.fillRect(p * 64 + 9 + i * 8.6, y, 4, 19); }
+  ctx.fillStyle = '#5c5953'; ctx.fillRect(0, 0, 256, 3); ctx.fillRect(0, 61, 256, 3); return toTexture(c);
+}
+
+/** Brickwork as built: red bricks 22 × 7 cm in stretcher bond, pale cement joints. One texture = 0.96 m (4 bricks × 12 courses). */
+export function brickWallTexture(size = 512) {
+  const cols = 4, rows = 12;
+  return pack(generate(size, (u, v) => {
+    const ry = v * rows, row = Math.floor(ry), bx = u * cols + (row % 2) * 0.5, col = Math.floor(bx), fx = (bx - col) * 24, fy = (ry - row) * 8, wob = (fbm(u * 40, v * 40, 131, 2, 40) - 0.5) * 0.5;
+    const e = Math.min(fx, 24 - fx, fy, 8 - fy) + wob, id = hash(((col % cols) + cols) % cols, row, 133), n = fbm(u * 60, v * 60, 135, 3, 60), dirt = fbm(u * 5, v * 5, 137, 3, 5);
+    if (e < 0.55) { const k = 0.82 + n * 0.22 - dirt * 0.12; return [186 * k, 176 * k, 160 * k, 0.1 + n * 0.1, 1]; }
+    let c = mixc([178, 82, 56], [136, 58, 42], id); if (id > 0.88) c = [104, 52, 44]; const k = (0.86 + n * 0.26) * (1 - dirt * 0.16) * (e < 0.95 ? 0.92 : 1);
+    return [c[0] * k, c[1] * k, c[2] * k, 0.75 + n * 0.2, 0.86];
+  }, { normalStrength: 2.2, rough: true }));
 }
 
 function roundRectPath(ctx, x, y, w, h, r) {

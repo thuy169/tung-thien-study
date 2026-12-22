@@ -1,11 +1,4 @@
-// Sự kiện Noel: tự bật từ 1/12 đến hết 10/1 hằng năm.
-// Muốn luôn bật / luôn tắt: đổi MODE thành 'on' hoặc 'off'. Thử nhanh: thêm ?noel=1 hoặc ?noel=0 vào địa chỉ.
-const MODE = 'auto';
-
-export const NOEL = (() => {
-  const q = /[?&]noel=([01])/.exec(location.search);
-  if (q) return q[1] === '1';
-  if (MODE !== 'auto') return MODE === 'on';
-  const d = new Date();
-  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 10);
-})();
+// Trang trí Noel (cây thông, đèn, người tuyết, ông già Noel, tuyết rơi nhẹ): mặc định TẮT, bật trong Cài đặt → “Trang trí Noel”.
+// Thử nhanh không cần lưu: thêm ?noel=1 hoặc ?noel=0 vào địa chỉ. Đổi lựa chọn có tác dụng ở lần mở trang sau.
+import { loadSettings } from './config.js';
+export const NOEL = (() => { const q = /[?&]noel=([01])/.exec(location.search); return q ? q[1] === '1' : loadSettings().noel === true; })();

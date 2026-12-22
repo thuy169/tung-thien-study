@@ -1,5 +1,7 @@
 import { EAST } from './roads.js';
-// Bản đồ nhỏ ở góc màn hình: xoay theo hướng nhìn (phía trước luôn ở trên), tự thu nhỏ khi chạy nhanh,
+import { NORTH } from './geo.js';
+import { placeName } from './arrival.js';
+// Bản đồ nhỏ ở góc màn hình: hướng Bắc thật luôn ở trên (giống bản đồ lớn), mũi tên xoay theo hướng nhìn, tự thu nhỏ khi chạy nhanh,
 // hiện đường phố, nhà, mặt nước, công an, bạn bè, xe đang đỗ và điểm đến của việc đang nhận.
 // Dữ liệu đường ngoài trường: © OpenStreetMap contributors (ghi trong bảng bản đồ lớn, phím M).
 const SIZE = 190, PX = 2;      // CSS size and pixel density of the canvas
@@ -20,13 +22,13 @@ export class MiniMap {
   }
   show(on) { this.box.style.display = on ? '' : 'none'; }
   update(dt) {
-    this.t -= dt; if (this.t > 0) return; this.t = 0.09;
+    const now = performance.now(); if (now < this.t) return; const gone = Math.min(1, (now - (this.last || now)) / 1000); this.last = now; this.t = now + 85;
     const { g, c } = this, p = c.player, W = SIZE * PX, mid = W / 2, px = p.pos.x, pz = p.pos.z;
     const sp = Math.hypot(p.vel.x, p.vel.z), want = Math.min(330, 85 + sp * 4.5); this.R += (want - this.R) * 0.12;
     const R = this.R, s = mid / R, rg = c.region(), near = (x0, x1, z0, z1) => x1 > px - R && x0 < px + R && z1 > pz - R && z0 < pz + R;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C_BG; g.fillRect(0, 0, W, W);
     g.save(); g.beginPath(); g.arc(mid, mid, mid, 0, Math.PI * 2); g.clip();
-    g.translate(mid, mid); g.rotate(p.yaw); g.scale(s, s); g.translate(-px, -pz);
+    g.translate(mid, mid); g.rotate(NORTH); g.scale(s, s); g.translate(-px, -pz);
     const poly = (pts) => { g.beginPath(); for (let i = 0; i < pts.length; i++) i ? g.lineTo(pts[i][0], pts[i][1]) : g.moveTo(pts[i][0], pts[i][1]); g.closePath(); };
     const line = (pts) => { g.beginPath(); for (let i = 0; i < pts.length; i++) i ? g.lineTo(pts[i][0], pts[i][1]) : g.moveTo(pts[i][0], pts[i][1]); g.stroke(); };
     g.lineCap = g.lineJoin = 'round';
@@ -56,7 +58,7 @@ export class MiniMap {
     if (R < 200) { g.fillStyle = C_HOUSE; for (const k of cells) for (const h of k.houses) { const a = h.r[0]; if (Math.abs(a[0] - px) > R + 30 || Math.abs(a[1] - pz) > R + 30) continue; poly(h.r); g.fill(); } for (const k of cells) for (const r of k.marks || []) { poly(r); g.fill(); } }
     g.restore();
     // blips: drawn upright, kept on the rim when they are outside the circle
-    const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw), blink = Math.floor(performance.now() / 250) % 2;
+    const cos = Math.cos(NORTH), sin = Math.sin(NORTH), blink = Math.floor(performance.now() / 250) % 2;
     const at = (x, z, rim = false) => { let dx = (x - px) * s, dy = (z - pz) * s, a = dx * cos - dy * sin, b = dx * sin + dy * cos; const d = Math.hypot(a, b), lim = mid - 9 * PX; if (d > lim) { if (!rim) return null; a *= lim / d; b *= lim / d; } return [mid + a, mid + b]; };
     const dot = (q, r, fill, ring = '#fff') => { if (!q) return; g.beginPath(); g.arc(q[0], q[1], r * PX, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); if (ring) { g.lineWidth = 1.2 * PX; g.strokeStyle = ring; g.stroke(); } };
     g.save(); g.beginPath(); g.arc(mid, mid, mid, 0, Math.PI * 2); g.clip();
@@ -70,21 +72,15 @@ export class MiniMap {
     for (const o of c.others()) dot(at(o.x, o.z, true), 3.4, o.color || '#4cd964');
     const j = c.jobs()?.job, to = j && (j.stage ? j.to : j.from);
     if (to) { const q = at(to.x, to.z, true); dot(q, 5, '#ffd21f', '#3b2f00'); if (q) { g.fillStyle = '#3b2f00'; g.font = `bold ${7 * PX}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(j.type === 'ship' ? '▣' : '$', q[0], q[1] + PX * 0.5); } }
-    // the player: an arrow that always points up
-    g.translate(mid, mid); g.beginPath(); g.moveTo(0, -8 * PX); g.lineTo(6 * PX, 7 * PX); g.lineTo(0, 3.5 * PX); g.lineTo(-6 * PX, 7 * PX); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.2 * PX; g.strokeStyle = '#111'; g.stroke();
+    // the player: an arrow that points where they look
+    g.translate(mid, mid); g.rotate(NORTH - p.yaw); g.beginPath(); g.moveTo(0, -8 * PX); g.lineTo(6 * PX, 7 * PX); g.lineTo(0, 3.5 * PX); g.lineTo(-6 * PX, 7 * PX); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.2 * PX; g.strokeStyle = '#111'; g.stroke();
     g.restore();
-    // true north on the rim (the school's axes are turned 38.7°)
-    const a = p.yaw - (rg?.index?.rot ?? 0.675), nx = mid + Math.sin(a) * (mid - 10 * PX), ny = mid - Math.cos(a) * (mid - 10 * PX);
-    g.beginPath(); g.arc(nx, ny, 7.5 * PX, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill(); g.fillStyle = '#fff'; g.font = `bold ${10 * PX}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('B', nx, ny + PX * 0.5);
-    // the street you are on
-    this.nameT -= 0.09;
+    // true north
+    g.beginPath(); g.arc(mid, 12 * PX, 10 * PX, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill(); g.fillStyle = '#fff'; g.font = `bold ${8.5 * PX}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Bắc', mid, 12.5 * PX);
+    // where you are: landmark, street or ward
+    this.nameT -= gone; if (this.at && Math.hypot(px - this.at[0], pz - this.at[1]) > 30) this.nameT = 0; this.at = [px, pz];
     if (this.nameT <= 0) {
-      this.nameT = 0.5; let best = '', bd = 14;
-      if (Math.abs(px) < 300 && Math.abs(pz) < 300) best = 'Trường THPT Tùng Thiện';
-      else for (const k of cells) for (const r of k.roads) {
-        if (!r.n) continue;
-        for (let i = 0; i < r.p.length - 1; i++) { const A = r.p[i], B = r.p[i + 1], dx = B[0] - A[0], dz = B[1] - A[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - A[0]) * dx + (pz - A[1]) * dz) / L)), d = Math.hypot(px - A[0] - dx * t, pz - A[1] - dz * t) - r.w / 2; if (d < bd) { bd = d; best = r.n; } }
-      }
+      this.nameT = 0.5; const best = placeName(c.world, rg, px, pz);
       if (best !== this.street) this.label.textContent = this.street = best;
     }
   }

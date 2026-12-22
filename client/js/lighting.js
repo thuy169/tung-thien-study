@@ -3,20 +3,21 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { dustSpriteTexture } from './textures.js';
-import { NOEL } from './noel-config.js';
+import { headingToYaw, sunAt } from './geo.js';
+import { Haze } from './haze.js';
 
 export const PRESETS = {
   golden: {
-    label: 'Hoàng hôn (golden hour)', elev: 13, azim: 22, sunColor: 0xffb46e, sunI: 3.4, hemiSky: 0xa8c4ff, hemiGround: 0x6b5a45, hemiI: 0.5,
-    exposure: 0.95, turbidity: 7, rayleigh: 2.6, mie: 0.006, mieG: 0.82, envI: 0.38, interior: 0.25, tube: 0.4, lamps: 0, shafts: 0.2, dust: 1, fog: 0xd7b694,
+    label: 'Hoàng hôn (golden hour)', sun: sunAt(0, 5.05), sunColor: 0xffb46e, sunI: 3.4, hemiSky: 0xa8c4ff, hemiGround: 0x6b5a45, hemiI: 0.5,
+    exposure: 0.95, turbidity: 7, rayleigh: 2.6, mie: 0.006, mieG: 0.82, envI: 0.38, interior: 0.25, tube: 0.4, lamps: 0, shafts: 0.2, dust: 1, haze: [0.8, 0.76, 0.73], glow: [1.5, 1.2, 0.95],      // haze.js: what this sky shows just above the horizon away from the sun, and what is added towards it
   },
   day: {
-    label: 'Ban ngày', elev: 52, azim: 35, sunColor: 0xfff4e2, sunI: 3.0, hemiSky: 0xbcd8ff, hemiGround: 0x7a6b55, hemiI: 0.8,
-    exposure: 0.72, turbidity: 4, rayleigh: 1.2, mie: 0.004, mieG: 0.8, envI: 0.5, interior: 0.45, tube: 0.9, lamps: 0, shafts: 0.07, dust: 0.5, fog: 0xc9dbe8,
+    label: 'Ban ngày', sun: sunAt(0, 2), sunColor: 0xfff4e2, sunI: 3.0, hemiSky: 0xbcd8ff, hemiGround: 0x7a6b55, hemiI: 0.8,
+    exposure: 0.72, turbidity: 4, rayleigh: 1.2, mie: 0.004, mieG: 0.8, envI: 0.5, interior: 0.45, tube: 0.9, lamps: 0, shafts: 0.07, dust: 0.5, haze: [1.22, 1.46, 1.6], glow: [0.7, 0.75, 0.72],
   },
   evening: {
-    label: 'Học buổi tối', elev: -5, azim: 22, sunColor: 0xff8a50, sunI: 0, hemiSky: 0x33406a, hemiGround: 0x1a1612, hemiI: 0.2,
-    exposure: 1.15, turbidity: 10, rayleigh: 3, mie: 0.005, mieG: 0.8, envI: 0.08, interior: 1, tube: 3.2, lamps: 1, shafts: 0, dust: 0.15, fog: 0x1e2333,
+    label: 'Học buổi tối', sun: sunAt(0, 6.36), sunColor: 0xff8a50, sunI: 0, hemiSky: 0x8696c4, hemiGround: 0x45403f, hemiI: 1.7,
+    exposure: 1.15, turbidity: 10, rayleigh: 3, mie: 0.005, mieG: 0.8, envI: 0.2, interior: 1, tube: 3.2, lamps: 1, shafts: 0, dust: 0.15, haze: [0.013, 0.022, 0.036], glow: [0, 0, 0],
   },
 };
 
@@ -32,7 +33,7 @@ export class Lighting {
 
     this.sky = new Sky(); this.sky.scale.setScalar(2000); scene.add(this.sky);
     this.envScene = new THREE.Scene(); this.envSky = new Sky(); this.envSky.scale.setScalar(900); this.envScene.add(this.envSky);
-    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.pmrem = new THREE.PMREMGenerator(renderer); this.haze = new Haze(this);
     this.envRT = null;
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.5); scene.add(this.hemi);
@@ -94,29 +95,31 @@ export class Lighting {
     const p = PRESETS[name] || PRESETS.golden;
     this.presetName = name in PRESETS ? name : 'golden';
     this.preset = p;
-    const el = THREE.MathUtils.degToRad(p.elev), az = THREE.MathUtils.degToRad(p.azim);
-    // sun in the west (-x, over the lake), slightly south (+z)
-    this.sunDir.set(-Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize();
+    const el = THREE.MathUtils.degToRad(p.sun[0]), yaw = headingToYaw(p.sun[1]);      // the real sun over Sơn Tây (21.1° north) in spring and autumn
+    this.sunDir.set(-Math.sin(yaw) * Math.cos(el), Math.sin(el), -Math.cos(yaw) * Math.cos(el)).normalize();
     for (const s of [this.sky, this.envSky]) {
       const u = s.material.uniforms;
       u.turbidity.value = p.turbidity; u.rayleigh.value = p.rayleigh; u.mieCoefficient.value = p.mie; u.mieDirectionalG.value = p.mieG;
       u.sunPosition.value.copy(this.sunDir);
     }
     if (this.envRT) this.envRT.dispose();
-    this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
+    this.envRT = this.pmrem.fromScene(this.haze.around(), 0.02);
     this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = p.envI;
     this.renderer.toneMappingExposure = p.exposure;
     this.sun.color.set(p.sunColor); this.sun.intensity = p.sunI; this.sun.visible = p.sunI > 0;
-    this.hemi.color.set(p.hemiSky); this.hemi.groundColor.set(p.hemiGround); this.hemi.intensity = NOEL && p.lamps ? p.hemiI * 4 : p.hemiI;   // snow brightens the night
+    this.hemi.color.set(p.hemiSky); this.hemi.groundColor.set(p.hemiGround); this.hemi.intensity = p.hemiI;
     this.world.tubeMaterial.emissiveIntensity = p.tube;
     this.world.lampMaterial.emissiveIntensity = p.lamps * 6;
     for (const sc of this.world.screens) sc.mat.emissiveIntensity = p.lamps ? 0.7 : 0.85;
-    this.scene.fog = new THREE.Fog(p.fog, 70, 330);
+    this.haze.apply();      // fog, sky and sunlight of the weather
     this.placeSun();
     this.refresh(true);
     this.applyDust();
   }
+
+  /** 'sunny', 'drizzle' or 'fog' (weather.js). */
+  setWeather(kind) { this.weather = kind; this.setPreset(this.presetName); }
 
   placeSun() {
     // snap the shadow frustum to texels so shadows don't shimmer while walking
@@ -243,7 +246,7 @@ export class Lighting {
     this.time += dt;
     this.shaftMat.uniforms.uTime.value = this.time;
     if (focus) {
-      this.sky.position.set(focus.x, 0, focus.z);      // the sky dome follows the viewer (the town is kilometres from the school)
+      this.haze.update(dt, focus); this.sky.position.set(focus.x, 0, focus.z);      // the sky dome follows the viewer (the town is kilometres from the school)
       this.dust?.material.uniforms.uOrigin.value.set(focus.x, Math.floor((focus.y - 0.2) / 3.6) * 3.6 + 0.35, focus.z);
       if (focus.distanceToSquared(this.focus) > 4) { this.focus.copy(focus); this.placeSun(); }
       this.refreshT -= dt;

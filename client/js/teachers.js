@@ -25,12 +25,14 @@ export class Teachers {
       if (t.room.startsWith('place:')) {
         const p = world.places.find(q => q.name === t.room.slice(6)) || world.places[0];
         const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-        x = p.x + fx * 3.2; z = p.z + fz * 3.2; y = world.heightAt ? world.heightAt(x, z, 0.5) : 0; ry = p.yaw + Math.PI;
+        x = p.x + fx * 3.4 - fz * 2.6; z = p.z + fz * 3.4 + fx * 2.6;      // to one side: not in the way of the view
+         y = world.heightAt ? world.heightAt(x, z, 0.5) : 0; ry = p.yaw + Math.PI;
       } else {
         const [type, lab] = t.room.split(':');
         const s = take(type, lab) || take('class') || take('teachers');
         if (!s) continue;
-        [x, z] = s.f.p(1.45, s.vL / 2 + 0.85); y = s.y; ry = s.f.yaw(1, 0);
+        [x, z] = s.f.p(1.9, 0.75);      // beside the board, never in front of it
+         y = s.y; ry = s.f.yaw(1, 0);
         t.where = s.label;
       }
       const av = new Avatar(teacherLabel(t), '#ffd54f', { adult: t.look });

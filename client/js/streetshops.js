@@ -6,6 +6,7 @@ import { FOOD, sanitizeTray } from './food.js';
 import { foodThumb } from './foodart.js';
 import { SIGNS, hash } from './townkit.js';
 import { openShop } from './shops.js';
+import { yawToHeading } from './geo.js';
 
 const vnd = (n) => n.toLocaleString('vi-VN') + 'đ';
 // "emoji name|price in thousands|x": x = a food id (eaten straight away) or ! (a service done on the spot); nothing = goes into the bag
@@ -113,6 +114,21 @@ Object.assign(GOODS, {
   99: '📺 Tivi 43 inch|6900;🧊 Tủ lạnh|7500;🧺 Máy giặt|6200;❄️ Điều hòa|8300;💨 Quạt cây|450;🍚 Nồi cơm điện|790;🔥 Bếp từ|1250;🍳 Lò vi sóng|1650;🧃 Máy xay sinh tố|520;👕 Bàn là|380;🥘 Nồi chiên không dầu|1490;💧 Ấm siêu tốc|250;🚚 Giao lắp tận nhà|0|!',
   100: '🍱 Cơm chay|35|comtam;🥬 Rau củ luộc|20;🧈 Đậu sốt cà chua|18;🍄 Nấm kho tiêu|30;🥟 Nem chay|25;🍜 Bún chay|35|bunbo;🥜 Muối vừng lạc (hũ)|28;🌿 Giò chay|65;🥛 Sữa đậu nành|10;🫘 Đậu hũ non|12;🍚 Gạo lứt (kg)|38',
 });
+Object.assign(GOODS, {
+  101: '🍦 Kem ốc quế|15;🍨 Kem ly ba viên|35;🍧 Kem tươi trà xanh|25;🍫 Kem sô-cô-la|20;🍓 Kem dâu|20;🥥 Kem dừa|30;🍌 Kem chuối|10;🧇 Bánh quế kẹp kem|30;🥛 Sữa chua|10|yogurt;🧋 Trà đá|3|tea;🍹 Nước cam|20|oj;🧊 Hộp kem mang về|85',
+  102: '🌿 Trà sâm (hộp)|180;🍯 Sâm ngâm mật ong (hũ)|390;🥣 Chè yến một bát|65;🪺 Yến chưng sẵn (hộp 6 lọ)|240;🍬 Kẹo hồng sâm|85;🍵 Trà táo đỏ, kỷ tử|75;🎁 Hộp quà biếu ông bà|650;🥤 Nước yến (lon)|15;🌰 Táo đỏ sấy (gói)|60;📋 Hỏi cách dùng|0|!',
+  103: '🐶 Thức ăn hạt cho chó|95;🐱 Thức ăn hạt cho mèo|88;🥫 Pa-tê cho mèo|22;🦴 Xương gặm|25;🎾 Bóng cao su|30;🪮 Lược chải lông|35;🛁 Tắm, sấy cho chó nhỏ|120|!;✂️ Cắt tỉa lông|180|!;🏠 Chuồng nhỏ|390;🎀 Vòng cổ có chuông|40;🧴 Sữa tắm thú cưng|75;🐹 Lồng cho chuột lang|220',
+  104: '🪖 Mũ bảo hiểm nửa đầu|180;🪖 Mũ ba phần tư|290;🪖 Mũ trùm kín đầu|480;🧒 Mũ bảo hiểm trẻ em|160;🕶️ Kính chắn gió cho mũ|45;🧥 Áo mưa bộ|180;🧥 Áo mưa cánh dơi|65;🧤 Găng tay|35;😷 Khẩu trang vải|15;🧽 Vệ sinh mũ|20|!;🔧 Thay quai mũ|15|!',
+  105: '💐 Hoa cầm tay cô dâu|350;🎀 Trang trí phông cưới|3500|!;🎪 Thuê khung rạp|2500|!;🪑 Thuê bàn ghế (10 bàn)|900|!;💌 In thiệp cưới (50 tấm)|250|!;🚗 Kết hoa xe cưới|600|!;🌹 Lẵng hoa chúc mừng|400;🎈 Cổng bóng bay|700|!;🎉 Trang trí sinh nhật|800|!;📋 Hỏi báo giá|0|!',
+  106: '💅 Sơn móng tay|60|!;💅 Vẽ hoa văn lên móng|30|!;✂️ Cắt, giũa móng|25|!;👁️ Chải và uốn mi|120|!;🦶 Chăm sóc da chân|100|!;🧴 Kem dưỡng tay|75;💅 Lọ sơn móng|45;🧴 Nước tẩy móng|25;🧰 Bộ dụng cụ làm móng|90',
+  107: '🍗 Đùi gà rán|35|chicken;🍗 Combo gà rán, khoai, nước|79|chicken;🍟 Khoai tây chiên|25|snack;🍔 Bánh mì kẹp gà|39;🥗 Bắp cải trộn|20;🍚 Cơm gà rán|45|friedrice;🌽 Ngô bơ|15;🧃 Nước cam|15|oj;💧 Nước lọc|8|water;🍦 Kem ly|15',
+  108: '👘 Áo dài may sẵn|480;👘 May áo dài theo số đo|850|!;🎒 Áo dài nữ sinh trắng|360;👰 Áo dài cưới|1900;🤵 Áo dài nam|720;👘 Thuê áo dài chụp kỷ yếu|120|!;📏 Lấy số đo|0|!;🧵 Vải lụa in hoa (mét)|160;👒 Khăn xếp|90;🪡 Sửa áo dài|50|!;👧 Áo dài trẻ em|220',
+  109: '🥬 Rau cải (bó)|12;🥦 Súp lơ|25;🥕 Cà rốt (kg)|22;🍅 Cà chua (kg)|28;🥔 Khoai tây (kg)|24;🥚 Trứng gà ta (10 quả)|42;🍗 Gà ta làm sẵn (con)|190;🥩 Thịt lợn (500 g)|75;🐟 Cá trắm khúc (kg)|95;🧈 Đậu phụ (bìa)|4;🍌 Chuối|6|banana;🍊 Cam|9|orange;🍯 Mật ong|140',
+  110: '🥤 Nước mía|10;🥤 Nước mía tắc|12;🥤 Nước mía cam|15;🥥 Dừa tươi|20;🍋 Nước chanh|12;🧋 Trà đá|3|tea;🌻 Hạt hướng dương (đĩa)|15;🍟 Bim bim|7|snack;💧 Nước lọc|5|water;🍊 Cam|8|orange',
+  111: '🧸 Gấu bông|150;🎁 Hộp quà gói sẵn|120;🕯️ Nến thơm|85;🖼️ Khung ảnh|55;🎵 Hộp nhạc|180;💌 Thiệp chúc mừng|10;🔑 Móc khóa|20;🌍 Quả cầu tuyết|95;📓 Sổ tay bìa cứng|45;🎀 Gói quà theo ý|20|!;☕ Cốc in hình|75;🎈 Bóng bay (5 quả)|15',
+  112: '🧴 Dầu gội Thái|85;🧴 Sữa tắm Thái|90;🧺 Nước giặt Thái (túi)|125;🍜 Mì chua cay (gói)|8;🥭 Xoài sấy dẻo (gói)|55;🍬 Kẹo me|25;🥤 Trà sữa Thái (hộp)|65;🧦 Dép đi trong nhà|60;🍪 Bánh quy bơ|45;🌿 Cao xoa, dầu gió|35;🫙 Nước chấm chua ngọt|40',
+  113: '👕 Áo phông trẻ em|85;👖 Quần dài trẻ em|120;👗 Váy bé gái|160;🧥 Áo khoác ấm|280;🧦 Tất (3 đôi)|35;🧢 Mũ trẻ em|50;👟 Giày trẻ em|190;🎒 Balo mẫu giáo|150;🧣 Khăn quàng|45;🧤 Găng tay len|30;👶 Bộ quần áo sơ sinh|110;👕 Đồng phục mùa đông|230',
+});
 /** Trades that also have one of the bigger windows of shops.js. */
 const EXTRA = { 1: ['pho', '🍜 Gọi phở theo ý'], 3: ['thuoc', '🩺 Hướng dẫn sơ cứu'], 4: ['cattoc', '💇 Đổi kiểu tóc'], 5: ['dienthoai', '📱 Mua điện thoại'], 7: ['banhmi', '🥖 Chọn nhân bánh mì'], 8: ['suaxe', '🚲 Bảo dưỡng xe đạp'], 9: ['vpp', '🎒 Mua balo'], 10: ['trasua', '🧋 Pha trà sữa theo ý'], 13: ['photo', '🖨️ In tài liệu, làm thẻ'] };
 
@@ -130,13 +146,12 @@ export function stockOf(shop) {
 
 /** Shops of the pieces of town that are built at the moment. */
 export const OPEN_SHOPS = new Set();
-const DIRS = ['bắc', 'đông bắc', 'đông', 'đông nam', 'nam', 'tây nam', 'tây', 'tây bắc'], ROT = 38.7 * Math.PI / 180;
+const DIRS = ['bắc', 'đông bắc', 'đông', 'đông nam', 'nam', 'tây nam', 'tây', 'tây bắc'];
 function whoHas(shop, name) {
   let best = null, bd = 1e9;
   for (const s of OPEN_SHOPS) { if (s === shop || s.trade !== shop.trade) continue; const d = Math.hypot(s.x - shop.x, s.z - shop.z); if (d > 3 && d < bd && stockOf(s).list.some(g => g.name === name && !g.out)) { best = s; bd = d; } }
   if (!best) return null;
-  const x = best.x - shop.x, z = best.z - shop.z, e = Math.cos(ROT) * x - Math.sin(ROT) * z, n = -Math.sin(ROT) * x - Math.cos(ROT) * z;
-  return `Tiệm cùng loại cách đây khoảng ${Math.max(5, Math.round(bd / 5) * 5)} m về hướng ${DIRS[(Math.round(Math.atan2(e, n) / (Math.PI / 4)) + 8) % 8]} đang có món này.`;
+  return `Tiệm cùng loại cách đây khoảng ${Math.max(5, Math.round(bd / 5) * 5)} m về hướng ${DIRS[Math.round(yawToHeading(Math.atan2(shop.x - best.x, shop.z - best.z)) / 45) % 8]} đang có món này.`;
 }
 
 /** ctx: shopCtx() of main.js, with goods() and addGoods(names). */

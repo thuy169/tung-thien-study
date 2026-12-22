@@ -2,6 +2,7 @@
 // dựng từ trường khoảng cách (SDF) rồi gắn vào khung xương, nên vai, khuỷu, hông, gối uốn cong mà không hở khớp.
 // Toạ độ: tư thế chuẩn (tay dang 43°, chân hơi dạng), đơn vị mét, mặt nhìn về -z, gốc giữa hai bàn chân.
 import * as THREE from 'three';
+import { simplify, compact, weld, lids } from './simplify.js';
 
 export const HIP_Y = 0.8, THIGH = 0.36, SHIN = 0.34, UPPER = 0.24, FORE = 0.21, SPINE_Y = 0.84, SHOULDER_Y = 0.38, HEAD_Y = 0.58;
 export const shoulderX = (girl) => (girl ? 0.144 : 0.17);
@@ -22,14 +23,14 @@ const look = (T, t, c = 1) => { if (t <= T[0][0]) return T[0][c]; for (let i = 1
 const noise = (x, y, z) => Math.sin(x * 1.0 + 1.7 * Math.sin(y * 0.9 + z)) * Math.sin(y * 1.1 + 1.3 * Math.sin(z * 1.2 - x * 0.7)) * Math.cos(z * 0.9 + Math.sin(x * 0.8 + y * 0.5));
 
 // ------------------------------------------------------------------ surface nets
-/** Mesh of {f < 0} inside box B = [x0,x1,y0,y1,z0,z1] with cell size h; exact gradients as normals. */
-function mesher(f, B, h) {
+/** Mesh of {f < 0} inside box B = [x0,x1,y0,y1,z0,z1] with cell size h; exact gradients as normals. Works in steps (see made()). */
+function* mesher(f, B, h) {
   const nx = Math.ceil((B[1] - B[0]) / h) + 1, ny = Math.ceil((B[3] - B[2]) / h) + 1, nz = Math.ceil((B[5] - B[4]) / h) + 1;
   const V = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => i + nx * (j + ny * k), Q = 4, lim = h * Q * 1.25;
-  for (let K = 0; K < nz; K += Q) for (let J = 0; J < ny; J += Q) for (let I = 0; I < nx; I += Q) {
+  for (let K = 0; K < nz; K += Q) { for (let J = 0; J < ny; J += Q) for (let I = 0; I < nx; I += Q) {
     const c = f(B[0] + (I + 1.5) * h, B[2] + (J + 1.5) * h, B[4] + (K + 1.5) * h), far = Math.abs(c) > lim;
     for (let k = K; k < Math.min(nz, K + Q); k++) for (let j = J; j < Math.min(ny, J + Q); j++) for (let i = I; i < Math.min(nx, I + Q); i++) V[id(i, j, k)] = far ? c : f(B[0] + i * h, B[2] + j * h, B[4] + k * h);
-  }
+  } yield; }
   const cell = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [];
   const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], v = new Float32Array(8);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -39,6 +40,7 @@ function mesher(f, B, h) {
     for (const [a, b] of E) if ((v[a] < 0) !== (v[b] < 0)) { const t = v[a] / (v[a] - v[b]); x += (a & 1) + ((b & 1) - (a & 1)) * t; y += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; z += (a >> 2) + ((b >> 2) - (a >> 2)) * t; n++; }
     cell[id(i, j, k)] = pos.length / 3; pos.push(B[0] + (i + x / n) * h, B[2] + (j + y / n) * h, B[4] + (k + z / n) * h);
   }
+  yield;
   const quad = (a, b, c, d, flip) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d); };
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const s = V[id(i, j, k)] < 0;
@@ -46,8 +48,9 @@ function mesher(f, B, h) {
     if (s !== V[id(i, j + 1, k)] < 0) quad(cell[id(i - 1, j, k - 1)], cell[id(i - 1, j, k)], cell[id(i, j, k)], cell[id(i, j, k - 1)], !s);
     if (s !== V[id(i, j, k + 1)] < 0) quad(cell[id(i - 1, j - 1, k)], cell[id(i, j - 1, k)], cell[id(i, j, k)], cell[id(i - 1, j, k)], !s);
   }
-  const P = new Float32Array(pos), N = new Float32Array(pos.length), e = h * 0.3;
+  const P = new Float32Array(pos), N = new Float32Array(pos.length), e = h * 0.3; yield;
   for (let i = 0; i < P.length; i += 3) {
+    if (i % 3000 === 0) yield;
     for (let pass = 0; pass < 2; pass++) {
       const x = P[i], y = P[i + 1], z = P[i + 2];
       let gx = f(x + e, y, z) - f(x - e, y, z), gy = f(x, y + e, z) - f(x, y - e, z), gz = f(x, y, z + e) - f(x, y, z - e); const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l;
@@ -94,23 +97,25 @@ export function shirtField(o) {
     return smax(smax(smax(d, low - y, 0.012), y - 1.335, 0.01), t - end, 0.012);
   };
 }
-/** Trousers. o: { girl, wide } */
+/** Trousers. o: { girl, wide, boots } (the hem lies on the shoes, or ends inside high boots) */
 export function pantsField(o) {
-  const g = o.girl ? 'f' : 'm', T = o.wide ? WIDE : TROUSER;
+  const g = o.girl ? 'f' : 'm', T = o.wide ? WIDE : TROUSER, end = o.boots ? 0.665 : 0.69;
   return (x, y, z) => {
     let d = torso(g, x, y, z) - (o.wide ? 0 : 0.005); d = Math.max(d, 0.74 - y);
     const ax = Math.abs(x), t = legT(x, y), s = legS(x, y);
     d = smin(d, ell(ax - 0.06, y - 0.78, z - 0.048, o.wide ? 0.06 : 0.075, 0.08, 0.064), 0.04);
-    const leg = tube(t, s, z + 0.004 - 0.012 * sstep(0.2, 0.5, t), T, 0, 0.665);
+    const leg = tube(t, s, z + 0.004 - 0.012 * sstep(0.2, 0.5, t), T, 0, end);
     d = smin(d, leg, 0.035 * sstep(0.25, 0.0, t) + 0.002);
-    d += 0.003 * noise(x * 30, y * 34, z * 30) + 0.0032 * Math.sin(t * 95 + z * 35) * (sstep(0.1, 0, Math.abs(t - THIGH)) + sstep(0.56, 0.68, t));
+    d += 0.003 * noise(x * 30, y * 34, z * 30) + (t < 0.5 ? 0.0032 * Math.sin(t * 95 + z * 35) * sstep(0.1, 0, Math.abs(t - THIGH)) : 0.0032 * Math.sin((t + 0.665 - end) * 95 + z * 35) * sstep(0.56, 0.68, t + 0.665 - end));
     // crease down the front
     if (!o.wide && z < 0) d -= 0.003 * sstep(0.014, 0, Math.abs(s)) * sstep(0.08, 0.2, t);
-    return smax(smax(d, y - 0.9, 0.01), t - 0.665, 0.012);
+    return smax(smax(d, y - 0.9, 0.01), t - end, 0.012);
   };
 }
 export const legField = (x, y, z) => { const t = legT(x, y), s = legS(x, y); let d = tube(t, s, z - 0.018 * sstep(0.36, 0.48, t) * sstep(0.68, 0.52, t) + 0.004, SKIN_LEG, 0, 0.73); d = smin(d, ball(s, t - 0.36, z + 0.03, 0.022), 0.03); return smax(d, 0.17 - t, 0.01); };   // (the skirt hides the rest)
 export const sockField = (x, y, z) => smax(legField(x, y, z) - 0.0035 - 0.0018 * sstep(0.02, 0, Math.abs(legT(x, y) - 0.6)), 0.585 - legT(x, y), 0.006);
+/** Inside Santa's boots. */
+export const bootField = (x, y, z) => Math.max(Math.hypot(legS(x, y), z - 0.005) - 0.066, 0.53 - legT(x, y));
 /** Arm with a real hand: palm, four slightly curled fingers and a thumb. */
 export function armField(girl) {
   const sx = shoulderX(girl), k = girl ? 0.9 : 1;
@@ -216,12 +221,13 @@ const strapField = (shirt) => (x, y, z) => {
 };
 
 // ------------------------------------------------------------------ skinning
-export const BONES = ['hips', 'spine', 'shL', 'elL', 'shR', 'elR', 'thL', 'knL', 'thR', 'knR'];
+export const BONES = ['hips', 'spine', 'shL', 'elL', 'shR', 'elR', 'thL', 'knL', 'thR', 'knR', 'head', 'anL', 'anR'];
 export function bindInverses(girl) {
   const sx = shoulderX(girl), list = [], T = (x, y, rz) => new THREE.Matrix4().makeRotationZ(rz).setPosition(x, y, 0);
   list.push(T(0, HIP_Y, 0), T(0, SPINE_Y, 0));
   for (const s of [-1, 1]) { const y = SPINE_Y + SHOULDER_Y; list.push(T(s * sx, y, s * ARM_A), T(s * (sx + UPPER * SA), y - UPPER * CA, s * ARM_A)); }
   for (const s of [-1, 1]) list.push(T(s * HIP_X, THIGH_Y, s * LEG_A), T(s * (HIP_X + THIGH * SL), THIGH_Y - THIGH * CL, s * LEG_A));
+  list.push(T(0, SPINE_Y + HEAD_Y, 0)); for (const s of [-1, 1]) list.push(T(s * (HIP_X + (THIGH + SHIN) * SL), THIGH_Y - (THIGH + SHIN) * CL, s * LEG_A));      // these three only carry stiff things
   return list.map(m => m.invert());
 }
 /** weigh(x, y, z) → [[bone, weight], …] (at most 4) */
@@ -237,36 +243,102 @@ const shirtW = (o) => { const sx = shoulderX(o.girl), g = o.girl ? 'f' : 'm', aw
   return [[0, h], [1, (1 - w) * (1 - h)], ...aw(x, y).map(([b, v]) => [b, v * w])]; }; };
 const legW = (x, y) => { const t = legT(x, y), s = x > 0 ? 8 : 6, o = x > 0 ? 6 : 8, up = sstep(-0.045, 0.085, t), other = 0.5 * sstep(0.03, 0, Math.abs(x)) * sstep(0.12, 0.04, t), k = sstep(THIGH - 0.05, THIGH + 0.05, t); return [[0, 1 - up], [s, up * (1 - k) * (1 - other)], [s + 1, up * k * (1 - other)], [o, up * other]]; };
 
-// ------------------------------------------------------------------ cached parts; every part exists in two levels of detail
+// ------------------------------------------------------------------ cached parts; every part exists in several levels of detail
 const cache = new Map();
 const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
 export const bodyStats = { ms: 0, parts: 0 };
-function part(key, h, box, field, finish) {
+/** Something that is made only once: at a stroke when it is asked for, or bit by bit beforehand (step, see pumpParts). */
+export function made(make) {
+  let g = null, it = null; const get = () => { if (!get.ready) get.step(Infinity); return g; }; get.ready = false;
+  get.step = (until) => { if (get.ready) return true; it ||= make(); const t = performance.now(); let r; try { do r = it.next(); while (!r.done && performance.now() < until); } catch (e) { it = null; get.broken = true; throw e; } bodyStats.ms += performance.now() - t; if (!r.done) return false; g = r.value; it = null; get.ready = true; bodyStats.parts++; return true; };
+  return get;
+}
+/** Waits in steps for something made() that another job needs first. */
+export function* ready(get) { for (; !get.ready; yield) get.step(0); return get(); }
+/** Corners P with bent knees and elbows and one leg far in front of the other. weigh as for skin(). */
+function* bent(P, weigh, girl) {
+  const M = once('bent' + !!girl, () => {
+    const inv = bindInverses(girl), at = inv.map(m => m.clone().invert()), Q = inv.map(() => new THREE.Matrix4()), T = new THREE.Matrix4(), turn = (i, a, up = null) => { const w = up === null ? at[i].clone() : new THREE.Matrix4().multiplyMatrices(Q[up], at[i]); Q[i].copy(w.multiply(T.makeRotationX(a)).multiply(inv[i])); };
+    for (const i of [2, 4]) { turn(i, 0.4); turn(i + 1, 1.1, i); } for (const i of [6, 8]) { turn(i, i > 6 ? 1.35 : 0.35); turn(i + 1, -1.1, i); } return Q.map(m => m.elements);
+  });
+  const R = new Float32Array(P.length);
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i], y = P[i + 1], z = P[i + 2]; let s = 0, a = 0, b = 0, c = 0;
+    for (const [j, w] of weigh(x, y, z)) { const m = M[j]; s += w; a += w * (m[0] * x + m[4] * y + m[8] * z + m[12]); b += w * (m[1] * x + m[5] * y + m[9] * z + m[13]); c += w * (m[2] * x + m[6] * y + m[10] * z + m[14]); }
+    R[i] = a / s; R[i + 1] = b / s; R[i + 2] = c / s; if (i % 1500 === 0) yield;
+  }
+  return R;
+}
+/** A lighter version of mesh g whose surface is at most about eps metres off. Normals: exact = from this field, soft = the average of what was there, else as they were. bend: [weigh, girl] = this shape bends with the joints: it is judged bent, or straight pleats would lose the corners that a lap needs. */
+export function* lean(g, eps, { finish = null, tag = null, apart = false, exact = null, e = 0.001, close = false, joined = true, soft = true, bend = null } = {}) {
+  let P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index?.array; if (!joined) ({ P, N, I } = weld(P, N, I)); else N = N.slice();
+  const cls = tag && Uint8Array.from({ length: P.length / 3 }, (_, i) => tag(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); let keep = yield* simplify(bend ? yield* bent(P, ...bend) : P, I, eps, { N: soft && !exact ? N : null, tag: cls, apart }); if (close) keep = lids(keep);
+  const c = compact(keep, P.length / 3), n = c.from.length, p = new Float32Array(n * 3), q = new Float32Array(n * 3); yield;
+  for (let i = 0; i < n; i++) {
+    const v = c.from[i] * 3, x = p[i * 3] = P[v], y = p[i * 3 + 1] = P[v + 1], z = p[i * 3 + 2] = P[v + 2]; let a = N[v], b = N[v + 1], d = N[v + 2];
+    if (exact) { a = exact(x + e, y, z) - exact(x - e, y, z); b = exact(x, y + e, z) - exact(x, y - e, z); d = exact(x, y, z + e) - exact(x, y, z - e); }
+    const l = Math.hypot(a, b, d) || 1; q[i * 3] = a / l; q[i * 3 + 1] = b / l; q[i * 3 + 2] = d / l;
+  }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.BufferAttribute(q, 3)); o.setIndex(new THREE.BufferAttribute(c.I, 1)); yield; return (finish && finish(o)) || o;
+}
+/** How far the surface may move [near, from about 14 m, from about 45 m] in metres; a pixel is 2 mm wide at 1 m, 27 mm at 14 m, 86 mm at 45 m. */
+const EPS = [0.0008, 0.0042, 0.016];
+/** [as fine as possible, coarse] and, for the figures that are drawn (bodylod.js): near, mid, far (lighter: how far is made, for a mesh that has been cut). */
+function part(key, h, box, field, finish, { eps = EPS, tag = null, apart = false, keep = false, bend = null } = {}) {
   return once(key, () => {
-    const lod = (k) => { let g = null; const get = () => { if (!g) { const t = performance.now(); g = mesher(field, box, h * k); g = finish ? finish(g) || g : g; g.computeBoundingSphere(); bodyStats.ms += performance.now() - t; bodyStats.parts++; get.ready = true; } return g; }; return get; };
-    return [lod(1), lod(2.1)];
+    const full = (k) => made(function* () { let g = yield* mesher(field, box, h * k); g = finish ? finish(g) || g : g; g.computeBoundingSphere(); return g; }), p = [full(1), full(2.1)];
+    p.near = made(function* () { return yield* lean(keep ? yield* ready(p[0]) : yield* mesher(field, box, h), eps[0], { finish, tag, apart, bend, exact: field, e: h * 0.3 }); });
+    p.mid = made(function* () { return yield* lean(yield* ready(p[1]), eps[1], { finish, tag, apart, bend }); });
+    p.lighter = (g) => lean(g, eps[2], { finish, tag, apart, bend }); p.far = made(function* () { return yield* p.lighter(yield* ready(p.mid)); });
+    return p;
   });
 }
+/** A part that bends with the joints. */
+const limb = (key, h, box, field, weigh, girl, o = {}) => part(key, h, box, field, g => skin(g, weigh), { ...o, bend: [weigh, girl] });
 const K = (o) => Object.entries(o).filter(e => e[1]).map(e => e.join(':')).join('|');
-export const shirtPart = (o) => part('shirt' + K(o), 0.0125, [-0.62, 0.62, 0.66, 1.36, o.santa ? -0.28 : -0.16, 0.16], shirtField(o), g => skin(g, shirtW(o)));
-export const pantsPart = (o) => part('pants' + K(o), 0.0125, [-0.27, 0.27, 0.09, 0.93, -0.15, 0.17], pantsField(o), g => skin(g, legW));
-export const armsPart = (girl) => part('arms' + girl, 0.0062, [-0.66, 0.66, 0.74, 1.3, -0.09, 0.07], armField(girl), g => skin(g, armW(girl)));
-export const legsPart = () => part('legs', 0.0095, [-0.26, 0.26, 0.05, 0.88, -0.1, 0.1], legField, g => skin(g, legW));
-export const socksPart = () => part('socks', 0.0085, [-0.22, 0.22, 0.05, 0.24, -0.07, 0.08], sockField, g => skin(g, legW));
-export const collarPart = (girl) => part('collar' + girl, 0.0042, [-0.08, 0.08, 0.435, 0.53, -0.1, 0.085], collarField(girl));
+export const shirtPart = (o) => limb('shirt' + K(o), 0.0125, [-0.62, 0.62, 0.66, 1.36, o.santa ? -0.28 : -0.16, 0.16], shirtField(o), shirtW(o), o.girl);
+export const pantsPart = (o) => limb('pants' + K(o), 0.0125, [-0.27, 0.27, 0.065, 0.93, -0.15, 0.17], pantsField(o), legW, o.girl);
+export const armsPart = (girl) => limb('arms' + girl, 0.0062, [-0.66, 0.66, 0.74, 1.3, -0.09, 0.07], armField(girl), armW(girl), girl, { eps: [0.0005, 0.0042, 0.015], keep: true });      // (the finest one is there early: the hand that holds food in the first person is cut from it, foodview.js)
+export const legsPart = () => limb('legs', 0.0095, [-0.26, 0.26, 0.05, 0.88, -0.1, 0.1], legField, legW, true);
+export const socksPart = () => limb('socks', 0.0085, [-0.22, 0.22, 0.05, 0.24, -0.07, 0.08], sockField, legW, true);
+export const collarPart = (girl) => part('collar' + girl, 0.0042, [-0.08, 0.08, 0.435, 0.53, -0.1, 0.085], collarField(girl), null, { eps: [0.0005, 0.007, 0.016] });
 export const packPart = () => part('pack', 0.0105, [-0.17, 0.17, 0.06, 0.47, 0.08, 0.27], packField);
-export const strapPart = (o) => part('strap' + K(o), 0.0065, [-0.15, 0.15, 0.1, 0.53, -0.16, 0.13], strapField(shirtField(o)));
-export const hairPart = (style) => part('hair' + style, 0.0052, [-0.115, 0.115, -0.23, 0.235, -0.125, 0.185], hairField(style));
-export const headPart = (girl) => part('head' + girl, 0.0038, [-0.11, 0.11, -0.18, 0.215, -0.125, 0.125], headField(girl), (g) => {
-  // the face is painted on a flat picture seen from the front; everything else takes plain skin
-  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { const front = p.getZ(i) < -0.02 && n.getZ(i) < 0.25; uv[i * 2] = front ? (p.getX(i) + 0.1) / 0.2 : p.getX(i) > 0 ? 0.985 : 0.015; uv[i * 2 + 1] = Math.min(0.99, Math.max(0.01, (p.getY(i) + 0.06) / 0.26)); }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+/** Straps of the backpack; from 14 m on two ribbons on the shirt, made of n pieces each. */
+export const strapPart = (o) => once('straps' + K(o), () => {
+  const shirt = shirtField(o), ribbon = (n) => made(function* () {
+    const pos = [], nor = [], idx = [], e = 0.002, y0 = 1.13 - SPINE_Y;
+    for (const s of [-1, 1]) for (let i = 0; i <= n; i++) {      // from the waist in front over the shoulder to the back, seen from the middle of the chest
+      const a = -0.92 + (i / n) * 3.05, cy = Math.sin(a), cz = -Math.cos(a);
+      for (const w of [-1, 1]) {
+        let lo = 0.02, hi = 0.3, x = 0, Y = 0, z = 0; for (let k = 0; k < 16; k++) { const r = (lo + hi) / 2; Y = 1.13 + cy * r; z = cz * r; x = s * (0.078 + 0.03 * sstep(1.2, 1.0, Y)) + w * 0.017; if (shirt(x, Y, z) < 0.009) lo = r; else hi = r; }
+        pos.push(x, y0 + cy * lo, z); const q = [shirt(x + e, Y, z) - shirt(x - e, Y, z), shirt(x, Y + e, z) - shirt(x, Y - e, z), shirt(x, Y, z + e) - shirt(x, Y, z - e)], l = Math.hypot(...q) || 1; nor.push(...q.map(v => v / l));
+      }
+      if (i) { const q = pos.length / 3 - 4; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+  });
+  return Object.assign(part('strap' + K(o), 0.0065, [-0.15, 0.15, 0.1, 0.53, -0.16, 0.13], strapField(shirt)), { mid: ribbon(14), far: ribbon(6) });
 });
-export const shoePart = (upper, sole) => part(`shoe${upper}${sole}`, 0.0066, [-0.07, 0.07, -0.1, 0.035, -0.19, 0.09], shoeField, (g) => {
-  const p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(upper), b = new THREE.Color(sole);
-  for (let i = 0; i < p.count; i++) { const q = p.getY(i) < -0.069 ? b : a; c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+export const hairPart = (style) => part('hair' + style, 0.0052, [-0.115, 0.115, -0.23, 0.235, -0.125, 0.185], hairField(style), null, { eps: [0.0006, 0.0042, 0.015] });
+// the face is painted on a flat picture seen from the front. 1 = where something is painted, 2 = the back, which takes plain skin, 0 = between them
+const faceZone = (x, y, z) => { const a = Math.abs(x); return z > -0.012 && a < 0.066 ? 2 : z <= -0.012 && a < 0.064 && y > -0.012 && y < 0.112 ? 1 : 0; };
+export const headPart = (girl) => part('head' + girl, 0.0038, [-0.11, 0.11, -0.18, 0.215, -0.125, 0.125], headField(girl), (g) => {
+  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), back = faceZone(x, y, p.getZ(i)) === 2; uv[i * 2] = back ? (x > 0 ? 0.985 : 0.015) : (x + 0.1) / 0.2; uv[i * 2 + 1] = back ? 0.02 : Math.min(0.99, Math.max(0.01, (y + 0.06) / 0.26)); }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}, { eps: [0.0003, 0.0036, 0.014], tag: faceZone, apart: true });      // (1 and 2 never share a triangle: the picture would be smeared round the head)
+const SOLE = -0.069, shoeShape = () => part('shoeShape', 0.0066, [-0.07, 0.07, -0.1, 0.035, -0.19, 0.09], shoeField, null, { eps: [0.0006, 0.0042, 0.015] });
+export const shoePart = (upper, sole) => once(`shoe${upper}${sole}`, () => {
+  const a = new THREE.Color(upper), b = new THREE.Color(sole), shape = shoeShape();
+  const paint = (from) => made(function* () {   // upper and sole meet in a straight line: the triangles are cut there, corners on the line are doubled
+    const g = yield* ready(from), P = g.attributes.position, N = g.attributes.normal, I = g.index, ids = new Map(), pos = [], nor = [], col = [], idx = [];
+    /** Corner between i and j (k of the way), once for the upper (0) and once for the sole (1). */
+    const corner = (i, j, k, part) => { const id = Math.min(i, j) + '_' + Math.max(i, j) + '_' + part; let n = ids.get(id); if (n === undefined) { ids.set(id, n = pos.length / 3); for (const [A, to] of [[P, pos], [N, nor]]) for (let c = 0; c < 3; c++) to.push(A.getComponent(i, c) + (A.getComponent(j, c) - A.getComponent(i, c)) * k); col.push(...(part ? b : a).toArray()); } return n; };
+    for (let i = 0; i < I.count; i += 3) { const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)], y = t.map(j => P.getY(j) - SOLE); for (const part of [0, 1]) { const f = []; for (let k = 0; k < 3; k++) { const m = (k + 1) % 3; if (y[k] < 0 === !!part) f.push(corner(t[k], t[k], 0, part)); if (y[k] < 0 !== y[m] < 0) f.push(corner(t[k], t[m], y[k] / (y[k] - y[m]), part)); } for (let k = 1; k + 1 < f.length; k++) idx.push(f[0], f[k], f[k + 1]); } }
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.setIndex(idx); o.computeBoundingSphere(); return o;
+  });
+  const dye = made(function* () { const g = (yield* ready(shape.far)).clone(), n = g.attributes.position.count, c = a.clone().lerp(b, 0.05); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => c.toArray()).flat(), 3)); return g; });      // (far away the sole is thinner than a pixel)
+  return Object.assign([paint(shape[0]), paint(shape[1])], { near: paint(shape.near), mid: paint(shape.mid), far: dye });
 });
 /** Santa's beard, moustache and eyebrows (head space). */
 export const beardPart = () => part('beard', 0.0058, [-0.11, 0.11, -0.19, 0.14, -0.15, 0.05], (x, y, z) => {
@@ -277,12 +349,22 @@ export const beardPart = () => part('beard', 0.0058, [-0.11, 0.11, -0.19, 0.14, 
   d = Math.min(d, cap(a, y, z, 0.016, 0.106, -0.089, 0.048, 0.104, -0.074, 0.0085, 0.005));
   return d + 0.0022 * Math.sin(x * 300 + Math.sin(y * 60) * 1.5) + 0.0012 * Math.sin(x * 520 + y * 90);
 });
-export const skinShirt = (g, o) => skin(g, shirtW(o));
-const same = (g) => { const f = () => g; f.ready = true; return [f, f]; };
-/** Detailed meshes are made a few milliseconds per frame, so the game never stutters. */
-const queue = new Set();
-export const wantPart = (p) => { if (!p[0].ready) queue.add(p); };
-export function pumpParts(budget = 9) { const t = performance.now(); for (const p of queue) { p[0](); queue.delete(p); if (performance.now() - t > budget) break; } return queue.size; }
+/** Something closed (a fur hem) that bends with the shirt o. */
+export const hemPart = (key, g, o) => once('hem' + key, () => same(g(), shirtW(o), o.girl));
+const same = (q, weigh, girl) => { const finish = (x) => skin(x, weigh), g = finish(q), f = () => g; f.ready = true; const p = [f, f], o = { finish, joined: false, bend: [weigh, girl] }; p.near = made(() => lean(g, EPS[0], o)); p.inner = made(() => lean(g, EPS[1], o)); p.mid = made(() => lean(g, EPS[1], { ...o, close: true })); p.far = made(() => lean(g, EPS[2], { ...o, close: true })); return p; };
+/** Detailed meshes are made a few milliseconds per frame, so the game never stutters. pumpParts() runs once per frame (main.js); everyFrame: what else hangs on it. */
+const queue = new Set(), urgent = new Set(), lists = [urgent, queue], frame = []; let pace = 12;
+export const everyFrame = (fn) => frame.push(fn);
+export function setPace(ms) { pace = ms; }
+export function dropPart(p) { queue.delete(p); urgent.delete(p); }
+export function wantPart(p, now = false) { if (p.ready || p.broken || urgent.has(p)) return; if (now) { queue.delete(p); urgent.add(p); } else queue.add(p); }      // (broken: there was an error in it. It is tried once and never counts as made, or a figure without a mesh would stop every picture)
+export function pumpParts(budget = pace) {
+  for (const f of frame) f(); const until = performance.now() + budget;
+  for (const l of lists) for (const p of l) { try { if (!p.step(until)) return queue.size + urgent.size; } catch (e) { console.error(e); } l.delete(p); if (performance.now() > until) return queue.size + urgent.size; }
+  return 0;
+}
+/** Inside the panels of an áo dài (roughly): the trousers of the figures far away must not show through. */
+export const panelField = (x, y, z) => { if (y > 0.9 || y < 0.2) return 1; const t = (0.902 - y) / 0.702, h = Math.max(0.8, y), r = 0.019 + t * 0.035, X = look(TORSO.f, h, 1) + r, Z = look(TORSO.f, h, 2) + r; return (Math.hypot(x / X, (z - look(TORSO.f, h, 3)) / Z) - 1) * Math.min(X, Z); };
 /** Pleated skirt, or (slit) the two long panels of an áo dài. */
 export function skirtPart(o = {}) {
   return once('skirt' + K(o), () => {
@@ -298,8 +380,7 @@ export function skirtPart(o = {}) {
       for (let r = 0; r < rows; r++) for (let c = 0; c < n; c++) { const q = base + r * (n + 1) + c; idx.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    skin(g, (x, y) => { const L = sstep(0.09, -0.09, x), k = sstep(0.84, o.panel ? 0.5 : 0.6, y) * (o.panel ? 0.85 : 0.96), kn = o.panel ? sstep(0.5, 0.3, y) * 0.55 : 0; return [[0, 1 - k], [6, k * L * (1 - kn)], [8, k * (1 - L) * (1 - kn)], [L > 0.5 ? 7 : 9, k * kn]]; });
-    return same(g);
+    return same(g, (x, y) => { const L = sstep(0.09, -0.09, x), k = sstep(0.84, o.panel ? 0.5 : 0.6, y) * (o.panel ? 0.85 : 0.96), kn = o.panel ? sstep(0.5, 0.3, y) * 0.55 : 0; return [[0, 1 - k], [6, k * L * (1 - kn)], [8, k * (1 - L) * (1 - kn)], [L > 0.5 ? 7 : 9, k * kn]]; }, true);
   });
 }
 /** Band around the body at height y (world, bind pose) that hugs the clothes: belts, fur trim. Returned in bind space. */
@@ -365,6 +446,7 @@ export function faceTexture(skinHex, girl, { closed = false, old = false, hair =
       if (old) { g.strokeStyle = '#8a5038'; g.globalAlpha = 0.4; g.lineWidth = 0.7; for (const k of [-3, 0, 3]) { g.beginPath(); g.moveTo(17, 1 + k * 0.4); g.lineTo(23, 1 + k * 1.3); g.stroke(); } g.beginPath(); g.moveTo(-11, -9); g.quadraticCurveTo(0, -14, 11, -8); g.stroke(); g.beginPath(); g.moveTo(-17, -36); g.quadraticCurveTo(-8, -46, -6, -58); g.stroke(); g.globalAlpha = 1; }
       g.restore();
     }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 48, 48);      // a white corner for everything that is no face: a whole figure shares this picture (WHITE in bodylod.js)
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   });
 }

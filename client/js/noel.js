@@ -1,6 +1,6 @@
-// Sự kiện Noel: tuyết rơi, tuyết phủ, cây thông, trang trí hàng quán, người đi đường, ông già Noel, ném bóng tuyết.
-// Bật / tắt theo mùa trong noel-config.js – không đụng tới dữ liệu của trường gốc.
-import { EAST, FRONT, front, frontLocal } from './roads.js';
+// Sự kiện Noel: cây thông, người tuyết, trang trí hàng quán, người đi đường, ông già Noel, ném bóng tuyết.
+// Bật / tắt trong Cài đặt (noel-config.js); tuyết rơi nhẹ nằm ở weather.js, mặt đất không phủ trắng – không đụng tới dữ liệu của trường gốc.
+import { FRONT, front, frontLocal } from './roads.js';
 import { PEDS } from './npc-questions.js';
 import * as THREE from 'three';
 import { Builder } from './kit.js';
@@ -8,9 +8,6 @@ import { Avatar } from './avatars.js';
 
 const V3 = THREE.Vector3, TAU = Math.PI * 2;
 const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-// area covered by the "what is under the open sky" height map (campus + the shops across the road)
-const BOX = { x0: -135, z0: -108, size: 260 };
-const FLAKES = { low: 3500, medium: 8000, high: 15000, ultra: 24000 };
 const BULBS = [0xff3b30, 0xffc83d, 0x36d25c, 0x3fa9ff, 0xff6ad5, 0xfff1c9];
 const BAUBLES = [0xd32f2f, 0xf2b632, 0x1565c0, 0xe8ecf2, 0xb71c1c, 0x8e24aa];
 
@@ -57,15 +54,13 @@ const WISHES = ['Giáng sinh vui vẻ! 🎄', 'Merry Christmas! ❄️', 'Noel a
 const OUCH = ['Ái! Lạnh quá! ❄️', 'Ơ kìa, ném trúng rồi!', 'Haha, được lắm nhé!', 'Trời ơi, ướt hết áo rồi!'];
 
 export class Noel {
-  constructor({ renderer, scene, world, quality = 'high' }) {
+  constructor({ scene, world, quality = 'high' }) {
     this.scene = scene; this.world = world; this.time = 0;
     this.root = new THREE.Group(); this.root.name = 'noel'; world.root.add(this.root);
     this.uTime = { value: 0 };
     this.rand = rng(2024);
     this.materials();
     this.decorate();
-    this.bakeSky(renderer, quality);
-    this.snowCover();
     this.setQuality(quality);
     this.people();
     this.balls = []; this.puffs = []; this.buildSnowballs();
@@ -263,123 +258,10 @@ export class Noel {
     this.tufts = this.bulbs = this.baubles = this.wires = null;
   }
 
-  // ---------------------------------------------------------------- snow: what lies under the open sky
-  /** Looks at the whole campus once from above and stores the highest surface of every spot (a height map). */
-  bakeSky(renderer, quality) {
-    const size = quality === 'low' ? 1024 : 2048, { x0, z0, size: S } = BOX;
-    const rt = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-    const cam = new THREE.OrthographicCamera(-S / 2, S / 2, S / 2, -S / 2, 1, 300);
-    cam.up.set(0, 0, -1); cam.position.set(x0 + S / 2, 200, z0 + S / 2); cam.lookAt(x0 + S / 2, 0, z0 + S / 2); cam.updateMatrixWorld();
-    const tmp = new THREE.Scene(), W = this.world, shadow = renderer.shadowMap.enabled;
-    tmp.overrideMaterial = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide,
-      vertexShader: `varying float vY; void main(){ vec4 p = vec4(position, 1.0);
-        #ifdef USE_INSTANCING
-          p = instanceMatrix * p;
-        #endif
-        p = modelMatrix * p; vY = p.y; gl_Position = projectionMatrix * viewMatrix * p; }`,
-      fragmentShader: 'varying float vY; void main(){ gl_FragColor = vec4(vY, 0.0, 0.0, 1.0); }',
-    });
-    if (W.leaves) W.leaves.visible = false;
-    for (const o of this.thin) o.visible = false;
-    tmp.add(W.root); renderer.shadowMap.enabled = false;
-    const old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(tmp, cam); renderer.setRenderTarget(old);
-    renderer.shadowMap.enabled = shadow; this.scene.add(W.root); if (W.leaves) W.leaves.visible = true;
-    for (const o of this.thin) o.visible = true;
-    tmp.overrideMaterial.dispose();
-    this.sky = { value: rt.texture }; this.skyBox = { value: new THREE.Vector4(x0, z0 + S, S, 0) };
-  }
-  /** Adds a layer of snow to the upward-facing, roofless surfaces of every material of the campus. */
-  snowCover() {
-    const sky = this.sky, box = this.skyBox;
-    const patch = (sh) => {
-      sh.uniforms.uSky = sky; sh.uniforms.uSkyBox = box;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnP; varying vec3 vSnN;').replace('#include <project_vertex>', `#include <project_vertex>
-        { vec4 sp = vec4(transformed, 1.0); vec3 sn = objectNormal;
-        #ifdef USE_INSTANCING
-          sp = instanceMatrix * sp; sn = mat3(instanceMatrix) * sn;
-        #endif
-        vSnP = (modelMatrix * sp).xyz; vSnN = mat3(modelMatrix) * sn; }`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vSnP; varying vec3 vSnN; uniform sampler2D uSky; uniform vec4 uSkyBox;
-        float snH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-        bool snEast(vec2 p){ return p.y < 78.0 ? dot(p - vec2(${FRONT.x0.toFixed(3)}, 0.0), vec2(${FRONT.dz.toFixed(5)}, ${(-FRONT.dx).toFixed(5)})) > 9.1 : p.x > 95.1; }      // behind the house fronts across the road
-        float snSeg(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
-        float snN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(snH(i), snH(i + vec2(1, 0)), f.x), mix(snH(i + vec2(0, 1)), snH(i + vec2(1, 1)), f.x), f.y); }`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 wn = normalize(vSnN) * (gl_FrontFacing ? 1.0 : -1.0);
-          if (wn.y > 0.2) {
-            vec2 uvS = vec2(vSnP.x - uSkyBox.x, uSkyBox.y - vSnP.z) / uSkyBox.z;
-            float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : ((snEast(vSnP.xz) || vSnP.z < -87.1) && vSnP.y < 3.3 ? 99.0 : -50.0);
-            float open = smoothstep(-0.42, -0.16, vSnP.y - top);
-            if (open > 0.0) {
-              float n = snN(vSnP.xz * 0.55) * 0.55 + snN(vSnP.xz * 2.3) * 0.3 + snN(vSnP.xz * 9.0) * 0.15;
-              bool road = vSnP.y < 0.1 && (abs(vSnP.z + 78.0) < 6.02 || ${EAST.slice(1).map((q, i) => `snSeg(vSnP.xz, vec2(${EAST[i][0].toFixed(1)}, ${EAST[i][1].toFixed(1)}), vec2(${q[0].toFixed(1)}, ${q[1].toFixed(1)})) < 6.02`).join(' || ')});
-              float amt = road ? 0.3 : 1.0;
-              // the sports grounds are swept, so every line can be seen (football + track, basketball, volleyball)
-              vec2 qa = abs(vSnP.xz - vec2(-32.0, 97.0)) - vec2(34.5, 24.5), qb = abs(vSnP.xz - vec2(-66.0, -4.0)) - vec2(15.5, 9.0), qc = abs(vSnP.xz - vec2(-66.0, 26.0)) - vec2(12.0, 7.5);
-              float edge = min(min(max(qa.x, qa.y), max(qb.x, qb.y)), max(qc.x, qc.y)) + (n - 0.5) * 0.5;
-              if (vSnP.y < 0.2) amt *= smoothstep(-0.25, 0.35, edge);
-              float s = open * smoothstep(0.2, 0.55, wn.y) * smoothstep(0.0, 0.22, amt * 1.25 - n) * step(0.02, amt);
-              vec3 snow = vec3(0.80, 0.85, 0.93) * (0.9 + 0.14 * n);
-              diffuseColor.rgb = mix(diffuseColor.rgb, snow, s * 0.97);
-              roughnessFactor = mix(roughnessFactor, 0.82, s);
-              metalnessFactor = mix(metalnessFactor, 0.0, s);
-              float ex = snN(vSnP.xz * 3.0 + vec2(0.15, 0.0)) - snN(vSnP.xz * 3.0 - vec2(0.15, 0.0)), ez = snN(vSnP.xz * 3.0 + vec2(0.0, 0.15)) - snN(vSnP.xz * 3.0 - vec2(0.0, 0.15));
-              vec3 sv = normalize((viewMatrix * vec4(normalize(wn + vec3(-ex, 0.0, -ez) * 0.35), 0.0)).xyz);
-              normal = normalize(mix(normal, sv, s));
-            }
-          }
-        }`);
-    };
-    const done = new Set();
-    this.world.root.traverse((o) => {
-      if (!o.material) return;
-      for (const m of [].concat(o.material)) {
-        if (done.has(m) || !m.isMeshStandardMaterial || m.transparent || m.name === 'water' || m.name === 'snow' || m.emissiveMap) continue;
-        done.add(m); m.onBeforeCompile = patch; m.needsUpdate = true;
-      }
-    });
-    // leaves and grass tips are dusted too, a little paler than in summer
-    if (this.world.leaves) this.world.leaves.material.color.set(0xdfe8ee);
-  }
-
   /** Places with a roof but no storey above: canteen, gym, shops (no snow to pick up there). */
   roofed(x, z) { return (x > -50 && x < -16 && z > 30 && z < 52) || (z < 78 ? frontLocal(x, z).x > 95 : x > 95) || z < -87; }
 
-  // ---------------------------------------------------------------- falling snow
-  setQuality(q) {
-    this.quality = q;
-    const n = FLAKES[q] || 5000;
-    if (this.flakes) { this.scene.remove(this.flakes); this.flakes.geometry.dispose(); }
-    const p = new Float32Array(n * 3), sd = new Float32Array(n);
-    for (let i = 0; i < n; i++) { p[i * 3] = Math.random() * 40; p[i * 3 + 1] = Math.random() * 18; p[i * 3 + 2] = Math.random() * 40; sd[i] = Math.random(); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(sd, 1));
-    this.flakeMat = this.flakeMat || new THREE.ShaderMaterial({
-      uniforms: { uTime: this.uTime, uCam: { value: new V3() }, uSky: this.sky, uSkyBox: this.skyBox, uScale: { value: 800 }, uBright: { value: 1 } },
-      vertexShader: `
-        uniform float uTime, uScale; uniform vec3 uCam; uniform sampler2D uSky; uniform vec4 uSkyBox; attribute float aSeed; varying float vA;
-        bool snEast(vec2 p){ return p.y < 78.0 ? dot(p - vec2(${FRONT.x0.toFixed(3)}, 0.0), vec2(${FRONT.dz.toFixed(5)}, ${(-FRONT.dx).toFixed(5)})) > 9.1 : p.x > 95.1; }      // behind the house fronts across the road
-        void main(){
-          vec3 B = vec3(40.0, 18.0, 40.0), p = position;
-          p.y -= uTime * (0.9 + aSeed * 0.8);
-          p.x += uTime * 0.35 + sin(uTime * (0.6 + aSeed) + aSeed * 40.0) * 0.45;
-          p.z += cos(uTime * (0.5 + aSeed * 0.7) + aSeed * 70.0) * 0.45;
-          vec3 o = uCam - B * vec3(0.5, 0.4, 0.5);
-          p = o + mod(p - o, B);
-          vec2 uvS = vec2(p.x - uSkyBox.x, uSkyBox.y - p.z) / uSkyBox.z;
-          float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : ((snEast(p.xz) || p.z < -87.1) ? 12.0 : 0.0);
-          vec4 mv = viewMatrix * vec4(p, 1.0);
-          float d = -mv.z;
-          vA = (p.y < top + 0.02 ? 0.0 : 1.0) * smoothstep(0.25, 1.0, d) * (1.0 - smoothstep(16.0, 20.0, length(p.xz - uCam.xz)));
-          gl_PointSize = clamp((0.03 + aSeed * 0.035) * uScale / max(d, 0.1), 1.2, 16.0);
-          gl_Position = vA < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
-        }`,
-      fragmentShader: `uniform float uBright; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.15, r) * vA * 0.9; if (a < 0.02) discard; gl_FragColor = vec4(vec3(0.95, 0.97, 1.0) * uBright, a); }`,
-      transparent: true, depthWrite: false,
-    });
-    this.flakes = new THREE.Points(g, this.flakeMat); this.flakes.frustumCulled = false; this.flakes.renderOrder = 6; this.scene.add(this.flakes);
-  }
+  setQuality(q) { this.quality = q; }      // the flakes themselves: weather.js
 
   // ---------------------------------------------------------------- people
   people() {
@@ -477,8 +359,7 @@ export class Noel {
   update(dt, { camera, me, pixelHeight = 900, night = false }) {
     this.time += dt; this.uTime.value = this.time % 3600;
     for (const I of this.patches) { const b = I.boundingSphere; I.visible = Math.hypot(b.center.x - camera.position.x, b.center.z - camera.position.z) - b.radius < (this.quality === 'low' ? 45 : 95); }
-    const u = this.flakeMat.uniforms;
-    u.uCam.value.copy(camera.position); u.uScale.value = pixelHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))); u.uBright.value = night ? 0.6 : 1; this.glow.intensity = night ? 26 : 0;
+    this.glow.intensity = night ? 26 : 0;
     this.updatePeople(dt, Date.now() / 1000, me);
   }
 }

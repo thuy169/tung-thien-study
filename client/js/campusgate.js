@@ -1,0 +1,125 @@
+// Fence, gates and guard booth of the school: pillars with joints and plinths, steel sliding leaves on wheels, the lowered kerb.
+// Called from World.buildGround / buildService / buildFence. The main gate stands in "front" coordinates (roads.js: x towards the
+// street, z along it, gate line at x = 76). Only materials that these zones use anyway, so everything still merges.
+import * as THREE from 'three';
+import { front, FRONT } from './roads.js';
+import { softBox, ringMould } from './campuskit.js';
+
+const V3 = THREE.Vector3, DROP = 7.2, FLARE = 1.3;      // half width of the lowered kerb at the main gate, length of its slopes
+export const APRON = 0.046;                             // the brick apron lies level with street and yard
+
+/** Many thin upright rods in one geometry: four-sided, without ends. rings: [[half thickness, y], …] from below, 0 = a point. */
+export function rods(list, rings, turn = 0) {
+  const pos = [], nor = [], uv = [], idx = [], q = Math.PI / 2, C = [0, 1, 2, 3].map(k => [Math.cos(turn + (k + 0.5) * q) * Math.SQRT2, Math.sin(turn + (k + 0.5) * q) * Math.SQRT2]), N = [0, 1, 2, 3].map(k => [Math.cos(turn + k * q), Math.sin(turn + k * q)]);
+  for (const [x, z] of list) for (let i = 1; i < rings.length; i++) {
+    const [r0, y0] = rings[i - 1], [r1, y1] = rings[i], l = Math.hypot(y1 - y0, r1 - r0), ny = (r0 - r1) / l, nr = (y1 - y0) / l;
+    for (let k = 0; k < 4; k++) {
+      const p = C[(k + 3) % 4], s = C[k], b = pos.length / 3;
+      for (const [c, r, y] of [[p, r0, y0], [s, r0, y0], [s, r1, y1], [p, r1, y1]]) { pos.push(x + c[0] * r, y, z + c[1] * r); nor.push(N[k][0] * nr, ny, N[k][1] * nr); uv.push(c === p ? 0 : 1, y); }
+      if (r0) idx.push(b, b + 2, b + 1); if (r1) idx.push(b, b + 3, b + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+
+/** Fence from P to Q (low wall with coping, bars between two rails, posts with caps); gaps: [from, to] along it stay open. */
+export function fenceRun(W, P, Q, gaps) {
+  const M = W.M, b = W.b, L = Math.hypot(Q[0] - P[0], Q[1] - P[1]), ry = Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]), at = (t) => [P[0] + (Q[0] - P[0]) * t / L, P[1] + (Q[1] - P[1]) * t / L], pieces = []; let a = 0;
+  for (const [g0, g1] of gaps.sort((p, q) => p[0] - q[0])) { if (g0 > a) pieces.push([a, g0]); a = g1; } if (a < L) pieces.push([a, L]);
+  for (const [a0, a1] of pieces) {
+    const A = at(a0), B = at(a1), bars = [];
+    b.span(M.ext, A, B, 0, 0.56, 0.25, { tile: 3 }); b.span(M.concrete, A, B, 0.56, 0.62, 0.31, { tile: 2 });
+    for (const y of [0.74, 1.88]) b.span(M.metal, A, B, y, y + 0.045, 0.045);
+    for (let t = a0 + 0.1; t < a1; t += 0.2) bars.push(at(t)); if (bars.length) b.add(M.metal, rods(bars, [[0.0125, 0.6], [0.0125, 1.9]], -ry));
+    for (let t = a0; t <= a1 + 0.01; t += 3) { const p = at(Math.min(t, a1)); b.geo(M.ext, ringMould(0.175, 0.175, [[0, 0], [0, 2.02], [0.045, 2.03], [0.045, 2.09], [-0.175, 2.17]], 3), [p[0], 0, p[1]], [0, ry, 0]); }
+    W.coll.seg(A, B, 0.35, 0, 2.2);
+  }
+}
+
+/** One leaf of a steel sliding gate, standing along z with its middle at the origin: box frame, sheet-metal foot with pressed fields,
+ *  bars with spearheads, wheels. put(material, geometry) takes the parts. */
+function slidingLeaf(M, L, put) {
+  const S = M.steel, n = Math.max(2, Math.round(L / 1.45)), bay = (L - 0.07) / n, posts = [], bars = [], add = (mat, g, y, z = 0) => put(mat, g.translate(0, y, z));
+  add(S, softBox(0.1, 0.12, L, 0.015), 0.21); for (const y of [0.76, 1.42, 1.66]) add(S, new THREE.BoxGeometry(0.045, 0.045, L), y); add(S, new THREE.BoxGeometry(0.014, 0.5, L), 0.5);
+  for (let i = 0; i <= n; i++) posts.push([0, -L / 2 + 0.035 + i * bay]);
+  for (let i = 0; i < n; i++) { const z = posts[i][1] + bay / 2, k = Math.round(bay / 0.145); add(S, softBox(0.036, 0.32, bay - 0.22, 0.014), 0.51, z); for (let j = 1; j < k; j++) bars.push([0, posts[i][1] + bay * j / k]); }
+  put(S, rods(posts, [[0.035, 0.2], [0.035, 1.8], [0.05, 1.83], [0.05, 1.87], [0, 1.95]])); put(S, rods(bars, [[0.011, 0.76], [0.011, 1.79], [0.025, 1.84], [0, 1.95]]));
+  for (const z of [-L / 2 + 0.55, 0, L / 2 - 0.55]) add(M.metal, new THREE.CylinderGeometry(0.075, 0.075, 0.035, 14).rotateZ(Math.PI / 2), 0.135, z);
+}
+
+/** Shaft of a gate pillar with horizontal joints, half size h, from y0 to y1. */
+const shaft = (h, y0, y1, step) => { const p = [[0, y0]], n = Math.round((y1 - y0) / step); for (let i = 1; i < n; i++) { const y = y0 + (y1 - y0) * i / n; p.push([0, y - 0.014], [-0.016, y - 0.007], [-0.016, y + 0.007], [0, y + 0.014]); } p.push([0, y1]); return ringMould(h, h, p, 3); };
+const plinth = (h, top) => ringMould(h, h, [[0.09, 0], [0.09, top - 0.06], [0.06, top], [-0.01, top + 0.02]], 1.6);
+
+/** Main gate (1): two pillars, the beam with the name board on both sides, two sliding leaves pushed open in front of the fence. */
+export function mainGate(W, sign) {
+  const M = W.M, b = W.b, gx = 76, ry = FRONT.ry, at = (mat, g, x, y, z, turn = 0) => { const [a, c] = front(x, z); b.geo(mat, g, [a, y, c], [0, ry + turn, 0]); };
+  for (const z of [-7.4, 7.4]) {
+    at(M.stone, plinth(0.45, 0.62), gx, 0, z); at(M.ext, shaft(0.45, 0.6, 4.1, 0.58), gx, 0, z); at(M.white, softBox(0.98, 1.0, 0.98, 0.03, 3), gx, 4.6, z);      // (the head block takes the beam)
+    W.coll.add(...front(gx, z), 0.52, 0.52, FRONT.dx, FRONT.dz, 0, 4.8);
+  }
+  at(M.white, softBox(0.8, 1.0, 13.9, 0.025, 3), gx, 4.6, 0); at(M.orange, softBox(1.14, 0.15, 16.3, 0.045, 2), gx, 5.17, 0); at(M.white, new THREE.BoxGeometry(0.98, 0.05, 16.0), gx, 5.08, 0);
+  for (const [dx, turn] of [[1, Math.PI / 2], [-1, -Math.PI / 2]]) {      // name board: a steel frame, the lettering just in front of it
+    at(M.steel, softBox(0.05, 0.92, 13.08, 0.015), gx + dx * 0.41, 4.6, 0);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(13, 0.86), sign), [x, z] = front(gx + dx * 0.44, 0); s.position.set(x, 4.6, z); s.rotation.y = turn + ry; s.receiveShadow = true; s.name = 'gateSign'; W.root.add(s);
+  }
+  for (const z of [-4.2, 0, 4.2]) { at(M.steel, new THREE.CylinderGeometry(0.13, 0.13, 0.05, 16), gx, 4.09, z); at(M.lamp, new THREE.CylinderGeometry(0.1, 0.1, 0.02, 16), gx, 4.06, z); if (z) W.lampSpots.push(new V3(front(gx, z)[0], 3.9, front(gx, z)[1])); }
+  const LEAF = 7.0, x = gx + 0.5;
+  for (const s of [-1, 1]) {
+    slidingLeaf(M, LEAF, (mat, g) => at(mat, g, x, 0, s * (8.0 + LEAF / 2)));
+    at(M.metal, softBox(0.08, 2.0, 0.08, 0.012), x + 0.12, 1.0, s * 7.98); at(M.metal, new THREE.BoxGeometry(0.2, 0.05, 0.14), x + 0.02, 1.72, s * 7.98);      // guide post with rollers beside the pillar
+    W.coll.seg(front(x, s * 7.95), front(x, s * 15.05), 0.14, 0, 1.95);
+  }
+  at(M.steel, new THREE.BoxGeometry(0.05, 0.035, 30.4), x, APRON + 0.002, 0);      // the rail the leaves run on
+}
+
+/** Sloping slab from the edge P–Q (height y0) up to the edge S–R (height y1); R is the corner beside Q. Also a floor to walk on. */
+function wedge(W, mat, P, Q, R, S, y0, y1) {
+  const T = [[P[0], y0, P[1]], [Q[0], y0, Q[1]], [R[0], y1, R[1]], [S[0], y1, S[1]]], pos = [], uv = [], up = (Q[1] - P[1]) * (R[0] - P[0]) - (Q[0] - P[0]) * (R[1] - P[1]) > 0, quad = (q, turn) => { for (const i of turn ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(...q[i]); uv.push(q[i][0] / 2, (q[i][2] + q[i][1]) / 2); } };
+  quad(T, up); const foot = (p) => [p[0], 0, p[2]]; quad([T[2], T[1], foot(T[1]), foot(T[2])], up); quad([T[0], T[3], foot(T[3]), foot(T[0])], up);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); W.b.add(mat, g);
+  const unit = (A, B) => { const l = Math.hypot(B[0] - A[0], B[1] - A[1]); return [(B[0] - A[0]) / l, (B[1] - A[1]) / l, l]; }, u = unit(P, Q), v = unit(P, S), f = { ox: P[0], oz: P[1], dx: u[0], dz: u[1], nx: v[0], nz: v[1], p(a, c) { return [this.ox + a * this.dx + c * this.nx, this.oz + a * this.dz + c * this.nz]; } };
+  W.fl.ramp(f, 0, u[2], 0, v[2], y0, y1);
+}
+/** The kerb is lowered in front of both gates (the pavements are cut there, see World.buildGround): brick apron, slopes at the sides. */
+export function gateApron(W) {
+  const M = W.M, plate = (mat, p, floor = true) => { W.b.prism(mat, p, 0, APRON, { tile: 1.2, bottom: false }); if (floor) W.fl.poly(p, APRON); }, R = (x0, x1, z0, z1) => [front(x0, z0), front(x1, z0), front(x1, z1), front(x0, z1)];
+  plate(M.brick, R(75.1, 77.12, -15.3, 15.3)); plate(M.brick, R(77.1, 80.12, -DROP, DROP));
+  for (const s of [-1, 1]) wedge(W, M.concrete, front(77.1, s * DROP), front(80.1, s * DROP), front(80.1, s * (DROP + FLARE)), front(77.1, s * (DROP + FLARE)), APRON, 0.18);
+  const [a, c] = [CUT_C[0] + FLARE, CUT_C[1] - FLARE]; plate(M.brick, [[a, -72.12], [c, -72.12], [c, -66.6], [a, -66.6]]);
+  for (const [x0, x1] of [[a, CUT_C[0]], [c, CUT_C[1]]]) wedge(W, M.concrete, [x0, -69.1], [x0, -72.1], [x1, -72.1], [x1, -69.1], APRON, 0.183);
+}
+/** Where the pavements are cut: at the main gate as z in the world [from, to], at gate C as x. */
+export const kerbCut = () => [front(78.6, -DROP - FLARE)[1], front(78.6, DROP + FLARE)[1]], CUT_C = [30 - 4.05 - FLARE, 30 + 4.05 + FLARE];
+
+/** North gate (C): the same family, smaller; its two leaves stand open in front of the fence. */
+export function northGate(W, x0, z0) {
+  const M = W.M, b = W.b, h = 0.4;
+  for (const s of [-1, 1]) {
+    const x = x0 + s * 4.5; b.geo(M.stone, plinth(h, 0.5), [x, 0, z0]); b.geo(M.ext, shaft(h, 0.48, 3.15, 0.53), [x, 0, z0]); b.geo(M.white, softBox(0.9, 0.7, 0.9, 0.03, 3), [x, 3.5, z0]); W.coll.aabb(x - 0.46, x + 0.46, z0 - 0.46, z0 + 0.46, 0, 3.6);
+    slidingLeaf(M, 4.2, (mat, g) => b.geo(mat, g, [x0 + s * 7.15, 0, z0 - 0.45], [0, Math.PI / 2, 0])); W.coll.seg([x0 + s * 5.0, z0 - 0.45], [x0 + s * 9.3, z0 - 0.45], 0.14, 0, 1.95);
+  }
+  b.geo(M.white, softBox(8.2, 0.7, 0.7, 0.025, 3), [x0, 3.5, z0]); b.geo(M.orange, softBox(10.3, 0.12, 0.98, 0.04, 2), [x0, 3.91, z0]);
+  b.box(M.steel, 18.6, 0.03, 0.05, x0, 0.05, z0 - 0.45);
+  W.addLabel('Cổng phụ', 'Trường THPT Tùng Thiện', x0, 3.5, z0 - 0.36, Math.PI, 1.9, 0.6);
+}
+
+/** Guard booth beside the main gate (1): stone foot, flat roof with an orange edge, a sill board over the windows, desk and lamp inside. */
+export function guardHouse(W, fx, fz) {
+  const M = W.M, b = W.b, ry = FRONT.ry, G = (dx, dz) => front(fx + dx, fz + dz), at = (mat, g, dx, y, dz, turn = 0) => { const [x, z] = G(dx, dz); b.geo(mat, g, [x, y, z], [0, ry + turn, 0]); };
+  W.wall(M.ext, G(-2, -1.5), G(2, -1.5), 0, 3, [{ a0: 1, a1: 3, y0: 1, y1: 2.3 }]);
+  W.wall(M.ext, G(2, -1.5), G(2, 1.5), 0, 3, [{ a0: 0.6, a1: 2.4, y0: 1, y1: 2.3 }]);
+  W.wall(M.ext, G(2, 1.5), G(-2, 1.5), 0, 3, [{ a0: 0.8, a1: 1.8, y0: 0, y1: 2.2 }, { a0: 2.3, a1: 3.6, y0: 1, y1: 2.3 }]);
+  W.wall(M.ext, G(-2, 1.5), G(-2, -1.5), 0, 3, []);
+  for (const [P, Q] of [[[-2.02, -1.5], [2.02, -1.5]], [[2, -1.5], [2, 1.5]], [[2.02, 1.5], [1.2, 1.5]], [[0.2, 1.5], [-2.02, 1.5]], [[-2, 1.5], [-2, -1.5]]]) b.span(M.stone, G(...P), G(...Q), 0, 0.42, 0.26, { tile: 1.6 });
+  for (const [P, Q] of [[[-1.05, -1.5], [1.05, -1.5]], [[2, -0.95], [2, 0.95]], [[-0.25, 1.5], [-1.65, 1.5]]]) b.span(M.concrete, G(...P), G(...Q), 0.95, 1.0, 0.34, { tile: 1 });      // window sills
+  at(M.white, softBox(5.1, 0.16, 4.1, 0.03, 3), 0, 3.08, 0); at(M.orange, softBox(5.2, 0.14, 4.2, 0.04, 2), 0, 3.22, 0); at(M.roof, new THREE.BoxGeometry(4.9, 0.02, 3.9), 0, 3.3, 0);
+  at(M.white, softBox(4.2, 0.07, 0.75, 0.02, 2), 0, 2.45, 1.95); at(M.white, softBox(0.7, 0.07, 3.0, 0.02, 2), 2.4, 2.45, 0);      // canopies over door and window
+  b.box(M.floor, 3.8, 0.05, 2.8, ...[G(0, 0)].flatMap(([x, z]) => [x, 0.025, z]), { ry, tile: 0.8 }); at(M.concrete, softBox(1.3, 0.05, 0.6, 0.015, 1), 0.7, 0.03, 1.9);
+  at(M.white, softBox(0.05, 2.1, 0.96, 0.012, 2), 0.24, 1.1, 0.93); at(M.steel, new THREE.BoxGeometry(0.1, 0.03, 0.12), 0.28, 1.05, 0.55);      // the door stands open
+  at(M.woodDark, softBox(0.52, 0.035, 1.7, 0.012, 1), 1.62, 0.76, 0); for (const z of [-0.8, 0.8]) at(M.woodDark, new THREE.BoxGeometry(0.46, 0.74, 0.03), 1.64, 0.4, z); at(M.white, new THREE.BoxGeometry(0.21, 0.015, 0.3), 1.62, 0.785, 0.35);
+  W.coll.add(...G(1.65, 0), 0.24, 0.85, FRONT.dz, -FRONT.dx, 0, 0.78);
+  at(M.white, new THREE.BoxGeometry(1.25, 0.04, 0.16), 0, 2.97, 0); at(M.tube, new THREE.BoxGeometry(1.2, 0.05, 0.05), 0, 2.93, 0); W.interiorLightSpots.push(new V3(G(0, 0)[0], 2.6, G(0, 0)[1]));
+  { const [x, z] = G(1.02, 0); W.inst.place('chair', x, 0.05, z, -Math.PI / 2 + ry); W.seatAt(x, 0.05, z, -Math.PI / 2 + ry, 0.46); }
+  { const [x, z] = G(0.7, 1.62); W.addLabel('Bảo vệ', 'Cổng chính', x, 2.72, z, ry); }
+}

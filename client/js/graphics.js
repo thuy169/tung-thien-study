@@ -7,8 +7,8 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 export const QUALITY = {
-  low: { label: 'Thấp', pixelRatio: 0.75, post: false, bloom: false, ao: false },
-  medium: { label: 'Trung bình', pixelRatio: 1, post: false, bloom: false, ao: false },
+  low: { label: 'Thấp', pixelRatio: 0.75, post: false, bloom: false, ao: false, shadowEvery: 3 },
+  medium: { label: 'Trung bình', pixelRatio: 1, post: false, bloom: false, ao: false, shadowEvery: 2 },
   high: { label: 'Cao', pixelRatio: 1.25, post: true, bloom: true, ao: false },
   ultra: { label: 'Rất cao', pixelRatio: 2, post: true, bloom: true, ao: true },
 };
@@ -22,10 +22,11 @@ export class Graphics {
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.info.autoReset = false;      // count a whole frame (all passes) for F3
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 1200);
     this.composer = null;
-    this.quality = 'high';
+    this.quality = 'high'; this.frame = 0; this.stat = { calls: 0, tris: 0 }; this.sum = [0, 0, 0];
     window.addEventListener('resize', () => this.resize());
   }
 
@@ -63,6 +64,9 @@ export class Graphics {
   }
 
   render() {
-    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    const r = this.renderer, every = QUALITY[this.quality].shadowEvery || 1, s = this.sum; r.info.reset();
+    r.shadowMap.autoUpdate = every === 1; if (every > 1 && ++this.frame % every === 0) r.shadowMap.needsUpdate = true;      // a shadow one frame late is not seen, but drawing it costs as much as the picture
+    if (this.composer) this.composer.render(); else r.render(this.scene, this.camera);
+    s[0] += r.info.render.calls; s[1] += r.info.render.triangles; if (++s[2] === 6) { this.stat = { calls: Math.round(s[0] / 6), tris: s[1] / 6 }; s.fill(0); }
   }
 }
