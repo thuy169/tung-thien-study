@@ -504,6 +504,8 @@ setInterval(() => {
   }
 }, 1000 / TICK_HZ);
 
+const FAR = 20000;   // metres from the school: the map ends well inside this
+
 // ---------------------------------------------------------------- WebSocket protocol
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2 * 1024 * 1024 });
 // ws re-emits the HTTP server's errors (e.g. port busy); they are handled by serverReady below.
@@ -551,7 +553,7 @@ wss.on('connection', (ws) => {
     switch (m.t) {
       case 'st': {
         const p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null;
-        if (!p || p.some(v => !isFinite(v) || Math.abs(v) > 500)) return;
+        if (p?.length !== 3 || p.some(v => !isFinite(v) || Math.abs(v) > FAR)) return;
         player.state = { p: p.map(v => Math.round(v * 100) / 100), ry: Math.round((Number(m.ry) || 0) * 1000) / 1000, sit: Number.isInteger(m.sit) ? m.sit : -1, mv: m.mv ? 1 : 0, air: m.air ? 1 : 0, hb: Number.isInteger(m.hb) && m.hb >= 0 && m.hb <= 15 ? m.hb : -1, tr: typeof m.tr === 'string' ? m.tr.replace(/[^a-z0-9,]/g, '').slice(0, 80) : '', bk: Number.isInteger(m.bk) && (m.bk === 2 || m.bk === 3 || (m.bk >= 4 && m.bk <= 7) || (m.bk >= 10 && m.bk < 50) || (m.bk >= 100 && m.bk < 200) || (m.bk >= 1000 && m.bk < 4e6)) ? m.bk : m.bk ? 1 : 0 };   // bk: 1 = on a bicycle, 2 = passenger in a car / bus, 3 = doing a wheelie, 10 + n = steering boat n, 30 + n = passenger in boat n
         player.moved = true; room.dirty = true;
         break;
@@ -566,7 +568,7 @@ wss.on('connection', (ws) => {
       case 'snow': {
         // snowball fight: everyone simulates the same throw; at most ~4 throws a second per player
         const p = Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null, v = Array.isArray(m.v) ? m.v.slice(0, 3).map(Number) : null;
-        if (p?.length !== 3 || v?.length !== 3 || p.some(x => !isFinite(x) || Math.abs(x) > 500) || v.some(x => !isFinite(x) || Math.abs(x) > 40)) return;
+        if (p?.length !== 3 || v?.length !== 3 || p.some(x => !isFinite(x) || Math.abs(x) > FAR) || v.some(x => !isFinite(x) || Math.abs(x) > 40)) return;
         const now = Date.now(); if (now - (player.snowAt || 0) < 250) return; player.snowAt = now;
         broadcast(room, { t: 'snow', id: player.id, p, v }, player.id);
         break;
