@@ -1,6 +1,6 @@
 // Sự kiện Noel: tuyết rơi, tuyết phủ, cây thông, trang trí hàng quán, người đi đường, ông già Noel, ném bóng tuyết.
 // Bật / tắt theo mùa trong noel-config.js – không đụng tới dữ liệu của trường gốc.
-import { EAST } from './roads.js';
+import { EAST, FRONT, front, frontLocal } from './roads.js';
 import { PEDS } from './npc-questions.js';
 import * as THREE from 'three';
 import { Builder } from './kit.js';
@@ -181,7 +181,7 @@ export class Noel {
     this.pine(b, 58, 0, 0, 9.5, { gifts: 13 });
     for (const l of W.lampSpots) if (l.x > 15 && l.x < 75 && Math.abs(l.z) < 24) this.lights(new V3(58, 9.0, 0), l.clone(), 0.9, 0.6, 2.4);
     // smaller trees: gate, stage, paths, block entrances, sports grounds
-    for (const [x, z, H] of [[72.5, 9.8, 3.2], [72.5, -9.8, 3.2], [31.8, 6.6, 2.8], [31.8, -6.6, 2.8], [20, 11, 3], [20, -11, 3], [22.5, 18, 2.6], [22.5, -18, 2.6],
+    for (const [x, z, H] of [[...front(72.5, 9.8), 3.2], [...front(72.5, -9.8), 3.2], [31.8, 6.6, 2.8], [31.8, -6.6, 2.8], [20, 11, 3], [20, -11, 3], [22.5, 18, 2.6], [22.5, -18, 2.6],
       [34, 20.5, 2.6], [34, -20.5, 2.6], [62, 20, 2.8], [62, -20, 2.8], [-14, 10, 2.8], [-14, -10, 2.8], [-18, 27.5, 2.6], [-27, 27.5, 2.6], [-12, -29, 2.6], [27, -64, 2.8], [33, -64, 2.8], [8, 48, 3], [34, 55, 3], [-35.5, 0, 3], [-92, 12, 2.8]]) tree(x, z, H);
     // indoors: the main hall and the canteen
     for (const [x, z, H] of [[14.5, 4.6, 2.5], [14.5, -4.6, 2.5], [6, 5.5, 2.4], [-17.3, 31.2, 2.4], [-17.3, 43.6, 2.4], [-28.8, 31.2, 2.4]]) tree(x, z, H, { y: 0.9 });
@@ -190,8 +190,9 @@ export class Noel {
     this.garland(new V3(-16.3, gy + 3.5, 30.3), new V3(-16.3, gy + 3.5, 51.6), { swags: 8, sag: 0.22 });
     // main gate: garlands on both faces of the beam, wreaths on the pillars
     for (const dx of [-0.5, 0.5]) {
-      this.garland(new V3(76 + dx, 4.12, -7), new V3(76 + dx, 4.12, 7), { swags: 7, sag: 0.16, s: 1.2 });
-      for (const z of [-7.4, 7.4]) this.wreath(b, 76 + dx * 1.04, 3.1, z, 0, dx > 0 ? -1 : 1, 0.34);
+      const F = (x, y, z) => { const [a, c] = front(x, z); return new V3(a, y, c); };
+      this.garland(F(76 + dx, 4.12, -7), F(76 + dx, 4.12, 7), { swags: 7, sag: 0.16, s: 1.2 });
+      for (const z of [-7.4, 7.4]) { const q = F(76 + dx * 1.04, 3.1, z), k = dx > 0 ? -1 : 1; this.wreath(b, q.x, q.y, q.z, FRONT.dx * k, FRONT.dz * k, 0.34); }
     }
     for (const z of [-67.6, -68.4]) this.garland(new V3(25.9, 3.15, z), new V3(34.1, 3.15, z), { swags: 4, sag: 0.16 });
     // lamp posts and the guestbook board
@@ -302,13 +303,14 @@ export class Noel {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vSnP; varying vec3 vSnN; uniform sampler2D uSky; uniform vec4 uSkyBox;
         float snH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        bool snEast(vec2 p){ return p.y < 78.0 ? dot(p - vec2(${FRONT.x0.toFixed(3)}, 0.0), vec2(${FRONT.dz.toFixed(5)}, ${(-FRONT.dx).toFixed(5)})) > 9.1 : p.x > 95.1; }      // behind the house fronts across the road
         float snSeg(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
         float snN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(snH(i), snH(i + vec2(1, 0)), f.x), mix(snH(i + vec2(0, 1)), snH(i + vec2(1, 1)), f.x), f.y); }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 wn = normalize(vSnN) * (gl_FrontFacing ? 1.0 : -1.0);
           if (wn.y > 0.2) {
             vec2 uvS = vec2(vSnP.x - uSkyBox.x, uSkyBox.y - vSnP.z) / uSkyBox.z;
-            float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : ((vSnP.x > 95.1 || vSnP.z < -87.1) && vSnP.y < 3.3 ? 99.0 : -50.0);
+            float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : ((snEast(vSnP.xz) || vSnP.z < -87.1) && vSnP.y < 3.3 ? 99.0 : -50.0);
             float open = smoothstep(-0.42, -0.16, vSnP.y - top);
             if (open > 0.0) {
               float n = snN(vSnP.xz * 0.55) * 0.55 + snN(vSnP.xz * 2.3) * 0.3 + snN(vSnP.xz * 9.0) * 0.15;
@@ -343,7 +345,7 @@ export class Noel {
   }
 
   /** Places with a roof but no storey above: canteen, gym, shops (no snow to pick up there). */
-  roofed(x, z) { return (x > -50 && x < -16 && z > 30 && z < 52) || x > 95 || z < -87; }
+  roofed(x, z) { return (x > -50 && x < -16 && z > 30 && z < 52) || (z < 78 ? frontLocal(x, z).x > 95 : x > 95) || z < -87; }
 
   // ---------------------------------------------------------------- falling snow
   setQuality(q) {
@@ -357,6 +359,7 @@ export class Noel {
       uniforms: { uTime: this.uTime, uCam: { value: new V3() }, uSky: this.sky, uSkyBox: this.skyBox, uScale: { value: 800 }, uBright: { value: 1 } },
       vertexShader: `
         uniform float uTime, uScale; uniform vec3 uCam; uniform sampler2D uSky; uniform vec4 uSkyBox; attribute float aSeed; varying float vA;
+        bool snEast(vec2 p){ return p.y < 78.0 ? dot(p - vec2(${FRONT.x0.toFixed(3)}, 0.0), vec2(${FRONT.dz.toFixed(5)}, ${(-FRONT.dx).toFixed(5)})) > 9.1 : p.x > 95.1; }      // behind the house fronts across the road
         void main(){
           vec3 B = vec3(40.0, 18.0, 40.0), p = position;
           p.y -= uTime * (0.9 + aSeed * 0.8);
@@ -365,7 +368,7 @@ export class Noel {
           vec3 o = uCam - B * vec3(0.5, 0.4, 0.5);
           p = o + mod(p - o, B);
           vec2 uvS = vec2(p.x - uSkyBox.x, uSkyBox.y - p.z) / uSkyBox.z;
-          float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : ((p.x > 95.1 || p.z < -87.1) ? 12.0 : 0.0);
+          float top = (uvS.x > 0.0 && uvS.x < 1.0 && uvS.y > 0.0 && uvS.y < 1.0) ? texture2D(uSky, uvS).r : ((snEast(p.xz) || p.z < -87.1) ? 12.0 : 0.0);
           vec4 mv = viewMatrix * vec4(p, 1.0);
           float d = -mv.z;
           vA = (p.y < top + 0.02 ? 0.0 : 1.0) * smoothstep(0.25, 1.0, d) * (1.0 - smoothstep(16.0, 20.0, length(p.xz - uCam.xz)));
@@ -383,7 +386,7 @@ export class Noel {
     const W = this.world;
     // pedestrians walk up and down the pavements; their place follows the clock, so every player sees the same
     const lane = (c, a0, a1, axis = 'z') => ({ c, a0, a1, axis });
-    const E = lane(92.75, -60, 120), E2 = lane(92.3, -34, 52), WS = lane(78.4, -62, 60), NS = lane(-84.9, -40, 74, 'x');
+    const E = lane(92.75, -60, 70), E2 = lane(92.3, -34, 52), WS = lane(78.4, -62, 60), NS = lane(-84.9, -40, 74, 'x');
     this.walkers = [E, E2, WS, E, E2, NS, E2, E, WS, E2, NS, E].map((L, i) => {
       const av = new Avatar('noel-ped-' + i, '#ffffff', { showLabel: false, adult: { lanyard: false, scale: 0.98 + (i % 4) * 0.035, ...OUTFITS[i % OUTFITS.length] } });
       this.scene.add(av.root);
@@ -405,10 +408,10 @@ export class Noel {
     for (const w of this.walkers) {
       if (w === this.talking) { w.lag += dt; w.av.targetRy = me ? Math.atan2(-(me.x - w.av.root.position.x), -(me.z - w.av.root.position.z)) : w.av.targetRy; w.av.updateRemote(dt); continue; }   // stands still while talking
       const L = w.L, len = L.a1 - L.a0, u = (((time - w.lag) * w.speed + w.off * 5) % (2 * len) + 2 * len) % (2 * len), fwd = u < len, a = L.a0 + (fwd ? u : 2 * len - u);
-      const c = L.c + (fwd ? -0.2 : 0.2) * (L.axis === 'z' ? 1 : -1), x = L.axis === 'z' ? c : a, z = L.axis === 'z' ? a : c;
+      const c = L.c + (fwd ? -0.2 : 0.2) * (L.axis === 'z' ? 1 : -1), [x, z] = L.axis === 'z' ? front(c, a) : [a, c];
       const d = me ? Math.hypot(me.x - x, me.z - z) : 40;
       w.av.root.visible = d < 75; w.pos = w.av.root.position;
-      const dir = L.axis === 'z' ? (fwd ? Math.PI : 0) : (fwd ? -Math.PI / 2 : Math.PI / 2);
+      const dir = L.axis === 'z' ? (fwd ? Math.PI : 0) + FRONT.ry : (fwd ? -Math.PI / 2 : Math.PI / 2);
       w.av.target.set(x, 0.18, z); w.av.targetRy = dir;
       if (!w.av.hasTarget) { w.av.root.position.copy(w.av.target); w.av.hasTarget = true; }
       if (d > 80) { w.av.root.position.copy(w.av.target); continue; }

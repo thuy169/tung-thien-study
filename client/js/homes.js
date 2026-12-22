@@ -57,7 +57,7 @@ function material() {
 export function furnishHome(world, i, { w, P, ry }) {
   const info = homeInfo(i), t = info.theme, y0 = HOME_FLOOR, R = HOME_ROOM;
   const pos = (u, v) => { const [x, z] = P(u, v); return new THREE.Vector3(x, y0, z); };
-  const coll = (u0, u1, v0, v1, h) => { const a = P(u0, v0), b = P(u1, v1); world.coll.aabb(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), 0, y0 + h); };
+  const q0 = P(0, 0), q1 = P(1, 0), coll = (u0, u1, v0, v1, h) => { const c = P((u0 + u1) / 2, (v0 + v1) / 2); world.coll.add(c[0], c[1], Math.abs(u1 - u0) / 2, Math.abs(v1 - v0) / 2, q1[0] - q0[0], q1[1] - q0[1], 0, y0 + h); };
   const seat = (u, v, tu, tv, h, label) => { const a = P(u, v), b = P(tu, tv); world.seatAt(a[0], y0, a[1], Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), h, label); return world.seats[world.seats.length - 1]; };
   const su = 1.15, sv = R - 0.55, hu = w - 1.15, hv = R - 1.45, sofaV = 2.35;
   world.fl.poly([P(0.1, -0.1), P(w - 0.1, -0.1), P(w - 0.1, R), P(0.1, R)], y0);

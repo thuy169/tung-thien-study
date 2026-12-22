@@ -14,7 +14,7 @@ import { Builder, Instancer, Collision, Floors, Frame, FY, FH, floorY, rotY, poi
 import { buildWing } from './buildings.js';
 import { buildDock, DOCK, FAR_BANK } from './boats.js';
 import { CROSSINGS } from './police.js';
-import { EAST, EAST_SEG, EAST_LEN, EAST_W, eastAt, eastNear } from './roads.js';
+import { EAST, EAST_SEG, EAST_LEN, EAST_W, eastAt, eastNear, FRONT, front, frontLocal } from './roads.js';
 import { furnishHome, HOME_DOOR, HOME_ROOM, HOME_FLOOR } from './homes.js';
 import { productAtlas, foodAtlas, cellPlane, cellBand } from './props.js';
 
@@ -32,10 +32,10 @@ const NORTH = [[3, -24], [14, -30], [27, -35], [42, -38], [58, -39]];
 const SOUTH = NORTH.map(([x, z]) => [x, -z]);
 const B2 = [[-14, -36], [-50, -44]];
 const B6 = { x0: -50, x1: -16, xm: -30, z0: 30, z1: 52 };
-const SITE = { x0: -126, x1: 76, z0: -68, z1: 142 };
+const SITE = { x0: -126, x1: 76 /* in front coordinates */, z0: -68, z1: 142 };
 // The school's real plot (surveyed outline, a few metres of error), walked clockwise from the north-east corner. The east
-// side keeps to the straight road in front of the main gate (the real edge leans 13° further along ĐT.416).
-export const FENCE = [[76, -68], [-43, -68], [-44.8, -58.8], [-62, -43.2], [-103.3, -6.7], [-119.7, 7.9], [-125.9, 23.2], [-123.9, 52.3], [-122.4, 86.1], [-120.2, 93.2], [-111.9, 95.8], [-92.5, 90.2], [-83.6, 94.4], [-74.8, 105.5], [-79.7, 120.6], [-74.5, 133.2], [-62.7, 142.1], [-46.4, 136.1], [-26.3, 131.4], [-2.9, 138.9], [3.3, 129.7], [11, 129.8], [17.3, 94.2], [55.5, 98.2], [70, 77.5], [73.8, 68.1], [76, 60.2]];
+// side runs parallel to ĐT416, 10 m from its centre line.
+export const FENCE = [front(76, -67.48), [-43, -68], [-44.8, -58.8], [-62, -43.2], [-103.3, -6.7], [-119.7, 7.9], [-125.9, 23.2], [-123.9, 52.3], [-122.4, 86.1], [-120.2, 93.2], [-111.9, 95.8], [-92.5, 90.2], [-83.6, 94.4], [-74.8, 105.5], [-79.7, 120.6], [-74.5, 133.2], [-62.7, 142.1], [-46.4, 136.1], [-26.3, 131.4], [-2.9, 138.9], [3.3, 129.7], [11, 129.8], [17.3, 94.2], [51.5, 95.2], [62, 80], front(76, 72)];
 const PITCH = { cx: -32, cz: 97, L: 69, W: 49 };
 const COURT = { cx: -66, cz: -4 };
 // (the east end of the lake stops short of ĐT416, which runs along it there as in reality)
@@ -705,7 +705,7 @@ export class World {
     buildDock(this);
     // roads & pavements
     // ĐT416 on its real line (roads.js): a strip of the given width beside the centre line, mitred at the bends
-    const strip = (mat, off, w, y0, y1, tile) => {
+    const strip = (mat, off, w, y0, y1, tile, gap = false) => {      // gap: left out where the north road joins
       const n = EAST.length, pts = EAST.map((p, i) => {
         const a = EAST_SEG[Math.max(0, i - 1)], c = EAST_SEG[Math.min(n - 2, i)]; let nx = a.dz + c.dz, nz = -(a.dx + c.dx); const L = Math.hypot(nx, nz); nx /= L; nz /= L;
         const k = off / (nx * a.dz - nz * a.dx); return [p[0] + nx * k, p[1] + nz * k];
@@ -713,16 +713,19 @@ export class World {
       for (let i = 0; i < n - 1; i++) {
         const g = EAST_SEG[i], ext = (j) => { if (j <= 0 || j >= n - 1) return 0; const u = EAST_SEG[j - 1], v = EAST_SEG[j]; return (w / 2) * Math.tan(Math.acos(Math.min(1, u.dx * v.dx + u.dz * v.dz)) / 2); };
         const e0 = ext(i), e1 = ext(i + 1);
-        b.span(mat, [pts[i][0] - g.dx * e0, pts[i][1] - g.dz * e0], [pts[i + 1][0] + g.dx * e1, pts[i + 1][1] + g.dz * e1], y0, y1 + (i % 2) * 0.002, w, { tile });
+        const A = [pts[i][0] - g.dx * e0, pts[i][1] - g.dz * e0], B = [pts[i + 1][0] + g.dx * e1, pts[i + 1][1] + g.dz * e1], y = y1 + (i % 2) * 0.002;
+        const at = (z) => [A[0] + (B[0] - A[0]) * (z - A[1]) / (B[1] - A[1]), z];
+        if (!gap || B[1] < -84 || A[1] > -72) b.span(mat, A, B, y0, y, w, { tile });
+        else { if (A[1] < -84) b.span(mat, A, at(-84), y0, y, w, { tile }); if (B[1] > -72) b.span(mat, at(-72), B, y0, y, w, { tile }); }
       }
     };
     const road = M.asphalt.clone(); road.color.setRGB(1.75, 1.75, 1.72); road.name = 'streetAsphalt';      // the same sun-bleached grey as the streets of the big map
     strip(road, 0, EAST_W, 0, 0.04, 6);
-    strip(M.concrete, -7.4, 3, 0, 0.18, 2); strip(M.concrete, 7.5, 3, 0, 0.18, 2);
+    strip(M.concrete, -7.4, 3, 0, 0.18, 2, true); strip(M.concrete, 7.5, 3, 0, 0.18, 2, true);
     b.box(road, 600, 0.04, 12, 0, 0.02, -78, { tile: 6 });
-    b.box(M.concrete, 600, 0.18, 3, 0, 0.09, -70.6, { tile: 2 });
-    for (let s = 10; s < EAST_LEN - 10; s += 6) { const c = eastAt(s); if (Math.abs(c.z) < 4 && Math.abs(c.x - 86) < 1) continue; b.span(M.white, [c.x - c.dx * 1.5, c.z - c.dz * 1.5], [c.x + c.dx * 1.5, c.z + c.dz * 1.5], 0.02, 0.047, 0.15, { tile: 1 }); }
-    for (const [axis, c] of CROSSINGS) for (let d = -2.4; d <= 2.41; d += 0.8) if (axis === 'z') b.box(M.white, 11.4, 0.05, 0.45, 86, 0.026, c + d, { tile: 1 }); else b.box(M.white, 0.45, 0.05, 11.4, c + d, 0.026, -78, { tile: 1 });   // zebra crossings
+    for (const [a, c] of [[-300, 105], [119.5, 300]]) b.box(M.concrete, c - a, 0.183, 3, (a + c) / 2, 0.0915, -70.6, { tile: 2 });
+    for (let s = 10; s < EAST_LEN - 10; s += 6) { const c = eastAt(s); if (Math.abs(c.z) < 4.5 || Math.abs(c.z + 78) < 6.5) continue; b.span(M.white, [c.x - c.dx * 1.5, c.z - c.dz * 1.5], [c.x + c.dx * 1.5, c.z + c.dz * 1.5], 0.02, 0.047, 0.15, { tile: 1 }); }
+    for (const [axis, c] of CROSSINGS) for (let d = -2.4; d <= 2.41; d += 0.8) if (axis === 'z') { const [x, z] = front(86, c + d); b.box(M.white, 11.4, 0.05, 0.45, x, 0.026, z, { ry: FRONT.ry, tile: 1 }); } else b.box(M.white, 0.45, 0.05, 11.4, c + d, 0.026, -78, { tile: 1 });   // zebra crossings
     for (let x = -290; x < 290; x += 6) b.box(M.white, 3, 0.045, 0.15, x, 0.025, -78, { tile: 1 });
     // far shore & surroundings trees
     const r = rng(11);
@@ -733,7 +736,7 @@ export class World {
       else if (side < 0.8) { x = -150 + r() * 160; z = 208 + r() * 45; }
       else { x = 150 + r() * 50; z = -120 + r() * 200; }
       const k = 1.1 + r() * 0.8, kind = r() < 0.35 ? 'autumn' : 'green';
-      if (eastNear(x, z).d > 11) this.tree(x, z, k, false, kind);
+      if (eastNear(x, z).d > 11 && (side < 0.8 || frontLocal(x, z).x > 150)) this.tree(x, z, k, false, kind);
     }
     this.buildTown(r);
   }
@@ -775,7 +778,8 @@ export class World {
       geo(FA.mat, g, u, y + 0.03, v);
     };
     const geo = (mat, g, u, y, v, rot = [0, 0, 0]) => { const [x, z] = P(u, v); b.geo(mat, g, [x, y, z], [rot[0], ry + rot[1], rot[2]]); };
-    const coll = (u0, u1, v0, v1, h) => { const [x0, z0] = P(u0, v0), [x1, z1] = P(u1, v1); this.coll.aabb(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), 0, h); };
+    const [q0x, q0z] = P(0, 0), [q1x, q1z] = P(1, 0);
+    const coll = (u0, u1, v0, v1, h) => { const [x, z] = P((u0 + u1) / 2, (v0 + v1) / 2); this.coll.add(x, z, Math.abs(u1 - u0) / 2, Math.abs(v1 - v0) / 2, q1x - q0x, q1z - q0z, 0, h); };
     const seat = (u, v, tu, tv, h, label) => {   // a seat at (u,v) facing the point (tu,tv)
       const [x, z] = P(u, v), [tx, tz] = P(tu, tv);
       this.seatAt(x, 0, z, Math.atan2(-(tx - x), -(tz - z)), h, label);
@@ -1006,6 +1010,7 @@ export class World {
         for (let i = 0; i < 7; i++) { const a = i * 2.4; this.leafCards.push({ p: [x + Math.cos(a) * 0.1 * k, y + (0.36 + (i % 3) * 0.13) * k, z + Math.sin(a) * 0.1 * k], r: [a * 1.7, a, a * 0.6], s: 0.46 * k, hue: [0.29 + (i % 2) * 0.03, 0.5, 0.33] }); }
       };
       const box = (mat, du, h, dv, u, y, v, tile = 1) => { const [x, z] = P(u, v); b.box(mat, du, h, dv, x, y, z, { ry, tile }); };
+      const obb = (u0, u1, v0, v1, y0, y1) => { const [x, z] = P((u0 + u1) / 2, (v0 + v1) / 2); this.coll.add(x, z, Math.abs(u1 - u0) / 2, Math.abs(v1 - v0) / 2, ux, uz, y0, y1); };
       const H = G + (floors - 1) * FH, fac = pm(FACADE[Math.floor(r() * FACADE.length)], 0.9);
       const shopDef = asShop ? SHOPS[shopIdx++] : null;
       // only some homes are open to visit, scattered along the street; the others are ordinary closed houses
@@ -1016,7 +1021,7 @@ export class World {
         const gw = w - 2.5, gm = 1.9 + gw / 2; box(frame, gw + 0.14, 1.64, 0.05, gm, 1.8, -0.065); box(glass, gw, 1.5, 0.06, gm, 1.8, -0.075);
         for (let u = 1.96; u < 1.9 + gw; u += 0.16) box(gateMat, 0.02, 1.5, 0.02, u, 1.8, -0.12);
         box(plateMat, 0.36, 0.24, 0.03, 0.3, 2.75, -0.08); if (r() < 0.5) potted(w - 0.4, 0, -0.35, 1.1);
-        const [a0, a1] = P(0, 0), [b0, b1] = P(w, d); this.coll.aabb(Math.min(a0, b0), Math.max(a0, b0), Math.min(a1, b1), Math.max(a1, b1), 0, H);
+        obb(0, w, 0, d, 0, H);
       } else if (shopDef) {
         // the ground floor is a real room you walk into; the upper floors sit on top of it
         box(side, w, H - G, d, w / 2, G + (H - G) / 2, d / 2 + 0.05, 3);
@@ -1074,14 +1079,13 @@ export class World {
         if (r() < 0.7) { const [sx, sz] = P(w * 0.7, d * 0.4); b.box(solar, 1.2, 0.05, 1.6, sx, H + 0.9, sz, { ry, rx: -0.5 }); }
       }
       if (!shopDef && !closed) {
-        const solid = (u0, u1, v0, v1, y0, y1) => { const a = P(u0, v0), b = P(u1, v1); this.coll.aabb(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), y0, y1); };
+        const solid = obb;
         solid(0, 0.15, -0.07, HOME_ROOM, 0, 3.3); solid(w - 0.15, w, -0.07, HOME_ROOM, 0, 3.3);
         solid(0, HOME_DOOR[0], -0.07, 0.07, 0, 3.3); solid(HOME_DOOR[1], w, -0.16, 0.12, 0, 3.3); solid(0, w, HOME_ROOM - 0.05, d, 0, 3.3);
         solid(0, w, 0, d, 3.25, H); solid(HOME_DOOR[0], HOME_DOOR[1], -0.06, 0.06, G - 1.0, 3.3);
       }
-      const [c0x, c0z] = P(0, ROOM), [c1x, c1z] = P(w, d);
-      if (shopDef) this.coll.aabb(Math.min(c0x, c1x), Math.max(c0x, c1x), Math.min(c0z, c1z), Math.max(c0z, c1z), 0, H);
-      if (shopDef) this.coll.aabb(Math.min(c0x, c1x), Math.max(c0x, c1x), Math.min(c0z, c1z), Math.max(c0z, c1z), G - 0.4, H);   // (upper floors – unreachable anyway)
+      if (shopDef) obb(0, w, ROOM, d, 0, H);
+      if (shopDef) obb(0, w, ROOM, d, G - 0.4, H);   // (upper floors – unreachable anyway)
     };
     const sgn = -1;   // houses extend away from the street
     // east side of the east road: facades face west (toward the school)
@@ -1090,11 +1094,11 @@ export class World {
       let w = 4.5 + Math.floor(r() * 3) * 0.5 + r() * 1.2;
       const isShop = z >= -28 && shopIdx < SHOPS.length;
       if (isShop) w = Math.max(w, 5.8);   // shops are wide enough to walk around inside
-      house(95.1, z, 0, 1, w, 12 + r() * 5, 2 + Math.floor(r() * 4), isShop); z += w;
+      house(...front(95.1, z), FRONT.dx, FRONT.dz, w, 12 + r() * 5, 2 + Math.floor(r() * 4), isShop); z += w;
     }
     // north side of the north road: facades face south
-    b.box(M.concrete, 380, 0.18, 3, -110, 0.09, -85.5, { tile: 2 });
-    for (let x = -300; x < 78;) { const w = 4 + Math.floor(r() * 3) * 0.5 + r() * 1.5; house(x, -87.1, 1, 0, w, 12 + r() * 5, 2 + Math.floor(r() * 4)); x += w; }
+    b.box(M.concrete, 407, 0.183, 3, -96.5, 0.0915, -85.5, { tile: 2 });
+    for (let x = -300; x < 98;) { const w = 4 + Math.floor(r() * 3) * 0.5 + r() * 1.5; house(x, -87.1, 1, 0, w, 12 + r() * 5, 2 + Math.floor(r() * 4)); x += w; }
     // a few taller apartment blocks behind (skyline)
     const tower = (cx, cz, wx, wz, floors) => {
       const H = floors * 3.1, c = pm(FACADE[Math.floor(r() * FACADE.length)], 0.9);
@@ -1107,7 +1111,7 @@ export class World {
       b.box(slab, wx + 0.3, 0.4, wz + 0.3, cx, H + 0.2, cz);
       this.coll.aabb(cx - wx / 2, cx + wx / 2, cz - wz / 2, cz + wz / 2, 0, H);
     };
-    for (let i = 0; i < 6; i++) tower(128 + r() * 10, -40 + i * 40 + r() * 8, 16, 12, 6 + Math.floor(r() * 5));
+    for (let i = 0; i < 6; i++) tower(...front(128 + r() * 10, -40 + i * 40 + r() * 8), 16, 12, 6 + Math.floor(r() * 5));
     for (let i = 0; i < 7; i++) tower(-260 + i * 48 + r() * 8, -118 - r() * 6, 14, 16, 6 + Math.floor(r() * 5));
   }
   // ---------------------------------------------------------------- Khối 4 + rotunda
@@ -1521,7 +1525,8 @@ export class World {
   buildCourtyard() {
     const M = this.M, b = this.b;
     b.box(M.pavers, 76, 0.03, 58, 39, 0.015, 0, { tile: 1.2 });
-    b.box(M.brick, 4.5, 0.035, 14, 78, 0.018, 0, { tile: 2.4 });
+    b.prism(M.pavers, [[77, -29], front(76, -27.45), front(76, 32.07), [77, 29]], 0, 0.03, { tile: 1.2 });      // up to the slanting fence
+    { const [x, z] = front(78, 0); b.box(M.brick, 4.5, 0.035, 14, x, 0.018, z, { ry: FRONT.ry, tile: 2.4 }); }
     // assembly circle + flagpole
     b.geo(M.stone, new THREE.CylinderGeometry(9, 9, 0.06, 64), [42, 0.03, 0]);
     b.geo(M.pavers, new THREE.CylinderGeometry(8.4, 8.4, 0.065, 64), [42, 0.035, 0]);
@@ -1547,7 +1552,7 @@ export class World {
     b.box(M.stone, 5, 0.4, 10, 28, 0.2, 0, { tile: 1 });
     this.fl.poly([[25.5, -5], [30.5, -5], [30.5, 5], [25.5, 5]], 0.4);
     this.places.push({ name: 'Sân trường (S)', x: 40, z: 8, yaw: Math.PI / 2 });
-    this.mapShapes.push({ kind: 'paving', pts: [[12, -26], [76, -26], [76, 26], [12, 26]], label: 'Sân trường', sub: 'S' });
+    this.mapShapes.push({ kind: 'paving', pts: [[12, -26], front(76, -24.37), front(76, 29), [12, 26]], label: 'Sân trường', sub: 'S' });
     // paths linking the blocks
     for (const [P, Q, w] of [[[-8, -24], [-30, -30], 3], [[-8, 24], [-16, 30], 3], [[-12, -16], [-36, -16], 3], [[-12, 16], [-36, 16], 3], [[-36, -16], [-50, -8], 3], [[-36, 16], [-53, 24], 3], [[-52, 6], [-52, 18], 3], [[-8, 63], [-8, 71], 4], [[-8, 71], [-66, 70.5], 3], [[-56, 122], [-58, 140], 3], [[67, -28], [67, -46], 3], [[30, -42], [30, -68], 4], [[0, 26], [0, 46], 3]]) {
       b.span(M.concrete, P, Q, 0, 0.04, w, { tile: 2 });
@@ -1675,7 +1680,7 @@ export class World {
     for (let i = 0; i < 26; i++) {
       const x = -10 + r() * 84, z = 47 + r() * 15;
       if (Math.abs(z - (55 + Math.sin(x * 0.11) * 4)) < 2.5) continue;
-      this.tree(x, z, 0.8 + r() * 0.5, true, r() < 0.5 ? 'autumn' : 'green');
+      const k = 0.8 + r() * 0.5, kind = r() < 0.5 ? 'autumn' : 'green'; if (eastNear(x, z).d > 11.5) this.tree(x, z, k, true, kind);
     }
     for (let i = 0; i < 10; i++) this.tree(66 + r() * 8, -44 + r() * 24, 0.8 + r() * 0.4, true, r() < 0.5 ? 'autumn' : 'green');
     // garden benches along the path
@@ -1690,7 +1695,7 @@ export class World {
       b.box(i % 3 === 0 ? M.red : i % 3 === 1 ? M.yellow : M.orange, 2.2, 0.35, 1.1, x, 0.175, z, { tile: 1 });
       this.coll.aabb(x - 1.1, x + 1.1, z - 0.55, z + 0.55, 0, 0.35);   // flower beds: solid sides, walkable top
     }
-    this.mapShapes.push({ kind: 'garden', pts: [[-14, 46], [74, 46], [74, 63], [-14, 63]], label: 'Vườn – hồ', sub: 'H' });
+    this.mapShapes.push({ kind: 'garden', pts: [[-14, 46], [74, 46], [70.5, 63], [-14, 63]], label: 'Vườn – hồ', sub: 'H' });
     this.places.push({ name: 'Vườn hoa – bờ hồ', x: 20, z: 58, yaw: 0 });
   }
 
@@ -1716,15 +1721,15 @@ export class World {
     for (let x = 59.6; x < 72; x += 3.2) if (r() < 0.7) { this.inst.place('car', x, 0, -51, 0); this.coll.aabb(x - 0.9, x + 0.9, -53.2, -48.8, 0, 1.5); }
     this.mapShapes.push({ kind: 'shed', pts: [[57, -55], [73, -55], [73, -47], [57, -47]], label: 'Xe GV', sub: '9' });
     // guard house at the main gate (1)
-    const gx = 70, gz = -10.5;
-    this.wall(M.ext, [gx - 2, gz - 1.5], [gx + 2, gz - 1.5], 0, 3, [{ a0: 1, a1: 3, y0: 1, y1: 2.3 }]);
-    this.wall(M.ext, [gx + 2, gz - 1.5], [gx + 2, gz + 1.5], 0, 3, [{ a0: 0.6, a1: 2.4, y0: 1, y1: 2.3 }]);
-    this.wall(M.ext, [gx + 2, gz + 1.5], [gx - 2, gz + 1.5], 0, 3, [{ a0: 0.8, a1: 1.8, y0: 0, y1: 2.2 }]);
-    this.wall(M.ext, [gx - 2, gz + 1.5], [gx - 2, gz - 1.5], 0, 3, []);
-    b.box(M.red, 4.8, 0.2, 3.8, gx, 3.1, gz, { tile: 2 });
-    b.box(M.floor, 3.8, 0.05, 2.8, gx, 0.025, gz, { tile: 0.8 });
-    this.inst.place('chair', gx + 1.2, 0, gz, -Math.PI / 2); this.seatAt(gx + 1.2, 0, gz, -Math.PI / 2, 0.46);
-    this.addLabel('Bảo vệ', 'Cổng chính', gx, 2.6, gz + 1.62, 0);
+    const G = (dx, dz) => front(70 + dx, -10.5 + dz), fry = FRONT.ry, [gx, gz] = G(0, 0);
+    this.wall(M.ext, G(-2, -1.5), G(2, -1.5), 0, 3, [{ a0: 1, a1: 3, y0: 1, y1: 2.3 }]);
+    this.wall(M.ext, G(2, -1.5), G(2, 1.5), 0, 3, [{ a0: 0.6, a1: 2.4, y0: 1, y1: 2.3 }]);
+    this.wall(M.ext, G(2, 1.5), G(-2, 1.5), 0, 3, [{ a0: 0.8, a1: 1.8, y0: 0, y1: 2.2 }]);
+    this.wall(M.ext, G(-2, 1.5), G(-2, -1.5), 0, 3, []);
+    b.box(M.red, 4.8, 0.2, 3.8, gx, 3.1, gz, { ry: fry, tile: 2 });
+    b.box(M.floor, 3.8, 0.05, 2.8, gx, 0.025, gz, { ry: fry, tile: 0.8 });
+    { const [x, z] = G(1.2, 0); this.inst.place('chair', x, 0, z, -Math.PI / 2 + fry); this.seatAt(x, 0, z, -Math.PI / 2 + fry, 0.46); }
+    { const [x, z] = G(0, 1.62); this.addLabel('Bảo vệ', 'Cổng chính', x, 2.6, z, fry); }
     // pump house (7) + water tank (B)
     const px = -108, pz = 36;
     this.wall(M.ext, [px - 3, pz - 2], [px + 3, pz - 2], 0, 3, []); this.wall(M.ext, [px + 3, pz - 2], [px + 3, pz + 2], 0, 3, [{ a0: 1.4, a1: 2.6, y0: 0, y1: 2.2 }]);
@@ -1760,7 +1765,7 @@ export class World {
       }
     };
     // the fence follows the real plot; openings: north gate (C), main gate (1), the gate to the boat landing
-    const GATES = [[30, z0, 4], [x1, 0, 7], [DOCK.x, 140.4, 2]];
+    const GATES = [[30, z0, 4], [...front(x1, 0), 7], [DOCK.x, 140.4, 2]];
     for (let i = 0; i < FENCE.length; i++) {
       const P = FENCE[i], Q = FENCE[(i + 1) % FENCE.length], dx = Q[0] - P[0], dz = Q[1] - P[1], L = Math.hypot(dx, dz), gaps = [];
       for (const [gx, gz, hw] of GATES) { const t = ((gx - P[0]) * dx + (gz - P[1]) * dz) / L, d = Math.abs((gx - P[0]) * dz - (gz - P[1]) * dx) / L; if (d < 1 && t > 0 && t < L) gaps.push([Math.max(0, t - hw), Math.min(L, t + hw)]); }
@@ -1768,30 +1773,30 @@ export class World {
     }
     this.mapShapes.push({ kind: 'fence', pts: FENCE });
     // main gate (1): pillars, arch beam and the blue school sign
-    const gx = x1;
-    for (const z of [-7.4, 7.4]) { b.box(M.ext, 0.9, 4.8, 0.9, gx, 2.4, z, { tile: 3 }); this.coll.aabb(gx - 0.45, gx + 0.45, z - 0.45, z + 0.45, 0, 4.8); }
-    b.box(M.white, 0.8, 1.0, 15.6, gx, 4.6, 0, { tile: 3 });
-    b.box(M.orange, 1.1, 0.14, 16.2, gx, 5.15, 0, { tile: 2 });
+    const gx = x1, fry = FRONT.ry, fbox = (mat, sx, sy, sz, x, y, z, tile = 1) => { const [a, c] = front(x, z); b.box(mat, sx, sy, sz, a, y, c, { ry: fry, tile }); };      // (front coordinates)
+    for (const z of [-7.4, 7.4]) { fbox(M.ext, 0.9, 4.8, 0.9, gx, 2.4, z, 3); this.coll.add(...front(gx, z), 0.45, 0.45, FRONT.dx, FRONT.dz, 0, 4.8); }
+    fbox(M.white, 0.8, 1.0, 15.6, gx, 4.6, 0, 3);
+    fbox(M.orange, 1.1, 0.14, 16.2, gx, 5.15, 0, 2);
     const tex = T.schoolSignTexture();
     for (const [dx, ry] of [[0.41, Math.PI / 2], [-0.41, -Math.PI / 2]]) {
       const s = new THREE.Mesh(new THREE.PlaneGeometry(13, 0.86), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
-      s.position.set(gx + dx, 4.6, 0); s.rotation.y = ry; this.root.add(s);
+      const [sx, sz] = front(gx + dx, 0); s.position.set(sx, 4.6, sz); s.rotation.y = ry + fry; this.root.add(s);
     }
-    b.box(M.metal, 0.1, 1.8, 4.5, gx + 0.5, 0.95, 10.5); b.box(M.metal, 0.1, 1.8, 4.5, gx + 0.5, 0.95, -10.5);
-    this.addInteract({ type: 'map', pos: new V3(gx - 3, 0, 9), label: 'Xem bản đồ trường' });
+    fbox(M.metal, 0.1, 1.8, 4.5, gx + 0.5, 0.95, 10.5); fbox(M.metal, 0.1, 1.8, 4.5, gx + 0.5, 0.95, -10.5);
+    this.addInteract({ type: 'map', pos: new V3(front(gx - 3, 9)[0], 0, front(gx - 3, 9)[1]), label: 'Xem bản đồ trường' });
     {   // the map board inside the gate: the plan of the school is printed on both faces, readable while walking past
       const bx = gx - 3, bz = 9.8, BW = 3.3, BH = 2.3, cy = 1.85, cv = document.createElement('canvas'); cv.width = 1320; cv.height = 920;
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      b.box(M.woodDark, 0.14, BH + 0.24, BW + 0.24, bx, cy, bz, { tile: 1 });
-      for (const dz of [-BW / 2 + 0.2, BW / 2 - 0.2]) b.box(M.woodDark, 0.16, cy - BH / 2, 0.16, bx, (cy - BH / 2) / 2, bz + dz, { tile: 1 });
-      b.box(M.orange, 0.5, 0.1, BW + 0.6, bx, cy + BH / 2 + 0.2, bz, { tile: 1 });
+      fbox(M.woodDark, 0.14, BH + 0.24, BW + 0.24, bx, cy, bz);
+      for (const dz of [-BW / 2 + 0.2, BW / 2 - 0.2]) fbox(M.woodDark, 0.16, cy - BH / 2, 0.16, bx, (cy - BH / 2) / 2, bz + dz);
+      fbox(M.orange, 0.5, 0.1, BW + 0.6, bx, cy + BH / 2 + 0.2, bz);
       for (const [dx, ry] of [[0.075, Math.PI / 2], [-0.075, -Math.PI / 2]]) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: tex, color: 0xd8d8d8, toneMapped: false }));
-        m.position.set(bx + dx, cy, bz); m.rotation.y = ry; this.root.add(m);
+        const [mx, mz] = front(bx + dx, bz); m.position.set(mx, cy, mz); m.rotation.y = ry + fry; this.root.add(m);
       }
-      this.coll.aabb(bx - 0.12, bx + 0.12, bz - BW / 2 - 0.1, bz + BW / 2 + 0.1, 0, cy + BH / 2 + 0.3);
+      this.coll.add(...front(bx, bz), BW / 2 + 0.1, 0.12, FRONT.dx, FRONT.dz, 0, cy + BH / 2 + 0.3);
       Promise.resolve().then(() => {      // drawn once every building has put its outline on the plan
-        const g = cv.getContext('2d'), W = cv.width, H = cv.height, V = { x0: -152, x1: 114, z0: -92, z1: 154 }, MW = 960, sc = Math.min((MW - 40) / (V.x1 - V.x0), (H - 110) / (V.z1 - V.z0));
+        const g = cv.getContext('2d'), W = cv.width, H = cv.height, V = { x0: -152, x1: 124, z0: -92, z1: 154 }, MW = 960, sc = Math.min((MW - 40) / (V.x1 - V.x0), (H - 110) / (V.z1 - V.z0));
         const ox = 20 + ((MW - 40) - (V.x1 - V.x0) * sc) / 2, oy = 90, S = (x, z) => [ox + (x - V.x0) * sc, oy + (z - V.z0) * sc];
         const poly = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => { const [a, c] = S(x, z); i ? g.lineTo(a, c) : g.moveTo(a, c); }); g.closePath(); };
         const COL = { water: '#3f8fa3', building: '#fbf6ea', paving: '#d5d8dc', pitch: '#4bab4a', court: '#3aa65a', garden: '#8cc66f', shed: '#3f7fd0', gate: '#e9782b' };
@@ -1799,7 +1804,7 @@ export class World {
         g.fillStyle = '#1e5bb8'; g.fillRect(0, 0, W, 70); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 40px "Segoe UI", Arial'; g.fillText('SƠ ĐỒ TRƯỜNG THPT TÙNG THIỆN', W / 2, 37);
         g.save(); g.beginPath(); g.rect(14, 80, MW - 28, H - 94); g.clip();
         g.fillStyle = '#9ccb7c'; g.fillRect(14, 80, MW - 28, H - 94);
-        g.strokeStyle = '#6b6f75'; g.lineWidth = 12 * sc; g.beginPath(); let [a, c] = S(...EAST[0]); g.moveTo(a, c); for (const q of EAST.slice(1)) { [a, c] = S(...q); g.lineTo(a, c); } [a, c] = S(-300, -78); g.moveTo(a, c); [a, c] = S(86, -78); g.lineTo(a, c); g.stroke();
+        g.strokeStyle = '#6b6f75'; g.lineWidth = 12 * sc; g.beginPath(); let [a, c] = S(...EAST[0]); g.moveTo(a, c); for (const q of EAST.slice(1)) { [a, c] = S(...q); g.lineTo(a, c); } [a, c] = S(-300, -78); g.moveTo(a, c); [a, c] = S(114, -78); g.lineTo(a, c); g.stroke();
         const order = ['water', 'paving', 'garden', 'pitch', 'court', 'shed', 'building', 'gate'], shapes = this.mapShapes.filter(q => q.kind !== 'fence').sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind));
         for (const sh of shapes) { poly(sh.pts); g.fillStyle = sh.color && sh.kind === 'building' ? sh.color : COL[sh.kind] || '#ccc'; g.fill(); if (sh.kind === 'building') { g.strokeStyle = '#c2571a'; g.lineWidth = 3; g.stroke(); } }
         const fence = this.mapShapes.find(q => q.kind === 'fence'); if (fence) { g.strokeStyle = '#333'; g.setLineDash([10, 6]); g.lineWidth = 2.5; poly(fence.pts); g.stroke(); g.setLineDash([]); }
@@ -1809,7 +1814,7 @@ export class World {
           g.font = 'bold 22px "Segoe UI", Arial'; g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(sh.label, x, y - (sh.sub ? 11 : 0)); g.fillStyle = '#16233d'; g.fillText(sh.label, x, y - (sh.sub ? 11 : 0));
           if (sh.sub) { g.font = '17px "Segoe UI", Arial'; g.strokeText(sh.sub, x, y + 13); g.fillText(sh.sub, x, y + 13); }
         }
-        const [hx, hy] = S(bx, bz); g.fillStyle = '#e02020'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI * 2); g.fill(); g.stroke();
+        const [hx, hy] = S(...front(bx, bz)); g.fillStyle = '#e02020'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI * 2); g.fill(); g.stroke();
         g.font = 'bold 20px "Segoe UI", Arial'; g.textAlign = 'right'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText('Bạn đang ở đây', hx - 20, hy + 26); g.fillStyle = '#c01515'; g.fillText('Bạn đang ở đây', hx - 20, hy + 26);
         g.restore(); g.strokeStyle = '#1e5bb8'; g.lineWidth = 4; g.strokeRect(14, 80, MW - 28, H - 94);
         // legend
@@ -1822,12 +1827,12 @@ export class World {
         tex.needsUpdate = true;
       });
     }
-    this.places.push({ name: 'Cổng chính (1)', x: gx - 4, z: 0, yaw: Math.PI / 2 });
+    this.places.push({ name: 'Cổng chính (1)', x: front(gx - 4, 0)[0], z: front(gx - 4, 0)[1], yaw: Math.PI / 2 + fry });
     // north gate (C)
     for (const x of [25.5, 34.5]) { b.box(M.ext, 0.8, 3.6, 0.8, x, 1.8, z0, { tile: 3 }); this.coll.aabb(x - 0.4, x + 0.4, z0 - 0.4, z0 + 0.4, 0, 3.6); }
     b.box(M.white, 9.8, 0.7, 0.7, 30, 3.5, z0, { tile: 3 });
     this.places.push({ name: 'Cổng phụ (C)', x: 30, z: z0 + 4, yaw: Math.PI });
-    this.mapShapes.push({ kind: 'gate', pts: [[gx - 1, -7.5], [gx + 1, -7.5], [gx + 1, 7.5], [gx - 1, 7.5]], label: 'Cổng 1' });
+    this.mapShapes.push({ kind: 'gate', pts: [front(gx - 1, -7.5), front(gx + 1, -7.5), front(gx + 1, 7.5), front(gx - 1, 7.5)], label: 'Cổng 1' });
     this.mapShapes.push({ kind: 'gate', pts: [[25.5, z0 - 1], [34.5, z0 - 1], [34.5, z0 + 1], [25.5, z0 + 1]], label: 'C' });
   }
 

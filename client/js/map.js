@@ -75,8 +75,8 @@ export class CampusMap {
     ctx.fillStyle = '#7fae5e'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     // roads
     ctx.fillStyle = '#5b5e63';
-    let [a, b] = this.toScreen(80, -300); ctx.fillRect(a, 0, 12 * s, canvas.height);
-    [a, b] = this.toScreen(-300, -84); ctx.fillRect(0, b, canvas.width, 12 * s);
+    ctx.strokeStyle = '#5b5e63'; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.lineWidth = 12 * s; this.line(EAST);
+    const b = this.toScreen(-300, -84)[1]; ctx.fillRect(0, b, canvas.width, 12 * s);
     const order = ['water', 'paving', 'garden', 'pitch', 'court', 'shed', 'building', 'gate'];
     const shapes = this.world.mapShapes.filter(s => s.kind !== 'fence').sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind));
     for (const sh of shapes) {

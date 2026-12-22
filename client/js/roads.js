@@ -1,8 +1,14 @@
 // The provincial road ĐT416 where it passes the school, in the school's own coordinates (x east, z south of the plot's axes).
-// Outside the school front it follows the surveyed line (© OpenStreetMap contributors, way "Đường tỉnh 416"): north-east to the
-// Sơn Lộc fork and QL21A, south-west along the lake. Along the school front (z -88 … 72) it is kept straight at x = 86, a few
-// metres off the survey, because the gate, the shops and the crossings stand on that line.
-export const EAST = [[162.2, -300], [147, -228], [131, -155], [100, -104], [86, -88], [86, 72], [72, 92], [42, 124], [4, 170], [-91, 279], [-109.2, 300]];
+// It follows the surveyed line all the way (© OpenStreetMap contributors, way "Đường tỉnh 416"): north-east to the Sơn Lộc fork
+// and QL21A, past the school gate, south-west along the lake.
+export const EAST = [[162.2, -300], [147, -228], [131, -155], [115, -81], [79, 75], [42, 124], [4, 170], [-91, 279], [-109.2, 300]];
+/** The straight stretch in front of the gate leans about 13° against the school's axes. Everything that stands along it (gate, fence,
+ *  shops, crossings, officers) is laid out in "front" coordinates, where the road runs along x = 86 and the gate is at z = 0. */
+const FA = EAST[3], FB = EAST[4], FL = Math.hypot(FB[0] - FA[0], FB[1] - FA[1]), FDX = (FB[0] - FA[0]) / FL, FDZ = (FB[1] - FA[1]) / FL;
+const F0X = FA[0] - FA[1] * FDX / FDZ;      // where the centre line crosses z = 0
+export const FRONT = { x0: F0X, dx: FDX, dz: FDZ, ry: Math.atan2(FDX, FDZ) };      // dx, dz: along the road, southward; ry: turn of the front
+export const front = (x, z) => [F0X + (x - 86) * FDZ + z * FDX, -(x - 86) * FDX + z * FDZ];
+export const frontLocal = (x, z) => ({ x: 86 + (x - F0X) * FDZ - z * FDX, z: (x - F0X) * FDX + z * FDZ });
 export const EAST_W = 12;
 
 const SEG = EAST.slice(1).map((b, i) => { const a = EAST[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, b, L, dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L, s0: 0 }; });
