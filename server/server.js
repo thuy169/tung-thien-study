@@ -664,8 +664,10 @@ wss.on('connection', (ws) => {
         if (!Number.isSafeInteger(n) || n < 1000) return send(ws, { t: 'gave', err: 'Số tiền ít nhất là 1.000đ.' });
         if (now - (player.gaveAt || 0) < 1000) return send(ws, { t: 'gave', err: 'Đợi một giây rồi cho tiếp nhé.' });
         player.gaveAt = now;
-        send(to.ws, { t: 'money', from: player.id, n });
-        send(ws, { t: 'gave', to: to.id, n });
+        // a phone that has just lost its network still looks connected for up to 30 s: the money goes over only once the other side has answered a ping
+        const over = () => { clearTimeout(late); if (ws.readyState !== 1) return; send(to.ws, { t: 'money', from: player.id, n }); send(ws, { t: 'gave', to: to.id, n }); };
+        const late = setTimeout(() => { to.ws.off('pong', over); send(ws, { t: 'gave', err: 'Bạn đó đang mất kết nối, tiền vẫn ở trong ví của bạn.' }); }, 3000);
+        to.ws.once('pong', over); to.ws.ping();
         break;
       }
       case 'mic': {
