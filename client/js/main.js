@@ -326,6 +326,7 @@ function bindNet(n) {
   n.on('look', ({ id, look }) => S.players.get(id)?.avatar?.setLook(look));
   n.on('answer', (m) => { const r = asks.get(m.rid); if (r) { asks.delete(m.rid); r(m.text || null, m); } });
   n.on('sig', ({ from, k, d, ch }) => { if (['offer', 'answer', 'ice', 'bye'].includes(k)) voice?.onSignal(from, k, d, ch); else calls?.onSig(from, k); });
+  n.on('there', () => n.send('here'));      // somebody is about to give this player money: still on the line
   n.on('gave', ({ to, n: sum, err }) => {
     give.sent = 0; renderGive();
     if (err) { audio.wrong(); if ($('giveModal').classList.contains('hidden')) toast(esc(err), 'bad'); else $('giveError').textContent = err; return; }
