@@ -11,7 +11,7 @@ const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t
 const LAT0 = 21.109138, LON0 = 105.487021, C = Math.cos(ix.rot), S = Math.sin(ix.rot), kx = 111320 * Math.cos(LAT0 * Math.PI / 180), ky = 110750;
 const [OX, OZ] = (() => { const e = (105.50446885198836 - LON0) * kx, n = (21.139130699774267 - LAT0) * ky; return [ix.citadel.x - (C * e - S * n), ix.citadel.z - (-S * e - C * n)]; })();
 const T = (v) => Math.round(v * 10), area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
-const G = { o: 4, g: 5, x: 6, d: 7 }, U = { b: 3, w: 1, s: 2, n: 0 };
+const G = { o: 4, g: 5, x: 6, d: 7 }, U = { b: 3, w: 1, s: 2, n: 0, o: 10 };
 // a street that bends: V.line = its middle as [lat, lon]; s = metres along it, e = metres to the side (+ = left of the way it runs)
 const bent = (line) => {
   const L = line.map(([a, b]) => { const e = (b - LON0) * kx, n = (a - LAT0) * ky; return [C * e - S * n + OX, -S * e - C * n + OZ]; }), seg = []; let s0 = 0;
@@ -38,7 +38,7 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
   }
   const rows = V.rows || [V.west, V.east], drop = V.drop || [];
   if (drop.length) for (const c of cells.values()) c.buildings = c.buildings.filter(b => { const q = b.r.map(p => back(p[0] / 10, p[1] / 10)), s = q.reduce((a, p) => a + p[0], 0) / q.length, e = q.reduce((a, p) => a + p[1], 0) / q.length; return !drop.some(d => s > d[0] && s < d[1] && e > d[2] && e < d[3]); });
-  const look = ([lv, c, t, g, u, sg, aw]) => ({ lv, c, t, g: G[g], u: U[u], s: sg, ...(aw ? { w: aw } : {}) });
+  const look = ([lv, c, t, g, u, sg, aw]) => ({ lv, c, t, g: G[g], u: U[u], s: Array.isArray(sg) ? sg[0] : sg, ...(Array.isArray(sg) ? { b: sg[1], ...(sg[2] ? { bc: sg[2] } : {}) } : {}), ...(aw ? { w: aw } : {}) });
   // does a house stand on a carriageway? (corners, middles of the walls and centre against every road nearby)
   const onRoad = (r) => { const pts = [...r, ...r.map((p, i) => [(p[0] + r[(i + 1) % 4][0]) / 2, (p[1] + r[(i + 1) % 4][1]) / 2]), [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]];
     for (const c of cells.values()) for (const w of c.roads) for (let i = 1; i < w.p.length; i++) { const a = w.p[i - 1], b = w.p[i], ex = b[0] - a[0], ez = b[1] - a[1], l = ex * ex + ez * ez || 1; for (const p of pts) { const t = Math.max(0, Math.min(1, ((p[0] * 10 - a[0]) * ex + (p[1] * 10 - a[1]) * ez) / l)); if (Math.hypot(p[0] * 10 - a[0] - ex * t, p[1] * 10 - a[1] - ez * t) < w.w * 5) return true; } } return false; };
