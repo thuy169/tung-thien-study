@@ -5,7 +5,7 @@
 import { rowRings, unpackRow } from './rows.js';
 import * as THREE from 'three';
 import { Builder, pointInPoly } from './kit.js';
-import { Mesher, hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, frontAtlas, frontMaterial, signAtlas, signUV, SIGNS, streetAtlas, streetUV, roofTileTexture } from './townkit.js';
+import { Mesher, hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, frontAtlas, frontMaterial, signAtlas, signUV, SIGNS, COMMON_SIGNS, INSIDE, streetAtlas, streetUV, roofTileTexture } from './townkit.js';
 import { buildCitadel, CITADEL } from './citadel.js';
 
 export const SONTAY = { id: 'sontay', name: 'Sơn Tây', ox: 1812, oz: -3322, radius: 470, file: 'data/sontay.json' };
@@ -316,7 +316,7 @@ export class Town {
       h.H = H; h.lv2 = lv;
       const wall = a ? lin(a.c) : old ? LATERITE[Math.floor(k2 * LATERITE.length)] : church ? lin('#efe3c8') : pub ? lin(['#f1e7c9', '#f5f0e2', '#e9dcae', '#dfe6ea'][Math.floor(k2 * 4)]) : WALLS[Math.floor(k2 * WALLS.length)];
       const side = k3 < 0.55 ? CEMENT : wall.map(v => v * 0.93);
-      const shop = a?.g !== undefined ? a.g : [FRONT.shopOpen, FRONT.shopGlass, FRONT.shopShut, FRONT.shopOpen, FRONT.shopGlass][Math.floor(k4 * 5)];
+      const shop = a?.g !== undefined ? (a.g === FRONT.shopOpen || a.g === FRONT.shopGlass) && INSIDE[a.s] || a.g : [FRONT.shopOpen, FRONT.shopGlass, FRONT.shopShut, FRONT.shopOpen, FRONT.shopGlass][Math.floor(k4 * 5)];
       const upper = a?.u !== undefined ? a.u : [FRONT.balconyDoor, FRONT.balconyDoor, FRONT.shutter, FRONT.glass, FRONT.flowers][Math.floor(k1 * 5)];
       const balcony = !pub && lv > 1 && upper === FRONT.balconyDoor;
       const gable = a ? n === 4 && (a.t === 't' || a.t === 'm') : !church && lv <= 2 && n === 4 && (old || k3 > 0.25) && A < 260, PAR = gable || church ? 0 : 0.75;
@@ -354,8 +354,13 @@ export class Town {
           plain.quad(V(0, H + PAR, -0.2), V(1, H + PAR, -0.2), V(1, H + PAR, 0), V(0, H + PAR, 0), null, TRIM, [0, 1, 0]);
         }
         if (f === 2 && !pub && !church && L > (a ? 1.8 : 2.6)) {      // shop sign over the door, sometimes a canvas awning
-          const si = a ? Math.max(0, a.s) : Math.floor(hash(hi, i, 9) * SIGNS.length), y0 = g0 - 0.62, y1 = g0 + 0.18, o = 0.16;
-          if (a ? a.s >= 0 : hash(hi, i, 5) < 0.8) {
+          const si = a ? Math.max(0, a.s) : Math.floor(hash(hi, i, 9) * COMMON_SIGNS), y0 = g0 - 0.62, y1 = g0 + 0.18, o = 0.16;
+          if (a?.b && a.s >= 0) {      // a big board covering part of the storey above
+            const top = Math.min(H + PAR + 0.6, y0 + a.b), col = lin(a.bc || SIGNS[si][1]), sh = Math.min((top - y0) * 0.62, L * 0.17), ym = (y0 + top) / 2, o2 = 1.02;
+            plain.quad(V(0.02, y0, o2), V(0.98, y0, o2), V(0.98, top, o2), V(0.02, top, o2), null, col, face); plain.quad(V(0.02, top, 0), V(0.98, top, 0), V(0.98, top, o2), V(0.02, top, o2), null, CEMENT, [0, 1, 0]); plain.quad(V(0.02, y0, 0), V(0.98, y0, 0), V(0.98, y0, o2), V(0.02, y0, o2), null, CEMENT, [0, -1, 0]);
+            for (const [t, sg] of [[0.02, -1], [0.98, 1]]) plain.quad(V(t, y0, 0), V(t, y0, o2), V(t, top, o2), V(t, top, 0), null, col, [-dx / L * sg, 0, -dz / L * sg]);
+            signs.quad(V(0.05, ym - sh / 2, o2 + 0.03), V(0.95, ym - sh / 2, o2 + 0.03), V(0.95, ym + sh / 2, o2 + 0.03), V(0.05, ym + sh / 2, o2 + 0.03), signUV(si), [1, 1, 1], face);
+          } else if (a ? a.s >= 0 : hash(hi, i, 5) < 0.8) {
             signs.quad(V(0.04, y0, o), V(0.96, y0, o), V(0.96, y1, o), V(0.04, y1, o), signUV(si), [1, 1, 1], face);
             plain.quad(V(0.04, y1, 0), V(0.96, y1, 0), V(0.96, y1, o), V(0.04, y1, o), null, CEMENT, [0, 1, 0]);
           }

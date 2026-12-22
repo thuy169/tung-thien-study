@@ -71,17 +71,19 @@ function canvasTex(w, h, draw, { repeat = false, srgb = true } = {}) {
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-const TILE = 256, COLS = 4;
+const TILE = 256, COLS = 4, ROWS = 6;
 /** uv rectangle of a house-front tile (see FRONT below). */
-export function tileUV(i) { const c = i % COLS, r = Math.floor(i / COLS), e = 0.006; return [c / COLS + e, 1 - (r + 1) / COLS + e, (c + 1) / COLS - e, 1 - r / COLS - e]; }
-export const FRONT = { blank: 0, glass: 1, shutter: 2, balconyDoor: 3, shopOpen: 4, shopGlass: 5, shopShut: 6, door: 7, small: 8, aircon: 9, office: 10, entrance: 11, brick: 12, rail: 13, stained: 14, flowers: 15 };
+export function tileUV(i) { const c = i % COLS, r = Math.floor(i / COLS), e = 0.006; return [c / COLS + e, 1 - (r + 1) / ROWS + e, (c + 1) / COLS - e, 1 - r / ROWS - e]; }
+export const FRONT = { blank: 0, glass: 1, shutter: 2, balconyDoor: 3, shopOpen: 4, shopGlass: 5, shopShut: 6, door: 7, small: 8, aircon: 9, office: 10, entrance: 11, brick: 12, rail: 13, stained: 14, flowers: 15, eatery: 16, garage: 17, clothes: 18, salon: 19, clinic: 20, desk: 21, bakery: 22, gadgets: 23 };
+/** What is seen inside an open or glazed shop, by its sign (index into SIGNS); shops not listed show shelves of goods. */
+export const INSIDE = { 1: 16, 2: 16, 11: 16, 10: 16, 37: 16, 41: 16, 46: 16, 8: 17, 39: 17, 47: 17, 48: 17, 51: 17, 6: 18, 35: 18, 40: 18, 4: 19, 32: 19, 3: 20, 20: 20, 21: 20, 22: 20, 13: 21, 23: 21, 26: 21, 27: 21, 30: 21, 44: 21, 45: 21, 7: 22, 14: 22, 15: 22, 19: 22, 34: 22, 53: 22, 5: 23, 18: 23, 28: 23, 31: 23, 38: 23 };
 
 /**
  * One texture with every kind of bay of a Vietnamese town house (one bay ≈ 2.4 m wide, one storey high).
  * Where the texture is transparent the wall shows its own paint colour (see frontMaterial).
  */
 export function frontAtlas() {
-  return canvasTex(TILE * COLS, TILE * COLS, (g) => {
+  return canvasTex(TILE * COLS, TILE * ROWS, (g) => {
     const S = TILE, R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     const slab = () => { R('rgba(0,0,0,0.16)', 0, 0, S, 5); R('rgba(255,255,255,0.16)', 0, 5, S, 4); R('rgba(0,0,0,0.07)', 0, 9, S, 3); };
     const glass = (x, y, w, h, dark = 0) => { const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, dark ? '#3b4f5e' : '#6d8ea4'); gr.addColorStop(0.5, dark ? '#5d7788' : '#a9c3d0'); gr.addColorStop(1, dark ? '#2c3b47' : '#5f7f93'); g.fillStyle = gr; g.fillRect(x, y, w, h); R('rgba(255,255,255,0.18)', x + w * 0.12, y, w * 0.1, h); };
@@ -89,6 +91,8 @@ export function frontAtlas() {
     const sill = (x, y, w) => { R('#d9d6cf', x - 8, y, w + 16, 9); R('rgba(0,0,0,0.22)', x - 8, y + 9, w + 16, 4); };
     const lintel = (x, y, w) => { R('rgba(0,0,0,0.20)', x - 4, y - 7, w + 8, 7); };
     const stains = (n, seed) => { for (let i = 0; i < n; i++) { const x = hash(i, seed) * S, w = 4 + hash(i, seed, 2) * 14, h = 30 + hash(i, seed, 3) * 120; const gr = g.createLinearGradient(0, 10, 0, 10 + h); gr.addColorStop(0, 'rgba(70,60,45,0.13)'); gr.addColorStop(1, 'rgba(70,60,45,0)'); g.fillStyle = gr; g.fillRect(x, 10, w, h); } };
+    const room = (a, b) => { R('#8f9499', 8, 10, 240, 26); for (let y = 13; y < 34; y += 5) R('rgba(0,0,0,0.25)', 8, y, 240, 2); const gr = g.createLinearGradient(0, 36, 0, 256); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(14, 36, 228, 220); R('rgba(255,248,214,0.75)', 70, 42, 116, 6); };
+    const glassDoor = () => { R('rgba(200,225,240,0.13)', 14, 36, 228, 220); R('rgba(210,216,220,0.85)', 126, 36, 4, 220); R('rgba(255,255,255,0.14)', 34, 36, 16, 220); };
     const tiles = [
       () => { slab(); },
       () => { slab(); lintel(58, 62, 140); R('#f4f2ec', 58, 62, 140, 136); glass(66, 70, 124, 120); R('#f4f2ec', 125, 70, 6, 120); R('#f4f2ec', 66, 106, 124, 5); sill(58, 198, 140); },
@@ -106,8 +110,24 @@ export function frontAtlas() {
       () => { R('rgba(0,0,0,0.25)', 0, 30, S, 6); for (let x = 6; x < S; x += 32) { R('rgba(25,25,28,0.86)', x, 40, 16, 176); R('rgba(255,255,255,0.25)', x + 16, 40, 3, 176); } R('rgba(0,0,0,0.22)', 0, 216, S, 6); R('rgba(0,0,0,0.12)', 0, 246, S, 10); },
       () => { slab(); stains(9, 3); const gr = g.createLinearGradient(0, 200, 0, 256); gr.addColorStop(0, 'rgba(70,84,48,0)'); gr.addColorStop(1, 'rgba(70,84,48,0.30)'); g.fillStyle = gr; g.fillRect(0, 200, S, 56); },
       () => { slab(); lintel(58, 62, 140); R('#f4f2ec', 58, 62, 140, 120); glass(66, 70, 124, 104); R('#f4f2ec', 125, 70, 6, 104); R('#8a5a3c', 52, 182, 152, 22); for (let i = 0; i < 16; i++) { g.fillStyle = i % 3 ? '#3f8a3a' : '#2f6e2c'; g.beginPath(); g.arc(58 + i * 9.5, 180 - (i % 4) * 4, 9, 0, 7); g.fill(); } for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? '#e53935' : '#fdd835'; g.beginPath(); g.arc(64 + i * 21, 172 - (i % 3) * 5, 4, 0, 7); g.fill(); } R('rgba(0,0,0,0.2)', 52, 204, 152, 4); },
+      // eating place: menu board, steel tables with plastic stools
+      () => { room('#5a4a38', '#a08a68'); R('#f4e9c8', 28, 60, 86, 44); for (let i = 0; i < 4; i++) R('#9a2a1a', 34, 66 + i * 9, 40 + (i * 17) % 34, 4); R('#c62828', 138, 60, 84, 30); R('#fff3c0', 146, 70, 66, 8); for (const [x, y] of [[26, 178], [138, 178], [80, 206]]) { R('#d7dde0', x, y, 92, 7); R('#8f979c', x + 8, y + 7, 5, 40); R('#8f979c', x + 79, y + 7, 5, 40); for (const k of [-8, 26, 60]) { const X = x + k + 10; R(k === 26 ? '#1e88e5' : '#e53935', X, y + 22, 22, 6); R('rgba(0,0,0,0.35)', X + 2, y + 28, 3, 16); R('rgba(0,0,0,0.35)', X + 17, y + 28, 3, 16); } R('#fff', x + 18, y - 8, 14, 8); R('#c62828', x + 50, y - 14, 6, 14); } glassDoor(); },
+      // motorbikes: two in the shop, tyres on the wall
+      () => { room('#4c5256', '#8a9094'); g.lineWidth = 7; for (let i = 0; i < 4; i++) { g.strokeStyle = '#17191b'; g.beginPath(); g.arc(50 + i * 50, 84, 18, 0, 7); g.stroke(); } for (const [x, c] of [[62, '#c62828'], [166, '#1565c0']]) { g.strokeStyle = '#141516'; g.lineWidth = 8; for (const k of [-32, 32]) { g.beginPath(); g.arc(x + k, 222, 17, 0, 7); g.stroke(); } g.fillStyle = c; g.beginPath(); g.moveTo(x - 38, 196); g.lineTo(x - 8, 190); g.lineTo(x + 10, 204); g.lineTo(x + 24, 172); g.lineTo(x + 38, 206); g.lineTo(x + 6, 222); g.lineTo(x - 32, 214); g.fill(); R('#1c1c1c', x - 36, 184, 38, 8); R('#cfd4d8', x + 14, 166, 22, 5); } glassDoor(); },
+      // clothes: rails and two dummies
+      () => { room('#d9d4cc', '#f4f1ea'); const C = ['#c2185b', '#37474f', '#f5f5f5', '#fbc02d', '#1976d2', '#8d6e63', '#e57373', '#26a69a']; for (const y of [66, 144]) { R('#777', 24, y, 208, 3); for (let i = 0; i < 14; i++) R(C[(i * 3 + y) % 8], 26 + i * 15, y + 4, 12, 48 + (i % 3) * 5); } for (const [x, c] of [[78, '#c62828'], [178, '#263238']]) { g.fillStyle = '#e9d8c4'; g.beginPath(); g.arc(x, 128, 9, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.moveTo(x - 18, 142); g.lineTo(x + 18, 142); g.lineTo(x + 24, 216); g.lineTo(x - 24, 216); g.fill(); R('#e9d8c4', x - 9, 216, 6, 30); R('#e9d8c4', x + 3, 216, 6, 30); } glassDoor(); },
+      // hair and beauty: mirrors with lamps, swivel chairs
+      () => { room('#e6ddd2', '#f7f2ea'); for (const x of [36, 104, 172]) { R('#fff6d0', x - 4, 66, 56, 92); R('#9fb6c2', x, 70, 48, 84); R('rgba(255,255,255,0.4)', x + 8, 70, 8, 84); R('#6d4c41', x - 4, 160, 56, 7); R('#23262a', x + 8, 176, 32, 36); R('#23262a', x + 2, 206, 44, 12); R('#9aa1a6', x + 21, 218, 6, 24); } glassDoor(); },
+      // pharmacy, surgery: white shelves with boxes, counter with a green cross
+      () => { room('#dfe9ea', '#f6fbfb'); for (let r = 0; r < 4; r++) { R('#fff', 22, 86 + r * 28, 212, 4); for (let i = 0; i < 17; i++) R(['#fff', '#8ecae6', '#a5d6a7', '#ffcc80', '#ef9a9a'][(i * 3 + r) % 5], 24 + i * 12.3, 68 + r * 28 + (i % 2) * 3, 9, 18 - (i % 2) * 3); } R('#f8fbfb', 22, 196, 212, 60); R('#b7c9cb', 22, 196, 212, 5); R('#1b8a4b', 118, 208, 20, 40); R('#1b8a4b', 108, 218, 40, 20); glassDoor(); },
+      // office, bank, print shop: counter, screens, seats
+      () => { room('#cfd6db', '#eef2f4'); R('#0d47a1', 40, 62, 176, 26); R('#fff', 60, 71, 136, 7); R('#7a5a3c', 24, 172, 208, 60); R('#5c4028', 24, 172, 208, 6); for (const x of [44, 108, 172]) { R('#20262b', x, 142, 40, 27); R('#7fb4d8', x + 3, 145, 34, 20); R('#c9a88a', x + 12, 118, 14, 16); R('#37474f', x + 6, 134, 26, 8); } glassDoor(); },
+      // cakes, sweets, gold: lit show cases
+      () => { room('#6a4a32', '#c9a070'); for (let r = 0; r < 3; r++) { R('#fff4cf', 26, 62 + r * 34, 204, 28); for (let i = 0; i < 9; i++) { R(['#e8a24a', '#f7e3b0', '#d96b7c', '#8d5a34'][(i + r) % 4], 32 + i * 22, 74 + r * 34, 16, 14); R('#fff', 32 + i * 22, 71 + r * 34, 16, 4); } } R('#e9edef', 22, 180, 212, 66); R('#fff1bf', 28, 186, 200, 34); for (let i = 0; i < 8; i++) R(['#c98a3a', '#f4d9a0', '#f0a0b0'][i % 3], 34 + i * 24, 200, 18, 18); glassDoor(); },
+      // phones, computers, glasses, cosmetics: lit wall panels and glass counters
+      () => { room('#dfe5ea', '#ffffff'); for (const x of [26, 98, 170]) { R('#1565c0', x, 62, 60, 16); R('#fff', x + 8, 68, 44, 4); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { R('#1b1f24', x + 3 + i * 15, 86 + r * 28, 10, 20); R(['#64b5f6', '#ffb74d', '#ba68c8', '#81c784'][(i + r) % 4], x + 5 + i * 15, 89 + r * 28, 6, 13); } } R('#cfe0ea', 22, 186, 212, 34); R('#f4f7f9', 22, 220, 212, 30); for (let i = 0; i < 11; i++) R('#2a2f35', 30 + i * 18, 196, 11, 16); glassDoor(); },
     ];
-    g.clearRect(0, 0, S * COLS, S * COLS);
+    g.clearRect(0, 0, S * COLS, S * ROWS);
     tiles.forEach((fn, i) => { g.save(); g.translate((i % COLS) * S, Math.floor(i / COLS) * S); g.beginPath(); g.rect(0, 0, S, S); g.clip(); fn(); g.restore(); });
   });
 }
@@ -122,17 +142,20 @@ export function frontMaterial(map) {
   m.customProgramCacheKey = () => 'townFront';
   return m;
 }
-export const SIGNS = [['TẠP HÓA THANH HÀ', '#c62828', '#fff'], ['PHỞ BÒ GIA TRUYỀN', '#f9a825', '#7a1010'], ['CAFÉ GÓC PHỐ', '#3e2723', '#ffe0b2'], ['NHÀ THUỐC TÂM AN', '#1b8a4b', '#fff'], ['CẮT TÓC NAM NỮ', '#1565c0', '#fff'], ['ĐIỆN THOẠI · PHỤ KIỆN', '#111827', '#fdd835'], ['THỜI TRANG MAI', '#ad1457', '#fff'], ['BÁNH MÌ · XÔI NÓNG', '#ef6c00', '#fff'], ['SỬA XE MÁY', '#263238', '#ffeb3b'], ['VĂN PHÒNG PHẨM', '#00838f', '#fff'], ['TRÀ SỮA · NƯỚC ÉP', '#f06292', '#fff'], ['BÚN CHẢ · NEM RÁN', '#b71c1c', '#ffeb3b'], ['ĐIỆN NƯỚC DÂN DỤNG', '#0d47a1', '#fff'], ['PHOTOCOPY · IN ẤN', '#4527a0', '#fff'], ['BÁNH TẺ SƠN TÂY', '#2e7d32', '#fff9c4'], ['CHÈ LAM · KẸO LẠC', '#6d4c41', '#fff3e0'], ['GIẶT LÀ', '#0288d1', '#fff'], ['HOA TƯƠI', '#e91e63', '#fff'], ['MẮT KÍNH', '#37474f', '#fff'], ['VÀNG BẠC', '#ffd54f', '#b71c1c']];
-const SIGN_ROWS = 10;
+export const SIGNS = [['TẠP HÓA THANH HÀ', '#c62828', '#fff'], ['PHỞ BÒ GIA TRUYỀN', '#f9a825', '#7a1010'], ['CAFÉ GÓC PHỐ', '#3e2723', '#ffe0b2'], ['NHÀ THUỐC TÂM AN', '#1b8a4b', '#fff'], ['CẮT TÓC NAM NỮ', '#1565c0', '#fff'], ['ĐIỆN THOẠI · PHỤ KIỆN', '#111827', '#fdd835'], ['THỜI TRANG MAI', '#ad1457', '#fff'], ['BÁNH MÌ · XÔI NÓNG', '#ef6c00', '#fff'], ['SỬA XE MÁY', '#263238', '#ffeb3b'], ['VĂN PHÒNG PHẨM', '#00838f', '#fff'], ['TRÀ SỮA · NƯỚC ÉP', '#f06292', '#fff'], ['BÚN CHẢ · NEM RÁN', '#b71c1c', '#ffeb3b'], ['ĐIỆN NƯỚC DÂN DỤNG', '#0d47a1', '#fff'], ['PHOTOCOPY · IN ẤN', '#4527a0', '#fff'], ['BÁNH TẺ SƠN TÂY', '#2e7d32', '#fff9c4'], ['CHÈ LAM · KẸO LẠC', '#6d4c41', '#fff3e0'], ['GIẶT LÀ', '#0288d1', '#fff'], ['HOA TƯƠI', '#e91e63', '#fff'], ['MẮT KÍNH', '#37474f', '#fff'], ['VÀNG BẠC', '#ffd54f', '#b71c1c'],
+  // from here on only for surveyed streets (tools/survey), so that every shop shows its real trade
+  ['NHA KHOA', '#4a3528', '#fff'], ['PHÒNG KHÁM', '#0d62b8', '#fff'], ['TIÊM CHỦNG VẮC XIN', '#143f94', '#fff'], ['NGÂN HÀNG', '#eceff1', '#c62828'], ['PHÒNG TẬP GYM', '#c4202f', '#fff'], ['SỮA BỘT · BỈM', '#f4511e', '#fff'], ['XUẤT KHẨU LAO ĐỘNG', '#eef0f2', '#0d47a1'], ['IN ẤN · QUẢNG CÁO', '#12397a', '#ffd54f'], ['MÁY TÍNH · CAMERA', '#c62828', '#fff'], ['HẢI SẢN TƯƠI SỐNG', '#1565c0', '#ffeb3b'], ['CHUYỂN PHÁT NHANH', '#e01b2f', '#fff'], ['MỸ PHẨM', '#f3efe6', '#7a5a2a'], ['THẨM MỸ · SPA', '#3f4d57', '#f3dca6'], ['THIẾT BỊ VỆ SINH', '#5b5450', '#fff'], ['TIỆM BÁNH NGỌT', '#22a04a', '#fff'], ['GIÀY THỂ THAO', '#cfd3d6', '#22262a'], ['ĐỒ GỖ · NỘI THẤT', '#efece4', '#6d4c41'], ['BIA HƠI', '#e9b52c', '#7a1010'], ['KHÓA CỬA ĐIỆN TỬ', '#e8e4d8', '#33302c'], ['PHỤ TÙNG MÁY', '#d81f3a', '#ffeb3b'], ['MẸ VÀ BÉ', '#ef5b2a', '#fff'], ['QUÁN ĂN', '#2f7d3a', '#ffeb3b'], ['TRÀ · CHÈ KHÔ', '#1f8f3f', '#ffeb3b'], ['DAO KÉO', '#efe9d6', '#b71c1c'], ['KHÁCH SẠN', '#8e1f26', '#ffe9a8'], ['CÔNG TY', '#2c2a28', '#e8cf8a'], ['NHÀ HÀNG', '#7a2a1c', '#ffe9a8'], ['XE MÁY', '#d32f2f', '#fff'], ['RỬA XE', '#1976d2', '#fff'], ['ĐẠI LÝ TẠP HÓA', '#d3202a', '#ffeb3b'], ['CÂU LẠC BỘ', '#f2f2ef', '#1c1c1c'], ['XE ĐẠP ĐIỆN', '#2e9a4a', '#fff'], ['SIÊU THỊ MINI', '#d5202f', '#fff'], ['BÁNH SINH NHẬT', '#d3262c', '#ffeb3b']];
+export const COMMON_SIGNS = 20;      // the first ones also stand on houses nobody has looked at yet
+const SIGN_ROWS = 32;
 export function signUV(i) { const c = i % 2, r = Math.floor(i / 2) % SIGN_ROWS; return [c / 2 + 0.004, 1 - (r + 1) / SIGN_ROWS + 0.004, (c + 1) / 2 - 0.004, 1 - r / SIGN_ROWS - 0.004]; }
 export function signAtlas(list = SIGNS) {
-  return canvasTex(1024, 1024, (g) => {
-    const w = 512, h = 1024 / SIGN_ROWS;
+  return canvasTex(1024, 2048, (g) => {
+    const w = 512, h = 2048 / SIGN_ROWS;
     list.forEach(([text, bg, fg], i) => {
       const x = (i % 2) * w, y = Math.floor(i / 2) * h;
-      g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 4; g.strokeRect(x + 6, y + 6, w - 12, h - 12);
+      g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 4; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
       g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-      let px = 54; do { g.font = `800 ${px}px "Segoe UI", Arial, sans-serif`; px -= 2; } while (g.measureText(text).width > w - 44 && px > 20);
+      let px = 48; do { g.font = `800 ${px}px "Segoe UI", Arial, sans-serif`; px -= 2; } while (g.measureText(text).width > w - 44 && px > 20);
       g.fillText(text, x + w / 2, y + h / 2 + 2);
     });
   });
