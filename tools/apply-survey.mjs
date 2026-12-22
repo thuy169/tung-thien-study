@@ -1,17 +1,20 @@
 // Puts streets that were surveyed by eye (tools/survey/*.mjs) into the map data; run after clear-roads.mjs and before fill-houses.mjs:
 //   node tools/apply-survey.mjs <client/data/region>
-// Adds to the cells: buildings with sv: 1 (houses missing in the map data), a: how a house looks (see town.js), box, pave, tree, palm,
+// Adds to the cells: buildings with sv: 1 (houses missing in the map data), a: how a house looks (see town.js), box, pave, slab, clear, tree, palm,
 // zone (nothing invented in there) and nt (streets that bring their own trees). Running it twice gives the same result.
 import fs from 'node:fs';
 import path from 'node:path';
+import { ORIGIN, NORTH, KX as kx, KY as ky, enToWorld } from '../client/js/geo.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), D = process.argv[2], CELL = 300;
 const files = fs.readdirSync(D).filter(f => /^r_.*\.json$/.test(f)), tiles = files.map(f => JSON.parse(fs.readFileSync(D + '/' + f, 'utf8'))), ix = JSON.parse(fs.readFileSync(D + '/index.json', 'utf8'));
-const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t[k]; cells.set(k, c); c.buildings = c.buildings.filter(b => !b.sv); for (const b of c.buildings) delete b.a; for (const n of ['box', 'pave', 'tree', 'palm', 'zone', 'nt', 'lm']) delete c[n]; }
-const LAT0 = 21.109138, LON0 = 105.487021, C = Math.cos(ix.rot), S = Math.sin(ix.rot), kx = 111320 * Math.cos(LAT0 * Math.PI / 180), ky = 110750;
-const [OX, OZ] = (() => { const e = (105.50446885198836 - LON0) * kx, n = (21.139130699774267 - LAT0) * ky; return [ix.citadel.x - (C * e - S * n), ix.citadel.z - (-S * e - C * n)]; })();
+const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t[k]; cells.set(k, c); c.buildings = c.buildings.filter(b => !b.sv); for (const b of c.buildings) delete b.a; for (const n of ['box', 'pave', 'slab', 'clear', 'tree', 'palm', 'zone', 'nt', 'lm', 'pond', 'bare']) delete c[n]; for (const r of c.roads) delete r.pv; }
+if (ix.water0) ix.water.length = ix.water0;
+const LAT0 = ORIGIN.lat, LON0 = ORIGIN.lon, C = Math.cos(NORTH), S = Math.sin(NORTH), [OX, OZ] = enToWorld(0, 0);
 const T = (v) => Math.round(v * 10), area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
 const G = { o: 4, g: 5, x: 6, d: 7 }, U = { b: 3, w: 1, s: 2, n: 0, o: 10 };
+// the part of a polygon inside one cell (cut at the four borders)
+const clip = (r, x0, x1, z0, z1) => { for (const [i, k, s] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) { const o = []; for (let j = 0; j < r.length; j++) { const a = r[j], b = r[(j + 1) % r.length], da = (a[i] - k) * s, db = (b[i] - k) * s; if (da >= 0) o.push(a); if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } r = o; } return r; };
 // a street that bends: V.line = its middle as [lat, lon]; s = metres along it, e = metres to the side (+ = left of the way it runs)
 const bent = (line) => {
   const L = line.map(([a, b]) => { const e = (b - LON0) * kx, n = (a - LAT0) * ky; return [C * e - S * n + OX, -S * e - C * n + OZ]; }), seg = []; let s0 = 0;
@@ -33,7 +36,8 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
       let nB = 0, nR = 0;
       for (const c of cells.values()) {
         c.buildings = c.buildings.filter(b => { if (b.sv) return true; const x = b.r.reduce((s, p) => s + p[0], 0) / b.r.length / 10, z = b.r.reduce((s, p) => s + p[1], 0) / b.r.length / 10; if (!inPoly(x, z, A)) return true; nB++; return false; });
-        c.roads = c.roads.flatMap(r => {
+        for (const [p, q] of l.bend || []) { const [x, z] = Q(p), to = Q(q).map(T); for (const r of c.roads) r.p = r.p.map(a => Math.hypot(a[0] / 10 - x, a[1] / 10 - z) < 0.4 ? to : a); }
+        if (!l.keep) c.roads = c.roads.flatMap(r => {
           if (!r.p.some((p, i) => i && [0, 0.25, 0.5, 0.75, 1].some(t => inPoly((r.p[i - 1][0] + (p[0] - r.p[i - 1][0]) * t) / 10, (r.p[i - 1][1] + (p[1] - r.p[i - 1][1]) * t) / 10, A)))) return [r];
           nR++; const parts = []; let cur = [];      // walk along it in half metres and keep what is outside
           for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5)); for (let k = i === 1 ? 0 : 1; k <= n; k++) { const q = [Math.round(a[0] + (b[0] - a[0]) * k / n), Math.round(a[1] + (b[1] - a[1]) * k / n)]; if (inPoly(q[0] / 10, q[1] / 10, A)) { if (cur.length > 1) parts.push(cur); cur = []; } else { if (cur.length > 1 && !cur.corner) cur.pop(); cur.push(q); cur.corner = k === n; } } }
@@ -41,7 +45,13 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
           return parts.filter(p => Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[1] - p[0][1]) > 30).map(p => ({ ...r, p: [...p] }));
         });
       }
-      const near = new Set(A.map(p => key(...p))); near.add(key(...m)); for (const k of near) { const c = cells.get(k); if (c) (c.zone ||= []).push(A.map(p => p.map(T))); }
+      const near = new Set(A.map(p => key(...p))); near.add(key(...m)); for (const k of near) { const c = cells.get(k); if (!c) continue; (c.zone ||= []).push(A.map(p => p.map(T))); if (l.bare) (c.bare ||= []).push(A.map(p => p.map(T))); }
+      for (const z of l.zones || []) { const W = z.map(Q), M = W.reduce((a, p) => [a[0] + p[0] / W.length, a[1] + p[1] / W.length], [0, 0]); for (const k of new Set([...W, M].map(p => key(...p)))) { const c = cells.get(k); if (c) (c.zone ||= []).push(W.map(p => p.map(T))); } }
+      for (const z of l.clear || []) { const W = z.map(Q); for (const k of new Set([...W, W.reduce((a, p) => [a[0] + p[0] / W.length, a[1] + p[1] / W.length], [0, 0])].map(p => key(...p)))) { const c = cells.get(k); if (c) (c.clear ||= []).push(W.map(p => p.map(T))); } }
+      for (const z of l.ponds || []) {
+        const W = z.map(Q), xs = W.map(p => p[0]), zs = W.map(p => p[1]), F = (x) => Math.floor(x / CELL); ix.water0 ||= ix.water.length; ix.water.push(W.map(p => p.map(x => Math.round(x))));
+        for (let i = F(Math.min(...xs)); i <= F(Math.max(...xs)); i++) for (let j = F(Math.min(...zs)); j <= F(Math.max(...zs)); j++) { const c = cells.get(i + ',' + j), r = clip(W, i * CELL, (i + 1) * CELL, j * CELL, (j + 1) * CELL); if (c && r.length > 2) (c.pond ||= []).push(r.map(p => p.map(T))); }
+      }
       const c = cells.get(key(...m)); if (!c) { console.log('no cell for', l.kind); continue; }
       (c.lm ||= []).push([l.kind, ...o.map(x => +x.toFixed(2)), ...[...u, ...v].map(x => +x.toFixed(5)), l.marks.map(r => r.map(q => Q(q).map(T)))]);
       if (l.place) { const [name, a, b, ta, tb] = l.place, p = Q([a, b]), t = Q([ta, tb]), e = { name, x: +p[0].toFixed(1), z: +p[1].toFixed(1), yaw: +Math.atan2(p[0] - t[0], p[1] - t[1]).toFixed(2), group: 'Các khu của Sơn Tây' }, i = ix.places.findIndex(q => q.name === name); if (i < 0) ix.places.push(e); else ix.places[i] = e; }
@@ -53,6 +63,19 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
   const back = B ? B.back : (x, z) => { const X = x - OX, Z = z - OZ; return [n0 - (-S * X - C * Z), C * X - S * Z - e0]; };      // game -> s, e
   const cell = (p) => cells.get(Math.floor(p[0] / CELL) + ',' + Math.floor(p[1] / CELL)), add = (p, k, v) => { const c = cell(p); if (c) (c[k] ||= []).push(v); };
   const axis = (s) => { if (B) { const g = B.at(s); return [g.dx, g.dz]; } const a = P(0, 0), b = P(1, 0); return [b[0] - a[0], b[1] - a[1]]; };
+  // V.width: the carriageway as it really is; V.shift: [[s, offset], …] the mapped middle of the street moved sideways (+ = left); side streets that end on it follow
+  if (V.width || V.shift) {
+    const sh = V.shift || [[0, 0]], off = (s) => { if (s <= sh[0][0]) return sh[0][1]; for (let i = 1; i < sh.length; i++) if (s <= sh[i][0]) return sh[i - 1][1] + (sh[i][1] - sh[i - 1][1]) * (s - sh[i - 1][0]) / (sh[i][0] - sh[i - 1][0]); return sh.at(-1)[1]; };
+    for (const c of cells.values()) for (const r of c.roads) {
+      const q = r.p.map(p => back(p[0] / 10, p[1] / 10)), own = r.n === V.name && r.k === 'r' && q.every(a => Math.abs(a[1]) < 6);
+      if (own && V.width) r.w = V.width;
+      if (!V.shift) continue;
+      if (own) { const p = []; r.p.forEach((a, i) => { if (i) { const s0 = q[i - 1][0], s1 = q[i][0]; for (const s of sh.map(x => x[0]).filter(s => s > Math.min(s0, s1) + 1 && s < Math.max(s0, s1) - 1).sort((x, y) => (x - y) * Math.sign(s1 - s0))) p.push(P(s, off(s)).map(T)); } p.push(off(q[i][0]) ? P(q[i][0], q[i][1] + off(q[i][0])).map(T) : a); }); r.p = p; }
+      else r.p = r.p.map((a, i) => Math.abs(q[i][1]) < 0.4 && q[i][0] > 0.5 && q[i][0] < V.len - 0.5 && off(q[i][0]) ? P(q[i][0], off(q[i][0])).map(T) : a);
+    }
+  }
+  // V.pavement: what its pavements are laid with (paver, worm, terrazzo, stone: client/js/streetbits.js)
+  if (V.pavement) for (const c of cells.values()) for (const r of c.roads) if (r.n === V.name && r.k === 'r' && r.p.every(p => Math.abs(back(p[0] / 10, p[1] / 10)[1]) < 6)) r.pv = V.pavement;
   // V.lanes: the two halves of a divided street, [side, from, to, distance of their middle from the line, width]; side streets that end on them follow
   if (V.lanes) {
     const key = (p) => p[0] + ',' + p[1], moved = new Map(), own = (r) => r.n === V.name && r.o, all = [...cells.values()].flatMap(c => c.roads);
@@ -84,16 +107,21 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
   const front = (b) => { const q = b.r.map(p => back(p[0] / 10, p[1] / 10)), w = q.map((p, i) => { const o = q[(i + 1) % q.length]; return { m: Math.abs(p[1] + o[1]) / 2, along: Math.abs(p[0] - o[0]) > Math.max(1, Math.abs(p[1] - o[1])) }; }), lo = Math.min(...w.filter(x => x.along).map(x => x.m)); b.f = w.map((x, i) => x.along && x.m < lo + 1.5 ? '2' : b.f[i]).join(''); };
   for (const k of V.known) { const s = k[0], o = B ? k[1] : 1, rest = k.slice(B ? 2 : 1); const x = row.filter(r => r.e * o > 0 && !r.b.a).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0]; if (!x || Math.abs(x.s - s) > 4) { console.log('no mapped house at', s); continue; } x.b.a = look(rest); front(x.b); nKnown++; }
   if (V.school) { const x = row.filter(r => r.e < 0).sort((a, b) => Math.abs(a.s - V.school[0]) - Math.abs(b.s - V.school[0]))[0]; if (x) x.b.a = { lv: V.school[1], c: V.school[2], t: 'f' }; }
-  const box = (s, e, hs, he, y0, y1, col, solid) => { const n = Math.max(1, Math.ceil(hs / 20)); for (let i = 0; i < n; i++) { const p = P(s - hs + hs * (2 * i + 1) / n, e); const [ax, az] = axis(s); add(p, 'box', [T(p[0]), T(p[1]), +ax.toFixed(4), +az.toFixed(4), +(hs / n).toFixed(2), he, y0, y1, col, solid]); } };
+  // turn (degrees, optional): the box does not stand parallel to the street
+  const box = (s, e, hs, he, y0, y1, col, solid, turn) => { const n = turn ? 1 : Math.max(1, Math.ceil(hs / 20)); for (let i = 0; i < n; i++) { const p = P(s - hs + hs * (2 * i + 1) / n, e); let [ax, az] = axis(s); if (turn) { const a = turn * Math.PI / 180, c = Math.cos(a), w = Math.sin(a); [ax, az] = [ax * c - az * w, ax * w + az * c]; } add(p, 'box', [T(p[0]), T(p[1]), +ax.toFixed(4), +az.toFixed(4), +(hs / n).toFixed(2), he, y0, y1, col, solid]); } };
   // the fuel station is drawn with boxes: its mapped outline goes
   for (const c of cells.values()) c.buildings = c.buildings.filter(b => { if (b.k !== 'fuel') return true; const q = back(b.r[0][0] / 10, b.r[0][1] / 10); return !(q[0] > 0 && q[0] < V.len && Math.abs(q[1]) < 45); });
   for (const b of V.boxes) box(...b);
   for (const [s0, s1, e] of V.fence) { const m = (s0 + s1) / 2, h = (s1 - s0) / 2; box(m, e, h, 0.1, 0, 0.55, '#ddd3b2', 1); box(m, e, h, 0.09, 0.55, 1.05, '#a2503a', 0); box(m, e, h, 0.04, 1.45, 1.52, '#4a4a48', 0); for (let s = s0; s <= s1 + 0.1; s += (s1 - s0) / Math.round((s1 - s0) / 3.6)) box(s, e, 0.16, 0.16, 0, 1.9, '#e6dcb8', 0); }
   for (const [s0, s1, a, b] of V.pave) for (let s = s0; s < s1; s += 20) { const t = Math.min(s1, s + 20); add(P((s + t) / 2, (a + b) / 2), 'pave', [[s, a], [t, a], [t, b], [s, b]].map(q => P(...q).map(T))); }
-  let nTree = 0; for (const [e, step, a, b] of V.trees.rows) for (let s = a, i = 0; s <= b; s += step, i++) { const q = s + ((i * 37) % 10 - 5) * 0.25; if (V.trees.gaps.some(g => g[0] === Math.sign(e) && q > g[1] && q < g[2])) continue; const p = P(q, e); add(p, 'tree', [T(p[0]), T(p[1]), +(V.trees.size * (0.88 + ((i * 53) % 10) * 0.03)).toFixed(2)]); nTree++; }
+  // slabs: stretches of the pavement laid with grey stone; clear: no street lamp, power pole or tree of its own is put there
+  for (const [k, l] of [['slab', V.slabs || []], ['clear', V.clear || []]]) for (const [s0, s1, a, b] of l) for (let s = s0; s < s1; s += 20) { const t = Math.min(s1, s + 20); add(P((s + t) / 2, (a + b) / 2), k, [[s, a], [t, a], [t, b], [s, b]].map(q => P(...q).map(T))); }
+  let nTree = 0; for (const [e, step, a, b, kind] of V.trees.rows) for (let s = a, i = 0; s <= b; s += step, i++) { const q = s + ((i * 37) % 10 - 5) * 0.25; if (V.trees.gaps.some(g => g[0] === Math.sign(e) && q > g[1] && q < g[2])) continue; const p = P(q, e); add(p, 'tree', [T(p[0]), T(p[1]), +(V.trees.size * (0.88 + ((i * 53) % 10) * 0.03)).toFixed(2), ...(kind ? [kind] : [])]); nTree++; }
   for (const [s, e] of V.palms) { const p = P(s, e); add(p, 'palm', [T(p[0]), T(p[1])]); }
   for (const [z0, z1, a, b] of V.zone) for (let s0 = z0; s0 < z1; s0 += B ? 20 : 1e9) { const s1 = B ? Math.min(z1, s0 + 20) : z1, r = [[s0, a], [s1, a], [s1, b], [s0, b]].map(q => P(...q).map(T)); add(P((s0 + s1) / 2, (a + b) / 2), 'zone', r); }
   for (const c of cells.values()) if (c.roads.some(r => r.n === V.name && r.p.some(p => { const q = back(p[0] / 10, p[1] / 10); return Math.abs(q[1]) < 8 && q[0] > 1 && q[0] < V.len; }))) (c.nt ||= []).push(V.name);
   console.log(`${V.name}: ${nNew} houses added, ${nKnown} of ${V.known.length} mapped houses described, ${nTree} trees, look guessed for ${rows.flatMap(r => r.list).filter(h => h[9]).length + V.known.filter(h => h[B ? 9 : 8]).length}`);
 }
+// the streets round the citadel, [width, points in metres]: client/js/citadel.js plants the walk along the moat beside them
+if (ix.citadel) { ix.citadel.ring = [...cells.values()].flatMap(c => c.roads).filter(r => r.k === 'r' && r.w >= 5 && r.p.some(p => Math.hypot(p[0] / 10 - ix.citadel.x, p[1] / 10 - ix.citadel.z) < 420)).map(r => [r.w, r.p.map(p => [p[0] / 10, p[1] / 10])]); fs.writeFileSync(D + '/index.json', JSON.stringify(ix)); }
 files.forEach((f, i) => fs.writeFileSync(D + '/' + f, JSON.stringify(tiles[i])));

@@ -6,16 +6,16 @@
 // 300 m cells. Coordinates ×10 (integers) in the cells, whole metres in the index.
 // Map data © OpenStreetMap contributors (ODbL). Military areas are left empty on purpose.
 import fs from 'node:fs';
+import { lonLatToWorld, enToWorld, NORTH } from '../client/js/geo.js';
 const [dir, out] = process.argv.slice(2);
-const LAT0 = 21.109138, LON0 = 105.487021, ROT = 38.7 * Math.PI / 180, C = Math.cos(ROT), S = Math.sin(ROT);
+const ROT = NORTH;
 const PLOT = [[-42.8, -68.6], [102.2, -68.0], [105.4, -62.2], [76.0, 60.2], [73.8, 68.1], [70.0, 77.5], [55.5, 98.2], [17.3, 94.2], [11.0, 129.8], [3.3, 129.7], [-2.9, 138.9], [-26.3, 131.4], [-46.4, 136.1], [-62.7, 142.1], [-74.5, 133.2], [-79.7, 120.6], [-74.8, 105.5], [-83.6, 94.4], [-92.5, 90.2], [-111.9, 95.8], [-120.2, 93.2], [-122.4, 86.1], [-123.9, 52.3], [-125.9, 23.2], [-119.7, 7.9], [-103.3, -6.7], [-60.4, -41.2], [-43.2, -56.8]];
 const CELL = 300, TILE = 6, CAMPUS = 300;
 const area = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], n = r[(i + 1) % r.length]; a += p[0] * n[1] - n[0] * p[1]; } return a / 2; };
 const cen = (r) => r.reduce((s, p) => [s[0] + p[0] / r.length, s[1] + p[1] / r.length], [0, 0]);
 const areaCen = (r) => { let a = 0, x = 0, z = 0; for (let i = 0; i < r.length; i++) { const p = r[i], n = r[(i + 1) % r.length], k = p[0] * n[1] - n[0] * p[1]; a += k; x += (p[0] + n[0]) * k; z += (p[1] + n[1]) * k; } return [x / (3 * a), z / (3 * a)]; };
-const [CX, CZ] = areaCen(PLOT);
-const kx = 111320 * Math.cos(LAT0 * Math.PI / 180), ky = 110750;
-const P = (g) => { const e = (g.lon - LON0) * kx, n = (g.lat - LAT0) * ky; return [C * e - S * n + CX, -S * e - C * n + CZ]; };
+const [CX, CZ] = enToWorld(0, 0);
+const P = (g) => lonLatToWorld(g.lon, g.lat);
 const q = (p) => [Math.round(p[0] * 10), Math.round(p[1] * 10)], q1 = (p) => [Math.round(p[0]), Math.round(p[1])];
 const inPoly = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 const segDist = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); };
