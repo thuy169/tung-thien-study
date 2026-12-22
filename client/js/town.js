@@ -132,6 +132,7 @@ export class Town {
     for (const p of cit.lawns) grass.poly(p.pts, 0.012, [1, 1, 1], 3, p.holes || []);
     put(root, grass, SH.lawn, { cast: false });
     for (const p of this.plaza) pav.poly(p, 0.02, [1, 1, 1], 1.5);
+    for (const p of this.data.pave || []) pav.poly(p.map(q => [q[0] / 10, q[1] / 10]), 0.016, [0.92, 0.86, 0.82], 1.5);      // wide pavements of a surveyed street
     for (const p of cit.paved) pav.poly(p, 0.024, p.col || [1, 1, 1], 1.5);
     this.pav = pav;
     // water: ponds, the moat, the river
@@ -213,7 +214,7 @@ export class Town {
     this.zebras = zebras;
     put(root, this.pav, ctx.SH.paver, { cast: false }); put(root, asph, ctx.SH.asphalt, { cast: false }); put(root, paint, ctx.SH.paint, { cast: false });
     // street-name plates on posts, trees and lamps along the wider streets
-    const plates = new Mesher(), done = new Map();
+    const plates = new Mesher(), done = new Map(), own = new Set(this.data.nt || []);
     for (const r of this.roads) {
       if (r.k !== 'r') continue;
       const len = r.p.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - r.p[i][0], p[1] - r.p[i][1]), 0);
@@ -229,6 +230,7 @@ export class Town {
           for (const s of [1, -1]) plates.quad([x - dx * 0.62 * s - dz * 0.045 * s, 2.5, z - dz * 0.62 * s + dx * 0.045 * s], [x + dx * 0.62 * s - dz * 0.045 * s, 2.5, z + dz * 0.62 * s + dx * 0.045 * s], [x + dx * 0.62 * s - dz * 0.045 * s, 2.86, z + dz * 0.62 * s + dx * 0.045 * s], [x - dx * 0.62 * s - dz * 0.045 * s, 2.86, z - dz * 0.62 * s + dx * 0.045 * s], streetUV(ni), [1, 1, 1]);
         }
         if (r.w >= 8 || r.o) {
+          if (own.has(r.n)) nextTree = Infinity;
           for (; nextTree <= acc + L; nextTree += r.o ? 22 : 17, side = r.o ? 1 : -side) { const [x, z] = at(nextTree - acc, side); if (!this.insideHouse(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 40) && !this.onRoad(x, z, 0.4)) ctx.trees.push([x, z, 0.8 + hash(x, z) * 0.5, 1]); }
           for (; nextLamp <= acc + L; nextLamp += 34) { const sd = r.o || Math.round(nextLamp / 34) % 2 ? 1 : -1, [x, z] = at(nextLamp - acc, sd); if (!this.insideHouse(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 20) && !this.onRoad(x, z, 0.3)) ctx.lamps.push([x, z, Math.atan2(-dx * sd, dz * sd)]); }
         }
@@ -286,6 +288,10 @@ export class Town {
       const a = w[i], c = w[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.2) continue; const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L, x = (a[0] + c[0]) / 2, z = (a[1] + c[1]) / 2;
       extra.box(x, z, dx, dz, L / 2 + 0.05, 0.09, 0, 0.95, [0.72, 0.69, 0.6]); extra.box(x, z, dx, dz, L / 2 + 0.09, 0.14, 0.95, 1.05, [0.5, 0.48, 0.43]); ctx.coll.seg(a, c, 0.24, 0, 1.6);
     }
+    // streets surveyed by eye (tools/survey): walls, gates, canopies as boxes; their own trees
+    for (const [x, z, dx, dz, hu, hv, y0, y1, col, solid] of this.data.box || []) { const c = lin(col); extra.box(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); if (y0 > 2) extra.quad(...[[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([u, v]) => [x / 10 + dx * u - dz * v, y0, z / 10 + dz * u + dx * v]), null, c.map(v => v * 0.6), [0, -1, 0]); if (solid) ctx.coll.box(x / 10, z / 10, hu, Math.max(hv, 0.12), dx, dz, y0, y1); }
+    for (const [x, z, k] of this.data.tree || []) if (!this.onRoad(x / 10, z / 10, 0.4) && !this.insideHouse(x / 10, z / 10)) ctx.trees.push([x / 10, z / 10, k, 1]);
+    for (const [X, Z] of this.data.palm || []) { const x = X / 10, z = Z / 10; extra.box(x, z, 1, 0, 0.2, 0.2, 0, 6.4, [0.42, 0.38, 0.32]); for (let i = 0; i < 9; i++) { const a = i * 0.698, u = Math.cos(a), v = Math.sin(a); extra.quad([x - v * 0.3, 6.5, z + u * 0.3], [x + v * 0.3, 6.5, z - u * 0.3], [x + u * 1.5 + v * 0.4, 7.3, z + v * 1.5 - u * 0.4], [x + u * 1.5 - v * 0.4, 7.3, z + v * 1.5 + u * 0.4], null, [0.09, 0.24, 0.07], [0, 1, 0]); extra.quad([x + u * 1.5 - v * 0.4, 7.3, z + v * 1.5 + u * 0.4], [x + u * 1.5 + v * 0.4, 7.3, z + v * 1.5 - u * 0.4], [x + u * 2.8, 6.2, z + v * 2.8], [x + u * 2.8, 6.2, z + v * 2.8], null, [0.08, 0.21, 0.06], [0, 1, 0]); } ctx.coll.post(x, z, 0.22, 3); }
     put(root, extra, ctx.SH.plain);
     if (plates.p.length) { const pm = new THREE.MeshStandardMaterial({ map: streetAtlas(names), roughness: 0.5, vertexColors: true, name: 'townPlates' }); this.own.push(pm); root.add(plates.build(pm, { cast: false })); }
   }
@@ -299,20 +305,21 @@ export class Town {
     const { root, M, b, plain, tiled } = ctx, front = new Mesher(), signs = new Mesher();
     this.houses.forEach((h, hi) => {
       const r = h.r, n = r.length, c = centroid(r), A = Math.abs(polyArea(r)), k1 = hash(c[0], c[1], 1), k2 = hash(c[0], c[1], 2), k3 = hash(c[0], c[1], 3), k4 = hash(c[0], c[1], 4);
-      const pub = A > 300 || ['theatre', 'courthouse', 'sports_hall', 'community_centre', 'police', 'bank', 'marketplace', 'school', 'kindergarten'].includes(h.k);
-      const church = h.k === 'church';
+      const pub = h.a?.g === undefined && A > 300 || h.a?.g === undefined && ['theatre', 'courthouse', 'sports_hall', 'community_centre', 'police', 'bank', 'marketplace', 'school', 'kindergarten'].includes(h.k);
+      const church = h.k === 'church', a = h.a;      // a: how the house really looks (surveyed street)
       let lv = h.lv || (h.h ? Math.max(1, Math.round(h.h / 3.4)) : A < 26 ? 1 : A > 500 ? 1 + Math.floor(k1 * 2.2) : A > 180 ? 2 + Math.floor(k1 * 2) : 2 + Math.floor(k1 * k1 * 3.3));
       const old = !!h.v && !pub && !church;      // a house of the old village: laterite, one low storey (sometimes two), tiled roof
       if (old) lv = k1 > 0.86 && A > 40 ? 2 : 1;
       if (church) lv = 3; if (h.k === 'marketplace' || h.k === 'grandstand') lv = 1;
+      if (a) lv = a.lv;
       const g0 = pub ? 4.2 : old ? 3.0 : G0, H = g0 + (lv - 1) * FLOOR;
       h.H = H; h.lv2 = lv;
-      const wall = old ? LATERITE[Math.floor(k2 * LATERITE.length)] : church ? lin('#efe3c8') : pub ? lin(['#f1e7c9', '#f5f0e2', '#e9dcae', '#dfe6ea'][Math.floor(k2 * 4)]) : WALLS[Math.floor(k2 * WALLS.length)];
+      const wall = a ? lin(a.c) : old ? LATERITE[Math.floor(k2 * LATERITE.length)] : church ? lin('#efe3c8') : pub ? lin(['#f1e7c9', '#f5f0e2', '#e9dcae', '#dfe6ea'][Math.floor(k2 * 4)]) : WALLS[Math.floor(k2 * WALLS.length)];
       const side = k3 < 0.55 ? CEMENT : wall.map(v => v * 0.93);
-      const shop = [FRONT.shopOpen, FRONT.shopGlass, FRONT.shopShut, FRONT.shopOpen, FRONT.shopGlass][Math.floor(k4 * 5)];
-      const upper = [FRONT.balconyDoor, FRONT.balconyDoor, FRONT.shutter, FRONT.glass, FRONT.flowers][Math.floor(k1 * 5)];
+      const shop = a?.g !== undefined ? a.g : [FRONT.shopOpen, FRONT.shopGlass, FRONT.shopShut, FRONT.shopOpen, FRONT.shopGlass][Math.floor(k4 * 5)];
+      const upper = a?.u !== undefined ? a.u : [FRONT.balconyDoor, FRONT.balconyDoor, FRONT.shutter, FRONT.glass, FRONT.flowers][Math.floor(k1 * 5)];
       const balcony = !pub && lv > 1 && upper === FRONT.balconyDoor;
-      const gable = !church && lv <= 2 && n === 4 && (old || k3 > 0.25) && A < 260, PAR = gable || church ? 0 : 0.75;
+      const gable = a ? n === 4 && (a.t === 't' || a.t === 'm') : !church && lv <= 2 && n === 4 && (old || k3 > 0.25) && A < 260, PAR = gable || church ? 0 : 0.75;
       for (let i = 0; i < n; i++) {
         const p = r[i], q = r[(i + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < 0.3) continue;
         const f = old && +h.f[i] === 2 ? 3 : +h.f[i] || 0, nx = dz / L, nz = -dx / L, face = [nx, 0, nz];
@@ -346,15 +353,15 @@ export class Town {
           plain.quad(V(0, H, -0.2), V(1, H, -0.2), V(1, H + PAR, -0.2), V(0, H + PAR, -0.2), null, wall.map(v => v * 0.85), [-nx, 0, -nz]);
           plain.quad(V(0, H + PAR, -0.2), V(1, H + PAR, -0.2), V(1, H + PAR, 0), V(0, H + PAR, 0), null, TRIM, [0, 1, 0]);
         }
-        if (f === 2 && !pub && !church && L > 2.6) {      // shop sign over the door, sometimes a canvas awning
-          const si = Math.floor(hash(hi, i, 9) * SIGNS.length), y0 = g0 - 0.62, y1 = g0 + 0.18, o = 0.16;
-          if (hash(hi, i, 5) < 0.8) {
+        if (f === 2 && !pub && !church && L > (a ? 1.8 : 2.6)) {      // shop sign over the door, sometimes a canvas awning
+          const si = a ? Math.max(0, a.s) : Math.floor(hash(hi, i, 9) * SIGNS.length), y0 = g0 - 0.62, y1 = g0 + 0.18, o = 0.16;
+          if (a ? a.s >= 0 : hash(hi, i, 5) < 0.8) {
             signs.quad(V(0.04, y0, o), V(0.96, y0, o), V(0.96, y1, o), V(0.04, y1, o), signUV(si), [1, 1, 1], face);
             plain.quad(V(0.04, y1, 0), V(0.96, y1, 0), V(0.96, y1, o), V(0.04, y1, o), null, CEMENT, [0, 1, 0]);
           }
-          if (hash(hi, i, 6) < 0.38) {
-            const col = lin(SIGNS[si][1]).map(v => v * 0.9 + 0.05), a = [V(0.03, y0, 0.1), V(0.97, y0, 0.1), V(0.97, y0 - 0.42, 1.25), V(0.03, y0 - 0.42, 1.25)];
-            plain.quad(a[0], a[1], a[2], a[3], null, col, [0, 1, 0]); plain.quad(a[0], a[1], a[2], a[3], null, col.map(v => v * 0.6), [0, -1, 0]);
+          if (a ? a.w : hash(hi, i, 6) < 0.38) {
+            const col = a ? lin(a.w) : lin(SIGNS[si][1]).map(v => v * 0.9 + 0.05), q4 = [V(0.03, y0, 0.1), V(0.97, y0, 0.1), V(0.97, y0 - 0.42, 1.25), V(0.03, y0 - 0.42, 1.25)];
+            plain.quad(q4[0], q4[1], q4[2], q4[3], null, col, [0, 1, 0]); plain.quad(q4[0], q4[1], q4[2], q4[3], null, col.map(v => v * 0.6), [0, -1, 0]);
           }
         }
       }
@@ -362,8 +369,8 @@ export class Town {
       if (church) this.churchRoof(ctx, h, H, wall);
       else if (gable) {
         const e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]), e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]);
-        const K = e0 >= e1 ? r : [r[1], r[2], r[3], r[0]], Wd = Math.min(e0, e1), rh = Math.min(2.6, Wd * 0.34);
-        const m0 = lerp2(K[0], K[3], 0.5), m1 = lerp2(K[1], K[2], 0.5), metal = !old && k4 < 0.3, col = metal ? METAL[Math.floor(k2 * METAL.length)] : ROOFS[Math.floor(k2 * ROOFS.length)];
+        const K = e0 >= e1 ? r : [r[1], r[2], r[3], r[0]], Wd = Math.min(e0, e1), rh = Math.min(a?.t === 'm' ? 1.1 : 2.6, Wd * 0.34);
+        const m0 = lerp2(K[0], K[3], 0.5), m1 = lerp2(K[1], K[2], 0.5), metal = a ? a.t === 'm' : !old && k4 < 0.3, col = metal ? METAL[Math.floor(k2 * METAL.length)] : ROOFS[Math.floor(k2 * ROOFS.length)];
         const out = (a, bq, mid, o) => { const vx = a[0] - mid[0], vz = a[1] - mid[1], l = Math.hypot(vx, vz) || 1; return [a[0] + vx / l * o, H - o * rh / (Wd / 2), a[1] + vz / l * o]; };
         const Lr = Math.max(e0, e1), ov = 0.4;
         tiled.quad(out(K[0], 0, m0, ov), out(K[1], 0, m1, ov), [m1[0], H + rh, m1[1]], [m0[0], H + rh, m0[1]], [0, 0, Lr / 1.2, Wd / 2.2], col, [0, 1, 0]);
@@ -372,7 +379,11 @@ export class Town {
         plain.tri([K[1][0], H, K[1][1]], [K[2][0], H, K[2][1]], [m1[0], H + rh, m1[1]], [0, 0], [1, 0], [0.5, 1], wall, [m1[0] - c[0], 0, m1[1] - c[1]]);
       } else {
         plain.poly(r, H, old || k4 < 0.25 ? lin('#9a5a48') : DECK);
-        if (!old && lv >= 2 && A > 34 && pointInPoly(c[0], c[1], r)) {
+        if (a?.t === 'r') {      // red sheet-metal roof on posts over the top terrace
+          const i0 = Math.max(0, [...h.f].indexOf('2')), p = r[i0], q = r[(i0 + 1) % n], el = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ux = (q[0] - p[0]) / el, uz = (q[1] - p[1]) / el, vx = -uz, vz = ux, D = Math.min(9, A / el), S = (c[0] - p[0]) * vx + (c[1] - p[1]) * vz < 0 ? -1 : 1, mx = (p[0] + q[0]) / 2 + vx * S * (D / 2 - 0.5), mz = (p[1] + q[1]) / 2 + vz * S * (D / 2 - 0.5);
+          plain.box(mx, mz, ux, uz, el / 2 + 0.2, D / 2 + 0.5, H + 2.5, H + 2.72, lin('#8e2f2a'), lin('#a33a32'));
+          for (const u of [-1, 1]) for (const v of [-1, 1]) plain.box(mx + ux * u * (el / 2 - 0.3) + vx * v * (D / 2 - 0.6), mz + uz * u * (el / 2 - 0.3) + vz * v * (D / 2 - 0.6), ux, uz, 0.06, 0.06, H, H + 2.5, lin('#77716a'));
+        } else if (!old && lv >= 2 && A > 34 && pointInPoly(c[0], c[1], r)) {
           const ex = r[1][0] - r[0][0], ez = r[1][1] - r[0][1], el = Math.hypot(ex, ez) || 1, ux = ex / el, uz = ez / el;
           if (k1 > 0.3) plain.box(c[0], c[1], ux, uz, 1.15, 1.3, H, H + 2.35, wall, CEMENT);      // stair-head room
           if (k2 > 0.35) {                                                                           // stainless water tank on a frame
