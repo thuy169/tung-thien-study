@@ -73,6 +73,12 @@ Object.assign(GOODS, {
   59: '🍚 Nồi cơm điện|650;🍳 Chảo chống dính|220;🫖 Ấm siêu tốc|210;🌀 Quạt cây|420;🚰 Máy lọc nước|3900;🔥 Bếp từ|1200;🥣 Bộ bát|160;🥄 Bộ thìa đũa|70;🧊 Bình giữ nhiệt|180;🧺 Giỏ nhựa|45;🥤 Máy xay|480;🧯 Bàn là|320',
   60: '🥣 Cháo thịt bằm|15;🥣 Cháo tôm bí đỏ|20;🥣 Cháo cá hồi|25;🥣 Cháo gà cà rốt|18;🥣 Cháo lươn|22;🎃 Súp bí đỏ|15|pumpkin;🥛 Sữa chua|8|yogurt;🧃 Sữa tươi|8|milk;🍮 Bánh flan|10',
   61: '🖥️ Chơi một giờ|8|!;🎮 Chơi đội 5 bạn|35|!;🖨️ In bài tập (10 trang)|6|!;📧 Gửi bài qua thư điện tử|2|!;🎧 Thuê tai nghe|3|!;💾 Chép dữ liệu|5|!;🍟 Bim bim|8|snack;💧 Nước lọc|6|water;🧋 Trà đá|3|tea',
+  62: '🔥 Đổi bình gas 12 kg|430|!;🔥 Bếp gas đôi|890;🔧 Van gas an toàn|160;🧵 Dây dẫn gas|85;🚰 Máy lọc nước|3900;🧊 Lõi lọc số 1, 2, 3|180;🧊 Màng lọc RO|420;🔧 Thay lõi tại nhà|60|!;🔎 Kiểm tra rò gas|0|!;💧 Bình nước 19 lít|45;🚰 Vòi lọc|110',
+  63: '🚪 Cửa thép vân gỗ|5200;🚪 Cửa cuốn (m²)|1150;🚪 Cửa xếp (m²)|680;🎛️ Điều khiển cửa cuốn|320;🔋 Bộ lưu điện|1900;⚙️ Mô tơ cửa cuốn|2600;🔒 Khóa cửa thép|540;🔩 Bản lề|45;🔧 Sửa cửa tại nhà|200|!;📐 Đo đạc, báo giá|0|!',
+  64: '🏗️ Tôn lợp (m²)|125;🏗️ Tôn chống nóng (m²)|210;⬛ Sắt hộp (cây)|185;🔩 Thép xây dựng (cây)|160;🔩 Đinh vít tôn (túi)|35;🧵 Dây thép buộc (kg)|24;🪜 Lưới thép (m²)|48;✂️ Cắt theo kích thước|20|!;🚚 Chở đến công trình|150|!;🧤 Găng tay bảo hộ|25',
+  65: '🗺️ Xem bản đồ các khu|0|!;🏠 Hỏi giá thuê nhà|0|!;🏡 Đi xem nhà cùng nhân viên|50|!;📑 Nghe giải thích sổ đỏ|30|!;📐 Đo diện tích đất|200|!;📰 Tờ tin nhà cho thuê|0;📋 Đăng tin cho thuê|40|!',
+  66: '⚖️ Tư vấn pháp luật|100|!;⚖️ Trợ giúp pháp lý cho học sinh|0|!;📝 Soạn đơn từ|80|!;📑 Đọc giúp hợp đồng|120|!;📘 Sách luật phổ thông|65;🚦 Hỏi luật giao thông|0|!;👨‍🎓 Hỏi chuyện nghề luật|0|!',
+  67: '✍️ Học thử một buổi|40|!;✍️ Luyện chữ nghiêng|50|!;🖋️ Bút mài|45;🖋️ Ngòi bút (hộp)|20;🫙 Mực tím|15;📓 Vở luyện chữ|12;📜 Bảng chữ mẫu|18;🧻 Giấy thấm|5;🔎 Xem bài viết mẫu|0|!',
 });
 /** Trades that also have one of the bigger windows of shops.js. */
 const EXTRA = { 1: ['pho', '🍜 Gọi phở theo ý'], 3: ['thuoc', '🩺 Hướng dẫn sơ cứu'], 4: ['cattoc', '💇 Đổi kiểu tóc'], 5: ['dienthoai', '📱 Mua điện thoại'], 7: ['banhmi', '🥖 Chọn nhân bánh mì'], 8: ['suaxe', '🚲 Bảo dưỡng xe đạp'], 9: ['vpp', '🎒 Mua balo'], 10: ['trasua', '🧋 Pha trà sữa theo ý'], 13: ['photo', '🖨️ In tài liệu, làm thẻ'] };
