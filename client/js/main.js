@@ -377,14 +377,18 @@ function addPlayer(p) {
 
 // ---- wallet (game money only): right answers earn it, shops and the canteen take it, the traffic police fine it
 const vnd = (n) => Math.round(n).toLocaleString('vi-VN') + 'đ';
+const MONEY_MAX = Number.MAX_SAFE_INTEGER;   // about 9 triệu tỷ: beyond this a computer no longer counts every single đồng
 if (!Number.isFinite(settings.money)) settings.money = 100000;   // pocket money for a new student
 /** 10.000đ – 100.000đ depending on how hard the question is. */
 const rewardFor = (q) => { const base = [20000, 50000, 100000][Math.max(1, Math.min(3, Math.round(q?.difficulty || 1))) - 1]; return q?.type === 'boolean' ? base / 2 : base; };
+/** The wallet in the top bar: every digit where there is room, else "10.000 tỷ" (small windows, phones); pointing at it always shows the exact sum. */
 function showMoney(bump = false) {
-  const el = $('money'); el.textContent = vnd(settings.money); el.style.color = settings.money < 0 ? '#ff6b81' : '';
+  const el = $('money'), m = settings.money; el.textContent = el.title = vnd(m); el.style.color = m < 0 ? '#ff6b81' : '';
+  if (m >= 1e9) { const keys = document.querySelector('.t-top')?.getBoundingClientRect(), end = keys?.width ? keys.left : innerWidth; if (el.closest('.tb-right').getBoundingClientRect().right > end - 6) el.textContent = (m < 1e12 ? Math.floor(m / 1e7) / 100 : Math.floor(m / 1e9)).toLocaleString('vi-VN') + ' tỷ'; }
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
-function addMoney(n) { settings.money += n; saveSettings(settings); showMoney(true); }
+addEventListener('resize', () => { if (S.inRoom) showMoney(); });
+function addMoney(n) { settings.money = Math.min(MONEY_MAX, settings.money + n); saveSettings(settings); showMoney(true); }
 function reward(q) { const n = rewardFor(q); addMoney(n); toast(`💰 Trả lời đúng, được cộng <b>${vnd(n)}</b>. Ví: ${vnd(settings.money)}`, 'ok'); return n; }
 function pay(price, what) {
   if (!(price > 0)) return true;
@@ -408,7 +412,7 @@ function fine() {
 
 // ---- give money to another player: pick who and how much; the wallet is charged when the server says it went through
 const give = { to: null, n: 0, busy: 0 };
-const GIVE_QUICK = [10000, 50000, 100000, 500000, 1000000, 10000000];
+const GIVE_MIN = 1000, GIVE_QUICK = [10000, 50000, 100000, 500000, 1000000, 10000000], GIVE_BIG = [1e8, 1e9, 1e10, 1e11, 1e12];   // the big ones show up only in a wallet that can pay them
 function openGive() { give.n = 0; $('giveAmount').value = ''; $('giveError').textContent = ''; openModal('giveModal'); renderGive(); updateControlState(); audio.click(); }
 function renderGive() {
   if ($('giveModal').classList.contains('hidden')) return;
@@ -417,14 +421,14 @@ function renderGive() {
   if (!list.some(p => p.id === give.to)) give.to = list.length === 1 ? list[0].id : null;   // several people: never guess who
   $('giveWallet').textContent = vnd(settings.money);
   $('giveWho').innerHTML = list.length ? list.map(p => `<button class="pill ${p.id === give.to ? 'active' : ''}" style="--c:${esc(p.color)}" data-who="${p.id}"><i></i>${esc(p.name)} <small>${Math.round(dist(p))} m</small></button>`).join('') : '<span class="muted">Chưa có ai khác trong trường. Rủ bạn bè vào chơi cùng nhé!</span>';
-  $('giveQuick').innerHTML = GIVE_QUICK.map(n => `<button class="pill ${n === give.n ? 'active' : ''}" data-n="${n}" ${n > settings.money ? 'disabled' : ''}>${vnd(n)}</button>`).join('');
+  $('giveQuick').innerHTML = [...GIVE_QUICK, ...GIVE_BIG.filter(n => n <= settings.money)].map(n => `<button class="pill ${n === give.n ? 'active' : ''}" data-n="${n}" ${n > settings.money ? 'disabled' : ''}>${n >= 1e9 ? (n / 1e9).toLocaleString('vi-VN') + ' tỷ' : vnd(n)}</button>`).join('');
   const who = S.players.get(give.to);
   $('giveSend').disabled = !who || !(give.n > 0);
   $('giveSend').textContent = who && give.n > 0 ? `Cho ${who.name} ${vnd(give.n)}` : !who ? 'Chọn người nhận' : 'Chọn số tiền';
 }
 function sendGive() {
   if ($('giveSend').disabled || performance.now() - give.busy < 4000) return;
-  if (give.n < 1000 || give.n > 100000000) { $('giveError').textContent = 'Số tiền phải từ 1.000đ đến 100.000.000đ.'; return; }
+  if (!(give.n >= GIVE_MIN)) { $('giveError').textContent = `Số tiền ít nhất là ${vnd(GIVE_MIN)}.`; return; }
   if (give.n > settings.money) { $('giveError').textContent = `Ví của bạn chỉ có ${vnd(settings.money)}.`; return; }
   $('giveError').textContent = ''; give.busy = performance.now(); net?.send('give', { to: give.to, n: give.n });
 }
@@ -432,7 +436,7 @@ function setupGive() {
   $('giveBtn').onclick = () => { $('giveBtn').blur(); openGive(); };
   $('giveWho').onclick = (e) => { const b = e.target.closest('[data-who]'); if (b) { give.to = Number(b.dataset.who); audio.click(); renderGive(); } };
   $('giveQuick').onclick = (e) => { const b = e.target.closest('[data-n]'); if (b) { give.n = Number(b.dataset.n); $('giveAmount').value = give.n.toLocaleString('vi-VN'); $('giveError').textContent = ''; audio.click(); renderGive(); } };
-  $('giveAmount').oninput = (e) => { give.n = Number(e.target.value.replace(/\D/g, '').slice(0, 10)); e.target.value = give.n ? give.n.toLocaleString('vi-VN') : ''; $('giveError').textContent = ''; renderGive(); };
+  $('giveAmount').oninput = (e) => { give.n = Math.min(MONEY_MAX, Number(e.target.value.replace(/\D/g, '').slice(0, 16))); e.target.value = give.n ? give.n.toLocaleString('vi-VN') : ''; $('giveError').textContent = ''; renderGive(); };
   $('giveAmount').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sendGive(); } };
   $('giveSend').onclick = sendGive;
 }
