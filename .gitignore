@@ -1,0 +1,9 @@
+node_modules/
+dist/
+# raw map data: made again with node tools/fetch-osm.js
+data/osm/
+# photographs for comparing only
+reference/**/*.jpg
+reference/**/*.jpeg
+reference/**/*.png
+reference/**/*.webp

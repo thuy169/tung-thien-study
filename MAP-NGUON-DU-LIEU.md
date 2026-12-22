@@ -1,0 +1,165 @@
+# Bản đồ Sơn Tây trong game: lấy dữ liệu từ đâu
+
+Quy tắc khi dựng: **ảnh thực tế → OpenStreetMap → đề bài**. Nguồn nào nói khác nhau thì ghi ở mục "Các chỗ nguồn mâu thuẫn". Chỗ không có nguồn thì làm khối đơn giản và ghi vào [TODO-tham-chieu.md](TODO-tham-chieu.md).
+
+Ảnh (Google Street View, Google Maps, Bing, Wikimedia Commons, báo chí, vệ tinh Esri) **chỉ để xem và đo**. Không có ảnh hay hoa văn nào của người khác được chép vào game; mọi bề mặt trong game đều do chương trình tự vẽ. Biển hiệu cửa hàng dùng tên ngành hàng, không dùng tên cửa hàng thật.
+
+## 1. Các lớp dữ liệu
+
+| Lớp | Nguồn | Tệp trong dự án |
+|---|---|---|
+| Đường, nhà, hồ ao, sông, ruộng, công viên, tên gọi | © OpenStreetMap contributors, giấy phép ODbL. Tải bằng Overpass ngày 22/12/2026: 27.153 đối tượng | `tools/fetch-osm.js` → `client/data/region/` |
+| Ranh giới phường, xã | OpenStreetMap | `client/data/wards.json` |
+| Độ cao mặt đất và dáng núi phía xa | Bộ dữ liệu công khai "Terrain Tiles" trên AWS, dựng từ SRTM | `tools/fetch-dem.mjs` → `client/data/relief.json` |
+| Từng ngôi nhà trên các phố đã đi xem | Xem Street View rồi ghi lại từng nhà: số tầng, màu, mái, cửa, biển | `tools/survey/pho-*.mjs`, `tools/survey/dt416-son-loc.mjs` |
+| Công trình dựng riêng | Mặt bằng từ OpenStreetMap, phần trên theo ảnh | `client/js/heritage/`, `client/js/citadel.js`, `client/js/landmarks.js` |
+| Khuôn viên trường mới | Bản vẽ tổng mặt bằng của trường và ranh giới khu đất 34.594,8 m² | `client/js/world.js`, các tệp `campus*.js` |
+
+| Cây, ruộng, nước, thời tiết | Ruộng, ao, sông, hàng cây lấy vị trí từ OpenStreetMap; loài cây, mùa lúa, màu nước theo ảnh và hiểu biết chung | `client/js/trees.js`, `fields.js`, `water.js`, `weather.js`, `season.js` |
+
+Các bước tạo dữ liệu: `tools/fetch-osm.js` → `tools/bake-region.mjs` → `tools/clear-roads.mjs` → `tools/apply-survey.mjs` → `tools/fill-houses.mjs`. Game chỉ đọc tệp tĩnh, không gọi Overpass khi đang chơi. Tệp tĩnh trong `client/data/region/` chia ô 300 m; tệp thô chia ô 500 m nằm ở `data/osm/`, dung lượng lớn nên không đưa lên GitHub (chạy lại `fetch-osm.js` là có).
+
+## 2. Hệ tọa độ
+
+Có một chỗ duy nhất đổi qua lại giữa kinh vĩ độ và tọa độ trong game: `client/js/geo.js` (`lonLatToWorld`, `worldToLonLat`, `headingToYaw`, `yawToHeading`). Trường, phố, bản đồ nhỏ, bản đồ lớn và điểm dịch chuyển đều dùng chung tệp này.
+
+- Gốc: 21,109138 ; 105,487021 (khu đất trường mới). Tỉ lệ 1 : 1, đơn vị mét.
+- Trục trong game chạy theo khu đất trường, lệch hướng Bắc 38,7°. Bản đồ lớn và bản đồ nhỏ luôn vẽ hướng Bắc thật ở phía trên.
+
+## 3. Từng công trình
+
+"way" và "relation" là số hiệu trên OpenStreetMap, xem tại `https://www.openstreetmap.org/way/<số>`.
+
+### Thành cổ và quanh thành
+
+| Công trình | OpenStreetMap | Phần trên lấy từ | Số liệu chính |
+|---|---|---|---|
+| Thành cổ (tường, hào) | way 921987266, hào: relation 12489732, kè: way 1193785055 | Ảnh báo chí và ảnh du khách | Tường đá ong cao 5 m, dày 3,2 m; hào rộng theo bản đồ |
+| Cầu Cửa Tiền, cầu Cửa Hậu | way 1193785056, 1193785057 | Ảnh hiện nay của cầu | Mặt cầu vồng 0,75 m, vòm thép trắng, dây văng, lan can đá |
+| Kỳ đài | way 1193770229 (`height=18`) | Ảnh | Bệ hai cấp 2,2 m và 4 m, tháp sáu cạnh |
+| Điện Kính Thiên, cửa Vọng Cung | Tường: way 1193793723–1193793725 | Ảnh công trình dựng lại | Nền 1 m, mái chồng hai tầng |
+| Hai giếng Ngọc | way 1193756254, 1193770230 | – | Theo bản đồ |
+| Khu máy bay | node 11080918534, 11080918535, 11080918543, 11081071414 | Ảnh | Hai MiG-21bis và một Mi-8 |
+| Nhà hát, Nhà Thiếu nhi, Nhà thi đấu | way 921987265, 947089984, 947089983 | Street View 2023 và 2026, phố Phan Chu Trinh | Mái đua nhà hát cao 17,8 m, đỉnh khoảng 23,6 m; nhà thi đấu 10,7 m |
+| Trụ sở UBND phường | way 947089950 (khuôn viên), 947089951–947089956, 947089963 | Street View 2026, phố Phó Đức Chính | Cổng chính rộng 6,4 m, trụ rào cách nhau 2,55 m |
+| Tòa nhà ba tầng phố Phó Đức Chính | way 1308421827, 1308421828 | Street View 2026 | Bảy gian, mái chìa ở 12,75 m |
+| Tòa nhà ba tầng phố Nguyễn Thái Học | way 1308721734 | Ảnh toàn cảnh của khách, 12/2023 | Tám gian, mỗi gian 2,81 m |
+| Vườn hoa, tượng đài Ngô Quyền | way 921987264, node 8559636369 | Street View 2016 và 2026, ảnh tượng, vệ tinh | Bồn nước bán kính 6,5 m, tượng cao khoảng 3,7 m |
+| Ngân hàng, bưu điện phố Phạm Ngũ Lão | way 1193770226 | Street View 2026 | Tháp kính cao khoảng 31,4 m |
+| Chợ Nghệ | way 921987261 | Street View 2026 và ảnh | Mặt tiền tây 25 gian, tháp khoảng 20 m |
+| Nhà thờ Sơn Tây | way 947089976, khu đất way 947089977 | Street View 5/2026, ảnh | Hai tháp vuông, sân trước có hàng rào kiểu gô-tích |
+| Sân vận động | way 921987263, khán đài way 1062770958, 1062770959, sân cỏ way 1062770962 | Ảnh | Mái khán đài A theo ảnh |
+
+### Đường Lâm và các nơi khác
+
+| Công trình | OpenStreetMap | Phần trên lấy từ | Số liệu chính |
+|---|---|---|---|
+| Đình Mông Phụ | way 1193800376 (khu đất) | Ảnh, ảnh vệ tinh | Đại bái 5 gian 2 chái |
+| Cổng làng Mông Phụ | Không có đường bao, đặt theo ngõ | Ảnh | Nhà một gian hai mái, tường đá ong |
+| Chùa Mía | way 1089984777 (khu đất), 1089984784–1089984788 | Ảnh, ảnh vệ tinh | Tháp Cửu Phẩm Liên Hoa 13 m |
+| Đình Đông Sàng | way 1089984778 (khu đất), 1089984779, 1089984780, 1307463868, 1307463869 | **Không có ảnh** | Chỉ đúng mặt bằng |
+| Lăng và đền Ngô Quyền | node 5385301222, way 1307462980, 1307462981 | Ảnh | Đền rộng 18 m theo ảnh |
+| Đền Và | node 4900759139, way 1308139430–1308139436, rừng way 1584781684 | Ảnh chụp từ trên cao, vệ tinh | Nghi môn 3 gian, hai gác 2 tầng 8 mái |
+| Chợ Mía | way 1089984776 | – | Theo bản đồ |
+| Nhà thờ Sơn Lộc | way 951420405, khu đất way 951420404 | Ảnh | Vòm khoảng 18 m, thánh giá khoảng 27,8 m, suy từ tỉ lệ trong ảnh |
+| Trường Tùng Thiện cũ | way 951204774–951204778 | Street View, ảnh cổng | Theo mặt bằng |
+| Bến xe Sơn Tây | way 953227382 | Street View | Theo mặt bằng |
+| Cầu Vĩnh Thịnh | way 1380245978 và các đoạn dẫn | – | Theo bản đồ |
+
+### Khuôn viên trường mới: bảng số liệu
+
+Vị trí, chiều dài, chiều rộng và hướng lấy từ bản vẽ tổng mặt bằng của trường. Chiều cao mỗi tầng 3,60 m, nền tầng một cao hơn sân 0,30 m. Hướng là hướng mặt trước, tính từ Bắc thật theo chiều kim đồng hồ.
+
+| Công trình | Dài × rộng (m) | Tầng | Cao (m) | Dáng | Hướng |
+|---|---|---|---|---|---|
+| Khối 2 – Thư viện | 36,9 × 10, đầu tròn bán kính 5 | 4 | 15,6 | Thẳng | 231° (Tây Nam) |
+| Khối 3 – Lớp 12 | 57,8 × 10, đầu tròn bán kính 5 | 4 | 15,6 | Cánh cung, bán kính 97,7 | 54° (Đông Bắc) |
+| Khối 4 – Hiệu bộ, Hội trường | 42 × 11 | 4 | 15,6 | Thẳng | 128,7° (Đông Nam) |
+| Khối 5 – Lớp 10–11 | 57,8 × 10, đầu tròn bán kính 5 | 4 | 15,6 | Cánh cung, bán kính 97,7 | 203,4° (Nam Tây Nam) |
+| Sảnh tròn | Bán kính 9,5 (276 m²) | 4 | 16,0; tính cả chữ khoảng 18,2 | Tròn, lam đứng màu cam, kính | 128,7° (Đông Nam) |
+| Khối 6 – Nhà đa năng | 20 × 22 | 1 | Mép mái 9,3; đỉnh 13,7 | Mái vòm bán kính 16 | 38,7° (Đông Bắc) |
+| Nhà ăn | 14 × 22 | 1 | 5,25 | Thẳng | 38,7° (Đông Bắc) |
+
+- Gian: Khối 3 và 5 có hai cầu thang 3,6 m, các phòng rộng 6,96–8,93 m, khu vệ sinh 3,6 m; Khối 2 ba phòng 8,69 m; Khối 4 ba phòng 9,20 m.
+- Màu: tường trắng, tường hành lang màu kem, lam cam ở Khối 3, 5 và sảnh, lam nâu ở Khối 2, tím ở Khối 6, mái xám, pin mặt trời xanh trên Khối 3 và 5. Lan can: tường trắng cao 1,05 m và tay vịn thép.
+- Sân: sân trường 76 × 58, cột cờ 11 m, bóng rổ 28 × 15, bóng chuyền 18 × 9, sân bóng 69 × 49 có đường chạy, vườn bậc thang 88 × 17, hồ 26.091 m², hai nhà xe học sinh 56,2 × 3,6.
+- Cổng chính rộng 13,9 m, nhìn hướng 142°; cổng phụ C rộng 8,2 m, nhìn hướng 38,7°.
+- Cây: 150 cây (xà cừ, sấu, bàng, phượng, bằng lăng, cau vua), 12 bồn gạch.
+
+**Không có ảnh của trường đã xây xong.** Kiểu cổng, cửa, hành lang, đồ trong lớp, loài cây ở từng chỗ là đoán theo trường phổ thông Việt Nam thường gặp.
+
+## 4. Phố đã xem từng nhà
+
+| Phố | Đoạn đã xem | Ghi chú |
+|---|---|---|
+| ĐT 416 (Trung Sơn Trầm – Sơn Lộc) | 546 m, từ trường mới tới ngã tư Sơn Lộc | 110 nhà thêm vào, 13 nhà đoán |
+| Phố Tùng Thiện | 474 m, qua trường cũ | |
+| Phố Chùa Thông | 2.470 m, từ ngã tư Sơn Lộc tới vườn hoa Quốc lộ 32 | Thêm nhánh rẽ Quốc lộ 32 dài 176 m |
+| Phố Thanh Vị | 488 m đầu | Còn lại chưa xem |
+| Phan Chu Trinh, Phó Đức Chính, Phạm Ngũ Lão | Cả phố | |
+| Nguyễn Thái Học | Cả phố | Ba đoạn ngắn ảnh mờ, nhà đoán: 0–33 m, 200–213 m, 254–261 m |
+| Quang Trung | 209 m cuối, giáp thành cổ | 680 m đầu chưa xem |
+| Lê Lợi | 296 m cuối, từ gần nhà thờ tới vườn hoa | 1.095 m đầu chưa xem |
+
+Ngoài các đoạn này, nhà lấy theo OpenStreetMap. Chỗ OpenStreetMap không vẽ nhà mà hai bên đường là khu dân cư thì `tools/fill-houses.mjs` điền nhà ống kiểu thường gặp (mặt tiền 3,5–5 m, số tầng 2: 15 %, 3: 35 %, 4: 30 %, từ 5: 20 %). Khu quân sự để trống, chỉ có tường và cây.
+
+## 5. Nhà trong làng cổ Đường Lâm
+
+OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
+
+- Nhà, ngõ: đúng vị trí trên bản đồ. Không còn nhà ống tự điền trong ngõ làng.
+- Tường đá ong hai bên ngõ, cổng nhỏ có mái và cây trong sân: do chương trình đặt theo ranh nhà và ngõ. Kiểu dáng theo ảnh ngõ và nhà cổ Mông Phụ, còn vị trí từng cổng **không phải đo từ thực tế**.
+- Khoảng 3,5 % số nhà lớn để kiểu hai tầng hiện đại.
+
+## 5b. Những phần đoán, vì không có ảnh hoặc số liệu
+
+| Chỗ | Phần đoán |
+|---|---|
+| Chùa Mía | Vị trí biển "Sùng Nghiêm Tự", hoa văn, tường và nhà ở ngõ bên trái, mặt ngoài các tòa phía sau, số tượng và thứ tự ban thờ (18 vị La Hán và 25 pho thay cho 287), cây trong sân |
+| Đình Đông Sàng | Toàn bộ phần phía trên mặt bằng |
+| Lăng và đền Ngô Quyền | Phù điêu trên bia, chạm khắc bàn thờ, hai nhà bên, bên trong, đường đi và cây; chưa có độ dốc của đồi |
+| Đình Mông Phụ, cổng làng | Bên trong đình, câu đối (để trơn), chữ trên cổng (để trống) |
+| Đền Và | Câu đối, dáng rồng, cửa hai gác, bên trong, nhà sau, tường bao, vị trí từng cây; chưa dựng quả đồi |
+| Nhà thờ Sơn Tây | Hai bên hông, phía sau, tượng trong hốc, họa tiết cửa sổ tròn, bên trong |
+| Nhà thờ Sơn Lộc | Phía sau, bên trong, dãy nhà có hành lang bên trái, các chiều cao suy từ tỉ lệ trong ảnh |
+| Sân vận động | Cổng và chữ, mặt sau khán đài A, số bậc, màu ghế, khán đài B, đèn |
+| Nhà hát, Nhà Thiếu nhi, Nhà thi đấu, trụ sở UBND, hai tòa nhà ba tầng, ngân hàng – bưu điện | Mặt sau, mặt bên, bên trong; số tầng của tòa ngân hàng theo ảnh xa |
+| Chợ Nghệ | Bên trong, phần nhà hai đầu, chiều cao tháp |
+| Phố chưa xem | Loại gạch vỉa hè, nắp cống, biển báo, cây ở dải phân cách, đồ đạc trước nhà |
+| Sông Hồng, ruộng, ao | 14 bãi cát, mép bùn, bèo và sen ở từng ao, ranh từng thửa ruộng |
+
+## 6. Các chỗ nguồn mâu thuẫn và cách xử lý
+
+| Chỗ | Mâu thuẫn | Game làm theo |
+|---|---|---|
+| Cầu Cửa Tiền | Đề bài: cầu dây văng vòm thép không có thật. Ảnh hiện nay: có | Ảnh: giữ cầu, sửa cho giống |
+| Mặt đất | Đề bài: phố bám địa hình. Dữ liệu độ cao: 90 % vùng thấp hơn 34 m, cao nhất 99 m | Mặt đất vẫn phẳng; dáng núi phía xa và độ cao (F3) theo số liệu thật. Chưa đắp đồi và đê |
+| Chùa Mía, tam quan | Sách, báo: hai tầng tám mái. Ảnh: tầng dưới có mái trước sau, tầng trên bốn mái nhỏ | Ảnh |
+| Đền Và, hồ bán nguyệt | Đề bài có, ảnh và bản đồ không thấy | Không dựng |
+| Đình Mông Phụ, năm dựng | 1533 hoặc 1684 | Ghi cả hai trong bảng giới thiệu |
+| Cổng làng Mông Phụ, năm dựng | Chỉ một trang du lịch ghi 1833 | Ghi rõ là theo trang du lịch |
+| Đền Ngô Quyền, hướng | Một số bài viết: hướng Đông. Mặt bằng: hướng Nam – Tây Nam | OpenStreetMap |
+| Đền Ngô Quyền, bề rộng | OpenStreetMap: 10,4 m. Ảnh: khoảng 18 m | Ảnh |
+| Nhà thờ Sơn Tây, địa chỉ | Số 5 hoặc số 70 phố Lê Lợi | Không ghi số nhà |
+| Thành cổ, cạnh thành | Khoảng 400 m hoặc chu vi khoảng 1.307 m | OpenStreetMap |
+| Các phố quanh thành | OpenStreetMap lệch so với ảnh vệ tinh tới 2 m, bề rộng khác thực tế | Phan Chu Trinh rộng 9 m, Phó Đức Chính và Nguyễn Thái Học 9,5 m, Phạm Ngũ Lão 10 m, Quang Trung 8 m, Lê Lợi 9 m; dời tim đường tối đa 2 m |
+| Sân trước nhà hát | Bản đồ nông hơn ảnh khoảng 8 m | Bản đồ, để không lấn đường |
+| Đường cạnh trường | Trong game rộng 12 m và thẳng; thực tế là Ngõ 183 phố Trung Sơn Trầm (way 737077145), rộng khoảng 4–5 m và cong | Mới sửa tên, chưa sửa hình |
+| Bệnh viện, doanh trại | Có trên bản đồ | Không ghi tên, chỉ có tường và cây |
+
+## 7. Trang đã đọc để lấy thông tin
+
+Chỉ lấy dữ kiện, viết lại bằng lời của mình.
+
+- Thành cổ: các bài của Nhân Dân, Đại Đoàn Kết, VnExpress, Pháp Luật Việt Nam, Lao Động, Báo Quốc tế, mia.vn và trang du lịch Hà Nội được nêu trong đề bài.
+- Đường Lâm, đình Mông Phụ, chùa Mía: special.nhandan.vn (hồn quê Việt ở đất hai vua), nhandan.vn (kho báu tượng phật cổ ở chùa Mía), sggp.org.vn (nơi văn đôi ta về), mia.vn, baovanhoa.vn (cổng mới ở chùa Mía), thuonghieucongluan.com.vn, Wikipedia tiếng Việt và tiếng Anh.
+- Đền Và, Lăng Ngô Quyền: Wikipedia tiếng Việt, mia.vn.
+- Nhà thờ: gcatholic.org, Wikipedia tiếng Việt (Giáo phận Hưng Hóa, Nhà thờ chính tòa Sơn Lộc).
+- Không mở được: vinpearl.com (máy chủ từ chối).
+- Đình Đông Sàng: không trang nào có ảnh hoặc số liệu.
+
+## 8. Ghi công
+
+© OpenStreetMap contributors – dữ liệu theo giấy phép [Open Database License](https://www.openstreetmap.org/copyright). Dòng này hiện ở màn hình bắt đầu và ở bản đồ lớn (phím M).
+
+Độ cao: bộ dữ liệu "Terrain Tiles" (Tilezen) trên AWS Open Data, phần này dựng từ số liệu SRTM.

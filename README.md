@@ -23,7 +23,16 @@ tung-thien-study/
 ├─ client/                   Toàn bộ game (chạy trên web hoặc bên trong exe)
 │  ├─ index.html, css/hud.css
 │  ├─ js/main.js             Khởi động, vòng lặp, nối mạng ↔ HUD
-│  ├─ js/world.js            Toàn bộ khuôn viên: các khối nhà, sảnh tròn, sân, hồ, nội thất, bóng, bản đồ
+│  ├─ js/geo.js              Đổi kinh vĩ độ ↔ tọa độ trong game (chỗ duy nhất)
+│  ├─ js/world.js            Khuôn viên: các khối nhà, sảnh tròn, sân, hồ, nội thất, bóng
+│  ├─ js/campus*.js          Chi tiết khuôn viên: cây theo loài, cổng – hàng rào, sảnh tròn, sân – vườn, hành lang – lớp học, phòng chức năng, sân thể thao, nhà xe – khán đài
+│  ├─ js/region.js, town.js  Nạp từng ô bản đồ Sơn Tây quanh người chơi và dựng đường, vỉa hè, nhà, cây
+│  ├─ js/housebits.js, housetiles.js, streetbits.js   Nhà ống, mặt tiền, vỉa hè, cột điện
+│  ├─ js/citadel.js, village.js, landmarks.js, heritage/   Thành cổ, làng Đường Lâm, đình, chùa, nhà thờ, bến xe, chợ
+│  ├─ js/water.js, fields.js, trees.js, weather.js, season.js, haze.js, horizon.js   Sông hồ, ruộng, cây, thời tiết, đường chân trời
+│  ├─ js/places.js, arrival.js, minimap.js   Điểm dịch chuyển, chỗ đứng khi tới nơi, bản đồ nhỏ
+│  ├─ js/refcam.js           Phím F9: phủ ảnh chụp thật lên khung hình để so
+│  ├─ data/region/           Dữ liệu bản đồ đã xử lý, chia ô (OpenStreetMap, ODbL)
 │  ├─ js/buildings.js        Bộ dựng dãy nhà 4 tầng (hành lang, phòng, cầu thang, mái, lam)
 │  ├─ js/kit.js              Gộp hình học, instancing, va chạm OBB, sàn nhiều tầng/cầu thang
 │  ├─ js/map.js              Bản đồ tổng mặt bằng (phím M) + dịch chuyển nhanh
@@ -38,8 +47,27 @@ tung-thien-study/
 │  ├─ questions/sample-pack.json Bộ câu hỏi mẫu
 │  └─ vendor/                (tự sinh khi npm install: three + katex)
 ├─ desktop/                  (bước tiếp theo) Electron main process
+├─ tools/                    Tạo dữ liệu bản đồ (xem mục "Bản đồ Sơn Tây")
+├─ reference/                Chỗ bỏ ảnh chụp thật để so với game
 └─ scripts/vendor.mjs
 ```
+
+## Bản đồ Sơn Tây
+
+Đường, nhà, hồ ao và tên gọi: © OpenStreetMap contributors (ODbL). Nguồn của từng công trình nằm trong [MAP-NGUON-DU-LIEU.md](MAP-NGUON-DU-LIEU.md), chỗ còn thiếu ảnh nằm trong [TODO-tham-chieu.md](TODO-tham-chieu.md).
+
+Game chỉ đọc tệp tĩnh trong `client/data/region/`. Muốn tạo lại từ đầu:
+
+```powershell
+node tools/fetch-osm.js
+node tools/bake-region.mjs data/osm client/data/region
+node tools/clear-roads.mjs client/data/region
+node tools/apply-survey.mjs client/data/region
+node tools/fill-houses.mjs data/osm client/data/region
+```
+
+- `tools/survey/*.mjs`: từng ngôi nhà trên các phố đã xem trong Street View, và các công trình dựng riêng.
+- Phím **F3** hiện số khung hình mỗi giây, số lệnh vẽ, tọa độ. Phím **F9** phủ ảnh trong `reference/` lên khung hình để so; cách đặt tên ảnh xem [reference/README.md](reference/README.md).
 
 ## Đồng bộ nhiều người chơi
 
