@@ -69,8 +69,9 @@
       <div id="menuError" class="error"></div>
       <div class="controls-help">
         <b>Điều khiển:</b> WASD di chuyển · Shift chạy · Chuột nhìn · <kbd>E</kbd> tương tác/ngồi · <kbd>Tab</kbd> bảng học tập ·
-        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>C</kbd> ngồi tại chỗ · <kbd>R</kbd> bốc đầu xe đạp · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>B</kbd> bật/tắt micro · <kbd>P</kbd> điện thoại · <kbd>T</kbd> cho tiền · <kbd>L</kbd> nhạc nền · <kbd>O</kbd> trang phục · <kbd>F</kbd> ném bóng tuyết (mùa Noel) · <kbd>Esc</kbd> nhả chuột
+        <kbd>N</kbd> ghi chú nhóm · <kbd>1</kbd>–<kbd>6</kbd> biểu cảm · <kbd>Space</kbd> nhảy · <kbd>Q</kbd> thả bóng · <kbd>C</kbd> ngồi tại chỗ · <kbd>R</kbd> bốc đầu xe đạp · <kbd>V</kbd> đổi góc nhìn · <kbd>M</kbd> bản đồ · <kbd>B</kbd> bật/tắt micro · <kbd>P</kbd> điện thoại · <kbd>T</kbd> cho tiền · <kbd>L</kbd> nhạc nền · <kbd>O</kbd> trang phục · <kbd>F</kbd> ném bóng tuyết (khi bật trang trí Noel) · <kbd>Esc</kbd> nhả chuột
       </div>
+      <div class="muted small" style="text-align:center;margin-top:8px">Dữ liệu bản đồ: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL)</div>
     </div>
   </div>
 
@@ -96,7 +97,7 @@
     <div id="snowHit"></div>
     <div id="powerBar" class="power-bar hidden"><div class="pw-track"><div class="pw-zone"></div><div class="pw-fill"></div></div><div class="pw-label">Lực ném</div></div>
     <div id="prompt" class="prompt hidden"><kbd>E</kbd> <span></span></div>
-    <div id="clickHint" class="click-hint hidden">Nhấp chuột vào màn hình để điều khiển nhân vật</div>
+    <div id="clickHint" class="click-hint hidden">Nhấp vào màn hình để xoay góc nhìn bằng chuột (hoặc giữ chuột trái và kéo)</div>
     <div id="toasts"></div>
     <div class="keybar glass">
       <span><kbd>E</kbd> Tương tác</span><span><kbd>Tab</kbd> Bảng học tập</span><span><kbd>N</kbd> Ghi chú</span>
@@ -216,11 +217,14 @@
       <div class="settings-grid">
         <label class="field">Chất lượng đồ họa <select id="setQuality"></select></label>
         <label class="field">Ánh sáng <select id="setLighting"></select></label>
+        <label class="field">Thời tiết <select id="setWeather"></select></label>
         <label class="field">Độ nhạy chuột <input id="setSens" type="range" min="0.3" max="2.5" step="0.05"></label>
         <label class="field">Âm lượng <input id="setVolume" type="range" min="0" max="1" step="0.05"></label>
         <label class="check"><input id="setFps" type="checkbox"> Hiện FPS</label>
         <label class="check"><input id="setThird" type="checkbox"> Góc nhìn thứ ba</label>
+        <label class="check"><input id="setNoel" type="checkbox"> Trang trí Noel</label>
       </div>
+      <p id="noelNote" class="small hidden">🎄 Trang trí Noel sẽ thay đổi khi bạn tải lại trang (F5) và vào trường lần sau.</p>
       <p class="muted small">Gợi ý: laptop tầm trung dùng <b>Trung bình</b>; card rời dùng <b>Cao</b>/<b>Rất cao</b>.</p>
     </div>
   </div>
@@ -266,6 +270,9 @@
     </div>
   </div>
 
+  <!-- Travelling: shown until the streets at the landing spot are built -->
+  <div id="travelVeil" class="travel-veil hidden"><div class="tv-box"><div class="tv-spin"></div><div id="travelText">Đang tới…</div><div id="travelActs" class="row gap hidden"><button id="travelRetry" class="btn primary">Thử lại</button><button id="travelStop" class="btn">Đóng</button></div></div></div>
+
   <!-- Campus map -->
   <div id="mapModal" class="modal hidden">
     <div class="modal-card glass wide map-card">
@@ -273,7 +280,7 @@
       <div class="map-wrap">
         <canvas id="mapCanvas" width="1100" height="760"></canvas>
         <div class="map-side">
-          <div class="muted small">Trường và cả vùng Sơn Tây là một bản đồ liền: đi bộ, đạp xe hay lái xe theo đường thật là tới, hoặc bấm một địa điểm để dịch chuyển nhanh (chỉ bạn). Phố xá dựng từ bản đồ thật (© OpenStreetMap contributors). Phòng chức năng ở cuối danh sách.</div>
+          <div class="muted small">Bấm một địa điểm để dịch chuyển nhanh (chỉ mình bạn), hoặc đi bộ, đạp xe, lái xe theo đường thật. Phòng chức năng ở cuối danh sách.</div>
           <div id="mapPlaces" class="map-places"></div>
         </div>
       </div>
