@@ -165,7 +165,7 @@ function readBody(req, max) {
 /** What an account may hold: the wallet, the look, the wardrobe, Santa's presents and the phone. */
 function cleanData(d) {
   const o = {}, m = Number(d?.money);
-  o.money = Number.isFinite(m) ? Math.max(-1e9, Math.min(1e13, Math.round(m))) : 100000;
+  o.money = Number.isFinite(m) ? Math.max(-1e9, Math.min(Number.MAX_SAFE_INTEGER, Math.round(m))) : 100000;
   for (const k of ['look', 'gifts', 'phone']) if (d?.[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) o[k] = d[k];
   if (d?.goods && typeof d.goods === 'object' && !Array.isArray(d.goods)) o.goods = Object.fromEntries(Object.entries(d.goods).filter(([k, n]) => k.length < 60 && Number.isInteger(n) && n > 0 && n < 1e6).slice(0, 700));
   if (Array.isArray(d?.owned)) o.owned = [...new Set(d.owned.filter(x => typeof x === 'string' && x.length < 40))].slice(0, 200);
@@ -661,7 +661,7 @@ wss.on('connection', (ws) => {
         // game money from one wallet to another: the giver's wallet is charged only after the 'gave' reply
         const to = room.players.get(Number(m.to)), n = Number(m.n), now = Date.now();
         if (!to || to.id === player.id || to.ws.readyState !== 1) return send(ws, { t: 'gave', err: 'Bạn đó vừa rời trường, tiền vẫn ở trong ví của bạn.' });
-        if (!Number.isInteger(n) || n < 1000 || n > 100000000) return send(ws, { t: 'gave', err: 'Số tiền phải từ 1.000đ đến 100.000.000đ.' });
+        if (!Number.isSafeInteger(n) || n < 1000) return send(ws, { t: 'gave', err: 'Số tiền ít nhất là 1.000đ.' });
         if (now - (player.gaveAt || 0) < 1000) return send(ws, { t: 'gave', err: 'Đợi một giây rồi cho tiếp nhé.' });
         player.gaveAt = now;
         send(to.ws, { t: 'money', from: player.id, n });
