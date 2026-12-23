@@ -1,12 +1,16 @@
 import { PLOT } from './schoollake.js';
 import { WALKIN, plotOf } from './schoolshops.js';
 import { NORTH } from './geo.js';
+import { CHOTS } from './nt/chotplan.js';
 import { placeName } from './arrival.js';
 // Bản đồ nhỏ ở góc màn hình: hướng Bắc thật luôn ở trên (giống bản đồ lớn), mũi tên xoay theo hướng nhìn, tự thu nhỏ khi chạy nhanh,
 // hiện đường phố, nhà, mặt nước, công an, bạn bè, xe đang đỗ và điểm đến của việc đang nhận.
 // Dữ liệu đường ngoài trường: © OpenStreetMap contributors (ghi trong bảng bản đồ lớn, phím M).
 const SIZE = 190, PX = 2;      // CSS size and pixel density of the canvas
 const C_BG = '#262b33', C_ROAD = '#8d949e', C_MAIN = '#c9ced6', C_LANE = '#5a616b', C_WATER = '#3c7d8c', C_HOUSE = '#3d444e', C_GREEN = '#2f4a37';
+
+/** Small petrol pump, s = half its height. */
+export function pumpIcon(g, x, y, s) { g.fillRect(x - s * 0.62, y - s * 0.86, s * 0.95, s * 1.72); g.fillRect(x - s * 0.8, y + s * 0.72, s * 1.3, s * 0.2); g.save(); g.globalCompositeOperation = 'destination-out'; g.restore(); g.lineWidth = s * 0.2; g.strokeStyle = g.fillStyle; g.beginPath(); g.moveTo(x + s * 0.33, y + s * 0.05); g.lineTo(x + s * 0.62, y + s * 0.05); g.lineTo(x + s * 0.62, y + s * 0.55); g.lineTo(x + s * 0.88, y + s * 0.55); g.lineTo(x + s * 0.88, y - s * 0.35); g.lineTo(x + s * 0.58, y - s * 0.72); g.stroke(); const c = g.fillStyle; g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x - s * 0.44, y - s * 0.66, s * 0.59, s * 0.5); g.fillStyle = c; }
 
 export class MiniMap {
   /** c: { world, region(), player, police(), jobs(), bikes(), others() → [{x, z, color}] } */
@@ -65,10 +69,12 @@ export class MiniMap {
     const pol = c.police();
     if (pol) {
       for (const q of pol.near || []) dot(at(q[0], q[1]), 2.6, '#3d8bff', '#0d2a66');
+      for (const q of CHOTS) { const w = at(q.x, q.z); if (!w) continue; dot(w, 6, '#1d4f9c', '#ffd21f'); g.fillStyle = '#fff'; g.font = `bold ${7.5 * PX}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CA', w[0], w[1] + PX * 0.5); }
       if (pol.state === 'chase') dot(at(pol.x, pol.z, true), 4.2, blink ? '#ff3b30' : '#3d8bff');
     }
     for (const b of c.bikes()) dot(at(b.x, b.z, b.mine), b.mine ? 3.4 : 2, b.mine ? '#b06cff' : '#9aa3ad', b.mine ? '#fff' : null);
-    if (rg?.ready) for (const q of rg.places) dot(at(q.x, q.z), 2.4, '#d7261e');
+    if (rg?.ready) for (const q of rg.places) if (!q.fuel) dot(at(q.x, q.z), 2.4, '#d7261e');
+    if (rg?.ready) { const low = c.lowFuel?.(); for (const q of rg.places) if (q.fuel) { const w = at(q.x, q.z, low); if (!w) continue; dot(w, 6.4, low && blink ? '#ffd21f' : q.fuel); g.fillStyle = low && blink ? '#1d1f22' : '#fff'; pumpIcon(g, w[0], w[1], 4 * PX); } }      // petrol stations; with little petrol left they stay on the rim
     for (const o of c.others()) dot(at(o.x, o.z, true), 3.4, o.color || '#4cd964');
     const j = c.jobs()?.job, to = j && (j.stage ? j.to : j.from);
     if (to) { const q = at(to.x, to.z, true); dot(q, 5, '#ffd21f', '#3b2f00'); if (q) { g.fillStyle = '#3b2f00'; g.font = `bold ${7 * PX}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(j.type === 'ship' ? '▣' : '$', q[0], q[1] + PX * 0.5); } }

@@ -8,6 +8,7 @@ import { makePoliceBike } from './traffic.js';
 import { PoliceBikes } from './lightbikes.js';
 import { modal, show } from './rooms.js';
 import { redLight } from './nt/lights.js';
+import { CHOTS } from './nt/chotplan.js';
 
 // pedestrian crossings: [road axis, position along it ('z': in front coordinates, see roads.js)] – painted by world.js
 export const CROSSINGS = [['z', GATE_Z], ['z', -50], ['z', 58]];
@@ -34,7 +35,8 @@ const crossing = (p) => CROSSINGS.some(([, c]) => onEast(p) && Math.abs(p.z) < 7
 const inStreet = (p) => Math.abs(p.x) < 300 && Math.abs(p.z) < 300 && eastNear(p.x, p.z).d < HALF + 3.1;
 const TOP = 150 / 3.6;   // the police motorbike's top speed
 const SPEED = 25;      // m/s = 90 km/h: faster than this on a street is an offence
-const NPOST = 14;      // officers shown at once, on the streets nearest to the player
+const NPOST = 5;       // officers on patrol at once, on the streets nearest to the player; the checkpoints (nt/chot.js) come on top
+const APART = 120;     // metres between two of them, and from a checkpoint
 // the street in front of the school: [x, z, yaw] (further posts come from the map cells)
 const CAMPUS_POSTS = [[...front(ROAD_X + HALF + 0.8, 66), FRONT.ry], [...front(ROAD_X + HALF + 0.8, -45), FRONT.ry]];
 /** Where officers stand in one cell of the map: at the kerb of every street, about every 110 m. */
@@ -71,12 +73,12 @@ export class Police {
   /** Officers on motorbikes at the kerb of the streets around the player. */
   patrol(dt, p) {
     this.bikes.stand(this.near, p); this.scan -= dt; if (this.scan > 0) return; this.scan = 0.8;
-    const pts = Math.abs(p.x) < 420 && Math.abs(p.z) < 420 ? [...CAMPUS_POSTS] : [], R = this.region;
+    const home = Math.abs(p.x) < 420 && Math.abs(p.z) < 420, pts = home ? [...CAMPUS_POSTS] : [], R = this.region;
     if (R?.ready) for (const c of R.cells.values()) { if (!c.ready) continue; for (const q of (c._posts ||= postsOf(c).filter(q => !R.world.coll.pointBlocked(q[0], 0.6, q[1], 0.3)))) pts.push(q); }      // (not in a garden wall, a gate post or a walk-in house)
     for (const q of pts) q[3] = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2;
-    pts.sort((a, b) => a[0] - b[0]); const kept = [];      // where several streets meet, one officer is enough: at least 45 m between two posts
-    for (const q of pts) { let ok = true; for (let i = kept.length - 1; i >= 0 && q[0] - kept[i][0] < 45; i--) if (Math.hypot(q[0] - kept[i][0], q[1] - kept[i][1]) < 45) { ok = false; break; } if (ok) kept.push(q); }
-    this.near = kept.sort((a, b) => a[3] - b[3]).slice(0, NPOST);
+    pts.sort((a, b) => a[0] - b[0]); const kept = [];      // well apart from each other: few officers for a whole district
+    for (const q of pts) { let ok = CHOTS.every(c => Math.hypot(q[0] - c.x, q[1] - c.z) > APART); for (let i = kept.length - 1; ok && i >= 0 && q[0] - kept[i][0] < APART; i--) if (Math.hypot(q[0] - kept[i][0], q[1] - kept[i][1]) < APART) ok = false; if (ok) kept.push(q); }
+    this.near = kept.sort((a, b) => a[3] - b[3]).slice(0, home ? NPOST - 1 : NPOST);      // (the one at the school gate counts, too)
   }
   /** What is the player doing wrong? null when everything is fine. */
   offence(player) {
@@ -127,7 +129,7 @@ export class Police {
     this.level = 2; this.state = 'chase'; this.t = 0; this.v = 3; this.what = what; ctx.audio.whistle();
     const d = Math.hypot(p.x - this.x, p.z - this.z);
     if (d > 45) {   // the nearest officer at the kerb takes up the chase
-      const q = this.near.find(q => q[3] > 64) || this.near[0];
+      const all = [...this.near, ...CHOTS.map(c => [c.x - c.n[0] * 0.6, c.z - c.n[1] * 0.6, Math.atan2(-c.d[0], -c.d[1]), (c.x - p.x) ** 2 + (c.z - p.z) ** 2])].sort((a, b) => a[3] - b[3]), q = all.find(q => q[3] > 64) || all[0];      // (or one from a checkpoint)
       if (q && q[3] < 200 * 200) { this.x = q[0]; this.z = q[1]; this.yaw = q[2]; }
       else if (onEast(p)) { const q = eastAt(eastNear(p.x, p.z).s - Math.sign(p.z - POST.z || 1) * 60); this.x = q.x; this.z = q.z; }
       else { this.x = p.x + 40; this.z = p.z + 40; }

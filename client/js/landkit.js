@@ -51,6 +51,10 @@ export class Kit {
     if (floor) this.floor([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], y1);
   }
   wall(u0, u1, v0, v1, y0, y1) { const c = this.p((u0 + u1) / 2, (v0 + v1) / 2); this.ctx.coll.box(c[0], c[1], Math.max(0.06, Math.abs(u1 - u0) / 2), Math.max(0.06, Math.abs(v1 - v0) / 2), this.f.dx, this.f.dz, y0, y1); }
+  /** Like wall(), but only for whoever rides something (player.js): people on foot walk through, bicycles, motorbikes and cars do not. */
+  bar(u0, u1, v0, v1, y0, y1) { const c = this.p((u0 + u1) / 2, (v0 + v1) / 2), q = this.ctx.coll.box(c[0], c[1], Math.max(0.06, Math.abs(u1 - u0) / 2), Math.max(0.06, Math.abs(v1 - v0) / 2), this.f.dx, this.f.dz, y0, y1); if (q) q.veh = true; }
+  /** Ground on which nobody can call a vehicle (main.js). */
+  noRide(pts) { (this.ctx.town.noRide ||= []).push(pts.map(q => this.p(...q))); }
   /** A lamp that shines in the evening (night.js): halo = size of the glow round it, pool 0 = no light on the ground of its own, flood = [strength, reach] of a light that is only there for a building. */
   glow(u, v, y, o) { const [x, z] = this.p(u, v); (this.ctx.glow ||= []).push([x, y, z, o]); }
   floor(pts, y) { if (this.S.first) this.ctx.floor(pts.map(q => this.p(...q)), y); }
@@ -78,7 +82,7 @@ export class Kit {
   steps(u0, u1, v, n, y0, rise, run, col) { for (let i = 0; i < n; i++) { this.box(u0, u1, v + i * run, v + n * run, y0 + i * rise, y0 + (i + 1) * rise, col); this.floor([[u0, v + i * run], [u1, v + i * run], [u1, v + (i + 1) * run], [u0, v + (i + 1) * run]], y0 + (i + 1) * rise); } }
   tree(u, v, size) { const w = this.p(u, v); this.ctx.trees.push([w[0], w[1], size, 1]); }
   /** Royal palm (nature.js); H = height of its trunk, at most 8.3 m (then it would grow too stout). */
-  palm(u, v, H = 6.4) { const w = this.p(u, v); this.ctx.trees.push([w[0], w[1], Math.min(1.4, H / 5.9), 1, 'cauvua']); }
+  palm(u, v, H = 6.4, foot = 0) { const w = this.p(u, v); this.ctx.trees.push([w[0], w[1], Math.min(1.4, H / 5.9), 1, 'cauvua', foot]); }
   /** Clipped hedge: leaves instead of bare faces, darker at the foot and a little narrower at the top. */
   hedge(u0, u1, v0, v1, y0, y1, col = '#5f8f3c') {
     const c = lin(col), lo = c.map(x => x * 0.36), hi = c.map(x => x * 0.86), a = Math.min(0.12, (u1 - u0) * 0.12), b = Math.min(0.12, (v1 - v0) * 0.12), k0 = Math.abs(Math.sin(u0 * 7.3 + v0 * 3.1)) * 0.5, m = this.S.front, P = (q, y) => { const w = this.p(...q); return [w[0], y, w[1]]; }, mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];

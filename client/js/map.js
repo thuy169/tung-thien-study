@@ -3,6 +3,7 @@
 // plot and are turned from it (geo.js), so every point goes through toScreen(). Wheel / buttons zoom, dragging moves the map.
 import { EAST, EAST_W } from './roads.js';
 import { NORTH } from './geo.js';
+import { pumpIcon } from './minimap.js';
 import { WALKIN, plotOf } from './schoolshops.js';
 const GROUND = { c: '#cfcabd', e: '#cdb48c' };      // concrete yards, bare earth
 const NC = Math.cos(NORTH), NS = Math.sin(NORTH);
@@ -11,8 +12,8 @@ const COLORS = { water: '#2f6f78', building: '#f3f1ea', paving: '#cfd3d8', pitch
 export const PLOT = [[-42.8, -68.6], [102.2, -68.0], [105.4, -62.2], [76.0, 60.2], [73.8, 68.1], [70.0, 77.5], [55.5, 98.2], [17.3, 94.2], [11.0, 129.8], [3.3, 129.7], [-2.9, 138.9], [-26.3, 131.4], [-46.4, 136.1], [-62.7, 142.1], [-74.5, 133.2], [-79.7, 120.6], [-74.8, 105.5], [-83.6, 94.4], [-92.5, 90.2], [-111.9, 95.8], [-120.2, 93.2], [-122.4, 86.1], [-123.9, 52.3], [-125.9, 23.2], [-119.7, 7.9], [-103.3, -6.7], [-60.4, -41.2], [-43.2, -56.8]];
 const PLAN_CELL = [[-42.8, -68.6], [102.2, -68.0], [106.5, -67.2], [109.5, -63.4], [79.9, 63.3], [76.8, 73.6], [70.2, 77.7], [-28.3, 70.2], [-62.3, 66.4], [-87.1, 58.1], [-106.3, 45.4], [-120.0, 31.0], [-139.3, 4.5], [-139.1, -2.4], [-65.0, -57.7], [-51.3, -65.2]];
 const FONT = '"Segoe UI", Arial', plain = (s) => s.toLowerCase().replace(/\s*[(–].*$/, '').trim();
-/** Names that do not belong on a school map: private lodgings, and army premises (kept blank on purpose). */
-const hidden = (l) => ['hotel', 'motel', 'attraction', 'information'].includes(l.k) || /quân y|hậu cần|nhà của|nha nghi/i.test(l.n);
+/** Names that do not belong on a school map: private lodgings, and army premises (kept blank on purpose); filling stations under a company's name (the two with pumps have pins of their own). */
+const hidden = (l) => ['hotel', 'motel', 'attraction', 'information', 'fuel'].includes(l.k) || /quân y|hậu cần|nhà của|nha nghi/i.test(l.n);
 
 /** Keeps words from lying on top of each other: a label is drawn only where its box is still free. */
 class Labels {
@@ -91,7 +92,7 @@ export class CampusMap {
     const rg = this.region;
     if (rg?.ready) {
       group('Sơn Tây (gần nhất trước)');
-      for (const [p, d] of rg.places.map(p => [p, Math.hypot(p.x - me.x, p.z - me.z)]).sort((a, b) => a[1] - b[1])) button(/Thành cổ/.test(p.group) ? '🏯' : /Đường Lâm/.test(p.group) ? '🏘️' : /[Nn]hà thờ/.test(p.name) ? '⛪' : /[Cc]hùa|[Đđ]ền|[Đđ]ình|[Ll]ăng/.test(p.name) ? '🛕' : /^(Hồ|Đập) /.test(p.name) ? '🏞️' : '🛣️', p, d);
+      for (const [p, d] of rg.places.map(p => [p, Math.hypot(p.x - me.x, p.z - me.z)]).sort((a, b) => a[1] - b[1])) button(p.fuel ? '⛽' : /Thành cổ/.test(p.group) ? '🏯' : /Đường Lâm/.test(p.group) ? '🏘️' : /[Nn]hà thờ/.test(p.name) ? '⛪' : /[Cc]hùa|[Đđ]ền|[Đđ]ình|[Ll]ăng/.test(p.name) ? '🛕' : /^(Hồ|Đập) /.test(p.name) ? '🏞️' : '🛣️', p, d);
     }
     const rooms = (this.world.roomPlaces || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'vi'));
     if (rooms.length) { group('Phòng chức năng trong trường'); for (const p of rooms) button('🚪', p); }
@@ -118,7 +119,7 @@ export class CampusMap {
   }
   poly(pts) { const { ctx } = this; ctx.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = this.toScreen(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); }
   line(pts) { const { ctx } = this; ctx.beginPath(); pts.forEach(([x, z], k) => { const [a, b] = this.toScreen(x, z); k ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); }
-  pin(p, r = 5, col = '#d7261e') { const { ctx } = this, [x, y] = this.toScreen(p.x, p.z); ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); return [x, y]; }
+  pin(p, r = 5, col = '#d7261e') { const { ctx } = this, [x, y] = this.toScreen(p.x, p.z); if (p.fuel) { ctx.fillStyle = p.fuel; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; pumpIcon(ctx, x, y, 5.6); return [x, y]; } ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); return [x, y]; }
 
   draw(players, me) {
     const mine = players.find(p => p.id === me), rg = this.region, out = !!(rg?.ready && mine && rg.has(mine.x, mine.z));

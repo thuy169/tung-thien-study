@@ -12,6 +12,7 @@ import { PLACES } from './places.js';
 import { useIndex } from './water.js';
 import { Ring } from './far.js';
 import { runStages, inStage } from './nt/stage.js';
+import { withChots } from './nt/chotplan.js';
 
 const R_BUILD = 340, R_DROP = 500;
 const EMPTY = { roads: [], buildings: [], green: [], water: [], plaza: [], rivers: [], labels: [] };
@@ -55,7 +56,7 @@ export class Region {
   nearCitadel(x, z, R) { const c = this.index.citadel; return Math.hypot(x - c.x, z - c.z) < R; }
   buildSite() { if (this.site.ready || this.site.root) return; this.site.build(); this.site.ready = true; }
   buildCell(w) {
-    const C = this.C, s = this.site, data = this.tile(w.cx, w.cz).data[w.k] || EMPTY;
+    const C = this.C, s = this.site, data = withChots(w.k, this.tile(w.cx, w.cz).data[w.k] || EMPTY, C);
     const t = new Town(this.world, { id: 'c' + w.k, ox: 0, oz: 0, data, lazy: true, rect: [w.cx * C, (w.cx + 1) * C, w.cz * C, (w.cz + 1) * C], noGround: this.citCells.has(w.k) || LAKE_CELLS.has(w.k), blocked: (x, z) => !!s.citadel && s.citadel.blocked(...s.Tinv(x, z)), inside: this.citCells.has(w.k) ? (x, z) => !!s.citadel && s.citadel.inside(...s.Tinv(x, z)) : null });
     t.build(); t.ready = true; t.cx = w.cx; t.cz = w.cz; this.cells.set(w.k, t);
   }
@@ -92,6 +93,8 @@ export class Region {
     for (const t of this.cells.values()) if (t.inB(x, z, 30) && t.insideHouse(x, z)) return true;
     const s = this.site; return !!s?.ready && this.nearCitadel(x, z, 520) && s.insideHouse(...s.Tinv(x, z));
   }
+  /** Ground where no vehicle may stand (gardens behind a high kerb)? */
+  noRide(x, z) { for (const t of this.cells.values()) if (t.root && t.noRide?.some(r => pointInPoly(x, z, r))) return true; return false; }
   waterAt(x, z) {
     if (inWater(x, z)) return true;      // the lake beside the school
     for (const t of this.cells.values()) if (t.inB(x, z, 30) && t.water.some(w => pointInPoly(x, z, w))) return true;

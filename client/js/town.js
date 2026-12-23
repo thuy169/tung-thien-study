@@ -4,6 +4,7 @@
 // (cfg.citadel: local axes x = east, z = south from the middle of the citadel, turned by cfg.rot into the world).
 import { unpackRow } from './rows.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder, pointInPoly } from './kit.js';
 import { Mesher, hash, polyArea, centroid, lin, frontAtlas, frontMaterial, signAtlas, SIGNS, streetAtlas, streetUV, roofTileTexture } from './townkit.js';
 import { buildCitadel, CITADEL } from './citadel.js';
@@ -22,6 +23,7 @@ import { buildWater } from './water.js';
 import { buildFields } from './fields.js';
 
 export const SONTAY = { id: 'sontay', name: 'Sơn Tây', ox: 1812, oz: -3322, radius: 470, file: 'data/sontay.json' };
+const ID = new THREE.Matrix4(), SMALL = 18000;      // SMALL: corners of a mesh (a third of it: triangles)
 const DECK = lin('#a8a49b'), WALKS = WALKIN.map(plotOf);      // WALKS: outlines of the shops and homes near the school, which are not in the cells
 /** Places to travel to (local coordinates; yaw = the way the player looks). */
 export const TOWN_PLACES = [
@@ -132,11 +134,21 @@ export class Town {
   }
   /** One of the places that are still missing: its meshes, trees and lamps are added to the piece as it stands. */
   buildLate() {
-    const l = this.late?.shift(), c = this.ctx, root = this.root; if (!l || !root) return false;
+    const c = this.ctx, root = this.root; if (!root) return false; if (!this.late?.length) return this.tidy(); const l = this.late.shift();
     const from = root.children.length, ctx = { ...c, plain: new Mesher(), tiled: new Mesher(), b: new Builder(), trees: [], lamps: [], bikes: [], glow: [], panes: [] };
     buildLandmark(ctx, l); growTrees(ctx); put(root, ctx.plain, ctx.SH.plain); put(root, ctx.tiled, ctx.SH.tiled); ctx.b.build(root); this.buildInstances(ctx);
     c.lamps.push(...ctx.lamps); (c.glow ||= []).push(...ctx.glow); (c.panes ||= []).push(...ctx.panes); this.parts = (this.parts || 0) + 1;      // parts: tells night.js to look at this piece again
     for (const o of root.children.slice(from)) o.traverse(q => { q.matrixAutoUpdate = false; q.updateMatrix(); }); for (const o of root.children.slice(from)) o.updateMatrixWorld(true); return true;
+  }
+  /** Every hand-made place brings a mesh of its own for each skin. Small ones of the same skin are joined, one group at a time, so that the whole piece needs far fewer draw calls; big ones stay apart (what is behind the camera is then not drawn). */
+  tidy() {
+    if (this.tidied) return false; const by = new Map(), id = ID.elements, count = (o) => o.geometry.attributes.position.count, near = new Set((this.close || []).map(c => c.g));      // near: drawn from close by only (village.js), each switched on and off by itself
+    for (const o of this.root.children) { if (!o.isMesh || near.has(o) || o.isInstancedMesh || o.children.length || !o.visible || o.geometry.index || o.userData.sharedGeo || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender || Object.keys(o.geometry.attributes).join() !== 'position,normal,uv,color' || o.matrix.elements.some((v, i) => v !== id[i]) || count(o) > SMALL) continue; const k = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder].join(); if (!by.has(k)) by.set(k, []); by.get(k).push(o); }
+    for (const l of by.values()) {
+      l.sort((a, b) => count(a) - count(b)); let n = 0; const set = []; for (const o of l) { if (n + count(o) > SMALL * 2.5) break; n += count(o); set.push(o); } if (set.length < 2) continue;
+      const g = mergeGeometries(set.map(o => o.geometry), false); if (!g) continue; g.computeBoundingSphere(); const a = set[0], m = new THREE.Mesh(g, a.material); m.name = a.name; m.castShadow = a.castShadow; m.receiveShadow = a.receiveShadow; m.renderOrder = a.renderOrder; m.matrixAutoUpdate = false; m.updateMatrix(); for (const o of set) { this.root.remove(o); o.geometry.dispose(); } this.root.add(m); m.updateMatrixWorld(true); return true;
+    }
+    this.tidied = true; this.parts = (this.parts || 0) + 1; return false;
   }
   insideHouse(x, z) { if (this.data.vic && WALKS.some(q => pointInPoly(x, z, q))) return true; for (const i of this.bGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []) if (pointInPoly(x, z, this.houses[i].r)) return true; return false; }
   /** Is something there already, a house or a surveyed place that the street puts nothing in front of? */

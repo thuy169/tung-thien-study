@@ -22,7 +22,7 @@ const WORDS = [
 /** Rewrites "nhấn E", "giữ chuột trái"… for touch screens; unchanged on computers. */
 export function touchText(s) { if (!isTouch) return s; for (const [a, b] of WORDS) s = s.replace(a, b); return s; }
 
-const DROP = /^(Q |C |E (đứng dậy|lên bến|xuống xe)|W\/S|A\/D|Shift|giữ R|đi để)/;
+const DROP = /^(Q |C |E (đứng dậy|lên bến|xuống xe)|W\/S|A\/D|Shift|giữ R|đi để|S phanh)/;
 /** The line under the crosshair: parts that only name another key are dropped, every action has its own button. */
 export function touchPrompt(s) {
   return s.split(/\s+·\s+/).filter((p, i) => !i || !DROP.test(p)).map(p => touchText(p).replace(/^E /, '')).join(' · ')
@@ -133,6 +133,6 @@ export class TouchUI {
     for (const x of [this.base, this.pad]) x.classList.toggle('hidden', open);
     this.b.act.classList.toggle('ready', s.ready);
     const label = (b, t) => { b.querySelector('small').textContent = t; };
-    label(this.b.act, s.act); label(this.b.eat, s.hand ? 'Giữ ăn' : 'Ăn'); label(this.b.sit, s.up ? 'Đứng' : 'Ngồi');
+    label(this.b.act, s.act); this.b.drop.innerHTML = s.off ? '🚶<small>Xuống xe</small>' : '⤵️<small>Cất</small>'; label(this.b.eat, s.hand ? 'Giữ ăn' : 'Ăn'); label(this.b.sit, s.up ? 'Đứng' : 'Ngồi');
   }
 }

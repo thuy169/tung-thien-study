@@ -212,15 +212,15 @@ export class Collision {
     for (const k of keys) { const l = this.grid.get(k); if (!l) continue; const n = l.filter(c => !dead.has(c)); if (n.length) this.grid.set(k, n); else this.grid.delete(k); }
   }
   near(x, z) { return this.grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || EMPTY; }
-  /** Push a circle out of all boxes overlapping the vertical span [y0,y1]. */
-  resolve(pos, r, y0, y1) {
+  /** Push a circle out of all boxes overlapping the vertical span [y0,y1]. veh: only the boxes that are there for vehicles alone (c.veh); without it these do not count. */
+  resolve(pos, r, y0, y1, veh = false) {
     for (let it = 0; it < 3; it++) {
       let moved = false;
       const seen = new Set();
       for (const dxg of [-1, 0, 1]) for (const dzg of [-1, 0, 1]) {
         for (const c of this.near(pos.x + dxg * r, pos.z + dzg * r)) {
           if (seen.has(c)) continue; seen.add(c);
-          if (c.maxY <= y0 || c.minY >= y1) continue;
+          if (c.maxY <= y0 || c.minY >= y1 || !!c.veh !== veh) continue;
           if (pos.x < c.minX - r || pos.x > c.maxX + r || pos.z < c.minZ - r || pos.z > c.maxZ + r) continue;
           const rx = pos.x - c.cx, rz = pos.z - c.cz;
           const lx = rx * c.ax + rz * c.az, lz = -rx * c.az + rz * c.ax;
@@ -243,7 +243,7 @@ export class Collision {
   }
   pointBlocked(x, y, z, pad = 0.1) {
     for (const c of this.near(x, z)) {
-      if (y < c.minY || y > c.maxY) continue;
+      if (y < c.minY || y > c.maxY || c.veh) continue;
       const rx = x - c.cx, rz = z - c.cz;
       const lx = rx * c.ax + rz * c.az, lz = -rx * c.az + rz * c.ax;
       if (Math.abs(lx) < c.hx + pad && Math.abs(lz) < c.hz + pad) return true;

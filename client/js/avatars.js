@@ -255,11 +255,16 @@ export class Avatar {
       mesh(geo('capTop', () => new THREE.LatheGeometry([[0.104, -0.035], [0.108, 0.0], [0.13, 0.034], [0.128, 0.046], [0.09, 0.056], [0, 0.058]].map(p => new THREE.Vector2(...p)), 30)), c, F.head, 0, 0.175, 0.012);
       const brim = mesh(geo('capBrim', () => new THREE.CylinderGeometry(0.118, 0.122, 0.008, 26, 1, false, Math.PI * 0.64, Math.PI * 0.72)), std(0x14161a, 0.35), F.head, 0, 0.142, -0.026); brim.rotation.x = -0.22;
       mesh(sphereGeo(0.014), std(0xd4a017, 0.3, { metalness: 0.6 }), F.head, 0, 0.19, -0.108);
+      if (adult.capBand) mesh(geo('capBand', () => new THREE.CylinderGeometry(0.1095, 0.1065, 0.03, 30, 1, true)), std(adult.capBand, 0.7), F.head, 0, 0.158, 0.012);
+    }
+    if (adult?.helmet) {      // pith helmet of the traffic police
+      const h = mesh(geo('pith', () => new THREE.LatheGeometry([[0.112, 0.004], [0.166, -0.016], [0.17, -0.008], [0.124, 0.022], [0.121, 0.06], [0.104, 0.098], [0.066, 0.124], [0.016, 0.133], [0, 0.133]].map(p => new THREE.Vector2(...p)), 30)), std(adult.helmet, 0.75), F.head, 0, 0.15, 0.008); h.rotation.x = 0.06; h.scale.z = 1.1;
+      mesh(geo('pithBand', () => new THREE.CylinderGeometry(0.1235, 0.1255, 0.016, 30, 1, true)), std(0xc9b182, 0.8), h, 0, 0.032, 0); mesh(sphereGeo(0.015), std(0xd4a017, 0.3, { metalness: 0.6 }), F.head, 0, 0.205, -0.126);
     }
     if (adult) this.root.scale.setScalar(adult.scale || 1.07);
 
     if (noel) this.dressNoel(noel, skin);
-    else if (NOEL && !adult?.cap) this.setHat('#c62828');   // everybody wears a Santa hat at Christmas
+    else if (NOEL && !adult?.cap && !adult?.helmet) this.setHat('#c62828');   // everybody wears a Santa hat at Christmas
     if (showLabel) { this.label = labelSprite(name, color); this.label.position.y = 1.9; this.root.add(this.label); }
     this.emote = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
     this.emote.visible = false; this.emote.position.y = 2.25; this.root.add(this.emote);
@@ -314,6 +319,15 @@ export class Avatar {
       this.strip('bib', [[0, 1.2, 0.62], [0, 1.0, 0.8], [0, 0.93, 1], [0, 0.6, 1.02]], 0.27, m, 0.012);
       this.rigid(B.bandGeometry('apronTie' + this.girl, this.wear, 0.945, 0.012, 0.006, { round: false }), m, this.form.spine, SPINE_Y);
       for (const s of [-1, 1]) this.strip('bibS' + s, [[s * 0.05, 1.3], [s * 0.076, 1.19]], 0.014, m, 0.004);
+    }
+    if (a.vest) {      // reflective straps with the letters of the traffic police
+      const v = std(0xdff02a, 0.5), g = std(0xe9ece8, 0.3); for (const s of [-1, 1]) this.strip('vest' + s, [[s * 0.078, 1.31, 0.8], [s * 0.088, 1.16, 1], [s * 0.088, 0.93, 1]], 0.062, v, 0.009);
+      this.rigid(B.bandGeometry('vestB' + this.girl, this.wear, 0.965, 0.03, 0.009, { round: false }), v, this.form.spine, SPINE_Y); this.rigid(B.bandGeometry('vestG' + this.girl, this.wear, 0.965, 0.011, 0.0115, { round: false }), g, this.form.spine, SPINE_Y);
+      // the letters are cut out as strokes (a figure is sewn into one mesh that knows colours only, no pictures): [x0, y0, x1, y1] in a field of 5 × 6
+      const letters = () => { const S = { C: [[0, 0, 5, 1], [0, 5, 5, 6], [0, 0, 1.2, 6]], S: [[0, 0, 5, 1], [0, 2.5, 5, 3.5], [0, 5, 5, 6], [0, 3, 1.2, 6], [3.8, 0, 5, 3]], G: [[0, 0, 5, 1], [0, 5, 5, 6], [0, 0, 1.2, 6], [3.8, 0, 5, 3], [2.6, 2.2, 5, 3.1]], T: [[0, 5, 5, 6], [1.9, 0, 3.1, 6]] }, p = [], n = [], u = [], ix = [], k = 0.0064;
+        [...'CSGT'].forEach((c, i) => { for (const [a, b, d, e] of S[c]) { const o = p.length / 3, y = 0.05 - i * 0.047; for (const [x, z] of [[a, b], [d, b], [d, e], [a, e]]) { p.push((2.5 - x) * k, y + z * k, 0); n.push(0, 0, -1); u.push(0, 0); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); } });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g; }, t = std(0xc4211b, 0.6);
+      for (const s of [-1, 1]) { const x = s * 0.088, y0 = 1.02 - SPINE_Y, y1 = 1.2 - SPINE_Y, z0 = this.front(x, y0), z1 = this.front(x, y1), o = mesh(geo('vestL', letters), t, this.form.spine, x, (y0 + y1) / 2, Math.min((z0 + z1) / 2, this.front(x, (y0 + y1) / 2)) - 0.014); o.rotation.x = Math.atan2(z1 - z0, y1 - y0); }
     }
     if (a.whistle) {
       for (const s of [-1, 1]) this.strip('cord' + s, [[s * 0.05, 1.3], [s * 0.004, 1.17]], 0.006, std(0x1565c0, 0.5), 0.005);

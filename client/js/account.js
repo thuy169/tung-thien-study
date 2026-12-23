@@ -3,8 +3,9 @@
 import { modal, show } from './rooms.js';
 
 const KEY = 'tts.account.v1';
-/** What belongs to the account (everything else in the settings belongs to the device). */
-const SYNC = ['money', 'look', 'gifts', 'phone', 'owned', 'goods'];
+/** What belongs to the account (everything else in the settings belongs to the device). Petrol goes down with every metre driven, so it travels alone (op 'fuel'):
+ *  a drive must never send this device's wallet over what was earned on another one in the meantime. */
+const SYNC = ['money', 'look', 'gifts', 'phone', 'owned', 'goods', 'fuel'];
 const START = { money: 100000 };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -13,7 +14,7 @@ export class Account {
   constructor(ctx) {
     this.ctx = ctx; this.timer = 0; this.muted = false; this.note = '';
     try { const a = JSON.parse(localStorage.getItem(KEY) || 'null'); this.s = a && a.user && a.token ? a : null; } catch { this.s = null; }
-    this.last = JSON.stringify(this.pick());
+    this.last = this.core(); this.lastFuel = this.gas(); this.fuelDirty = false;
     this.ready = this.s ? this.pull() : Promise.resolve();
     const flush = () => this.push(true);
     addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
@@ -22,11 +23,13 @@ export class Account {
   get user() { return this.s?.user || ''; }
   write() { try { if (this.s) localStorage.setItem(KEY, JSON.stringify(this.s)); else localStorage.removeItem(KEY); } catch { /* private window */ } }
   pick() { const d = {}; for (const k of SYNC) if (this.ctx.settings[k] !== undefined) d[k] = this.ctx.settings[k]; return d; }
+  core() { const d = this.pick(); delete d.fuel; return JSON.stringify(d); }
+  gas() { return JSON.stringify(this.ctx.settings.fuel || {}); }
   apply(d) {
     const s = this.ctx.settings;
     for (const k of SYNC) { if (d && d[k] !== undefined && d[k] !== null) s[k] = d[k]; else delete s[k]; }
     if (!Number.isFinite(s.money)) s.money = START.money;
-    this.last = JSON.stringify(this.pick());
+    this.last = this.core(); this.lastFuel = this.gas(); this.fuelDirty = false;
     this.muted = true; this.ctx.save(); this.muted = false;
     this.ctx.onApply?.();
   }
@@ -55,19 +58,19 @@ export class Account {
   /** Called after every settings save: sends the account's part a few seconds after it last changed. */
   changed() {
     if (!this.s || this.muted) return;
-    if (JSON.stringify(this.pick()) === this.last) return;
-    if (!this.s.dirty) { this.s.dirty = true; this.write(); }
+    const more = this.core() !== this.last; if (this.gas() !== this.lastFuel) this.fuelDirty = true; if (!more && !this.fuelDirty) return;
+    if (more && !this.s.dirty) { this.s.dirty = true; this.write(); }
     clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 4000);
   }
   async push(keepalive = false) {
-    if (!this.s?.dirty || this.busy) return;
+    if (!this.s || !(this.s.dirty || this.fuelDirty) || this.busy) return;
     clearTimeout(this.timer); this.busy = true;
-    const snap = JSON.stringify(this.pick());
+    const whole = !!this.s.dirty, snap = this.core(), gas = this.gas();
     try {
-      await this.call('save', { data: JSON.parse(snap) }, keepalive);
-      this.last = snap; this.note = '';
-      if (this.s && JSON.stringify(this.pick()) === snap) { this.s.dirty = false; this.write(); }
-      else if (this.s) this.timer = setTimeout(() => this.push(), 4000);
+      if (whole) await this.call('save', { data: this.pick() }, keepalive); else await this.call('fuel', { fuel: JSON.parse(gas) }, keepalive);
+      if (whole) this.last = snap; this.lastFuel = gas; this.note = ''; this.fuelDirty = this.gas() !== gas;
+      if (this.s && whole && this.core() === snap) { this.s.dirty = false; this.write(); }
+      if (this.s && (this.s.dirty || this.fuelDirty)) this.timer = setTimeout(() => this.push(), 4000);
     } catch (e) { this.failed(e); if (this.s) this.timer = setTimeout(() => this.push(), 20000); }
     this.busy = false; this.render();
   }

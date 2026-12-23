@@ -112,6 +112,8 @@ export class AudioEngine {
   bounce(vol = 1) { this.tone(95, 0.09, { vol: 0.13 * vol, type: 'sine', slide: 0.6 }); this.tone(420, 0.02, { vol: 0.02 * vol, type: 'triangle' }); }
   honk(moto = false) { const f = moto ? 520 : 390; this.tone(f, 0.18, { vol: 0.07, type: 'square' }); this.tone(f * 1.26, 0.18, { vol: 0.05, type: 'square' }); this.tone(f, 0.22, { vol: 0.07, type: 'square', delay: 0.26 }); this.tone(f * 1.26, 0.22, { vol: 0.05, type: 'square', delay: 0.26 }); }
   whistle() { this.tone(2400, 0.25, { vol: 0.06, type: 'sine' }); this.tone(2600, 0.5, { vol: 0.06, type: 'sine', delay: 0.3 }); }
+  /** One beat of a petrol pump: motor hum and the tick of the counter. */
+  pump() { this.tone(74, 0.3, { vol: 0.05, type: 'sawtooth' }); this.tone(148, 0.3, { vol: 0.02, type: 'triangle' }); this.tone(1500, 0.02, { vol: 0.03, type: 'square', delay: 0.05 }); this.tone(1500, 0.02, { vol: 0.03, type: 'square', delay: 0.18 }); }
   /** Snowball hitting something: short soft noise burst. */
   snow(vol = 1) {
     if (!this.ctx) return;
