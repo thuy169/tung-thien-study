@@ -8,14 +8,16 @@ import { hills } from './crops.js';
 
 // three's own fog (r170) with a direction added. The values are plain objects: every material keeps a link to them, three would copy its own classes. The tone
 // curve follows where nothing else applies it later (low qualities, photographs).
-const SUN = { x: 0, y: 0, z: 0, w: 0 }, BASE = { x: 0, y: 0, z: 0 }, GLOW = { x: 0, y: 0, z: 0 };      // where the sun is (w = how much further one sees up high), the colour away from it, what comes on top towards it
+const SUN = { x: 0, y: 0, z: 0, w: 0 }, BASE = { x: 0, y: 0, z: 0 }, GLOW = { x: 0, y: 0, z: 0, w: 0 };      // where the sun is (w = how much further one sees up high), the colour away from it, what comes on top towards it (w = 1: distances measured as the crow flies, 0: only the way straight ahead, as three does it: then one sees farther at the edges of the picture than in the middle)
+/** How far one sees on a clear day (m), by quality: out to there far.js fills the land with light cells. 0 = none, the haze ends where the full cells end. */
+export const REACH = { low: 0, medium: 700, high: 950, ultra: 950 };
 {
   const C = THREE.ShaderChunk, D = 'vFogDepth = - mvPosition.z;', V = 'varying float vFogDepth;', S = 'smoothstep( fogNear, fogFar, vFogDepth );', M = 'mix( gl_FragColor.rgb, fogColor, fogFactor );';
   if (C.fog_vertex.includes(D) && C.fog_pars_vertex.includes(V) && C.fog_pars_fragment.includes(V) && C.fog_fragment.includes(S) && C.fog_fragment.includes(M)) {
     C.fog_pars_vertex = C.fog_pars_vertex.replace(V, V + '\n\tvarying vec3 vFogWay;'); C.fog_vertex = C.fog_vertex.replace(D, D + '\n\tvFogWay = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;');
-    C.fog_pars_fragment = C.fog_pars_fragment.replace(V, V + '\n\tvarying vec3 vFogWay;\n\tuniform vec4 hazeSun;\n\tuniform vec3 hazeBase;\n\tuniform vec3 hazeGlow;');
-    C.fog_fragment = C.fog_fragment.replace(S, 'smoothstep( fogNear, fogFar * ( 1.0 + hazeSun.w * smoothstep( 3.0, 24.0, cameraPosition.y + vFogWay.y ) ), vFogDepth );')
-      .replace('gl_FragColor.rgb = ' + M, 'vec3 fogTone = fogColor;\n\tif ( hazeBase.r > 0.0 ) { float s = 0.5 + 0.5 * dot( normalize( vFogWay ), hazeSun.xyz ); s *= s; fogTone = hazeBase + hazeGlow * s * s;\n\t#ifdef TONE_MAPPING\n\t\tfogTone = toneMapping( fogTone );\n\t#endif\n\tfogTone = linearToOutputTexel( vec4( fogTone, 1.0 ) ).rgb; }\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, fogTone, fogFactor );');
+    C.fog_pars_fragment = C.fog_pars_fragment.replace(V, V + '\n\tvarying vec3 vFogWay;\n\tuniform vec4 hazeSun;\n\tuniform vec3 hazeBase;\n\tuniform vec4 hazeGlow;');
+    C.fog_fragment = C.fog_fragment.replace(S, 'smoothstep( fogNear, fogFar * ( 1.0 + hazeSun.w * smoothstep( 3.0, 24.0, cameraPosition.y + vFogWay.y ) ), mix( vFogDepth, length( vFogWay ), hazeGlow.w ) );')
+      .replace('gl_FragColor.rgb = ' + M, 'vec3 fogTone = fogColor;\n\tif ( hazeBase.r > 0.0 ) { float s = 0.5 + 0.5 * dot( normalize( vFogWay ), hazeSun.xyz ); s *= s; fogTone = hazeBase + hazeGlow.xyz * s * s;\n\t#ifdef TONE_MAPPING\n\t\tfogTone = toneMapping( fogTone );\n\t#endif\n\tfogTone = linearToOutputTexel( vec4( fogTone, 1.0 ) ).rgb; }\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, fogTone, fogFactor );');
     for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms?.fogColor) { s.uniforms.hazeSun = { value: SUN }; s.uniforms.hazeBase = { value: BASE }; s.uniforms.hazeGlow = { value: GLOW }; }
   }
 }
@@ -36,11 +38,12 @@ export class Haze {
   /** Colours, reach, sky and sunlight for the preset and the weather. */
   apply(d) {
     const L = this.L, p = L.preset, rain = L.weather === 'drizzle', m = this.m = this.thick(d), k = rain ? 1 : Math.sqrt(m), dark = p.lamps > 0, e = 1 / p.exposure, f = L.scene.fog;
-    const dull = dark ? [[0.029, 0.032, 0.038], [0, 0, 0]] : rain ? [[0.5 * e, 0.535 * e, 0.555 * e], [0, 0, 0]] : [[0.48 * e, 0.5 * e, 0.515 * e], [0.5 * e, 0.28 * e, 0.08 * e]], B = blend(p.haze, dull[0], k), G = blend(p.glow, dull[1], k);
+    const dull = dark ? [[0.1, 0.122, 0.17], [0, 0, 0]] : rain ? [[0.5 * e, 0.535 * e, 0.555 * e], [0, 0, 0]] : [[0.48 * e, 0.5 * e, 0.515 * e], [0.5 * e, 0.28 * e, 0.08 * e]], B = blend(p.haze, dull[0], k), G = blend(p.glow, dull[1], k);
     [BASE.x, BASE.y, BASE.z] = B; [GLOW.x, GLOW.y, GLOW.z] = G; SUN.x = L.sunDir.x; SUN.y = L.sunDir.y; SUN.z = L.sunDir.z; SUN.w = rain ? 0 : 0.9 * m;
     f.color.setRGB(...B); const r = m ** 0.6; f.near = rain ? 26 : 110 + (5 - 110) * r; f.far = rain ? 205 : 335 + (105 - 335) * r;
+    const R = REACH[L.quality] || 0, wide = R && !rain ? (1 - r) ** 2 : 0; f.near += 40 * wide; f.far += (R - 350) * wide; f.rise = SUN.w; GLOW.w = wide;      // the wide view of clear days: none in drizzle and thick mist, it opens while the last mist goes
     L.sky.visible = !rain && m < 0.985; L.scene.background = L.sky.visible ? null : f.color; L.sun.intensity = p.sunI * (rain ? 0.18 : 1 - 0.82 * m); L.hemi.intensity = p.hemiI * (rain ? 1.5 : 1 + 0.5 * m);
-    this.version++; this.front(rain ? 1 : m, m > 0.6 && p.sunI > 0, p);
+    this.version++; this.front(rain ? 1 : m, m > 0.6 && !dark, p);
   }
   /** The veil before the sky (all of it in drizzle, less and less while mist thins out) and the disc of the sun in thick mist; in thinner mist the sun of the sky shines through. */
   front(m, sun, p) {
@@ -61,7 +64,7 @@ export class Haze {
     this.m = this.thick(); if (!this.grey) return this.L.envScene; if (!this.dome) { const g = new THREE.SphereGeometry(50, 16, 12); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); this.dome = new THREE.Scene(); this.dome.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.BackSide }))); }
     const g = this.dome.children[0].geometry, P = g.attributes.position, C = g.attributes.color; for (let i = 0; i < P.count; i++) C.setXYZ(i, ...this.overcast(P.getY(i) / 50)); C.needsUpdate = true; return this.dome;
   }
-  overcast(y) { const p = this.L.preset, v = (p.lamps > 0 ? 0.05 : 0.66 / p.exposure) * (y < -0.02 ? 0.22 : 0.9 + 0.55 * y); return [v * 0.96, v, v * 1.03]; }
+  overcast(y) { const p = this.L.preset, v = (p.lamps > 0 ? 0.08 : 0.66 / p.exposure) * (y < -0.02 ? 0.22 : 0.9 + 0.55 * y); return [v * 0.96, v, v * 1.03]; }
   update(dt, focus) {
     for (const o of [this.veil, this.disc]) if (o?.visible) { o.position.set(focus.x, focus.y, focus.z); if (o === this.disc) o.position.addScaledVector(this.L.sunDir, 865); }
     if ((this.t -= dt) > 0) return; this.t = 2; wetGround(this.L.world.root, this.L.weather === 'drizzle'); if (this.L.weather !== 'fog' || Math.abs(this.thick() - this.m) < 0.004) return;

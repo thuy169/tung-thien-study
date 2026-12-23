@@ -31,11 +31,11 @@ const place = (name, u, v, fx, fz) => { const [x, z] = F(u, v); return { name, x
 export const CITADEL = {
   places: [
     place('Thành cổ Sơn Tây – cầu Cửa Tiền', 0, -36, ...FW),
-    place('Cột cờ Sơn Tây (Kỳ đài)', 0, 62, ...FW),
+    { ...place('Cột cờ Sơn Tây (Kỳ đài)', 0, 62, ...FW), tilt: 7 },
     place('Điện Kính Thiên – cửa Vọng Cung', 0, 126.5, ...FW),
     place('Khu trưng bày máy bay (trong thành)', -32, 296, -RT[0] * 0.6 + FW[0], -RT[1] * 0.6 + FW[1]),
     place('Cửa Hữu – cổng thành cổ phía Tây', -160, 199, -RT[0], -RT[1]),
-    place('Cửa Tả – cổng thành phía Đông', 160, 210, ...RT),
+    place('Cửa Tả – cổng thành phía Đông', 160, 211, ...RT),
     place('Cầu Cửa Hậu – phố đi bộ', -5, 428, -FW[0], -FW[1]),
   ],
 };
@@ -295,7 +295,7 @@ export function buildCitadel(ctx) {
   for (const u of [-POND_U, POND_U]) noTree(u - 24, u + 24, POND_V - 18, POND_V + 18);
   const path = (u0, u1, v0, v1) => { res.paved.push(rect(u0, u1, v0, v1)); noTree(u0 - 1.5, u1 + 1.5, v0 - 1.5, v1 + 1.5); };
   path(-2.6, 2.6, 16, 80); path(-14, 14, 80, 108); path(-2.6, 2.6, 108, 128); path(-17, 17, 126, 147); path(-2.6, 2.6, 168, 297); path(-2.6, 2.6, 329, 380);
-  path(-196, -2.6, 197, 201); path(2.6, 192, 207, 211);
+  path(-196, -2.6, 197, 201); path(2.6, 192, 209, 213);
   res.paved.push(Array.from({ length: 32 }, (_, i) => { const a = i / 32 * Math.PI * 2; return F(Math.cos(a) * 16, PLAZA_V + Math.sin(a) * 16); })); noTree(-18, 18, PLAZA_V - 18, PLAZA_V + 18);
 
   // ---------------------------------------------------------------- flag tower (Kỳ đài, 18 m)
@@ -398,8 +398,9 @@ export function buildCitadel(ctx) {
     b.geo(m.green, new THREE.CylinderGeometry(0.07, 0.13, 3.5, 10), [x, 1.75, z]); b.geo(m.green, new THREE.CylinderGeometry(0.2, 0.26, 0.5, 10), [x, 0.25, z]);
     b.geo(M.lamp, new THREE.SphereGeometry(0.24, 12, 10), [x, 3.85, z]);
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6, px = x + Math.cos(a) * 0.55, pz = z + Math.sin(a) * 0.55; rod(m.iron, [x, 2.95, z], [px, 3.15, pz], 0.03, 5); b.geo(M.lamp, new THREE.SphereGeometry(0.19, 10, 8), [px, 3.38, pz]); }
-    ctx.coll.box(x, z, 0.15, 0.15, 1, 0, 0, 3);
+    ctx.coll.box(x, z, 0.15, 0.15, 1, 0, 0, 3); ctx.glow.push([x, 3.6, z, { halo: 2 }]);
   };
+  ctx.glow = [...gates.map(g => [g.c[0] - g.t[0] * 10, 8, g.c[1] - g.t[1] * 10, { flood: [150, 34] }]), [F(0, TOWER_V - 15)[0], 9.5, F(0, TOWER_V - 15)[1], { flood: [330, 42] }]];      // evening (night.js): light on the gates and the flag tower, and the lamp posts
   for (const s of [-1, 1]) { for (const v of [22, 44, 84, 104, 132, 172, 200, 230, 260, 290]) lampPost(s * 4.2, v); lampPost(s * 17, PLAZA_V); }
   // ---------------------------------------------------------------- aircraft on show, the notice board
   const mig = (u, v, yaw) => {

@@ -5,6 +5,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { dustSpriteTexture } from './textures.js';
 import { headingToYaw, sunAt } from './geo.js';
 import { Haze } from './haze.js';
+import { Night } from './night.js';
 
 export const PRESETS = {
   golden: {
@@ -15,9 +16,9 @@ export const PRESETS = {
     label: 'Ban ngày', sun: sunAt(0, 2), sunColor: 0xfff4e2, sunI: 3.0, hemiSky: 0xbcd8ff, hemiGround: 0x7a6b55, hemiI: 0.8,
     exposure: 0.72, turbidity: 4, rayleigh: 1.2, mie: 0.004, mieG: 0.8, envI: 0.5, interior: 0.45, tube: 0.9, lamps: 0, shafts: 0.07, dust: 0.5, haze: [1.22, 1.46, 1.6], glow: [0.7, 0.75, 0.72],
   },
-  evening: {
-    label: 'Học buổi tối', sun: sunAt(0, 6.36), sunColor: 0xff8a50, sunI: 0, hemiSky: 0x8696c4, hemiGround: 0x45403f, hemiI: 1.7,
-    exposure: 1.15, turbidity: 10, rayleigh: 3, mie: 0.005, mieG: 0.8, envI: 0.2, interior: 1, tube: 3.2, lamps: 1, shafts: 0, dust: 0.15, haze: [0.013, 0.022, 0.036], glow: [0, 0, 0],
+  evening: {      // a quarter of an hour after sunset: the sun is under the horizon, 'sun' is the light of the sky from the west (from: its height in degrees), without shadows; night.js draws the sky, lamps and windows
+    label: 'Học buổi tối', sun: sunAt(0, 6.25), from: 40, sunColor: 0xffc9a8, sunI: 0.45, hemiSky: 0xd4dcf0, hemiGround: 0x66626a, hemiI: 0.68,
+    exposure: 1.15, turbidity: 10, rayleigh: 3, mie: 0.005, mieG: 0.8, envI: 1, interior: 1, tube: 3.2, lamps: 1, shafts: 0, dust: 0.15, haze: [0.125, 0.142, 0.227], glow: [0.758, 0.041, -0.151], band: [0.42, 0.14, 0.05], top: [0.03, 0.049, 0.137], pool: 2.4, window: 1, sign: 0.5,
   },
 };
 
@@ -31,9 +32,9 @@ export class Lighting {
     this.sunDir = new THREE.Vector3();
     this.time = 0; this.focus = new THREE.Vector3(30, 0, 0); this.refreshT = 0;
 
-    this.sky = new Sky(); this.sky.scale.setScalar(2000); scene.add(this.sky);
+    this.sky = new THREE.Group(); this.daySky = new Sky(); this.daySky.scale.setScalar(2000); this.sky.add(this.daySky); scene.add(this.sky);
     this.envScene = new THREE.Scene(); this.envSky = new Sky(); this.envSky.scale.setScalar(900); this.envScene.add(this.envSky);
-    this.pmrem = new THREE.PMREMGenerator(renderer); this.haze = new Haze(this);
+    this.pmrem = new THREE.PMREMGenerator(renderer); this.haze = new Haze(this); this.night = new Night(this); this.region = null;      // region: the town, for its lamps (main.js)
     this.envRT = null;
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.5); scene.add(this.hemi);
@@ -81,7 +82,7 @@ export class Lighting {
       this.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     }
     this.renderer.shadowMap.type = q === 'medium' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    this.sun.castShadow = enabled;
+    this.sun.castShadow = enabled && !this.preset?.from;
     if (enabled && this.sun.shadow.mapSize.x !== size) {
       this.sun.shadow.mapSize.set(size, size);
       if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
@@ -97,7 +98,9 @@ export class Lighting {
     this.preset = p;
     const el = THREE.MathUtils.degToRad(p.sun[0]), yaw = headingToYaw(p.sun[1]);      // the real sun over Sơn Tây (21.1° north) in spring and autumn
     this.sunDir.set(-Math.sin(yaw) * Math.cos(el), Math.sin(el), -Math.cos(yaw) * Math.cos(el)).normalize();
-    for (const s of [this.sky, this.envSky]) {
+    const dark = p.lamps > 0, up = THREE.MathUtils.degToRad(p.from || 0); this.beam = p.from ? new THREE.Vector3(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)) : this.sunDir;      // where the directional light comes from
+    this.daySky.visible = this.envSky.visible = !dark; this.night.set(dark);
+    for (const s of [this.daySky, this.envSky]) {
       const u = s.material.uniforms;
       u.turbidity.value = p.turbidity; u.rayleigh.value = p.rayleigh; u.mieCoefficient.value = p.mie; u.mieDirectionalG.value = p.mieG;
       u.sunPosition.value.copy(this.sunDir);
@@ -107,7 +110,7 @@ export class Lighting {
     this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = p.envI;
     this.renderer.toneMappingExposure = p.exposure;
-    this.sun.color.set(p.sunColor); this.sun.intensity = p.sunI; this.sun.visible = p.sunI > 0;
+    this.sun.color.set(p.sunColor); this.sun.intensity = p.sunI; this.sun.visible = p.sunI > 0; this.sun.castShadow = this.renderer.shadowMap.enabled && !p.from;
     this.hemi.color.set(p.hemiSky); this.hemi.groundColor.set(p.hemiGround); this.hemi.intensity = p.hemiI;
     this.world.tubeMaterial.emissiveIntensity = p.tube;
     this.world.lampMaterial.emissiveIntensity = p.lamps * 6;
@@ -126,7 +129,7 @@ export class Lighting {
     const size = this.sun.shadow.mapSize.x || 2048, texel = (SHADOW_HALF * 2) / size;
     const t = this.focus;
     this.sunTarget.position.set(Math.round(t.x / texel) * texel, 0, Math.round(t.z / texel) * texel);
-    this.sun.position.copy(this.sunTarget.position).addScaledVector(this.sunDir, 120);
+    this.sun.position.copy(this.sunTarget.position).addScaledVector(this.beam || this.sunDir, 120);
     this.sunTarget.updateMatrixWorld();
   }
 
@@ -135,8 +138,9 @@ export class Lighting {
     const p = this.preset, f = this.focus, W = this.world;
     if (!p) return;
     const near = (list, n) => list.map(v => [v, (v.x - f.x) ** 2 + (v.y - f.y) ** 2 * 4 + (v.z - f.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n);
-    near(W.interiorLightSpots, N_INTERIOR).forEach(([v], i) => { this.interior[i].position.copy(v); this.interior[i].intensity = p.interior * 9; });
-    near(W.lampSpots, N_LAMPS).forEach(([v], i) => { this.lamps[i].position.copy(v); this.lamps[i].intensity = p.lamps * 40; });
+    const rooms = near(W.interiorLightSpots, N_INTERIOR), away = p.lamps > 0 && !(rooms[0]?.[1] < 90 ** 2);      // out in the town the lights of the class rooms serve street lamps too
+    if (!away) rooms.forEach(([v], i) => { const l = this.interior[i]; l.position.copy(v); l.intensity = p.interior * 9; l.color.set(0xf2f5ff); l.distance = 11; l.spot = null; l.want = undefined; });
+    this.night.refresh(f, away ? [...this.lamps, ...this.interior] : this.lamps); if (!p.lamps) near(W.lampSpots, N_LAMPS).forEach(([v], i) => { this.lamps[i].position.copy(v); this.lamps[i].intensity = 0; });
     // nearest sun-facing windows
     const sunXZ = new THREE.Vector2(this.sunDir.x, this.sunDir.z).normalize();
     const lit = W.sunWindows
@@ -246,7 +250,7 @@ export class Lighting {
     this.time += dt;
     this.shaftMat.uniforms.uTime.value = this.time;
     if (focus) {
-      this.haze.update(dt, focus); this.sky.position.set(focus.x, 0, focus.z);      // the sky dome follows the viewer (the town is kilometres from the school)
+      this.haze.update(dt, focus); this.night.update(dt, focus, [...this.lamps, ...this.interior]); this.sky.position.set(focus.x, 0, focus.z);      // the sky dome follows the viewer (the town is kilometres from the school)
       this.dust?.material.uniforms.uOrigin.value.set(focus.x, Math.floor((focus.y - 0.2) / 3.6) * 3.6 + 0.35, focus.z);
       if (focus.distanceToSquared(this.focus) > 4) { this.focus.copy(focus); this.placeSun(); }
       this.refreshT -= dt;

@@ -3,17 +3,20 @@
 // The map is cut into 300 m cells; the cells near the player are built as they come close and taken out again
 // when they are far away, so you can walk, cycle or drive from the school gate to the old citadel and beyond.
 import { Town } from './town.js';
-import { campusData } from './campusrows.js';
 import { pointInPoly } from './kit.js';
+import { onPlot } from './schoollake.js';
+import { LAKE_CELLS } from './lakeside.js';
+import { inWater } from './boats.js';
 import { NORTH } from './geo.js';
 import { PLACES } from './places.js';
 import { useIndex } from './water.js';
+import { Ring } from './far.js';
 
-const R_BUILD = 340, R_DROP = 500, CAMPUS = 300;
+const R_BUILD = 340, R_DROP = 500;
 const EMPTY = { roads: [], buildings: [], green: [], water: [], plaza: [], rivers: [], labels: [] };
 
 export class Region {
-  constructor(world) { this.world = world; this.index = null; this.cells = new Map(); this.tiles = new Map(); this.site = null; this.citCells = new Set(); this.places = []; this.busy = false; this.next = 0; this.failed = false; }
+  constructor(world) { this.world = world; this.index = null; this.cells = new Map(); this.tiles = new Map(); this.site = null; this.citCells = new Set(); this.places = []; this.busy = false; this.next = this.hold = 0; this.failed = false; this.far = new Ring(this); }
   async init() {
     const r = await fetch('data/region/index.json'); if (!r.ok) throw new Error('Không tải được bản đồ vùng Sơn Tây');
     const ix = await r.json(); this.tileSet = new Set(ix.tiles); this.C = ix.cell;
@@ -23,8 +26,8 @@ export class Region {
     fetch('data/wards.json').then(r => r.ok ? r.json() : []).then(w => { this.wards = w; }).catch(() => {});      // names of the wards and communes, only for the small map
     return this;
   }
-  /** Outside the school's own square of ground? */
-  has(x, z) { return Math.abs(x) >= CAMPUS || Math.abs(z) >= CAMPUS; }
+  /** Outside the school's own ground? */
+  has(x, z) { return !onPlot(x, z); }
   get ready() { return !!this.index; }
   /** The cells under the citadel share one piece of ground with the moat cut out of it. */
   patch(moat) {
@@ -37,13 +40,12 @@ export class Region {
     const T = this.index.tile, k = Math.floor(cx / T) + '_' + Math.floor(cz / T);
     if (!this.tiles.has(k)) this.tiles.set(k, { data: this.tileSet.has(k) ? null : {}, promise: null });
     const t = this.tiles.get(k);
-    if (!t.data && !t.promise) t.promise = fetch(`data/region/r_${k}.json`).then(r => { if (!r.ok) throw new Error('tile ' + k); return r.json(); }).then(d => { t.data = d; }).catch(() => { t.promise = null; t.retry = performance.now() + 5000; });
-    return t;
+    if (!t.data && !t.promise) t.promise = fetch(`data/region/r_${k}.json`).then(r => { if (!r.ok) throw new Error('tile ' + k); return r.json(); }).then(d => { t.data = d; t.at = performance.now(); }).catch(() => { t.promise = null; t.retry = performance.now() + 5000; });
+    t.at = performance.now(); return t;
   }
   wanted(x, z, R) {
     const C = this.C, out = [];
     for (let cx = Math.floor((x - R) / C); cx <= Math.floor((x + R) / C); cx++) for (let cz = Math.floor((z - R) / C); cz <= Math.floor((z + R) / C); cz++) {
-      if ((cx === 0 || cx === -1) && (cz === 0 || cz === -1)) continue;      // the school's own ground
       const dx = Math.max(cx * C - x, 0, x - (cx + 1) * C), dz = Math.max(cz * C - z, 0, z - (cz + 1) * C), d = Math.hypot(dx, dz);
       if (d <= R) out.push({ cx, cz, d, k: cx + ',' + cz });
     }
@@ -53,40 +55,35 @@ export class Region {
   buildSite() { if (this.site.ready || this.site.root) return; this.site.build(); this.site.ready = true; }
   buildCell(w) {
     const C = this.C, s = this.site, data = this.tile(w.cx, w.cz).data[w.k] || EMPTY;
-    const t = new Town(this.world, { id: 'c' + w.k, ox: 0, oz: 0, data, rect: [w.cx * C, (w.cx + 1) * C, w.cz * C, (w.cz + 1) * C], noGround: this.citCells.has(w.k), blocked: (x, z) => !!s.citadel && s.citadel.blocked(...s.Tinv(x, z)), inside: this.citCells.has(w.k) ? (x, z) => !!s.citadel && s.citadel.inside(...s.Tinv(x, z)) : null });
+    const t = new Town(this.world, { id: 'c' + w.k, ox: 0, oz: 0, data, rect: [w.cx * C, (w.cx + 1) * C, w.cz * C, (w.cz + 1) * C], noGround: this.citCells.has(w.k) || LAKE_CELLS.has(w.k), blocked: (x, z) => !!s.citadel && s.citadel.blocked(...s.Tinv(x, z)), inside: this.citCells.has(w.k) ? (x, z) => !!s.citadel && s.citadel.inside(...s.Tinv(x, z)) : null });
     t.build(); t.ready = true; t.cx = w.cx; t.cz = w.cz; this.cells.set(w.k, t);
   }
-  /** The rows of houses along the streets inside the school's square (it has no cells of its own). */
-  buildCampus() {
-    const t = new Town(this.world, { id: 'campus', ox: 0, oz: 0, data: this.campus ||= campusData(this.world.coll), rect: [-CAMPUS, CAMPUS, -CAMPUS, CAMPUS], noGround: true });
-    t.build(); t.ready = true; t.cx = t.cz = -0.5; this.cells.set('campus', t);
-  }
-  /** Called every frame: builds at most one cell at a time, the nearest first. */
-  update(pos) {
+  /** Called every frame: builds at most one cell at a time, the nearest first; in between a little of the light cells farther out (far.js), what the camera sees first. */
+  update(pos, camera) {
     if (!this.index) return;
-    const now = performance.now(); if (now < this.next) return; this.next = now + 120;
-    const { x, z } = pos;
-    for (const t of this.cells.values()) for (const c of t.close || []) { const d = Math.hypot(x - c.x, z - c.z); if (c.g.visible ? d > c.r + 12 : d < c.r) c.g.visible = !c.g.visible; }      // small details only near the player
-    this.show(x, z);
-    if (!this.site.ready && this.nearCitadel(x, z, 1150)) { this.buildSite(); this.next = now + 250; return; }
-    if (!this.cells.has('campus') && Math.max(Math.abs(x), Math.abs(z)) < CAMPUS + 120) { this.buildCampus(); return; }
+    const now = performance.now(), { x, z } = pos, e = camera?.matrixWorld.elements; this.spot = [x, z]; if (now < this.hold) return; if (now < this.next) { this.far.step(x, z); return; } this.next = now + 120;
+    for (const t of [...this.cells.values(), this.world.lakeside || {}]) for (const c of t.close || []) { const d = Math.hypot(x - c.x, z - c.z); if (c.g.visible ? d > c.r + 12 : d < c.r) c.g.visible = !c.g.visible; }      // small details only near the player
+    this.far.tick(x, z, e && [-e[8], -e[10]]); this.show(x, z);
+    if (!this.site.ready && this.nearCitadel(x, z, 1150)) { this.buildSite(); this.show(x, z); this.next = now + 250; return; }
     for (const w of this.wanted(x, z, R_BUILD)) {
       if (this.cells.has(w.k)) continue;
       const t = this.tile(w.cx, w.cz); if (!t.data) continue;      // still loading: try the next one meanwhile
-      this.buildCell(w); return;
+      this.buildCell(w); this.show(x, z); return;
     }
-    this.trim(x, z, 1);
+    this.trim(x, z, 1); this.far.step(x, z);
   }
   /** How far a cell lies from a spot. */
   gap(t, x, z) { const C = this.C; return Math.hypot(Math.max(t.cx * C - x, 0, x - (t.cx + 1) * C), Math.max(t.cz * C - z, 0, z - (t.cz + 1) * C)); }
-  /** What lies beyond the haze stays in memory for a while but is not drawn. */
+  /** What lies farther away stays in memory for a while but is not drawn: its light twin shows instead (while that is still missing, the full one stays), and behind the haze nothing. */
   show(x, z) {
-    for (const t of this.cells.values()) if (t.root) t.root.visible = this.gap(t, x, z) < R_BUILD + 20;
-    if (this.site?.root) this.site.root.visible = this.nearCitadel(x, z, 700);
+    const R = this.far.R, late = (k, d) => d < R && !this.far.has(k); for (const [k, t] of this.cells) if (t.root) { const d = this.gap(t, x, z); t.root.visible = d < R_BUILD + 20 || late(k, d); }
+    if (this.site?.root) this.site.root.visible = this.nearCitadel(x, z, 700) || (R > 0 && !!this.far.cit() && late('site', this.far.gapSite(x, z)));
+    this.far.show(x, z);
   }
   /** Takes out cells that are far from (x, z); after a jump all of them at once, so that districts left behind do not pile up in memory. */
   trim(x, z, n = Infinity) {
-    for (const [k, t] of this.cells) if (this.gap(t, x, z) > R_DROP) { t.dispose(); this.cells.delete(k); if (--n <= 0) return; }
+    if (n === Infinity) this.far.trim(x, z); const R = this.far.R, S = this.C * this.index.tile, old = performance.now() - 60000; for (const [k, t] of this.tiles) { const [i, j] = k.split('_').map(Number); if (t.data && t.at < old && Math.hypot(Math.max(i * S - x, 0, x - (i + 1) * S), Math.max(j * S - z, 0, z - (j + 1) * S)) > 2000) this.tiles.delete(k); }      // map files of districts far away that nobody has asked for in the last minute (after a jump that took too long over a slow network, the second try needs what has come in meanwhile)
+    for (const [k, t] of this.cells) { const d = this.gap(t, x, z); if (d > R_DROP && (d >= R || this.far.has(k))) { t.dispose(); this.cells.delete(k); if (--n <= 0) return; } }
   }
   /** Is this spot inside a house / on open water (built pieces only)? */
   houseAt(x, z) {
@@ -94,6 +91,7 @@ export class Region {
     const s = this.site; return !!s?.ready && this.nearCitadel(x, z, 520) && s.insideHouse(...s.Tinv(x, z));
   }
   waterAt(x, z) {
+    if (inWater(x, z)) return true;      // the lake beside the school
     for (const t of this.cells.values()) if (t.inB(x, z, 30) && t.water.some(w => pointInPoly(x, z, w))) return true;
     const s = this.site; if (!s?.ready || !this.nearCitadel(x, z, 520)) return false;
     const q = s.Tinv(x, z); return s.citadel.water.some(w => pointInPoly(...q, w.pts) && !(w.holes || []).some(h => pointInPoly(...q, h)));
@@ -101,12 +99,13 @@ export class Region {
   /** Before a jump: load and build everything around the landing spot. */
   async ensureAround(x, z, R = 230) {
     if (!this.index) await this.init();
-    const list = this.wanted(x, z, R);
+    const list = this.wanted(x, z, R), hold = this.hold = performance.now() + 15000, look = () => { if (this.spot) this.show(...this.spot); };      // hold: meanwhile update() would tear down again what is built here, because the player still stands somewhere else; look: what is new is not to be seen from there beside its light twin
+    try {
     await Promise.all(list.map(w => this.tile(w.cx, w.cz).promise).filter(Boolean));
     if (list.some(w => !this.tile(w.cx, w.cz).data)) throw new Error('Không tải được dữ liệu bản đồ của khu này.');
-    if (!this.cells.has('campus') && Math.max(Math.abs(x), Math.abs(z)) < CAMPUS + 60) { this.buildCampus(); await new Promise(r => setTimeout(r, 0)); }
-    if (this.nearCitadel(x, z, 1150)) { this.buildSite(); await new Promise(r => setTimeout(r, 0)); }
-    for (const w of list) { if (this.cells.has(w.k) || !this.tile(w.cx, w.cz).data) continue; this.buildCell(w); await new Promise(r => setTimeout(r, 0)); }
+    if (this.nearCitadel(x, z, 1150)) { this.buildSite(); look(); await new Promise(r => setTimeout(r, 0)); }
+    for (const w of list) { if (this.cells.has(w.k) || !this.tile(w.cx, w.cz).data) continue; this.buildCell(w); look(); await new Promise(r => setTimeout(r, 0)); }
+    } finally { if (this.hold === hold) this.hold = 0; }      // (another jump may have begun)
     this.next = 0;      // the first picture after the jump already hides what is far and shows what is near
   }
 }

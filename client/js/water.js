@@ -9,6 +9,7 @@ import { area, turned, boxOf, meet, clip, without, along, noise, triangles } fro
 import { hills, maizeRows, plantMaterial, PLANT } from './crops.js';
 import { treeMaterial } from './nature.js';
 import { SHEET } from './leaves.js';
+import { reeds } from './reeds.js';
 import { month } from './season.js';
 
 const LEVEL = 0.05, inside = (b, x, z) => x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3], len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), bell = (t) => t * t * (3 - 2 * t);
@@ -24,7 +25,7 @@ function study(d) {
   const lines = d.rivers.map(r => ({ w: r.w, p: r.p, box: boxOf(r.p) })), bodies = d.water.map((r, i) => {
     const b = { r, i, box: boxOf(r), A: Math.abs(area(r)), L: 0 }; for (const l of lines) if (meet(b.box, l.box)) for (let k = 0; k + 1 < l.p.length; k++) { const a = l.p[k], c = l.p[k + 1], n = Math.ceil(len(a, c) / 40); for (let j = 0; j < n; j++) { const t = (j + 0.5) / n, x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t; if (inside(b.box, x, z) && pointInPoly(x, z, r)) b.L += len(a, c) / n; } }
     const wide = b.L > 300 ? b.A / b.L : 0; b.kind = b.A > 1e6 && wide > 200 ? 'red' : wide && wide < 200 ? 'river' : b.A > 3e5 ? 'lake' : b.A > 25000 ? 'mere' : 'pond'; return b; });
-  const m = { bodies, course: null, bars: [] }; m.course = course(bodies.filter(b => b.kind === 'red'), lines); if (m.course) m.bars = bars(m.course); return m;
+  const m = { bodies, lines, course: null, bars: [] }; m.course = course(bodies.filter(b => b.kind === 'red'), lines); if (m.course) m.bars = bars(m.course); return m;
 }
 /** The middle line of the great river, smoothed, a point every 25 m: { p, d (direction), L and R (width to the left and right bank) }. */
 function course(red, lines) {
@@ -90,7 +91,7 @@ export function buildWater(town, ctx, cit) {
   const list = town.water.map(r => ({ r: turned(r), box: boxOf(r) })), lines = town.rivers;
   if (list.length || lines.length) {
     // streets that cross stay free of water: on a bridge as wide as its railings, elsewhere with the pavement
-    const rim = (a) => rc ? Math.min(a[0] - rc[0], rc[1] - a[0], a[1] - rc[2], rc[3] - a[1]) : 99, on = (a, b) => { const L = len(a, b) || 1, d = rim(b); return d > -0.5 && d < 13 ? [[b[0] + (b[0] - a[0]) / L * (d + 3), b[1] + (b[1] - a[1]) / L * (d + 3)]] : []; };      // a street that goes on in the next cell: its last metres here belong to that one
+    const rim = (a) => rc ? Math.min(a[0] - rc[0], rc[1] - a[0], a[1] - rc[2], rc[3] - a[1]) : 99, on = (a, b) => { const L = len(a, b) || 1, d = rim(b), e = [b[0] + (b[0] - a[0]) / L * (d + 3), b[1] + (b[1] - a[1]) / L * (d + 3)]; return d > -0.5 && d < 13 && rim(e) < d + 1 ? [e] : []; };      // a street that goes on in the next cell: its last metres here belong to that one (not one that ends here on its way inwards: its deck would open the shore)
     const streets = town.roads.map(r => ({ r, w: r.k !== 'r' ? r.w + 0.3 : town.spans?.includes(r) ? r.w + 0.9 : r.w >= 5 ? r.w + 3.4 : r.w + 0.4 })).map(s => ({ ...s, q: along([...on(s.r.p[1], s.r.p[0]), ...s.r.p, ...on(s.r.p.at(-2), s.r.p.at(-1))], s.w) })), decks = streets.flatMap(s => s.q), near = (b, pad = 0) => decks.filter(o => meet(o.box, b, pad)), wetAt = (x, z) => list.some(l => inside(l.box, x, z) && pointInPoly(x, z, l.r)) || lines.some(r => r.p.some((a, i) => { const c = r.p[i + 1]; if (!c) return false; const dx = c[0] - a[0], dz = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r.w / 2 - 0.3; }));
     const wall = (a, c) => ctx.coll.seg(a, c, 0.4, -1, 1.6), onEdge = (a, c) => rc && ((Math.abs(a[0] - c[0]) < 0.06 && (Math.abs(a[0] - rc[0]) < 0.06 || Math.abs(a[0] - rc[1]) < 0.06)) || (Math.abs(a[1] - c[1]) < 0.06 && (Math.abs(a[1] - rc[2]) < 0.06 || Math.abs(a[1] - rc[3]) < 0.06)));
     /** The parts of a → c that no street crosses: there the water's edge stops the player. */
@@ -106,17 +107,18 @@ export function buildWater(town, ctx, cit) {
       }
     };
     for (const l of list) {
-      const tr = triangles(l.r); if (!tr.length) continue; const big = tr.slice().sort((a, b) => area(b) - area(a)).slice(0, 3).map(t => [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3]), body = MAP?.bodies.find(b => big.filter(c => inside(b.box, c[0], c[1]) && pointInPoly(c[0], c[1], b.r)).length * 2 > big.length), A = body ? body.A : Math.abs(area(l.r)); l.kind = body ? body.kind : A > 3e5 ? 'lake' : A > 25000 ? 'mere' : 'pond'; l.body = body;
+      const tr = triangles(l.r); if (!tr.length) continue; const big = tr.slice().sort((a, b) => area(b) - area(a)).slice(0, 3).map(t => [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3]), body = MAP?.bodies.find(b => big.filter(c => inside(b.box, c[0], c[1]) && pointInPoly(c[0], c[1], b.r)).length * 2 > big.length), A = body ? body.A : Math.abs(area(l.r)); l.kind = body ? body.kind : A > 3e5 ? 'lake' : A > 25000 ? 'mere' : 'pond'; l.body = body; if (l.kind === 'pond' && town.data.vic && MAP?.lines.some(r => r.w > 10 && r.p.some((a, i) => { const c = r.p[i + 1], L = c && len(a, c); return L > 0 && l.r.some(q => { const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (c[0] - a[0]) + (q[1] - a[1]) * (c[1] - a[1])) / (L * L))); return Math.hypot(q[0] - a[0] - (c[0] - a[0]) * t, q[1] - a[1] - (c[1] - a[1]) * t) < 12; }); }))) l.kind = 'river';      // the traced canal in the school's square: pieces of the river that goes on outside
       if (!MAP?.course && l.kind === 'red') l.kind = 'lake'; const silty = l.kind === 'red', holes = near(l.box), uv = silty ? (q) => { const f = flow(q[0], q[1]); return [f[0], f[1]]; } : plan, col = HUE[l.kind];
       for (const t of tr) for (const p of holes.length ? without([t], holes) : [t]) flat(silty ? red : still, p, LEVEL, uv, col);
       // its edge: every few metres a point with the direction to the land
       const [o, i_] = silty ? [4.6, 3.4] : l.kind === 'pond' ? [0.9, 0.8] : [1.8, 1.4], tone = silty ? [0.95, 0.84, 0.74] : [0.5, 0.52, 0.4], n = l.r.length, nor = l.r.map((a, i) => { const c = l.r[(i + 1) % n], L = len(a, c) || 1; return [(c[1] - a[1]) / L, -(c[0] - a[0]) / L]; });
+      const slit = l.r.map((a, i) => { const c = l.r[(i + 1) % n]; return len(a, c) > 0.05 && !onEdge(a, c) && pointInPoly((a[0] + c[0]) / 2 + nor[i][0] * 0.3, (a[1] + c[1]) / 2 + nor[i][1] * 0.3, l.r); }), free = (i) => slit[i] || onEdge(l.r[i], l.r[(i + 1) % n]);      // water on both sides: a slit that joins an island to the outer line (tools/lake-shore.mjs)
       for (let i = 0; i < n; i++) {
-        const a = l.r[i], c = l.r[(i + 1) % n], L = len(a, c); if (L < 0.05) continue; if (onEdge(a, c)) { rimWall(l.r, a, c, nor[i], L); continue; } const pn = (j, k) => { const e0 = l.r[(j - 1 + n) % n], e1 = l.r[j % n], e2 = l.r[(j + 1) % n], A0 = onEdge(e0, e1) ? null : nor[(j - 1 + n) % n], A1 = onEdge(e1, e2) ? null : nor[j % n], s = A0 && A1 ? [A0[0] + A1[0], A0[1] + A1[1]] : A0 || A1 || k, m = Math.hypot(s[0], s[1]); if (m < 0.35) return k; const q = Math.min(1.5, 2 / m) / m; return A0 && A1 ? [s[0] * q, s[1] * q] : s; }, m = Math.max(1, Math.round(L / (silty ? 7 : 4))), P = [], N = [], n0 = pn(i, nor[i]), n1 = pn(i + 1, nor[i]);
+        const a = l.r[i], c = l.r[(i + 1) % n], L = len(a, c); if (L < 0.05 || slit[i]) continue; if (onEdge(a, c)) { rimWall(l.r, a, c, nor[i], L); continue; } const pn = (j, k) => { const A0 = free((j - 1 + n) % n) ? null : nor[(j - 1 + n) % n], A1 = free(j % n) ? null : nor[j % n], s = A0 && A1 ? [A0[0] + A1[0], A0[1] + A1[1]] : A0 || A1 || k, m = Math.hypot(s[0], s[1]); if (m < 0.35) return k; const q = Math.min(1.5, 2 / m) / m; return A0 && A1 ? [s[0] * q, s[1] * q] : s; }, m = Math.max(1, Math.round(L / (silty ? 7 : 4))), P = [], N = [], n0 = pn(i, nor[i]), n1 = pn(i + 1, nor[i]);
         for (let k = 0; k <= m; k++) { const t = k / m; P.push([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]); N.push(k === 0 ? n0 : k === m ? n1 : nor[i]); }
-        const open = (k) => { const x = (P[k][0] + P[k + 1][0]) / 2 + nor[i][0] * 1.5, z = (P[k][1] + P[k + 1][1]) / 2 + nor[i][1] * 1.5; return list.some(w => w !== l && inside(w.box, x, z) && pointInPoly(x, z, w.r)); }; for (let k = 0, from = 0; k <= m; k++) if (k === m || open(k)) { if (k > from) { shut(P[from], P[k], wall); shore(P.slice(from, k + 1), N.slice(from, k + 1), o, i_, tone, hash(a[0], a[1], 9) * 40 + from * L / m); } from = k + 1; }      // where two bodies of water touch there is no bank
+        const at = (k, q) => [P[k][0] + (P[k + 1][0] - P[k][0]) * q, P[k][1] + (P[k + 1][1] - P[k][1]) * q], open = (k, q = 0.5, d = 1.5) => { const p = at(k, q), x = p[0] + nor[i][0] * d, z = p[1] + nor[i][1] * d; return list.some(w => w !== l && inside(w.box, x, z) && pointInPoly(x, z, w.r)); }; for (let k = 0, from = 0; k <= m; k++) if (k === m || open(k)) { if (k > from) { shut(P[from], P[k], wall); shore(P.slice(from, k + 1), N.slice(from, k + 1), o, i_, tone, hash(a[0], a[1], 9) * 40 + from * L / m); } from = k + 1; if (k < m) for (let j = 0, h = Math.max(1, Math.round(L / m)); j < h; j++) if (!open(k, (j + 0.5) / h, 0.35)) shut(at(k, j / h), at(k, (j + 1) / h), wall); }      // where two bodies of water touch there is no bank; a narrow strip of land between them keeps its walls
       }
-      if (!silty) plants(town, ctx, l, A, weed, near);
+      if (!silty) plants(town, ctx, l, A, weed, near); if (l.kind === 'lake') reeds(town, ctx, l, free, near);
     }
     // rivers drawn as lines, where they are not part of a wider water
     for (const r of lines) {

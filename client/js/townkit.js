@@ -99,8 +99,8 @@ export const INSIDE = { 1: 16, 2: 16, 11: 16, 10: 16, 37: 16, 41: 16, 46: 16, 8:
  * One texture with every kind of bay of a Vietnamese town house (one bay ≈ 2.4 m wide, one storey high).
  * Where the texture is transparent the wall shows its own paint colour (see frontMaterial).
  */
-export function frontAtlas() {
-  return canvasTex(TILE * COLS, TILE * ROWS, (g) => {
+export function frontAtlas(paint = (draw) => canvasTex(TILE * COLS, TILE * ROWS, draw)) {      // paint: night.js lets the same painters paint where it shines at night
+  return paint((g) => {
     const S = TILE, R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     const slab = () => { R('rgba(196,190,178,0.016)', 0, 0, S, S); R('rgba(0,0,0,0.16)', 0, 0, S, 5); R('rgba(255,255,255,0.16)', 0, 5, S, 4); R('rgba(0,0,0,0.07)', 0, 9, S, 3); };
     const glass = (x, y, w, h, dark = 0) => { const gr = g.createLinearGradient(0, y, 0, y + h); (dark ? ['#5d6f79', '#36434b', '#1c2429'] : ['#93a8b3', '#5f737e', '#2f3b43']).forEach((c, i) => gr.addColorStop(i / 2, c)); g.fillStyle = gr; g.fillRect(x, y, w, h); if (w > 60) for (let i = 0; i < 4; i++) R(`rgba(222,210,184,${0.16 + (i % 2) * 0.1})`, x + w * (0.02 + i * 0.07), y, w * 0.07, h); g.fillStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(x + w * 0.5, y); g.lineTo(x + w * 0.72, y); g.lineTo(x + w * 0.4, y + h); g.lineTo(x + w * 0.18, y + h); g.fill(); R('rgba(0,0,0,0.34)', x, y, w, 3); R('rgba(0,0,0,0.2)', x, y, 3, h); };

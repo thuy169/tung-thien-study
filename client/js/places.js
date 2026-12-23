@@ -3,7 +3,7 @@
 // arrival.js moves the player aside when something stands on the spot; the place looked at stays the same.
 import { lonLatToWorld, headingToYaw } from './geo.js';
 const POINTS = [
-  { name: 'Trung Sơn Trầm – phố quanh trường', lon: 105.488390, lat: 21.109008, heading: 232, camDistance: 40, group: 'Các khu của Sơn Tây' },
+  { name: 'Trung Sơn Trầm – phố quanh trường', lon: 105.488365, lat: 21.109069, heading: 232, camDistance: 40, group: 'Các khu của Sơn Tây' },
   { name: 'Sơn Lộc', lon: 105.492975, lat: 21.111250, heading: 275, camDistance: 40, group: 'Các khu của Sơn Tây' },
   { name: 'Chùa Thông – Cầu Trì', lon: 105.504091, lat: 21.128192, heading: 321, camDistance: 18, group: 'Các khu của Sơn Tây' },
   { name: 'Bến xe Sơn Tây', lon: 105.509354, lat: 21.130637, heading: 228, camDistance: 18, group: 'Các khu của Sơn Tây' },
@@ -16,6 +16,8 @@ const POINTS = [
   { name: 'Vườn hoa ngã ba Chùa Thông – Quốc lộ 32', lon: 105.510939, lat: 21.131908, heading: 87, camDistance: 18, group: 'Các khu của Sơn Tây' },
   { name: 'Nhà thờ Sơn Lộc', lon: 105.488151, lat: 21.111812, heading: 117, camDistance: 37, group: 'Các khu của Sơn Tây' },
   { name: 'Đền Và', lon: 105.485185, lat: 21.138141, heading: 27, camDistance: 16, group: 'Các khu của Sơn Tây' },
+  { name: 'Hồ Đồng Mô', lon: 105.454995, lat: 21.080246, heading: 195, camDistance: 40, group: 'Các khu của Sơn Tây' },
+  { name: 'Đập hồ Đồng Mô', lon: 105.469566, lat: 21.081031, heading: 245, camDistance: 40, group: 'Các khu của Sơn Tây' },
   { name: 'Nhà thờ Sơn Tây (chính toà Hưng Hoá)', lon: 105.505686, lat: 21.142949, heading: 89, camDistance: 24, group: 'Thành cổ và trung tâm Sơn Tây' },
   { name: 'Vườn hoa – Tượng đài Ngô Quyền', lon: 105.505361, lat: 21.141448, heading: 261, camDistance: 25, group: 'Thành cổ và trung tâm Sơn Tây' },
   { name: 'Trung tâm Văn hóa – Thể thao Sơn Tây', lon: 105.502782, lat: 21.140581, heading: 312, camDistance: 26, tilt: 11, group: 'Thành cổ và trung tâm Sơn Tây' },

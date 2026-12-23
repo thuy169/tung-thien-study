@@ -92,7 +92,7 @@ export function buildWing(W, spec) {
       const rf = sg.fv.sub(b.u0, cw);
       const uLen = b.u1 - b.u0, vLen = D - cw;
       if (b.type === 'stair') stairs(W, rf, uLen, vLen, k, F);
-      else if (!skip || room.double) W.furnish(room, rf, uLen, vLen, y, wallTop, { k, wing: spec.name, corridorPoint: sg.fv.p((b.u0 + b.u1) / 2, cw), w0: wallFrame(rf, W0, B0, 0), w1: wallFrame(rf, W1, B1, uLen), doors, back, B0, B1 });      // (w0, w1: the party walls, which stand askew at the bends)
+      else if (!skip || room.double) { W.lod.room(spec.name, k, spec.view); W.furnish(room, rf, uLen, vLen, y, wallTop, { k, wing: spec.name, corridorPoint: sg.fv.p((b.u0 + b.u1) / 2, cw), w0: wallFrame(rf, W0, B0, 0), w1: wallFrame(rf, W1, B1, uLen), doors, back, B0, B1 }); W.lod.all(); }      // (w0, w1: the party walls, which stand askew at the bends)
       if (room.label && t !== 'joint') {
         const [lx, lz] = sg.fv.p(b.u0 + Math.min(2.2, uLen / 2), cw - 0.115);
         W.addLabel(room.label, room.sub || '', lx, y + 2.6, lz, sg.fv.planeRy(0, -1));

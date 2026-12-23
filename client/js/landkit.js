@@ -51,6 +51,8 @@ export class Kit {
     if (floor) this.floor([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], y1);
   }
   wall(u0, u1, v0, v1, y0, y1) { const c = this.p((u0 + u1) / 2, (v0 + v1) / 2); this.ctx.coll.box(c[0], c[1], Math.max(0.06, Math.abs(u1 - u0) / 2), Math.max(0.06, Math.abs(v1 - v0) / 2), this.f.dx, this.f.dz, y0, y1); }
+  /** A lamp that shines in the evening (night.js): halo = size of the glow round it, pool 0 = no light on the ground of its own, flood = [strength, reach] of a light that is only there for a building. */
+  glow(u, v, y, o) { const [x, z] = this.p(u, v); (this.ctx.glow ||= []).push([x, y, z, o]); }
   floor(pts, y) { if (this.S.first) this.ctx.floor(pts.map(q => this.p(...q)), y); }
   /** Slope rising along v. */
   ramp(u0, u1, v0, v1, y0, y1) { if (this.S.first) this.ctx.world.fl.ramp(this.f, u0, u1, v0, v1, y0, y1); }

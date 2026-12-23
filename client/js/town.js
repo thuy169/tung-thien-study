@@ -14,12 +14,14 @@ import { buildVillage, isOldHouse } from './village.js';
 import { buildTownHouses, rowHouses, blockOutlines, parkBikes, clean } from './housebits.js';
 import { pavements, laneColour, isConcrete, treePit, covers, poles, trafficSigns, medians, gardenWalls, hedgeBox } from './streetbits.js';
 import { asphaltMap, pavementMap, cementMap, brickLaneMap, earthMap, treeMaterial, treeGeometry, bikeGeometry, STREET_KINDS } from './nature.js';
-import { gardens, growTrees, woodKind } from './trees.js';
+import { gardens, growTrees, woodKind, crownTree, gardenKind } from './trees.js';
+import { WALKIN, plotOf } from './schoolshops.js';
+import { heap, planks } from './heaps.js';
 import { buildWater } from './water.js';
 import { buildFields } from './fields.js';
 
 export const SONTAY = { id: 'sontay', name: 'Sơn Tây', ox: 1812, oz: -3322, radius: 470, file: 'data/sontay.json' };
-const DECK = lin('#a8a49b');
+const DECK = lin('#a8a49b'), WALKS = WALKIN.map(plotOf);      // WALKS: outlines of the shops and homes near the school, which are not in the cells
 /** Places to travel to (local coordinates; yaw = the way the player looks). */
 export const TOWN_PLACES = [
   ...CITADEL.places,
@@ -86,13 +88,14 @@ export class Town {
     this.med = (d.med || []).map(r => ({ w: r.w, p: r.p.map(m) }));
     this.houses = d.buildings.map(b => ({ ...b, r: b.r.map(m) }));
     this.blocks = blockOutlines(this.houses); if (this.blocks.length) this.houses = this.houses.filter(h => !this.blocks.includes(h));      // only their yard is drawn
+    this.blocks.push(...(d.yard || []).map(r => ({ r: r.map(m) })));
     // rows of houses put along the streets where the map data has none (tools/fill-houses.mjs), and low walls where no house can stand
     for (const w of d.fill || []) rowHouses(w, this.houses);
     for (const h of this.houses) h.vil = isOldHouse(h);
-    this.walls = (d.wall || []).map(unpackRow);
+    this.walls = [...(d.wall || []).map(unpackRow), ...(d.tw || []).map(([h, c, ...p]) => Object.assign(p.map(m), { h, c }))];      // tw: walls that were seen, with their height and colour
     const span = this.roads.filter(r => r.k === 'r' && /^Cầu /.test(r.n || '') && !/Trì|Cầu Hang/.test(r.n));      // on the bridge and its ramps stands no row of houses
     if (span.length) { const near = (q) => span.some(r => r.p.some((a, i) => { const c = r.p[i + 1]; if (!c) return false; const dx = c[0] - a[0], dz = c[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dz * t) < r.w / 2 + 16; })); this.houses = this.houses.filter(h => !h.row || !near(h.r[0])); this.walls = this.walls.filter(w => !near(w[0])); this.spans = span; }
-    this.green = d.green.map(g => ({ k: g.k, r: g.r.map(m) })); this.water = [...d.water, ...(d.pond || [])].map(r => r.map(m)); this.plaza = d.plaza.map(r => r.map(m));
+    this.green = d.green.map(g => ({ ...g, r: g.r.map(m) })); this.water = [...d.water, ...(d.pond || [])].map(r => r.map(m)); this.plaza = d.plaza.map(r => r.map(m));
     this.rivers = d.rivers.map(r => ({ w: r.w, p: r.p.map(m) })); this.labels = d.labels.map(l => ({ ...l, p: m(l.p) }));
     // helpers shared with citadel.js
     const b = this.b = new Builder();
@@ -126,7 +129,7 @@ export class Town {
     root.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); });
     root.updateMatrixWorld(true);
   }
-  insideHouse(x, z) { for (const i of this.bGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []) if (pointInPoly(x, z, this.houses[i].r)) return true; return false; }
+  insideHouse(x, z) { if (this.data.vic && WALKS.some(q => pointInPoly(x, z, q))) return true; for (const i of this.bGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []) if (pointInPoly(x, z, this.houses[i].r)) return true; return false; }
   /** Is something there already, a house or a surveyed place that the street puts nothing in front of? */
   taken(x, z) { return this.insideHouse(x, z) || this.clear.some(q => pointInPoly(x, z, q)); }
 
@@ -141,14 +144,15 @@ export class Town {
       const earth = new Mesher(); earth.poly(outline, 0, [1, 1, 1], 5, cit.moatOuter ? [cit.moatOuter] : []);
       put(root, earth, rc && this.houses.length < 12 ? SH.field : SH.ground, { cast: false });
     }
-    const yard = new Mesher(), court = this.court = new Mesher();      // yards of the old village; of all other houses (buildRoads adds the edges of the streets to them)
-    for (const h of [...this.houses, ...this.blocks]) { if (h.vil) continue; const c = centroid(h.r), o = h.v ? 2.2 : 3.4, k = 0.93 + hash(c[0], c[1]) * 0.1; (h.v ? yard : court).poly(h.r.map(p => { const dx = p[0] - c[0], dz = p[1] - c[1], l = Math.hypot(dx, dz) || 1; return [p[0] + dx / l * o * 1.3, p[1] + dz / l * o * 1.3]; }), 0.008, h.v ? [k * 1.02, k * 0.84, k * 0.72] : [k, k, k], 4); }
-    put(root, yard, SH.yard, { cast: false });
+    const yard = new Mesher(), soil = new Mesher(), court = this.court = new Mesher();      // yards of the old village; of all other houses (buildRoads adds the edges of the streets to them)
+    for (const h of [...this.houses, ...this.blocks]) { if (h.vil) continue; const c = centroid(h.r), o = h.v ? 2.2 : h.rt ? 1.2 : 3.4, k = 0.93 + hash(c[0], c[1]) * 0.1; (h.v ? yard : court).poly(h.r.map(p => { const dx = p[0] - c[0], dz = p[1] - c[1], l = Math.hypot(dx, dz) || 1; return [p[0] + dx / l * o * 1.3, p[1] + dz / l * o * 1.3]; }), 0.008, h.v ? [k * 1.02, k * 0.84, k * 0.72] : [k, k, k], 4); }
     const grass = new Mesher(), pav = new Mesher();
     for (const g of this.green) {
       if (g.r.length < 3 || g.k === 'f') continue;      // fields: fields.js
-      grass.poly(g.r, 0.012, g.k === 'p' ? [0.75, 1.15, 0.7] : g.k === 'w' ? [0.7, 0.85, 0.7] : [1, 1, 1], 3);
+      if (g.k === 'c' || g.k === 'e') { const k = 0.9 + hash(Math.round(g.r[0][0] / 30), Math.round(g.r[0][1] / 30), 6) * 0.1; if (g.k === 'c') court.poly(g.r, 0.0125, [k, k, k * 0.98], 4); else soil.poly(g.r, 0.0125, [k * 1.16, k * 1.08, k], 5); continue; }      // c: concrete yards, e: bare earth
+      grass.poly(g.r, 0.012, g.k === 'p' ? [0.75, 1.15, 0.7] : g.k === 'w' ? [0.7, 0.85, 0.7] : g.k === 'o' ? [0.86, 0.86, 0.6] : [1, 1, 1], 3);      // o: gardens, m: grass without trees
     }
+    put(root, yard, SH.yard, { cast: false }); if (soil.p.length) put(root, soil, SH.soil ||= Object.assign(SH.earth.clone(), { polygonOffsetFactor: -1.4, polygonOffsetUnits: -1.4, name: 'townSoil' }), { cast: false });
     for (const p of cit.lawns) grass.poly(p.pts, 0.012, [1, 1, 1], 3, p.holes || []);
     put(root, grass, SH.lawn, { cast: false });
     for (const p of this.plaza) pav.poly(p, 0.02, [1, 1, 1], 3);
@@ -245,7 +249,7 @@ export class Town {
         if (r.w >= 8 || r.o) {
           if (own.has(r.n)) nextTree = Infinity;
           for (; nextTree <= acc + L; nextTree += r.o ? 22 : 17, side = r.o ? 1 : -side) { const [x, z] = at(nextTree - acc, side); if (!this.taken(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 40) && !this.onRoad(x, z, 0.4)) { ctx.trees.push([x, z, 0.8 + hash(x, z) * 0.5, 1]); if (!old) treePit(asph, x, z, dx, dz); } }
-          for (; nextLamp <= acc + L; nextLamp += 34) { const sd = r.o || Math.round(nextLamp / 34) % 2 ? 1 : -1, [x, z] = at(nextLamp - acc, sd); if (!this.taken(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 20) && !this.onRoad(x, z, 0.3)) ctx.lamps.push([x, z, Math.atan2(-dx * sd, dz * sd)]); }
+          for (; nextLamp <= acc + L && !r.nv; nextLamp += 34) { const sd = r.o || Math.round(nextLamp / 34) % 2 ? 1 : -1, [x, z] = at(nextLamp - acc, sd); if (!this.taken(x, z) && this.inB(x, z, this.cfg.rect ? 6 : 20) && !this.onRoad(x, z, 0.3)) ctx.lamps.push([x, z, Math.atan2(-dx * sd, dz * sd)]); }
         }
         acc += L;
       }
@@ -267,7 +271,7 @@ export class Town {
       for (let j = 0; j < n; j++) for (const sd of [-1, 1]) { const s = (2 * j + 1) * h, o = r.w / 2 + 0.35, x = a[0] + dx * s - dz * o * sd, z = a[1] + dz * s + dx * o * sd; if (!this.inB(x, z) || this.onRoad(x, z, 0.1) || crossing(x, z, r, 3)) continue; extra.box(x, z, dx, dz, h + 0.02, 0.16, 0, 0.62, [0.62, 0.62, 0.59]); extra.box(x, z, dx, dz, h + 0.02, 0.05, 0.95, 1.05, [0.45, 0.5, 0.55]); extra.box(x, z, dx, dz, 0.05, 0.05, 0.6, 1.05, [0.45, 0.5, 0.55]); ctx.coll.box(x, z, h, 0.2, dx, dz, 0, 1.4); }
     }
     // streets surveyed by eye (tools/survey): walls, gates, canopies as boxes; their own trees
-    for (const [x, z, dx, dz, hu, hv, y0, y1, col, solid] of this.data.box || []) { const c = lin(col); if (y0 <= 1 && y1 < 2 && c[1] > c[0] * 1.6 && c[1] > c[2] * 3) hedgeBox(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); else extra.box(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); if (y0 > 2) extra.quad(...[[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([u, v]) => [x / 10 + dx * u - dz * v, y0, z / 10 + dz * u + dx * v]), null, c.map(v => v * 0.6), [0, -1, 0]); if (solid) ctx.coll.box(x / 10, z / 10, hu, Math.max(hv, 0.12), dx, dz, y0, y1); }
+    for (const [x, z, dx, dz, hu, hv, y0, y1, col, solid] of this.data.box || []) { const c = lin(col); if (solid === 2) heap(extra, x / 10, z / 10, dx, dz, hu, hv, y1, c); else if (solid === 3) planks(extra, x / 10, z / 10, dx, dz, hu, hv, y1, c); else if (y0 <= 1 && y1 < 3 && c[1] > c[0] * 1.6 && c[1] > c[2] * 3) hedgeBox(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); else extra.box(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); if (y0 > 2) extra.quad(...[[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([u, v]) => [x / 10 + dx * u - dz * v, y0, z / 10 + dz * u + dx * v]), null, c.map(v => v * 0.6), [0, -1, 0]); if (solid) ctx.coll.box(x / 10, z / 10, hu, Math.max(hv, 0.12), dx, dz, y0, y1); }
     for (const [x, z, k, kind] of this.data.tree || []) if (!this.onRoad(x / 10, z / 10, 0.4) && !this.insideHouse(x / 10, z / 10)) { ctx.trees.push([x / 10, z / 10, k, 1, kind]); let best = 14, d = null; for (const r of this.roads) if (r.k === 'r' && r.w >= 7) for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], c = r.p[i + 1], ux = c[0] - a[0], uz = c[1] - a[1], l = Math.hypot(ux, uz) || 1, t = Math.max(0, Math.min(l, ((x / 10 - a[0]) * ux + (z / 10 - a[1]) * uz) / l)), e = Math.hypot(x / 10 - a[0] - ux / l * t, z / 10 - a[1] - uz / l * t) - r.w / 2; if (e < best) { best = e; d = [ux / l, uz / l]; } } if (d) treePit(asph, x / 10, z / 10, ...d); }
     for (const [X, Z] of this.data.palm || []) { const x = X / 10, z = Z / 10; extra.box(x, z, 1, 0, 0.2, 0.2, 0, 6.4, [0.42, 0.38, 0.32]); for (let i = 0; i < 9; i++) { const a = i * 0.698, u = Math.cos(a), v = Math.sin(a); extra.quad([x - v * 0.3, 6.5, z + u * 0.3], [x + v * 0.3, 6.5, z - u * 0.3], [x + u * 1.5 + v * 0.4, 7.3, z + v * 1.5 - u * 0.4], [x + u * 1.5 - v * 0.4, 7.3, z + v * 1.5 + u * 0.4], null, [0.09, 0.24, 0.07], [0, 1, 0]); extra.quad([x + u * 1.5 - v * 0.4, 7.3, z + v * 1.5 + u * 0.4], [x + u * 1.5 + v * 0.4, 7.3, z + v * 1.5 - u * 0.4], [x + u * 2.8, 6.2, z + v * 2.8], [x + u * 2.8, 6.2, z + v * 2.8], null, [0.08, 0.21, 0.06], [0, 1, 0]); } ctx.coll.post(x, z, 0.22, 3); }
     put(root, extra, ctx.SH.plain); put(root, asph, ctx.SH.asphalt, { cast: false });
@@ -310,15 +314,17 @@ export class Town {
   buildGreenery(ctx, cit) {
     const bare = (this.data.bare || []).map(r => r.map(p => [p[0] / 10, p[1] / 10]));      // the grounds of a hand-made building bring their own trees
     for (const g of this.green) {
-      if (g.k !== 'w' && g.k !== 'g') continue;
+      if (g.k !== 'w' && g.k !== 'g' && g.k !== 'o') continue;
       const xs = g.r.map(p => p[0]), zs = g.r.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-      const step = this.cfg.rect ? (g.k === 'w' ? 11 : 20) : g.k === 'w' ? 8 : 15;
+      const step = g.s || (g.k === 'o' ? 7 : 0) || (this.cfg.rect ? (g.k === 'w' ? 11 : 20) : g.k === 'w' ? 8 : 15);
       for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) {
         const px = x + hash(x, z) * step, pz = z + hash(z, x) * step;
-        if (pointInPoly(px, pz, g.r) && !this.insideHouse(px, pz) && !this.onRoad(px, pz, 1.5) && !cit.blocked(px, pz) && !bare.some(r => pointInPoly(px, pz, r))) ctx.trees.push([px, pz, 0.9 + hash(px, pz, 3) * 0.7, 1, woodKind(px, pz)]);
+        if (pointInPoly(px, pz, g.r) && !this.insideHouse(px, pz) && !this.onRoad(px, pz, 1.5) && !cit.blocked(px, pz) && !bare.some(r => pointInPoly(px, pz, r))) ctx.trees.push(g.k === 'o' ? [px, pz, 0.75 + hash(px, pz, 3) * 0.4, 1, g.t || gardenKind(px, pz)] : [px, pz, 0.9 + hash(px, pz, 3) * 0.7, 1, woodKind(px, pz)]);
       }
     }
-    if (this.cfg.rect) gardens(this, ctx, (x, z) => cit.blocked(x, z) || bare.some(r => pointInPoly(x, z, r)) || this.water.some(r => pointInPoly(x, z, r)));
+    for (const [x, z, r, kind] of this.data.tr || []) if (!this.insideHouse(x / 10, z / 10) && !this.onRoad(x / 10, z / 10, 0.4)) ctx.trees.push(crownTree(x / 10, z / 10, r, kind));      // single trees that were seen
+    for (const [x, z, a] of this.data.lp || []) ctx.lamps.push([x / 10, z / 10, a]);
+    if (this.cfg.rect && !this.data.vic) gardens(this, ctx, (x, z) => cit.blocked(x, z) || bare.some(r => pointInPoly(x, z, r)) || this.water.some(r => pointInPoly(x, z, r)));
     buildFields(this, ctx);      // rice, vegetables, maize by the month: when everything stands that they must leave out
     growTrees(ctx);      // trees.js draws them all, near and far; nothing is left for buildInstances
   }

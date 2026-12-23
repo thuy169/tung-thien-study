@@ -2,16 +2,15 @@
 // Every boat has two places: whoever boards first steers, a friend can sit beside them.
 // No extra network messages: the boat number travels in the player's state ("bk"): 10 + n = steering boat n, 30 + n = passenger.
 import * as THREE from 'three';
-import { Sculpt, loft, tube, ball, roundBox, curve, sectionXY } from './shapes.js';
+import { LAKE, onLake } from './schoollake.js';
+import { Sculpt, loft, curve, sectionXY } from './shapes.js';
+import { Kit, Rig, Flock, SKIN, MANY, tube, ball, roundBox, lower, thin, dyed } from './carlod.js';      // shapes for near and far
 
 const WATER = -0.55, DECK = 0.12;
 export const DOCK = { x: -58, gate: 1.7, z0: 145.2, z1: 157, head: [-69.5, -46.5, 157, 160] };
 // the lake, as a closed outline (school shore, then the far bank)
 // (the real lake lies west and south-west of the school plot; the shore runs a few metres outside the plot boundary)
-const LAKE = [[3.4, 154.4], [6, 146.6], [-58, 146.6], [-78, 146.6], [-86.6, 134.2], [-88.6, 120], [-81.6, 106.2], [-88.4, 98.6], [-93, 95.6], [-112, 101.6], [-124.5, 97.5], [-128.6, 87], [-130.6, 52], [-132.6, 22], [-125.5, 5.4], [-107.4, -10.5], [-64.4, -45.5], [-50.6, -58.2], [-50.6, -63.4],
-  [-190, -63.4], [-193, -10], [-190, 50], [-194, 110], [-180, 160], [-140, 192], [-80, 202], [-36, 199.4]];     // the east end stops short of ĐT416 (roads.js)
-export const FAR_BANK = LAKE.slice(19);
-const ISLAND = { x: -135, z: 160, r: 7.5 };
+// (its real banks: schoollake.js)
 const KINDS = [
   { kind: 'swan', color: 0xfbfaf6, name: 'thiên nga trắng' }, { kind: 'row', color: 0x2f6f9f, name: 'thuyền xanh' }, { kind: 'duck', color: 0xffcf33, name: 'vịt vàng' }, { kind: 'row', color: 0xa8432f, name: 'thuyền đỏ' },
   { kind: 'swan', color: 0xf6b3c6, name: 'thiên nga hồng' }, { kind: 'row', color: 0x3f7d4a, name: 'thuyền xanh lá' },
@@ -31,8 +30,9 @@ function hull(L, w, top, keel, floor, t = 0.045, n = 2.6, N = 14) {
   }
   return loft(rings);
 }
-function swanBoat(hex, duck) {
-  const s = new Sculpt(), c = new THREE.Color(hex), shade = c.clone().multiplyScalar(0.86).getHex(), trim = duck ? 0x2b6cb0 : 0x2f86c9;
+/** The kits of the boats: white pieces of tint 1 get the boat's colour. */
+function swanBoat(duck) {
+  const hex = 0xffffff, own = new Kit().as('gloss', 1), rest = new Kit().as('gloss'), s = { add: (g, c, ...at) => { (c === hex || c === shade ? own : rest).add(g, c, ...at); return s; }, pair: (g, c, ...at) => { rest.pair(g, c, ...at); return s; } }, shade = new THREE.Color().setScalar(0.86).getHex(), trim = duck ? 0x2b6cb0 : 0x2f86c9;
   const w = curve([[0, 0.1], [0.06, 0.36], [0.2, 0.66], [0.45, 0.8], [0.8, 0.72], [0.95, 0.5], [1, 0.28]]), top = curve([[0, 0.42], [0.2, 0.36], [0.6, 0.36], [0.85, 0.46], [1, 0.62]]), keel = curve([[0, 0.02], [0.12, -0.2], [0.8, -0.2], [1, 0.08]]);
   s.add(hull(3, w, top, keel, 0.04), hex);
   s.add(hull(3.04, u => w(u) + 0.02, () => 0.12, u => Math.min(0.05, keel(u) + 0.1), -1), trim);                       // water line stripe
@@ -42,7 +42,7 @@ function swanBoat(hex, duck) {
   s.add(ball(0.5, 0.24, 0.4, 24, 16), hex, [0, 0.4, 1.2]);
   // folded wings: three rows of feathers on each side
   for (const side of [-1, 1]) for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) {
-    s.add(ball(0.05, 0.17 - r * 0.02, 0.36 - r * 0.04, 16, 10), r % 2 ? shade : hex, [side * (0.79 + r * 0.025 - i * 0.02), 0.3 + r * 0.11, -0.28 + i * 0.32 + r * 0.06], [-0.32, side * -0.07, side * -0.14]);
+    s.add(ball(0.05, 0.17 - r * 0.02, 0.36 - r * 0.04, 12, 8), r % 2 ? shade : hex, [side * (0.79 + r * 0.025 - i * 0.02), 0.3 + r * 0.11, -0.28 + i * 0.32 + r * 0.06], [-0.32, side * -0.07, side * -0.14]);
   }
   if (duck) {
     s.add(tube([[0, 0.35, -1.16], [0, 0.72, -1.22], [0, 1.02, -1.24]], t => 0.27 - t * 0.08), hex);
@@ -59,38 +59,39 @@ function swanBoat(hex, duck) {
   }
   // seats, pedals, steering lever, canopy
   for (const x of [-0.34, 0.34]) {
-    s.add(roundBox(0.56, 0.1, 0.46), trim, [x, 0.35, 0.22]); s.add(roundBox(0.56, 0.5, 0.09), trim, [x, 0.62, 0.48], [0.16, 0, 0]); s.add(roundBox(0.5, 0.26, 0.4), 0xe4e6e8, [x, 0.18, 0.24]);
+    s.add(roundBox(0.56, 0.1, 0.46, 6), trim, [x, 0.35, 0.22]); s.add(roundBox(0.56, 0.5, 0.09, 6), trim, [x, 0.62, 0.48], [0.16, 0, 0]); s.add(roundBox(0.5, 0.26, 0.4), 0xe4e6e8, [x, 0.18, 0.24]);
   }
   s.add(tube([[-0.62, 0.22, -0.52], [0.62, 0.22, -0.52]], 0.016), 0xa9adb3); s.add(tube([[0, 0.05, -0.2], [0, 0.48, -0.16]], 0.014), 0xa9adb3); s.add(ball(0.035), 0x222222, [0, 0.5, -0.16]);
   for (const x of [-0.45, -0.23, 0.23, 0.45]) s.add(roundBox(0.12, 0.03, 0.1), 0x2a2a2e, [x, 0.22 + (x * 100 % 2 ? 0.09 : -0.07), -0.52]);
   for (const x of [-0.64, 0.64]) for (const z of [-0.62, 0.82]) s.add(tube([[x, 0.34, z], [x * 0.95, 1.46, z]], 0.017), 0xe9ebee);
   const R = []; for (const [k, y] of [[0.0, 1.62], [0.5, 1.61], [0.85, 1.57], [1, 1.5], [1.02, 1.44], [0.97, 1.44], [0.5, 1.52], [0, 1.53]]) R.push(Array.from({ length: 36 }, (_, i) => { const a = (i / 36) * Math.PI * 2, f = (v) => Math.sign(v) * Math.abs(v) ** 0.5; return [0.76 * Math.max(k, 0.01) * f(Math.cos(a)), y, 0.1 + 0.92 * Math.max(k, 0.01) * f(Math.sin(a))]; }));
   s.add(loft(R), duck ? 0xe2574c : trim);
-  for (let i = -3; i <= 3; i++) s.add(ball(0.11, 0.07, 0.012), i % 2 ? 0xffffff : duck ? 0xe2574c : trim, [i * 0.21, 1.42, -0.8]), s.add(ball(0.11, 0.07, 0.012), i % 2 ? 0xffffff : duck ? 0xe2574c : trim, [i * 0.21, 1.42, 1.0]);
-  return s.geometry();
+  for (let i = -3; i <= 3; i++) for (const z of [-0.8, 1.0]) for (const ry of [0, Math.PI]) for (const [on, n] of [[1, 14], [2, 6]]) rest.as('gloss', 0, on).add(new THREE.CircleGeometry(1, n).scale(0.11, 0.07, 1), i % 2 ? 0xffffff : duck ? 0xe2574c : trim, [i * 0.21, 1.42, z + (ry ? -0.006 : 0.006)], [0, ry, 0]);      // flat discs, both sides
+  return own.with(rest);
 }
-function rowBoat(hex) {
-  const s = new Sculpt(), wood = 0xb98250, dark = 0x7c5230;
+function rowBoat() {
+  const s = new Kit().as('wood', 1), wood = 0xb98250, dark = 0x7c5230;
   const w = curve([[0, 0.02], [0.08, 0.22], [0.25, 0.5], [0.5, 0.62], [0.8, 0.54], [1, 0.4]]), top = curve([[0, 0.58], [0.2, 0.42], [0.55, 0.34], [0.85, 0.38], [1, 0.46]]), keel = curve([[0, 0.12], [0.1, -0.1], [0.4, -0.18], [0.85, -0.15], [1, -0.04]]);
-  s.add(hull(3.9, w, top, keel, -0.02, 0.035, 2.2), hex);
+  s.add(hull(3.9, w, top, keel, -0.02, 0.035, 2.2), 0xffffff).as('wood');
   for (const side of [-1, 1]) {   // gunwale and two planking battens
     const line = (k, dy) => Array.from({ length: 14 }, (_, i) => { const u = 0.015 + (i / 13) * 0.985; return [side * (w(u) * k + 0.008), top(u) - dy, -1.95 + u * 3.9]; });
-    s.add(tube(line(1, 0), 0.026, { seg: 40, sides: 8 }), dark); s.add(tube(line(0.995, 0.11), 0.011, { seg: 40, sides: 6 }), 0xf2efe6);
+    s.add(tube(line(1, 0), 0.026, { seg: 20, sides: 8 }), dark); s.add(tube(line(0.995, 0.11), 0.011, { seg: 20, sides: 5 }), 0xf2efe6);
     s.add(tube([[side * 0.62, 0.34, 0.02], [side * 0.62, 0.46, 0.02]], 0.014), 0x8d949b);
   }
   for (const [z, wd] of [[-0.95, 0.82], [0.36, 1.18], [1.35, 1.0]]) { s.add(roundBox(wd, 0.045, 0.3), wood, [0, 0.27, z]); s.pair(roundBox(0.05, 0.26, 0.22), dark, [wd * 0.36, 0.13, z]); }
   for (let i = -3; i <= 3; i++) s.add(new THREE.BoxGeometry(0.085, 0.014, 2.5), i % 2 ? wood : 0xa87444, [i * 0.095, 0, 0.1]);
   s.add(new THREE.TorusGeometry(0.2, 0.05, 12, 30), 0xf05a28, [0, 0.18, -0.55], [-1.3, 0, 0]); for (const a of [0, 1.57, 3.14, 4.71]) s.add(ball(0.06, 0.056, 0.056), 0xffffff, [Math.cos(a) * 0.2, 0.18 + Math.sin(a) * 0.2 * 0.27, -0.55 - Math.sin(a) * 0.2 * 0.96]);
-  return s.geometry();
+  s.as('wood', 0, 4); for (const ry of [0, Math.PI]) s.add(thin(oar(), [16])[0], null, [ry ? -0.62 : 0.62, 0.46, 0.02], [0, ry, -0.16]);      // from far away the oars are part of the boat
+  return s;
 }
 function oar() {
-  const s = new Sculpt();
+  const s = new Kit().as('wood');
   s.add(tube([[-0.5, 0, 0], [1.45, 0, 0]], 0.019, { sides: 10 }), 0xc79a63); s.add(tube([[-0.55, 0, 0], [-0.36, 0, 0]], 0.024, { sides: 10 }), 0x3a2a1c);
   s.add(ball(0.27, 0.012, 0.075, 18, 10), 0xe8dcc3, [1.62, 0, 0]); s.add(ball(0.08, 0.013, 0.07, 12, 8), 0xc0392b, [1.8, 0, 0]);
   return s.geometry();
 }
 function liveDuck(green) {
-  const s = new Sculpt(), b = green ? 0x9c958b : 0xfaf8f1;
+  const s = new Kit().as('wood'), b = green ? 0x9c958b : 0xfaf8f1;
   s.add(ball(0.12, 0.095, 0.2), b, [0, 0.06, 0]); s.add(ball(0.05, 0.03, 0.09), b, [0, 0.13, 0.19], [-0.6, 0, 0]);
   s.add(tube([[0, 0.1, -0.13], [0, 0.2, -0.18], [0, 0.26, -0.18]], t => 0.05 - t * 0.012, { seg: 10 }), green ? 0x1f6b45 : b); s.add(ball(0.05, 0.048, 0.06), green ? 0x1f6b45 : b, [0, 0.285, -0.2]);
   s.add(ball(0.024, 0.01, 0.045), 0xf0972a, [0, 0.275, -0.275]); s.pair(ball(0.008), 0x111111, [0.041, 0.298, -0.228]); s.pair(ball(0.03, 0.06, 0.13), green ? 0x6d5a48 : 0xeeeae0, [0.1, 0.08, 0.03]);
@@ -127,23 +128,17 @@ export function buildDock(world) {
   // rack with life jackets and rings at the land end
   const s = new Sculpt(), rx = x + 3.6, rz = z0 - 1.2;
   s.add(tube([[-0.9, 0, 0], [-0.9, 1.75, 0]], 0.03), 0x6b4a2e).add(tube([[0.9, 0, 0], [0.9, 1.75, 0]], 0.03), 0x6b4a2e).add(tube([[-1, 1.68, 0], [1, 1.68, 0]], 0.026), 0x6b4a2e);
-  for (let i = 0; i < 5; i++) { const px = -0.7 + i * 0.35, col = i % 2 ? 0xffb300 : 0xf4511e; s.pair(roundBox(0.12, 0.5, 0.09), col, [0.075, 0, 0]); s.list.slice(-2).forEach(q => q.translate(px, 1.3, 0)); s.add(roundBox(0.28, 0.07, 0.1), 0x222222, [px, 1.2, 0]); s.add(new THREE.TorusGeometry(0.07, 0.012, 6, 16), 0x333333, [px, 1.6, 0]); }
+  for (let i = 0; i < 5; i++) { const px = -0.7 + i * 0.35, col = i % 2 ? 0xffb300 : 0xf4511e; s.pair(roundBox(0.12, 0.5, 0.09, 6), col, [0.075, 0, 0]); s.list.slice(-2).forEach(q => q.translate(px, 1.3, 0)); s.add(roundBox(0.28, 0.07, 0.1, 6), 0x222222, [px, 1.2, 0]); s.add(new THREE.TorusGeometry(0.07, 0.012, 6, 16), 0x333333, [px, 1.6, 0]); }
   for (const px of [-0.45, 0.45]) { s.add(new THREE.TorusGeometry(0.24, 0.06, 12, 32), 0xffffff, [px, 0.5, 0.05]); for (let k = 0; k < 4; k++) s.add(ball(0.075, 0.066, 0.066), 0xe53935, [px + Math.cos(k * 1.571 + 0.78) * 0.24, 0.5 + Math.sin(k * 1.571 + 0.78) * 0.24, 0.05]); }
   const rack = new THREE.Mesh(s.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); rack.position.set(rx, 0, rz); rack.rotation.y = Math.PI; rack.castShadow = true; world.root.add(rack);
   coll.aabb(rx - 1, rx + 1, rz - 0.12, rz + 0.12, 0, 1.8);
   world.places.push({ name: 'Bến thuyền (hồ)', x, z: z0 + 2, yaw: Math.PI });
-  // small island with trees, and the far bank
-  const I = ISLAND, ring = (r) => Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * Math.PI * 2, k = r * (1 + 0.08 * Math.sin(a * 3 + 1)); return [I.x + Math.cos(a) * k, I.z + Math.sin(a) * k]; });
-  b.prism(M.stone, ring(I.r - 0.9), -1.2, -0.3, { tile: 1.5, bottom: false }); b.prism(M.grass, ring(I.r - 1.4), -1.2, -0.12, { tile: 3, bottom: false });
-  for (const [dx, dz, k, kind] of [[-2, 1, 1.1, 'green'], [2.6, -1.4, 0.85, 'autumn'], [0.6, 3.2, 0.8, 'green']]) world.tree(I.x + dx, I.z + dz, k, false, kind, -0.15);
-  b.prism(M.grass, [...FAR_BANK, [20.5, 300], [-300, 300], [-300, -64]], -1.2, 0, { tile: 3, bottom: false });
-  for (let i = 0; i < FAR_BANK.length - 1; i++) b.span(M.stone, FAR_BANK[i], FAR_BANK[i + 1], -1.3, 0.08, 0.6, { tile: 1.5 });
 }
 
 // ------------------------------------------------------------------ the boats
 const inPoly = (x, z) => { let c = false; for (let i = 0, j = LAKE.length - 1; i < LAKE.length; j = i++) { const [xi, zi] = LAKE[i], [xj, zj] = LAKE[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 const DECKS = [[DOCK.x - DOCK.gate, DOCK.x + DOCK.gate, DOCK.z0, DOCK.z1], DOCK.head];
-/** Keep a round body of radius r inside the lake and clear of the dock and the island. Returns true when it touched something. */
+/** Keep a round body of radius r inside the lake and clear of the dock. Returns true when it touched something. */
 export function keepAfloat(p, r = 1.15) {
   let hit = false, best = null, bd = 1e9;
   for (let i = 0, j = LAKE.length - 1; i < LAKE.length; j = i++) {
@@ -158,35 +153,30 @@ export function keepAfloat(p, r = 1.15) {
     if (d > 1e-4) { p.x = qx + (dx / d) * r; p.z = qz + (dz / d) * r; }
     else { const o = [[p.x - x0, -1, 0], [x1 - p.x, 1, 0], [z1 - p.z, 0, 1]].sort((a, c) => a[0] - c[0])[0]; p.x += o[1] * (o[0] + r); p.z += o[2] * (o[0] + r); }
   }
-  const ix = p.x - ISLAND.x, iz = p.z - ISLAND.z, id = Math.hypot(ix, iz); if (id < ISLAND.r + r) { p.x = ISLAND.x + (ix / (id || 1)) * (ISLAND.r + r); p.z = ISLAND.z + (iz / (id || 1)) * (ISLAND.r + r); hit = true; }
   return hit;
 }
 
 const angle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
-const WATER_POLY = LAKE.map(([x, z]) => [x === 19 ? 20 : x, z]);
-/** Open water at this point (not the landing, not the island)? People must never stand there. */
+/** Open water at this point (not the landing)? People must never stand there. */
 export function inWater(x, z) {
-  if (x > 20 || z < -64) return false;
+  if (!onLake(x, z)) return false;
   if (DECKS.some(([x0, x1, z0, z1]) => x >= x0 - 0.05 && x <= x1 + 0.05 && z >= z0 - 2.2 && z <= z1 + 0.05)) return false;
-  if (Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND.r) return false;
-  let c = false; for (let i = 0, j = WATER_POLY.length - 1; i < WATER_POLY.length; j = i++) { const [xi, zi] = WATER_POLY[i], [xj, zj] = WATER_POLY[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; }
-  return c;
+  return true;
 }
 export class Boats {
   constructor(scene) {
     this.root = new THREE.Group(); scene.add(this.root);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }), woodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), og = oar();
+    const og = oar(), kits = {}, oars2 = [og, thin(og, [100])[0], 2], M = new THREE.Matrix4(), shapes = (kind, color) => { const K = kits[kind] ||= (() => { const s = kind === 'row' ? rowBoat() : swanBoat(kind === 'duck'); return { near: s.geometry(), ...lower(s, [], { mid: kind === 'row' ? 1240 : 1320, far: kind === 'row' ? 260 : 420 }) }; })(), D = [, color]; return { near: [[dyed(K.near, D), SKIN]], mid: dyed(K.mid, D), far: dyed(K.far, D) }; };
     this.wakeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false });
     this.list = KINDS.map((k, i) => {
-      const g = new THREE.Group(), row = k.kind === 'row', m = new THREE.Mesh(row ? rowBoat(k.color) : swanBoat(k.color, k.kind === 'duck'), row ? woodMat : mat);
-      m.castShadow = m.receiveShadow = true; g.add(m);
-      const oars = row ? [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * 0.62, 0.46, 0.02); const o = new THREE.Mesh(og, woodMat); o.castShadow = true; if (s < 0) o.rotation.y = Math.PI; p.add(o); g.add(p); return p; }) : null;
+      const row = k.kind === 'row', g = new Rig({ ...shapes(k.kind, k.color), moving: row ? oars2 : null }), both = g.rims;
+      const oars = row ? [-1, 1].map((s, j) => { const p = new THREE.Object3D(); p.position.set(s * 0.62, 0.46, 0.02); p.put = () => { p.updateMatrix(); both.setMatrixAt(j, j ? p.matrix : M.makeRotationY(Math.PI).premultiply(p.matrix)); both.instanceMatrix.needsUpdate = true; }; return p; }) : null;
       const wake = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 40, 1, Math.PI * 0.1, Math.PI * 0.8), this.wakeMat.clone()); wake.rotation.x = -Math.PI / 2; wake.position.set(0, 0.015, 0.4); g.add(wake);
       const [x, z, yaw] = HOMES[i]; this.root.add(g);
       return { ...k, i, row, g, oars, wake, x, z, yaw, v: 0, phase: 0, rock: i, home: HOMES[i], seats: row ? [[0, 0.36], [0, 1.35]] : [[-0.34, 0.2], [0.34, 0.2]], floor: row ? -0.02 : 0.06, seatY: row ? 0.27 : 0.38, drive: null, pass: null };
     });
-    const dg = [liveDuck(false), liveDuck(true)];
-    this.ducks = Array.from({ length: 9 }, (_, i) => { const m = new THREE.Mesh(dg[i % 3 === 2 ? 1 : 0], woodMat); m.scale.setScalar(i % 3 === 1 ? 0.72 : 1); this.root.add(m); return m; });
+    this.flocks = [false, true].map(green => { const g = liveDuck(green), f = new Flock([g, ...thin(g, [150, 36])], MANY, green ? 3 : 6, new THREE.Sphere(new THREE.Vector3(-95, 0, 108), 125)); this.root.add(f); return f; });
+    this.ducks = Array.from({ length: 9 }, (_, i) => { const p = new THREE.Object3D(), f = this.flocks[i % 3 === 2 ? 1 : 0], at = i % 3 === 2 ? Math.floor(i / 3) : Math.floor(i / 3) * 2 + (i % 3); p.scale.setScalar(i % 3 === 1 ? 0.72 : 1); p.put = () => { p.updateMatrix(); f.mesh.setMatrixAt(at, p.matrix); }; return p; });
     this.mine = null;   // { b, role: 0 steering | 1 passenger }
   }
   /** Boat with a free place next to somebody standing on the landing. */
@@ -239,14 +229,14 @@ export class Boats {
       b.phase += dt * (0.2 + Math.abs(b.v) * (b.row ? 1.15 : 2.1)) * (Math.abs(b.v) > 0.12 ? Math.sign(b.v) : 0);
       const t = time * 1.1 + b.rock * 1.7, push = b.row ? Math.max(0, Math.sin(b.phase)) * Math.min(1, Math.abs(b.v)) : 0;
       b.g.position.set(b.x, WATER + Math.sin(t) * 0.018, b.z); b.g.rotation.set(Math.sin(t * 0.8) * 0.012 + push * 0.02, b.yaw, Math.sin(t * 0.63 + 1) * 0.02 - (b.turn || 0) * 0.04, 'YXZ');
-      if (b.oars) b.oars.forEach((o, j) => { const s = j ? 1 : -1, on = Math.min(1, Math.abs(b.v) * 1.5); o.rotation.set(0, s * Math.cos(b.phase) * 0.55 * on, s * (on ? -0.3 + Math.sin(b.phase) * -0.16 * on + 0.1 * (1 - on) : -0.16)); });
+      if (b.oars) b.oars.forEach((o, j) => { const s = j ? 1 : -1, on = Math.min(1, Math.abs(b.v) * 1.5); o.rotation.set(0, s * Math.cos(b.phase) * 0.55 * on, s * (on ? -0.3 + Math.sin(b.phase) * -0.16 * on + 0.1 * (1 - on) : -0.16)); if (o.was !== o.rotation.y + o.rotation.z * 9) { o.was = o.rotation.y + o.rotation.z * 9; o.put(); } });
       const w = Math.min(1, Math.abs(b.v) / 2.5), r = (time * 0.8 + b.rock * 0.3) % 1; b.wake.visible = w > 0.05; b.wake.scale.setScalar(0.8 + r * 1.3); b.wake.material.opacity = w * 0.35 * (1 - r); b.wake.rotation.z = Math.PI;
     }
     this.ducks.forEach((d, i) => {   // three little families swimming in wide loops
-      const f = Math.floor(i / 3), T = time * 0.045 * (f % 2 ? -1 : 1) - (i % 3) * 0.05 * (f % 2 ? -1 : 1) + f * 2.1, R = 9 + f * 4, cx = [-20, -125, -161][f], cz = [176, 122, 40][f];
+      const f = Math.floor(i / 3), T = time * 0.045 * (f % 2 ? -1 : 1) - (i % 3) * 0.05 * (f % 2 ? -1 : 1) + f * 2.1, R = 9 + f * 4, cx = [-68, -126, -157][f], cz = [186, 117, 42][f];
       d.position.set(cx + Math.cos(T) * R * 1.5, WATER - 0.01 + Math.sin(time * 2 + i) * 0.006, cz + Math.sin(T) * R * 0.8);
-      const dx = -Math.sin(T) * 1.5 * (f % 2 ? -1 : 1), dz = Math.cos(T) * 0.8 * (f % 2 ? -1 : 1); d.rotation.y = Math.atan2(-dx, -dz);
-    });
+      const dx = -Math.sin(T) * 1.5 * (f % 2 ? -1 : 1), dz = Math.cos(T) * 0.8 * (f % 2 ? -1 : 1); d.rotation.y = Math.atan2(-dx, -dz); d.put();
+    }); for (const f of this.flocks) f.mesh.instanceMatrix.needsUpdate = true;
   }
   steer(b, dt, player) {
     const k = player.keys, on = player.enabled, go = on ? (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 0.55 : 0) : 0, turn = on ? (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) : 0;

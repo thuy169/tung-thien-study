@@ -1,4 +1,5 @@
-import { EAST } from './roads.js';
+import { PLOT } from './schoollake.js';
+import { WALKIN, plotOf } from './schoolshops.js';
 import { NORTH } from './geo.js';
 import { placeName } from './arrival.js';
 // Bản đồ nhỏ ở góc màn hình: hướng Bắc thật luôn ở trên (giống bản đồ lớn), mũi tên xoay theo hướng nhìn, tự thu nhỏ khi chạy nhanh,
@@ -34,7 +35,7 @@ export class MiniMap {
     g.lineCap = g.lineJoin = 'round';
     // the big map: the cells that are built around the player
     const cells = rg?.ready ? [...rg.cells.values()].filter(k => { const r = k.cfg.rect; return near(r[0], r[1], r[2], r[3]); }) : [];
-    for (const k of cells) for (const q of k.green) { if (q.r.length < 3 || q.k === 'f') continue; poly(q.r); g.fillStyle = C_GREEN; g.fill(); }
+    for (const k of cells) for (const q of k.green) { if (q.r.length < 3 || q.k === 'f') continue; poly(q.r); g.fillStyle = q.k === 'c' ? '#454b54' : q.k === 'e' ? '#4b443a' : C_GREEN; g.fill(); }
     g.fillStyle = C_WATER; for (const k of cells) for (const w of k.water) { poly(w); g.fill(); }
     g.strokeStyle = C_WATER; for (const k of cells) for (const r of k.rivers) { g.lineWidth = r.w; line(r.p); }
     const st = rg?.site, cit = st?.citadel;
@@ -43,19 +44,18 @@ export class MiniMap {
       poly(L(cit.moatOuter)); g.fillStyle = C_WATER; g.fill(); poly(L(cit.bank)); g.fillStyle = C_GREEN; g.fill(); g.strokeStyle = '#a0623c'; g.lineWidth = 3.2; g.stroke();
     }
     // the school's own ground
-    if (near(-300, 300, -300, 300)) {
-      g.fillStyle = '#2e3a33'; g.fillRect(-300, -300, 600, 600);
+    if (near(-300, 300, -300, 370)) {      // (370: the southern end of the lake)
+      poly(PLOT); g.fillStyle = '#2e3a33'; g.fill();
       for (const sh of c.world.mapShapes) {
         if (sh.kind === 'fence') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 0.5; poly(sh.pts); g.stroke(); continue; }
         poly(sh.pts); g.fillStyle = sh.kind === 'water' ? C_WATER : sh.kind === 'building' ? '#6b7380' : sh.kind === 'pitch' || sh.kind === 'court' || sh.kind === 'garden' ? '#3a6b47' : sh.kind === 'gate' ? '#e9782b' : '#4a515c'; g.fill();
       }
-      g.strokeStyle = C_MAIN; g.lineCap = 'butt'; g.lineWidth = 11.8; line(EAST); line([[-300, -78], [300, -78]]); g.lineCap = 'round';
     }
     for (const pass of [0, 1, 2]) for (const k of cells) for (const r of k.roads) {
       const kind = r.k !== 'r' ? 0 : r.w >= 8 ? 2 : 1; if (kind !== pass) continue;
       g.strokeStyle = kind === 2 ? C_MAIN : kind === 1 ? C_ROAD : C_LANE; g.lineWidth = Math.max(r.w, 1.6 / s); line(r.p);
     }
-    if (R < 200) { g.fillStyle = C_HOUSE; for (const k of cells) for (const h of k.houses) { const a = h.r[0]; if (Math.abs(a[0] - px) > R + 30 || Math.abs(a[1] - pz) > R + 30) continue; poly(h.r); g.fill(); } for (const k of cells) for (const r of k.marks || []) { poly(r); g.fill(); } }
+    if (R < 200) { g.fillStyle = C_HOUSE; for (const h of WALKIN) if (Math.abs(h.at[0] - px) < R + 30 && Math.abs(h.at[1] - pz) < R + 30) { poly(plotOf(h)); g.fill(); } for (const k of cells) for (const h of k.houses) { const a = h.r[0]; if (Math.abs(a[0] - px) > R + 30 || Math.abs(a[1] - pz) > R + 30) continue; poly(h.r); g.fill(); } for (const k of cells) for (const r of k.marks || []) { poly(r); g.fill(); } }
     g.restore();
     // blips: drawn upright, kept on the rim when they are outside the circle
     const cos = Math.cos(NORTH), sin = Math.sin(NORTH), blink = Math.floor(performance.now() / 250) % 2;

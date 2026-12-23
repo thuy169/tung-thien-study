@@ -1,8 +1,10 @@
 // Top-down map with live player dots and quick travel. Three views of the one continuous world: the campus, the streets around you
 // (built from the map cells that are loaded) and the whole Sơn Tây area. TRUE NORTH IS ALWAYS UP: the game's axes follow the school's
 // plot and are turned from it (geo.js), so every point goes through toScreen(). Wheel / buttons zoom, dragging moves the map.
-import { EAST } from './roads.js';
+import { EAST, EAST_W } from './roads.js';
 import { NORTH } from './geo.js';
+import { WALKIN, plotOf } from './schoolshops.js';
+const GROUND = { c: '#cfcabd', e: '#cdb48c' };      // concrete yards, bare earth
 const NC = Math.cos(NORTH), NS = Math.sin(NORTH);
 const COLORS = { water: '#2f6f78', building: '#f3f1ea', paving: '#cfd3d8', pitch: '#4bab4a', court: '#3aa65a', garden: '#8cc66f', shed: '#3f7fd0', gate: '#e9782b' };
 /** The school's plot as surveyed (digitised from the Thanh Bình plan, a few metres of error), world x/z in metres. */
@@ -89,7 +91,7 @@ export class CampusMap {
     const rg = this.region;
     if (rg?.ready) {
       group('Sơn Tây (gần nhất trước)');
-      for (const [p, d] of rg.places.map(p => [p, Math.hypot(p.x - me.x, p.z - me.z)]).sort((a, b) => a[1] - b[1])) button(/Thành cổ/.test(p.group) ? '🏯' : /Đường Lâm/.test(p.group) ? '🏘️' : /[Nn]hà thờ/.test(p.name) ? '⛪' : /[Cc]hùa|[Đđ]ền|[Đđ]ình|[Ll]ăng/.test(p.name) ? '🛕' : '🛣️', p, d);
+      for (const [p, d] of rg.places.map(p => [p, Math.hypot(p.x - me.x, p.z - me.z)]).sort((a, b) => a[1] - b[1])) button(/Thành cổ/.test(p.group) ? '🏯' : /Đường Lâm/.test(p.group) ? '🏘️' : /[Nn]hà thờ/.test(p.name) ? '⛪' : /[Cc]hùa|[Đđ]ền|[Đđ]ình|[Ll]ăng/.test(p.name) ? '🛕' : /^(Hồ|Đập) /.test(p.name) ? '🏞️' : '🛣️', p, d);
     }
     const rooms = (this.world.roomPlaces || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'vi'));
     if (rooms.length) { group('Phòng chức năng trong trường'); for (const p of rooms) button('🚪', p); }
@@ -154,7 +156,14 @@ export class CampusMap {
     this.fit(PLOT, 1.13);
     const { ctx, canvas, L } = this, s = this.scale;
     ctx.fillStyle = '#7fae5e'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = '#5b5e63'; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.lineWidth = 12 * s; this.line(EAST); this.line([[-300, -78], [300, -78]]);
+    ctx.strokeStyle = '#5b5e63'; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.lineWidth = EAST_W * s; this.line(EAST);
+    if (this.region?.ready) {      // the lanes and houses round the school
+      const cells = [...this.region.cells.values()].filter(c => Math.max(Math.abs(c.cfg.rect[0] + 150), Math.abs(c.cfg.rect[2] + 150)) < 200);
+      for (const c of cells) for (const g of c.green) if (GROUND[g.k] && g.r.length > 2) { this.poly(g.r); ctx.fillStyle = GROUND[g.k]; ctx.fill(); }
+      ctx.fillStyle = COLORS.water; for (const c of cells) for (const w of c.water) { this.poly(w); ctx.fill(); }
+      for (const c of cells) for (const r of c.roads) { ctx.lineWidth = r.w * s; this.line(r.p); }
+      ctx.fillStyle = '#c9c1b0'; for (const c of cells) for (const h of c.houses) { this.poly(h.r); ctx.fill(); } for (const h of WALKIN) { this.poly(plotOf(h)); ctx.fill(); }
+    }
     const order = ['water', 'paving', 'garden', 'pitch', 'court', 'shed', 'building', 'gate'], shapes = this.world.mapShapes.filter(q => q.kind !== 'fence').sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind));
     for (const sh of shapes) {
       this.poly(sh.pts); ctx.fillStyle = sh.color && sh.kind === 'building' ? sh.color : COLORS[sh.kind] || '#ccc'; ctx.globalAlpha = 0.95; ctx.fill(); ctx.globalAlpha = 1;
@@ -177,14 +186,13 @@ export class CampusMap {
       if (sh.sub && this.zoom >= 1.2 && L.put(two, x, y, opt)) continue; L.put(one, x, y, opt);
     }
     const st = (name, p, a, b) => { const A = this.toScreen(...a), B = this.toScreen(...b); let an = Math.atan2(B[1] - A[1], B[0] - A[0]); if (Math.abs(an) > Math.PI / 2) an += Math.PI; L.along(name, ...this.toScreen(...p), an, 13, '#333'); };
-    st('Phố Trung Sơn Trầm (ĐT 416)', [88, -12], EAST[1] || EAST[0], EAST[2] || EAST[1]); st('Ngõ 183 Phố Trung Sơn Trầm', [-15, -78], [-300, -78], [300, -78]);
+    st('Phố Trung Sơn Trầm (ĐT 416)', [101, -12], EAST[4], EAST[5]); st('Ngõ 183 Phố Trung Sơn Trầm', [40, -83.8], [0, -84], [100, -84]);
     if (this.zoom >= 1.7) for (const p of this.world.places) { const [x, y] = this.toScreen(p.x, p.z); L.put([[p.name, 11, 600]], x, y, { fill: '#6b3200', at: AROUND }); }
   }
   campusBlock() {      // the school's own ground, drawn small on the wider maps
     const { ctx } = this;
-    ctx.fillStyle = '#8fbf73'; this.poly([[-300, -300], [300, -300], [300, 300], [-300, 300]]); ctx.fill();
+    ctx.fillStyle = '#8fbf73'; this.poly(PLOT); ctx.fill();
     for (const sh of this.world.mapShapes) { if (sh.kind === 'fence') continue; this.poly(sh.pts); ctx.fillStyle = sh.kind === 'water' ? '#4f8f99' : sh.kind === 'building' ? '#f3f1ea' : COLORS[sh.kind] || '#ccc'; ctx.fill(); }
-    ctx.strokeStyle = '#fff'; ctx.lineCap = 'butt'; ctx.lineWidth = Math.max(1.5, 12 * this.scale); this.line(EAST); this.line([[-300, -78], [300, -78]]);
     ctx.strokeStyle = '#e9782b'; ctx.lineWidth = 2; this.poly(PLOT); ctx.stroke();
   }
 
@@ -195,7 +203,7 @@ export class CampusMap {
     const s = this.scale, cells = [...rg.cells.values()];
     ctx.fillStyle = '#e4dccb'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#d9d0bd'; for (const c of cells) { const r = c.cfg.rect; this.poly([[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]]); ctx.fill(); }
-    for (const c of cells) for (const g of c.green) { if (g.r.length < 3) continue; this.poly(g.r); ctx.fillStyle = g.k === 'p' ? '#69b85f' : g.k === 'w' ? '#7fae6a' : g.k === 'f' ? '#d3d08c' : '#9ccc80'; ctx.fill(); }
+    for (const c of cells) for (const g of c.green) { if (g.r.length < 3) continue; this.poly(g.r); ctx.fillStyle = GROUND[g.k] || (g.k === 'p' ? '#69b85f' : g.k === 'w' ? '#7fae6a' : g.k === 'f' ? '#d3d08c' : '#9ccc80'); ctx.fill(); if (c.data.vic) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.9; ctx.stroke(); } }      // (the ground round the school comes in many pieces: no seams between them)
     ctx.fillStyle = '#4f8f99'; for (const c of cells) for (const w of c.water) { this.poly(w); ctx.fill(); }
     ctx.strokeStyle = '#4f8f99'; ctx.lineCap = ctx.lineJoin = 'round'; for (const c of cells) for (const r of c.rivers) { ctx.lineWidth = Math.max(1, r.w * s); this.line(r.p); }
     const st = rg.site, cit = st?.citadel;
@@ -210,7 +218,7 @@ export class CampusMap {
     ctx.lineCap = ctx.lineJoin = 'round';
     for (const pass of [0, 1]) for (const c of cells) for (const r of c.roads) { if ((r.k === 'r') !== (pass === 1)) continue; ctx.strokeStyle = r.k === 'r' ? '#ffffff' : '#efe6d2'; ctx.lineWidth = Math.max(1.2, r.w * s); this.line(r.p); }
     ctx.fillStyle = '#c9b79a'; ctx.strokeStyle = '#a8957a'; ctx.lineWidth = 0.6;
-    for (const c of cells) for (const h of c.houses) { this.poly(h.r); ctx.fill(); ctx.stroke(); }
+    for (const c of cells) for (const h of c.houses) { this.poly(h.r); ctx.fill(); ctx.stroke(); } if (Math.hypot(cx, cz) < 1100) for (const h of WALKIN) { this.poly(plotOf(h)); ctx.fill(); ctx.stroke(); }
     ctx.fillStyle = '#d98d5f'; for (const c of [...cells, ...(st?.marks ? [st] : [])]) for (const r of c.marks || []) { this.poly(r); ctx.fill(); ctx.stroke(); }
     this.dots(players, me, false);
     const near = rg.places.filter(p => { const [x, y] = this.toScreen(p.x, p.z); return x > -20 && y > -20 && x < canvas.width + 20 && y < canvas.height + 20; }), named = new Set();
@@ -244,7 +252,7 @@ export class CampusMap {
     const out = rg.places.filter(p => this.zoom > 2.5 || !/Thành cổ/.test(p.group)), named = new Set(['thành cổ sơn tây', 'sơn tây']);
     for (const p of out) L.block(...this.pin(p, 4.5), 5);
     for (const p of out) if (L.put([[p.name.split(' – ')[0].replace(/\s*\(.*$/, ''), 11.5, 700]], ...this.toScreen(p.x, p.z), { fill: '#b01c15', at: AROUND })) named.add(plain(p.name.split(' – ')[0]));
-    for (const kind of ['town', 'suburb', 'village', 'quarter', 'neighbourhood', 'hamlet', ...(this.zoom > 3 ? ['university', 'college', 'hospital', 'place_of_worship', 'marketplace', 'townhall'] : [])]) for (const l of ix.labels) if (l.k === kind && !hidden(l) && !named.has(plain(l.n)) && L.put([[l.n, 11, 600]], ...this.toScreen(...l.p), { fill: '#1d3a5f' })) named.add(plain(l.n));
+    for (const kind of ['town', 'lake', 'suburb', 'village', 'quarter', 'neighbourhood', 'hamlet', ...(this.zoom > 3 ? ['university', 'college', 'hospital', 'place_of_worship', 'marketplace', 'townhall'] : [])]) for (const l of ix.labels) if (l.k === kind && !hidden(l) && !named.has(plain(l.n)) && L.put([[l.n, 11, 600]], ...this.toScreen(...l.p), { fill: kind === 'lake' ? '#0f4a5c' : '#1d3a5f' })) named.add(plain(l.n));
     const seen = new Set();
     for (const r of ix.roads) {
       if (r.m > (this.zoom > 2.5 ? 4 : 2) || !r.n || seen.has(r.n) || r.p.length < 2) continue; const i = Math.floor((r.p.length - 1) / 2), a = this.toScreen(...r.p[i]), b = this.toScreen(...r.p[i + 1]); let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(ang) > Math.PI / 2) ang += Math.PI;

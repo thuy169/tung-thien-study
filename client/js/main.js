@@ -31,6 +31,7 @@ import { openWall, renderWall, drawWallTexture } from './wall.js';
 import { openShop } from './shops.js';
 import { openStreetShop } from './streetshops.js';
 import { Traffic, VEHICLES, VEHICLE_BY_CODE, vehicleSeats } from './traffic.js';
+import { setVehicleQuality } from './carlod.js';
 import { Jobs } from './jobs.js';
 let miniMap = null, jobs = null, friendRide = null, nearFriend = null;
 import { Teachers, openTeacherChat } from './teachers.js';
@@ -92,9 +93,10 @@ async function boot() {
   };
   world.onBounce = (b) => { if (b.pos.distanceTo(player.pos) < 25) audio.bounce(0.7); };
   progress(65, 'Bầu trời, nắng chiều và bóng đổ…'); await nextFrame();
-  lighting = new Lighting(gfx.renderer, gfx.scene, world);
+  lighting = new Lighting(gfx.renderer, gfx.scene, world); lighting.region = town;
   gfx.setQuality(settings.quality);
   lighting.setQuality(settings.quality);
+  setVehicleQuality(settings.quality);
   lighting.setPreset(settings.lighting);
   lighting.setPixelScale(gfx.pixelRatio);
   progress(80, 'Chuẩn bị nhân vật…'); await nextFrame();
@@ -189,7 +191,7 @@ function normaliseSafe(s) { try { return normaliseServerUrl(s); } catch { return
 
 function applyQuality(q) {
   settings.quality = q; saveSettings(settings);
-  gfx.setQuality(q); lighting.setQuality(q); lighting.setPixelScale(gfx.pixelRatio); noel?.setQuality(q); applyWeather();
+  gfx.setQuality(q); lighting.setQuality(q); setVehicleQuality(q); lighting.haze.apply(); lighting.setPixelScale(gfx.pixelRatio); noel?.setQuality(q); applyWeather();
   $('menuQuality').value = q; $('setQuality').value = q;
 }
 /** Real weather of the season (or the one chosen in the settings); with the Christmas decorations a little snow falls. */
@@ -865,7 +867,7 @@ function getInCar(v) {
   audio.pop(); toast(v.bus ? '🚌 Đã lên xe buýt 89 Sơn Tây! Nhìn quanh bằng chuột · E để xuống xe.' : '🚗 Đã lên xe đi nhờ! Nhìn quanh bằng chuột · E để xuống xe.');
 }
 function getOutOfCar(msg) {
-  const e = traffic.exitPoint(); traffic.riding = null; player.ride = null;
+  const e = traffic.exitPoint((x, z) => ![0.4, 1, 1.6].some(h => world.coll.pointBlocked(x, h, z, 0.35)) && !town.houseAt(x, z) && !town.waterAt(x, z)); traffic.riding = null; player.ride = null;
   if (e) player.teleport(e.x, 0.1, e.z);
   audio.pop(); toast(msg || '👋 Đã xuống xe. Cảm ơn bác tài!');
 }
@@ -1357,7 +1359,7 @@ function loop() {
   boats.update(dt, Date.now() / 1000 % 1e5, player, S.inRoom ? S.players.values() : [], S.me);
   if (traffic.riding && player.ride && traffic.ridePose()?.atEnd) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
   lighting.update(dt, gfx.camera.position); viewer.copy(gfx.camera.position); pumpParts();
-  updateNoel(dt); bikes.update(dt); town.update(player.pos);
+  updateNoel(dt); bikes.update(dt); town.update(player.pos, gfx.camera);
 
   if (S.inRoom) {
     if (friendRide && (!player.ride || !driverPose(friendRide.id))) getOutOfFriend('🚏 Bạn ấy đã xuống xe nên bạn cũng xuống.');
@@ -1461,7 +1463,7 @@ function loop() {
 /** F3: what the picture costs, and where on the real map you are. */
 function statsText() {
   const p = player.pos, [lon, lat] = worldToLonLat(p.x, p.z), h = horizon?.height(p.x, p.z);
-  return ` · ${gfx.stat.calls} lệnh vẽ · ${(gfx.stat.tris / 1e6).toFixed(2)} tr. tam giác · ${gfx.renderer.info.memory.geometries} khối, ${gfx.renderer.info.memory.textures} ảnh · ${town.cells.size} ô · ${lat.toFixed(6)}, ${lon.toFixed(6)} · hướng ${Math.round(yawToHeading(player.yaw))}°${h === null || h === undefined ? '' : ` · cao ${h} m`}`;
+  return ` · ${gfx.stat.calls} lệnh vẽ · ${(gfx.stat.tris / 1e6).toFixed(2)} tr. tam giác · ${gfx.renderer.info.memory.geometries} khối, ${gfx.renderer.info.memory.textures} ảnh · ${town.cells.size} + ${town.far.cells.size} ô · ${lat.toFixed(6)}, ${lon.toFixed(6)} · hướng ${Math.round(yawToHeading(player.yaw))}°${h === null || h === undefined ? '' : ` · cao ${h} m`}`;
 }
 // Debug handle (handy in devtools): window.TTS
 window.TTS = { S, get town() { return town; },get noel() { return noel; }, get weather() { return weather; }, travel: (p) => travel(p), get bikes() { return bikes; }, get police() { return police; }, get jobs() { return jobs; }, fine: () => fine(), get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };

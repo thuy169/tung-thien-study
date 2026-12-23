@@ -46,7 +46,7 @@ export class Jobs {
   }
   spots() {
     const r = this.c.region, list = CAMPUS.slice();
-    if (r?.ready) for (const p of r.places) list.push({ name: p.name, x: p.x, z: p.z });
+    if (r?.ready) for (const p of r.places) if (!/^Đập /.test(p.name)) list.push({ name: p.name, x: p.x, z: p.z });
     return list;
   }
   makeOffers() {

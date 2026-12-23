@@ -2,7 +2,7 @@
 // Called from World.buildGround / buildService / buildFence. The main gate stands in "front" coordinates (roads.js: x towards the
 // street, z along it, gate line at x = 76). Only materials that these zones use anyway, so everything still merges.
 import * as THREE from 'three';
-import { front, FRONT } from './roads.js';
+import { front, FRONT, ROAD_X, EAST_W } from './roads.js';
 import { softBox, ringMould } from './campuskit.js';
 
 const V3 = THREE.Vector3, DROP = 7.2, FLARE = 1.3;      // half width of the lowered kerb at the main gate, length of its slopes
@@ -84,10 +84,9 @@ function wedge(W, mat, P, Q, R, S, y0, y1) {
 /** The kerb is lowered in front of both gates (the pavements are cut there, see World.buildGround): brick apron, slopes at the sides. */
 export function gateApron(W) {
   const M = W.M, plate = (mat, p, floor = true) => { W.b.prism(mat, p, 0, APRON, { tile: 1.2, bottom: false }); if (floor) W.fl.poly(p, APRON); }, R = (x0, x1, z0, z1) => [front(x0, z0), front(x1, z0), front(x1, z1), front(x0, z1)];
-  plate(M.brick, R(75.1, 77.12, -15.3, 15.3)); plate(M.brick, R(77.1, 80.12, -DROP, DROP));
-  for (const s of [-1, 1]) wedge(W, M.concrete, front(77.1, s * DROP), front(80.1, s * DROP), front(80.1, s * (DROP + FLARE)), front(77.1, s * (DROP + FLARE)), APRON, 0.18);
-  const [a, c] = [CUT_C[0] + FLARE, CUT_C[1] - FLARE]; plate(M.brick, [[a, -72.12], [c, -72.12], [c, -66.6], [a, -66.6]]);
-  for (const [x0, x1] of [[a, CUT_C[0]], [c, CUT_C[1]]]) wedge(W, M.concrete, [x0, -69.1], [x0, -72.1], [x1, -72.1], [x1, -69.1], APRON, 0.183);
+  plate(M.brick, R(75.1, 77.12, -15.3, 15.3)); plate(M.brick, R(77.1, ROAD_X - EAST_W / 2, -DROP, DROP));
+  for (const s of [-1, 1]) wedge(W, M.concrete, front(77.1, s * DROP), front(82.1, s * DROP), front(82.1, s * (DROP + FLARE)), front(77.1, s * (DROP + FLARE)), APRON, 0.18);
+  const [a, c] = [CUT_C[0] + FLARE, CUT_C[1] - FLARE]; plate(M.brick, [[a, -70.2], [c, -70.2], [c, -66.6], [a, -66.6]]); plate(M.concrete, [[a - 0.6, -82.3], [c + 0.6, -82.3], [c, -70.2], [a, -70.2]]);      // the drive of gate C, out to the lane
 }
 /** Where the pavements are cut: at the main gate as z in the world [from, to], at gate C as x. */
 export const kerbCut = () => [front(78.6, -DROP - FLARE)[1], front(78.6, DROP + FLARE)[1]], CUT_C = [30 - 4.05 - FLARE, 30 + 4.05 + FLARE];

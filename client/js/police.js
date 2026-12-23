@@ -1,7 +1,7 @@
 // Traffic police on the streets outside the school: cycling on the wrong side or walking in the roadway is
 // whistled at first; whoever goes on is followed by motorbike, stopped, and has to answer a question on traffic rules.
 // Each player has their own officer (nothing is sent over the network).
-import { EAST_LEN, eastAt, eastNear, eastSide, FRONT, front, frontLocal } from './roads.js';
+import { EAST_W, ROAD_X, eastAt, eastNear, eastSide, FRONT, front, frontLocal } from './roads.js';
 import { fresh, unseen } from './npc-questions.js';
 import { Avatar } from './avatars.js';
 import { makePoliceBike } from './traffic.js';
@@ -9,9 +9,9 @@ import { PoliceBikes } from './lightbikes.js';
 import { modal, show } from './rooms.js';
 
 // pedestrian crossings: [road axis, position along it ('z': in front coordinates, see roads.js)] – painted by world.js
-export const CROSSINGS = [['z', 0], ['z', -50], ['z', 45], ['x', 30], ['x', -45]];
+export const CROSSINGS = [['z', 0], ['z', -50], ['z', 45]];
 const FINE = 500000;   // game money, taken from the wallet at every arrest
-const POST = { x: front(78.7, -13)[0], z: front(78.7, -13)[1], yaw: -Math.PI / 2 + FRONT.ry }, HOME = front(80.6, -14.6);
+const POST = { x: front(78.7, -13)[0], z: front(78.7, -13)[1], yaw: -Math.PI / 2 + FRONT.ry }, HOME = front(83.1, -14.6);      // (the motorbike: between pavement and asphalt)
 const LAW = [
   ['Xe đạp phải đi ở phía nào của đường hai chiều?', ['Bên phải theo chiều đi của mình', 'Bên trái theo chiều đi của mình', 'Giữa đường'], 0, 'Ở Việt Nam mọi xe đi bên phải theo chiều đi của mình, đúng làn và đúng phần đường quy định.'],
   ['Muốn sang đường, người đi bộ nên đi ở đâu?', ['Chỗ nào vắng xe thì chạy qua', 'Vạch kẻ cho người đi bộ, cầu vượt hoặc hầm', 'Đi chéo cho nhanh'], 1, 'Qua đường ở nơi có vạch kẻ, cầu vượt, hầm hoặc đèn tín hiệu, và luôn quan sát xe hai phía.'],
@@ -26,15 +26,15 @@ const LAW = [
   ['Gặp tai nạn có người bị thương, gọi cấp cứu số nào?', ['113', '114', '115'], 2, '115 là cấp cứu y tế, 113 là công an, 114 là cứu hỏa và cứu nạn.'],
 ];
 
-// ĐT416 follows its real, bent line (roads.js); the mouth of the north road is left out, as before
-const onEast = (p) => Math.abs(p.z + 78) > 6.5 && Math.abs(p.x) < 300 && Math.abs(p.z) < 300 && eastNear(p.x, p.z).d < 5.9, onNorth = (p) => Math.abs(p.z + 78) < 5.9 && p.x < 107 && p.x > -300;
-const crossing = (p) => CROSSINGS.some(([a, c]) => (a === 'z' ? onEast(p) && Math.abs(p.z) < 72 && Math.abs(frontLocal(p.x, p.z).z - c) < 3.6 : onNorth(p) && Math.abs(p.x - c) < 3.6));
-const inStreet = (p) => Math.abs(p.x) < 300 && Math.abs(p.z) < 300 && (eastNear(p.x, p.z).d < 9.1 || (p.z < -68.8 && p.z > -87));
+// ĐT416 follows its real, bent line (roads.js); the mouth of the lane beside the school is left out
+const HALF = EAST_W / 2, onEast = (p) => Math.abs(p.z + 84) > 4 && Math.abs(p.x) < 300 && Math.abs(p.z) < 300 && eastNear(p.x, p.z).d < HALF - 0.1;
+const crossing = (p) => CROSSINGS.some(([, c]) => onEast(p) && Math.abs(p.z) < 72 && Math.abs(frontLocal(p.x, p.z).z - c) < 3.6);
+const inStreet = (p) => Math.abs(p.x) < 300 && Math.abs(p.z) < 300 && eastNear(p.x, p.z).d < HALF + 3.1;
 const TOP = 150 / 3.6;   // the police motorbike's top speed
 const SPEED = 25;      // m/s = 90 km/h: faster than this on a street is an offence
 const NPOST = 14;      // officers shown at once, on the streets nearest to the player
-// the two streets beside the school: [x, z, yaw]
-const CAMPUS_POSTS = [[...front(92.5, 60), FRONT.ry], [...front(92.5, -45), FRONT.ry], eastSide(EAST_LEN - 270, -6.5), eastSide(EAST_LEN - 150, 6.5), eastSide(EAST_LEN - 60, -6.5), eastSide(90, 6.5), eastSide(170, -6.5), [20, -84.6, Math.PI / 2], [-70, -71.4, -Math.PI / 2], [-160, -84.6, Math.PI / 2], [-250, -71.4, -Math.PI / 2]];
+// the street in front of the school: [x, z, yaw] (further posts come from the map cells)
+const CAMPUS_POSTS = [[...front(ROAD_X + HALF + 0.8, 60), FRONT.ry], [...front(ROAD_X + HALF + 0.8, -45), FRONT.ry]];
 /** Where officers stand in one cell of the map: at the kerb of every street, about every 110 m. */
 function postsOf(c) {
   const out = [];
@@ -70,7 +70,7 @@ export class Police {
   patrol(dt, p) {
     this.bikes.stand(this.near, p); this.scan -= dt; if (this.scan > 0) return; this.scan = 0.8;
     const pts = Math.abs(p.x) < 420 && Math.abs(p.z) < 420 ? [...CAMPUS_POSTS] : [], R = this.region;
-    if (R?.ready) for (const c of R.cells.values()) { if (!c.ready) continue; for (const q of (c._posts ||= postsOf(c))) pts.push(q); }
+    if (R?.ready) for (const c of R.cells.values()) { if (!c.ready) continue; for (const q of (c._posts ||= postsOf(c).filter(q => !R.world.coll.pointBlocked(q[0], 0.6, q[1], 0.3)))) pts.push(q); }      // (not in a garden wall, a gate post or a walk-in house)
     for (const q of pts) q[3] = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2;
     pts.sort((a, b) => a[0] - b[0]); const kept = [];      // where several streets meet, one officer is enough: at least 45 m between two posts
     for (const q of pts) { let ok = true; for (let i = kept.length - 1; i >= 0 && q[0] - kept[i][0] < 45; i--) if (Math.hypot(q[0] - kept[i][0], q[1] - kept[i][1]) < 45) { ok = false; break; } if (ok) kept.push(q); }
@@ -79,15 +79,14 @@ export class Police {
   /** What is the player doing wrong? null when everything is fine. */
   offence(player) {
     const p = player.pos, v = player.vel; if (player.ride || player.seat >= 0 || p.y > 0.6) return null;
-    const out = this.road(p, 1), e = !out && onEast(p), n = !out && onNorth(p);
+    const e = onEast(p), out = !e && this.road(p, 1);      // first the street in front of the school, where the side of the road and the crossings count, too
     if (player.wheelie) return inStreet(p) || out ? 'wheelie' : null;
-    if (player.bike && player.vehSpeed && Math.hypot(v.x, v.z) > SPEED && (out || e || n)) return 'speed';
-    if (!e && !n) return null;
+    if (player.bike && player.vehSpeed && Math.hypot(v.x, v.z) > SPEED && (out || e)) return 'speed';
+    if (!e) return null;
     if (player.bike) {
-      const E = e ? eastNear(p.x, p.z) : null;
-      const along = e ? v.x * E.dx + v.z * E.dz : v.x, across = e ? v.x * E.dz - v.z * E.dx : v.z, lat = e ? E.lat : p.z + 78;
+      const E = eastNear(p.x, p.z), along = v.x * E.dx + v.z * E.dz, across = v.x * E.dz - v.z * E.dx, lat = E.lat;
       if (Math.abs(along) < 1.2 || Math.abs(across) > Math.abs(along)) return null;
-      const right = e ? -Math.sign(along) : Math.sign(along);   // the side of the road you must keep to
+      const right = -Math.sign(along);   // the side of the road you must keep to
       return lat * right < -0.7 ? 'bike' : null;
     }
     return crossing(p) ? null : 'walk';
@@ -122,14 +121,16 @@ export class Police {
     if (d > 45) {   // the nearest officer at the kerb takes up the chase
       const q = this.near.find(q => q[3] > 64) || this.near[0];
       if (q && q[3] < 200 * 200) { this.x = q[0]; this.z = q[1]; this.yaw = q[2]; }
-      else if (onEast(p)) { const q = eastAt(eastNear(p.x, p.z).s - Math.sign(p.z - POST.z || 1) * 60); this.x = q.x; this.z = q.z; } else if (onNorth(p)) { this.z = -78; this.x = Math.min(112, p.x + 60); }
+      else if (onEast(p)) { const q = eastAt(eastNear(p.x, p.z).s - Math.sign(p.z - POST.z || 1) * 60); this.x = q.x; this.z = q.z; }
       else { this.x = p.x + 40; this.z = p.z + 40; }
     }
   }
   /** Ride toward a point, round the street corner when needed. Returns the distance left. */
   drive(dt, tx, tz, max) {
-    const onE = (x, z) => z > -70 && (eastNear(x, z).d < 7.5 || frontLocal(x, z).x > 79), eastMe = onE(this.x, this.z), eastT = onE(tx, tz), left = Math.hypot(tx - this.x, tz - this.z);
-    let gx = tx, gz = tz; if (this.state === 'back' && eastMe !== eastT && !(this.z < -70 && Math.abs(this.x - 113) < 7)) { gx = 112; gz = -75; }
+    const left = Math.hypot(tx - this.x, tz - this.z); let gx = tx, gz = tz; if (this.state === 'back') {      // along the road, on its right-hand side, not across the school yard
+      const E = eastNear(this.x, this.z), way = eastNear(tx, tz).s - E.s, sg = Math.sign(way);
+      if (this.x < 110 && this.z < -70 && Math.abs(this.z + 84) < 12) { gx = 113; gz = -82; } else if (E.d < 30 && Math.abs(way) > 14) [gx, gz] = eastSide(E.s + sg * 10, -1.6 * sg);      // (out of the lane beside the school: round its corner)
+    }
     const dx = gx - this.x, dz = gz - this.z, d = Math.hypot(dx, dz) || 1, want = Math.atan2(-dx, -dz), turn = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
     this.yaw += turn * Math.min(1, dt * 5); this.v += (max * (Math.abs(turn) > 1 ? 0.45 : 1) - this.v) * Math.min(1, dt * 1.6);
     const step = Math.min(d, this.v * dt); this.x += (dx / d) * step; this.z += (dz / d) * step;

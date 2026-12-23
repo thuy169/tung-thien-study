@@ -94,7 +94,7 @@ function oldSchool(K) {
   for (const [u, v, z] of [[247, 44, 2], [247.5, 56, 1.8], [248, 67, 2], [248.5, 84, 1.9], [247, 95, 1.8], [256.5, 45, 1.9], [263, 49, 2], [263, 72, 1.8], [256, 79, 2], [257, 92, 1.9], [266, 95, 2], [272.5, 45, 2], [274, 56, 1.9], [274.5, 70, 2], [274, 83, 1.9], [276, 96, 1.8], [283, 42, 1.9], [284, 60, 2], [284, 74, 1.9], [291, 48, 1.8], [292, 66, 1.8], [240, 48, 1.7], [240.5, 100, 1.7]]) {
     K.tree(u, v, z); for (let i = 0; i < 10; i++) { const a = i * 0.628, c = Math.cos(a), s = Math.sin(a), w = K.p(u + c * 1.15, v + s * 1.15), d = K.dir(-s, c); K.ctx.plain.box(w[0], w[1], d[0], d[1], 0.38, 0.12, 0, 0.36, lin('#a05a45')); } K.wall(u - 0.9, u + 0.9, v - 0.9, v + 0.9, 0, 0.36);
   }
-  K.box(252.95, 253.05, 47.5, 47.6, 0, 6, '#8fa9b8', { solid: 1 }); K.box(252.9, 253.1, 47.4, 48.8, 5.9, 6.05, '#8fb4d6');
+  K.box(252.95, 253.05, 47.5, 47.6, 0, 6, '#8fa9b8', { solid: 1 }); K.box(252.9, 253.1, 47.4, 48.8, 5.9, 6.05, '#8fb4d6'); K.glow(253, 48.6, 5.85, { halo: 1.4 });
   for (const v of [24, 27.4, 30.8]) { K.box(295.2, 295.7, v, v + 1.8, 0.38, 0.5, '#b9b5ab', { solid: 1 }); for (const t of [0.2, 1.5]) K.box(295.25, 295.65, v + t, v + t + 0.15, 0, 0.38, '#9b978d'); }
   K.tree(289, 27.5, 2.1); K.tree(283.6, 29.6, 1.9);
 }
@@ -141,6 +141,7 @@ function market(K) {
   for (const [a, b] of [[q[0][0], D0], [D1, q[1][0]]]) { K.sheet(K.ctx.plain, [a, V0], [b, V0], F, C, [0, 1], null, IN); K.wall(a, b, V0 - 0.15, V0 + 0.05, F, C); }
   for (const [a, b] of [[18.7, D0], [D1, 41.7]]) K.tiles([a, V0 - 0.16], [b, V0 - 0.16], F, 4.1, [0, -1], [FRONT.shopGlass, FRONT.shopGlass, FRONT.shopGlass], WH); K.box(D0, D1, V0 - 0.15, V0 + 0.05, 4.9, C, IN);
   for (let v = 8; v < 54; v += 7) for (const u of [10, 24, 38, 52]) K.ctx.b.geo(K.ctx.M.lamp, new THREE.BoxGeometry(5, 0.06, 0.22), (([x, z]) => [x, C - 0.12, z])(K.p(u, v)), [0, K.f.ry, 0]);
+  for (let v = 8; v < 54; v += 7) for (const u of [10, 24, 38, 52]) K.glow(u, v, C - 0.2, { halo: 0 });
   const spots = []; for (let v = 15; v <= 39; v += 3.4) for (const [a, b] of [[7, 24], [36, 55]]) { K.box(a, b, v - 0.45, v + 0.45, F, F + 1.95, '#c62828', { solid: 1 }); for (const s of [-1, 1]) K.pat([a, v + s * 0.47], [b, v + s * 0.47], F + 0.1, F + 1.85, [0, s], PAT.shelf, 2.6); K.pat([a - 0.02, v - 0.45], [a - 0.02, v + 0.45], F + 0.1, F + 1.85, [-1, 0], PAT.shelf); K.pat([b + 0.02, v - 0.45], [b + 0.02, v + 0.45], F + 0.1, F + 1.85, [1, 0], PAT.shelf); spots.push([(a + b) / 2, v + 1.7]); }
   K.shop(52, spots, F, 'Mua hàng trong siêu thị'); K.shop(59, [[12, 43.6], [20, 43.6]], F, 'Quầy đồ gia dụng'); K.pat([8, 45.4], [23, 45.4], F, F + 2, [0, -1], PAT.shelf, 2.6); K.box(8, 23, 45.42, 46, F, F + 2.05, '#1565c0', { solid: 1 });
   for (let i = 0; i < 5; i++) { const u = 37.5 + i * 3.6; K.box(u, u + 0.9, 8, 10.6, F, F + 0.95, '#c62828', { solid: 1, top: '#e9e9e6' }); K.box(u + 0.2, u + 0.65, 8.4, 8.7, F + 0.95, F + 1.4, '#22262a'); }
@@ -265,6 +266,7 @@ function marketWest(K, F) {
   M.floor([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]], F); M.flat(X0, X1, Z0, Z1, F + 0.01, '#d9d3c6'); M.flat(X0, X1, Z0, Z1, CE, '#c9cdd0', -1); for (const [P, Q, n] of [[[X0, Z0], [X0, Z1], [1, 0]], [[X1, Z0], [X1, Z1], [-1, 0]], [[X0, Z1], [X1, Z1], [0, -1]]]) { M.sheet(ctx.plain, P, Q, F, CE, n, null, IN); M.sheet(ctx.plain, P.map((x, i) => x + n[i] * 0.03), Q.map((x, i) => x + n[i] * 0.03), F + 2.3, F + 2.62, n, null, '#c62828'); M.wall(Math.min(P[0], Q[0]) - 0.08, Math.max(P[0], Q[0]) + 0.08, Math.min(P[1], Q[1]) - 0.08, Math.max(P[1], Q[1]) + 0.08, F, C); }
   for (const [x0, x1] of [[X0, D0], [D1, X1]]) M.sheet(ctx.plain, [x0, Z0 + 0.13], [x1, Z0 + 0.13], F, CE, [0, 1], null, IN); M.sheet(ctx.plain, [D0, Z0 + 0.13], [D1, Z0 + 0.13], 4.95, CE, [0, 1], null, IN);
   for (const a of [10.4, 17.4]) for (const b of [8, 11, 14]) ctx.b.geo(ctx.M.lamp, new THREE.BoxGeometry(2.4, 0.05, 0.2), (([x, z]) => [x, CE - 0.08, z])(M.p(a, b)), [0, M.f.ry, 0]);
+  for (const b of [9, 13.5]) M.glow(14, b, CE - 0.2, { halo: 0 });
   M.near(() => {
     M.pat([X0 + 0.5, Z1 - 0.42], [X1 - 0.5, Z1 - 0.42], F, F + 2, [0, -1], PAT.shelf, 2.6); M.box(X0 + 0.5, X1 - 0.5, Z1 - 0.4, Z1 - 0.05, F, F + 2.05, '#c62828');
     for (const b of [10.6, 13.2]) for (const [x0, x1] of [[X0 + 0.6, 12.6], [15.2, X1 - 0.6]]) { M.box(x0, x1, b - 0.36, b + 0.36, F, F + 1.65, '#c62828'); for (const s of [-1, 1]) M.pat([x0, b + s * 0.38], [x1, b + s * 0.38], F + 0.08, F + 1.55, [0, s], PAT.shelf, 2.6); for (const [x, s] of [[x0 - 0.02, -1], [x1 + 0.02, 1]]) M.pat([x, b - 0.36], [x, b + 0.36], F + 0.08, F + 1.55, [s, 0], PAT.shelf); }
@@ -373,7 +375,7 @@ function park(K) {
   const clear = (u, v) => Math.hypot(u - C[0], v - C[1]) > 13.4, SIDES = [[[-18, -4.4], [20, 26.6]], [[31, 27], [80, -16.4]], [[72, -15.4], [-14, -9.8]]], IN = [[[0, -1.6], [14, 9.6]], [[42, 7.6], [68, -11.4]], [[58, -8.6], [4, -5.4]]];
   SIDES.forEach(([a, b]) => { along(a, b, 7.4, (u, v, i) => K.palm(u, v, 9.6 + (i * 7 % 5) * 0.35)); along([a[0] * 0.97 + b[0] * 0.03, a[1] * 0.97 + b[1] * 0.03], b, 14.8, (u, v, i) => { if (i) K.flag(u + 2.6, v + (b[1] - a[1]) / Math.abs(b[0] - a[0]) * 2.6 * Math.sign(b[0] - a[0]), 0, 6.4, '#d8261c', 0); }); });
   IN.forEach(([a, b]) => along(a, b, 8.4, (u, v, i) => { if (clear(u, v)) K.palm(u, v, 9 + (i % 3) * 0.5); }));
-  for (const [u, v] of [[-10, -6.5], [6, 8], [44, 16], [58, 0], [40, -8], [12, -8]]) { K.box(u - 0.07, u + 0.07, v - 0.07, v + 0.07, 0, 3.6, '#22483a', { solid: 1 }); for (const [a, b, y] of [[-0.45, 0, 3.4], [0.45, 0, 3.4], [0, 0, 3.7]]) K.ball(u + a, v + b, y + 0.2, 0.2, 0.2, '#f4f4ee'); K.box(u - 0.45, u + 0.45, v - 0.03, v + 0.03, 3.3, 3.38, '#22483a'); }
+  for (const [u, v] of [[-10, -6.5], [6, 8], [44, 16], [58, 0], [40, -8], [12, -8]]) { K.box(u - 0.07, u + 0.07, v - 0.07, v + 0.07, 0, 3.6, '#22483a', { solid: 1 }); for (const [a, b, y] of [[-0.45, 0, 3.4], [0.45, 0, 3.4], [0, 0, 3.7]]) { K.ball(u + a, v + b, y + 0.2, 0.2, 0.2, '#f4f4ee'); K.glow(u + a, v + b, y + 0.2, { halo: 1.2, pool: a ? 0 : 1 }); } K.box(u - 0.45, u + 0.45, v - 0.03, v + 0.03, 3.3, 3.38, '#22483a'); }
   for (const [u, v] of [[-4, -8], [2, 3], [48, 9], [63, -5], [50, -11], [24, -7], [70, -11]]) { K.ball(u, v, 0.66, 0.74, 0.7, '#4f8a38', true); K.wall(u - 0.6, u + 0.6, v - 0.6, v + 0.6, 0, 1.1); K.hedge(u + 1.1, u + 3.1, v - 0.4, v + 0.4, 0.1, 0.7, '#4f8a38'); }
   for (const [u, v] of [[8, 0], [43, 1], [45, 4], [33, -5], [6, 3]]) K.palm(u, v, 1.7);
   // double-sided board on a pale stone foot near the western point

@@ -1,7 +1,6 @@
 // Where a jump lands, and what the place you stand in is called.
 import { pointInPoly } from './kit.js';
 import { inWater } from './boats.js';
-import { EAST } from './roads.js';
 
 /** Bearing (player yaw) from one spot towards another. */
 export const yawTo = (x, z, tx, tz) => Math.atan2(x - tx, z - tz);
@@ -67,7 +66,6 @@ export function placeName(world, region, x, z) {
     for (const l of rg.index.areas || []) if (inArea(l[1], x, z)) return l[0];
   }
   let best = '', bd = 30;
-  if (Math.abs(x) < 300 && Math.abs(z) < 300) { const e = Math.abs(z + 78) - 6; if (e < bd) { bd = e; best = 'Ngõ 183 Phố Trung Sơn Trầm'; } const g = segDist(EAST, x, z) - 6; if (g < bd) { bd = g; best = 'Phố Trung Sơn Trầm (ĐT 416)'; } }
   if (rg) for (const k of rg.cells.values()) { const c = k.cfg.rect; if (x < c[0] - 15 || x > c[1] + 15 || z < c[2] - 15 || z > c[3] + 15) continue; for (const r of k.roads) { if (!r.n) continue; const d = segDist(r.p, x, z) - r.w / 2; if (d < bd) { bd = d; best = r.n; } } }
   const village = inArea(DUONG_LAM, x, z) ? 'Làng cổ Đường Lâm' : '';
   if (best) return village ? `${best} · ${village}` : best;

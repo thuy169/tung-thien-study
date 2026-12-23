@@ -99,22 +99,22 @@ export function blockOutlines(houses) {
 /** The houses of a stored row (tools/fill-houses.mjs) with their neighbours. The plot is as deep as there is room for, the house on it often ends a little earlier. */
 export function rowHouses(w, out) {
   let last = null; rowRings(unpackRow(w.p), w.d, w.g).forEach((q) => {
-    const h = { r: q, f: (w.s || hash(q[0][0], q[0][1], 7) < 0.22 ? '2' : '3') + '000', row: 1, st: w.s ? 1 : 0, pv: last }; if (w.v) h.v = 1; if (last) last.nx = h; last = h; out.push(h);
+    const h = { r: q, f: (w.s || hash(q[0][0], q[0][1], 7) < 0.22 ? '2' : '3') + '000', row: 1, st: w.s || 0, pv: last }; if (w.v) h.v = 1; if (last) last.nx = h; last = h; out.push(h);
     const k = w.d > 9 && !w.v ? 1 - hash(q[0][0], q[0][1], 21) ** 1.4 * 0.32 : 1; if (k < 1) { q[2] = lerp2(q[1], q[2], k); q[3] = lerp2(q[0], q[3], k); }
   });
 }
 
 // ------------------------------------------------------------------ what a house looks like
 const HALLS = ['theatre', 'courthouse', 'sports_hall', 'community_centre', 'police', 'bank', 'marketplace', 'school', 'kindergarten'];
-/** Storeys when nobody has counted them: along the streets 2–6, in the alleys 1–3. */
-const storeys = (t, street) => street ? (t < 0.15 ? 2 : t < 0.5 ? 3 : t < 0.8 ? 4 : t < 0.95 ? 5 : 6) : t < 0.25 ? 1 : t < 0.7 ? 2 : 3;
+/** Storeys when nobody has counted them: along the streets 2–6, on the roads of the communes (2) 1–3 and seldom 4, in the alleys 1–3. */
+const storeys = (t, street) => street === 2 ? (t < 0.28 ? 1 : t < 0.72 ? 2 : t < 0.95 ? 3 : 4) : street ? (t < 0.15 ? 2 : t < 0.5 ? 3 : t < 0.8 ? 4 : t < 0.95 ? 5 : 6) : t < 0.25 ? 1 : t < 0.7 ? 2 : 3;
 const DOORS = new Set([WIDE.leaves, WIDE.alu, WIDE.doorWin, WIDE.arch, WIDE.alu2, WIDE.stone]);      // storeys with a door need a balcony
 const UPPER = [[WIDE.doorWin, WIDE.shut, WIDE.win2, WIDE.win3, WIDE.leaves, WIDE.band, WIDE.shut, WIDE.doorWin, WIDE.cage], [WIDE.leaves, WIDE.win2, WIDE.band, WIDE.alu2, WIDE.doorWin, WIDE.win3, WIDE.alu2, WIDE.stone], [WIDE.arch, WIDE.arch, WIDE.leaves, WIDE.stone], [WIDE.alu, WIDE.slats, WIDE.alu, WIDE.stone, WIDE.alu2]];
 /** Ground floors of homes: the picture, where its door is, where its window is and how high (metres of 4.2). */
 const HOMES = [[WIDE.home, 0.3, 2.22, 2.45, 3.85, 2.37, 3.9], [WIDE.home2, 2.12, 3.98, 0.3, 1.86, 2.4, 1.9], [WIDE.home3, 0.25, 3.95, 0, 0, 0, 0]];
 function plan(town, h, wideStreet) {
   const r = h.r, n = r.length, c = centroid(r), A = Math.abs(polyArea(r)), K = (i) => hash(c[0], c[1], i), a = h.a, k1 = K(1), k2 = K(2), k3 = K(3), k4 = K(4);
-  const pub = a?.g === undefined && (A > 300 || HALLS.includes(h.k)), church = h.k === 'church', old = !!h.v && !pub && !church;      // old: a house of the old village: laterite, one low storey, tiled roof
+  const pub = (a?.g === undefined || (h.rt && h.k === 'school')) && ((A > 300 && !h.rt) || HALLS.includes(h.k)), church = h.k === 'church', old = !!h.v && !pub && !church;      // old: a house of the old village: laterite, one low storey, tiled roof
   let longest = 0, narrow = 99, i0 = -1; for (let i = 0; i < n; i++) { const p = r[i], q = r[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]); longest = Math.max(longest, L); if (+h.f[i] === 2) { narrow = Math.min(narrow, L); if (i0 < 0) i0 = i; } }
   if (i0 < 0) for (let i = 0; i < n && i0 < 0; i++) if (+h.f[i] === 3) i0 = i;
   const s = { c, A, a, pub, church, old, i0, K, k1, k2, k3, k4, pl: 0, L: 0, D: 0, ov: 0, bal: 0 };
@@ -122,8 +122,8 @@ function plan(town, h, wideStreet) {
   let lv, street = false;
   if (a) lv = a.lv; else if (church) lv = 3; else if (h.k === 'marketplace' || h.k === 'grandstand') lv = 1; else if (old) lv = k1 > 0.86 && A > 40 ? 2 : 1; else if (h.lv) lv = h.lv; else if (h.h) lv = Math.max(1, Math.round(h.h / 3.4));
   else if (A < 26 && !h.row) lv = 1; else if (A > 500 || longest > 30) lv = A > 500 ? 1 + Math.floor(k1 * 2.2) : A > 180 ? 2 + Math.floor(k1 * 2) : 2 + Math.floor(k1 * k1 * 3.3);
-  else { const m = i0 >= 0 && lerp2(r[i0], r[(i0 + 1) % n], 0.5); street = h.row ? !!h.st : i0 >= 0 && +h.f[i0] === 2 && wideStreet(m[0], m[1]); const t = A < 26 ? street ? 0.94 : 0.8 : 1; lv = storeys(K(31) * t, street); if (h.pv?.q?.lv === lv) lv = storeys(K(32) * t, street); if (narrow > 9 && narrow < 99) lv = Math.min(lv, 3); s.guess = 1; }
-  s.lv = lv; s.street = street; const g0 = pub ? 4.2 : old ? 3.0 : G0, town1 = !pub && !church && !old; if (town1 && !a) s.pl = 0.05 + Math.floor(K(33) * 6) * 0.05;
+  else { const m = i0 >= 0 && lerp2(r[i0], r[(i0 + 1) % n], 0.5); street = h.row ? h.st : i0 >= 0 && +h.f[i0] === 2 && wideStreet(m[0], m[1]); const t = A < 26 ? street ? 0.94 : 0.8 : 1; lv = storeys(K(31) * t, street); if (h.pv?.q?.lv === lv) lv = storeys(K(32) * t, street); if (narrow > 9 && narrow < 99) lv = Math.min(lv, 3); s.guess = 1; }
+  s.lv = lv; s.street = street; const g0 = h.rg || (pub ? h.rt ? 3.7 : 4.2 : old ? 3.0 : G0), town1 = !pub && !church && !old; if (town1 && !a) s.pl = 0.05 + Math.floor(K(33) * 6) * 0.05;
   s.ys = [0]; for (let k = 0; k < lv; k++) s.ys.push(s.pl + g0 + k * FLOOR); s.H = s.ys[lv]; h.H = s.H; h.lv2 = lv;
   // --- a plain four-cornered plot with its front on the street: then the storeys may differ in depth
   let free = false; if (n === 4 && i0 >= 0) {
@@ -133,10 +133,10 @@ function plan(town, h, wideStreet) {
   s.quad = s.L > 0;
   // --- colours
   const kind = s.kind = K(40) < (street ? 0.34 : 0.45) ? 0 : K(40) < (street ? 0.7 : 0.82) ? 1 : K(40) < (street ? 0.82 : 0.88) ? 2 : 3, age = s.age = [0.55, 0.3, 0.2, 0.06][kind] + K(34) * 0.4;
-  s.col = a ? lin(a.c) : old ? pick(LATERITE, k2) : church ? lin('#efe3c8') : pub ? pick(PUBLIC, k2) : mul(pick(PAINT[kind], k2), 1.02 - age * 0.2); s.trim = kind === 0 ? mix(TRIM, s.col, 0.35) : TRIM;
-  const t = K(35); s.skin = t < 0.18 ? STRIP.brick : t < 0.24 ? STRIP.block : STRIP.plaster; s.side = t < 0.54 ? pick(MORTAR, K(36)) : t < 0.83 ? mix(mul(s.col, 0.9 - age * 0.14), MORTAR[0], 0.24) : mul(pick(PAINT[0], K(36)), 0.86);
+  s.col = a ? lin(a.c) : h.rw ? lin(h.rw) : old ? pick(LATERITE, k2) : church ? lin('#efe3c8') : pub ? pick(PUBLIC, k2) : mul(pick(PAINT[kind], k2), 1.02 - age * 0.2); s.trim = kind === 0 ? mix(TRIM, s.col, 0.35) : TRIM;
+  const t = K(35); s.skin = t < 0.18 ? STRIP.brick : t < 0.24 ? STRIP.block : STRIP.plaster; s.side = t < 0.54 ? pick(MORTAR, K(36)) : t < 0.83 ? mix(mul(s.col, 0.9 - age * 0.14), MORTAR[0], 0.24) : mul(pick(PAINT[0], K(36)), 0.86); if (pub && h.rt) { s.skin = STRIP.plaster; s.side = mul(s.col, 0.94); }      // (the gables of a school are painted like its walls)
   // --- ground floor
-  s.open = h.v || pub || church ? 0 : K(11) < 0.55; s.trade = Math.floor(K(9) * COMMON_SIGNS);      // not mapped as a shop: about every second house on a street sells something
+  s.open = h.v || pub || church || h.rt ? 0 : K(11) < 0.55; s.trade = Math.floor(K(9) * COMMON_SIGNS);      // not mapped as a shop: about every second house on a street sells something
   s.si = a ? Math.max(0, a.s) : s.trade; s.sells = a ? a.s >= 0 : s.open;
   if (a) { const g = a.g !== undefined ? (a.g === FRONT.shopOpen || a.g === FRONT.shopGlass) && INSIDE[a.s] || a.g : [FRONT.shopOpen, FRONT.shopGlass, FRONT.shopShut, FRONT.shopOpen, FRONT.shopGlass][Math.floor(k4 * 5)]; s.ground = g; } else s.ground = k4 < 0.72 ? INSIDE[s.trade] || FRONT.shopOpen : FRONT.shopGlass;
   s.door = pick(DOOR, K(37)); s.shut = K(38); s.home = K(83) < 0.42 ? 0 : K(83) < 0.8 ? 1 : 2; s.clad = town1 && !a && K(39) < 0.3 ? pick(CLAD, K(39) / 0.3) : null;
@@ -145,9 +145,10 @@ function plan(town, h, wideStreet) {
   if (town1 && !a) { const t1 = pick(UPPER[kind], K(41)), t2 = K(42) < 0.45 ? pick(UPPER[kind], K(43)) : t1; for (let k = 0; k <= lv; k++) s.t.push(k === lv - 1 && k > 1 ? t2 : t1); if (!DOORS.has(t1) && lv > 1 && (h.row || street) && K(44) < 0.5) s.ov = K(44) < 0.3 ? 0.7 : 0.35; }
   s.rail = pick([['bars', 'bars', 'art'], ['bars', 'art', 'posts', 'flat'], ['posts', 'posts', 'art'], ['glass', 'glass', 'flat']][kind], K(45)); s.iron = s.rail === 'posts' || s.rail === 'glass' ? WHITE : pick(RAIL, K(46)); s.bd = 0.75 + Math.floor(K(47) * 4) * 0.12; s.cage = town1 && !a && kind < 2 && K(48) < 0.1; s.big = town1 && !a && street && lv > 2 && !DOORS.has(s.t[1]) && K(81) < 0.3 ? 1.5 + K(82) * 0.7 : 0;
   // --- roof: pitched (tiles or sheet), flat with parapets and a stair hut, or flat under a sheet roof on posts
-  const gable = a ? n === 4 && (a.t === 't' || a.t === 'm') : !church && !pub && n === 4 && A < 260 && (old || (lv === 1 ? K(49) < 0.82 : lv === 2 && K(49) < (street ? 0.2 : 0.5)));
-  s.par = gable || church ? 0 : PAR; s.roof = church ? 'church' : gable ? (a ? a.t === 'm' : !old && K(50) < 0.42) ? 'sheet' : 'tile' : 'flat'; s.top = s.H + s.par;
-  const flat = s.roof === 'flat'; s.cover = flat && (a ? a.t === 'r' : town1 && lv > 1 && s.quad && K(51) < 0.24); s.hut = flat && !s.cover && !old && lv > 1 && A > 30 && k1 > (a || pub ? 0.3 : 0.36); s.tank = flat && !old && lv > 1 && A > 30 && K(52) < 0.62; s.solar = flat && town1 && !a && !s.cover && lv > 1 && A > 40 && K(53) < 0.13; s.sheet = a?.t === 'r' ? lin('#8e2f2a') : pick(SHEET, K(54));
+  const seen = h.rt;      // the roof as the satellite picture shows it: t tiles, m sheet, r sheet on posts over a flat roof, f flat (rc: its colour)
+  const gable = seen ? n === 4 && (seen === 't' || seen === 'm') : a ? n === 4 && (a.t === 't' || a.t === 'm') : !church && !pub && n === 4 && A < 260 && (old || (lv === 1 ? K(49) < 0.82 : lv === 2 && K(49) < (street ? 0.2 : 0.5)));
+  s.par = gable || church ? 0 : PAR; s.roof = church ? 'church' : gable ? (seen ? seen === 'm' : a ? a.t === 'm' : !old && K(50) < 0.42) ? 'sheet' : 'tile' : 'flat'; s.top = s.H + s.par;
+  const flat = s.roof === 'flat'; s.cover = flat && (seen ? seen === 'r' : a ? a.t === 'r' : town1 && lv > 1 && s.quad && K(51) < 0.24); s.hut = flat && !s.cover && !old && lv > 1 && A > 30 && k1 > (a || pub ? 0.3 : 0.36); s.tank = flat && !old && lv > 1 && A > 30 && K(52) < 0.62; s.solar = flat && town1 && !a && !s.cover && lv > 1 && A > 40 && K(53) < 0.13; s.rc = h.rc ? mul(lin(h.rc), 1.3) : null; s.sheet = s.rc && seen !== 't' && seen !== 'f' ? s.rc : a?.t === 'r' ? lin('#8e2f2a') : pick(SHEET, K(54));
   s.sa = 0; s.sb = 0; s.m = lv;      // sa: the top storey stands back by so many metres behind a terrace; sb: only the front part has all storeys, behind it m of them
   if (free && town1 && !a && flat && s.L < 7.5) { if (lv > 2 && !s.cover && K(55) < 0.34 && s.D > 9) s.sa = 2.1 + K(56) * 1.1; if (s.D > 9.5 && K(57) < 0.42) { s.sb = s.D * (0.6 + K(58) * 0.16); s.m = Math.max(1, lv - 1 - (lv > 3 && K(59) < 0.4 ? 1 : 0)); } if (s.sa && s.m > lv - 1) s.sb = 0; }
   // how high the side walls stand, from the front to the back: the neighbour's wall is only seen above that
@@ -261,7 +262,7 @@ function house(ctx, h, hi) {
   const s = h.q, { town } = ctx, r = h.r, n = r.length, { lv, H, par } = s;
   // what stands against a wall that the map calls shared: the lowest height found along it
   const beside = (W) => { let y = 1e9; for (const t of [0.12, 0.5, 0.88]) { const [x, z] = at(W, W.L * t, 0.4); let e = 0; for (const j of town.bGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []) { const o = town.houses[j]; if (o !== h && o.q && pointInPoly(x, z, o.r)) { e = Math.min(...o.q.prof.map(p => p[1])); break; } } y = Math.min(y, e); if (!y) return 0; } return y; };
-  const deckUV = stripUV(STRIP.deck, 0.2, 13.8), deckC = s.k4 < 0.22 ? TERRA : DECK;
+  const deckUV = stripUV(STRIP.deck, 0.2, 13.8), deckC = h.rt ? h.rt === 'f' && s.rc ? mix(s.rc, DECK, 0.4) : DECK : s.k4 < 0.22 ? TERRA : DECK;
   if (s.quad && (s.sa || s.sb || h.row)) {      // ---- a tube house: front, two long sides, back; storeys may stand back
     const i0 = s.i0, p = r[i0], q = r[(i0 + 1) % 4], b1 = r[(i0 + 2) % 4], b0 = r[(i0 + 3) % 4], WF = wall(p, q), WL = wall(q, b1), WB = wall(b1, b0), WR = wall(b0, p), D = s.D, Q = (u, t) => { const a = lerp2(q, b1, Math.min(1, t / WL.L)), b = lerp2(p, b0, Math.min(1, t / WR.L)); return lerp2(a, b, u); };
     for (const [W, no] of [[WF, 0], [WB, 2]]) ctx.coll.seg(...ends(W), 0.3, 0, H + 1);
@@ -296,7 +297,7 @@ function house(ctx, h, hi) {
   flatRoof(r, H, deckUV, deckC);
   if (s.cover || s.hut || s.tank || s.solar) {
     const p = r[Math.max(0, s.i0)], q = r[(Math.max(0, s.i0) + 1) % n], el = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ux = (q[0] - p[0]) / el, uz = (q[1] - p[1]) / el, c = s.c, sg = (c[0] - p[0]) * -uz + (c[1] - p[1]) * ux < 0 ? -1 : 1, vx = -uz * sg, vz = ux * sg, X = (u, v) => [c[0] + ux * u + vx * v, c[1] + uz * u + vz * v], inn = (...P) => P.every(e => pointInPoly(e[0], e[1], r)), order = (P) => { let a = 0; for (let i = 0; i < 4; i++) { const e = P[i], g = P[(i + 1) % 4]; a += e[0] * g[1] - g[0] * e[1]; } return a < 0 ? P : [P[1], P[0], P[3], P[2]]; };
-    if (s.cover) { const D = Math.min(9, s.A / el), mx = (p[0] + q[0]) / 2 + vx * (D / 2 - 0.5), mz = (p[1] + q[1]) / 2 + vz * (D / 2 - 0.5), g = (u, v) => [mx + ux * u + vx * v, mz + uz * u + vz * v]; cover(order([g(-el / 2 - 0.1, -D / 2 - 0.4), g(el / 2 + 0.1, -D / 2 - 0.4), g(el / 2 + 0.1, D / 2 + 0.2), g(-el / 2 - 0.1, D / 2 + 0.2)]), H, 2.75, 2.45, s.sheet, [0.4, 1.05, 0.8], inn); }
+    if (s.cover) { const D = h.rt ? s.A / el : Math.min(9, s.A / el), up = s.pub ? 1.3 : 2.75, mx = (p[0] + q[0]) / 2 + vx * (D / 2 - 0.5), mz = (p[1] + q[1]) / 2 + vz * (D / 2 - 0.5), g = (u, v) => [mx + ux * u + vx * v, mz + uz * u + vz * v]; cover(order([g(-el / 2 - 0.1, -D / 2 - 0.4), g(el / 2 + 0.1, -D / 2 - 0.4), g(el / 2 + 0.1, D / 2 + 0.2), g(-el / 2 - 0.1, D / 2 + 0.2)]), H, up, up - 0.3, s.sheet, [0.4, 1.05, 0.8], inn); }
     const w = 1.15 + s.K(72) * 0.5, d = 1.3 + s.K(73) * 0.6, P = [X(-w, -d), X(w, -d), X(w, d), X(-w, d)]; let used = false; if (s.hut && inn(...P)) { hut(s, order(P), H, 2.4); used = true; }
     if (s.tank && !s.cover) { const T = [X(w + 1.2, 0), X(-w - 1.2, 0), X(0, d + 1), X(0, -d - 1)].find(e => inn(e, [e[0] + 0.7, e[1]], [e[0] - 0.7, e[1]], [e[0], e[1] + 0.7], [e[0], e[1] - 0.7])); if (T) tank(T[0], T[1], ux, uz, H); else if (used) tank(c[0], c[1], ux, uz, H + 2.75); }
     if (s.solar) { const T = X(0, -d - 1.9); if (inn(T, [T[0] + 1.2, T[1] + 1], [T[0] - 1.2, T[1] - 1])) solar(T[0], T[1], H); }
@@ -314,8 +315,8 @@ function pitched(ctx, h, s) {
   const { tiled } = ctx, r = h.r, H = s.H, e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]), e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]), K = e0 >= e1 ? r : [r[1], r[2], r[3], r[0]], Wd = Math.min(e0, e1), Lr = Math.max(e0, e1), sheet = s.roof === 'sheet', rh = Math.min(sheet ? 1.1 : 2.6, Wd * (sheet ? 0.24 : 0.34)), m0 = lerp2(K[0], K[3], 0.5), m1 = lerp2(K[1], K[2], 0.5), ov = 0.4;
   const out = (a, mid, along) => { const vx = a[0] - mid[0], vz = a[1] - mid[1], l = Math.hypot(vx, vz) || 1; return [a[0] + vx / l * ov + along[0], H - ov * rh / (Wd / 2), a[1] + vz / l * ov + along[1]]; }, dl = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) || 1, ax = [(m1[0] - m0[0]) / dl * 0.22, (m1[1] - m0[1]) / dl * 0.22], bx = [-ax[0], -ax[1]], R0 = [m0[0] + bx[0], H + rh, m0[1] + bx[1]], R1 = [m1[0] + ax[0], H + rh, m1[1] + ax[1]];
   const A = [out(K[0], m0, bx), out(K[1], m1, ax), R1, R0], Bq = [out(K[2], m1, ax), out(K[3], m0, bx), R0, R1];
-  if (sheet) { const c = s.a ? pick(SHEET, s.k2) : s.sheet, t = stripUV(STRIP.sheet, 0.5, 0.5 + Math.min(13, Lr)); for (const P of [A, Bq]) { slab([P[1], P[0], P[3], P[2]], t, c); slab(P, FLAT, mul(c, 0.4)); } }      // (A and Bq run the way that looks down)
-  else { const c = pick(ROOFS, s.k2); for (const P of [A, Bq]) tiled.quad(...P, [0, 0, Lr / 1.2, Wd / 2.2], c, [0, 1, 0]); }
+  if (sheet) { const c = s.a && !s.rc ? pick(SHEET, s.k2) : s.sheet, t = stripUV(STRIP.sheet, 0.5, 0.5 + Math.min(13, Lr)); for (const P of [A, Bq]) { slab([P[1], P[0], P[3], P[2]], t, c); slab(P, FLAT, mul(c, 0.4)); } }      // (A and Bq run the way that looks down)
+  else { const c = s.rc || pick(ROOFS, s.k2); for (const P of [A, Bq]) tiled.quad(...P, [0, 0, Lr / 1.2, Wd / 2.2], c, [0, 1, 0]); }
   for (const [p, q] of [[K[3], K[0]], [K[1], K[2]]]) { const W = wall(p, q), g = xyz(W, W.L / 2, H + rh, 0), street = s.i0 >= 0 && ((p === r[s.i0] && q === r[(s.i0 + 1) % 4])), c = street ? s.col : s.side, t = stripUV(street ? STRIP.plaster : s.skin, 4, 4 + Math.min(9, W.L), 0.3, 0.3 + rh), m = (t[0] + t[2]) / 2; F.quad(xyz(W, 0, H, 0), xyz(W, W.L, H, 0), g, g, t, c, mul(c, 0.86)); F.corners([[t[0], t[1]], [t[2], t[1]], [m, t[3]], [m, t[3]]]); }
 }
 const slab = (P, t, c) => F.quad(P[0], P[1], P[2], P[3], t, c);

@@ -1,6 +1,7 @@
 // All trees of the town and the countryside (nature.js makes the shapes): where garden trees grow, and how much of a tree is drawn. Within NEAR metres of
 // the camera a tree is drawn leaf card by leaf card, up to MID with a third of the cards, beyond that it is three crossed pictures of itself (6 triangles).
 // Every tree is chosen by its own distance; the near ones of all map cells share one instanced mesh per kind, the far ones of a cell are one mesh.
+import { onLake } from './schoollake.js';
 import * as THREE from 'three';
 import { pointInPoly } from './kit.js';
 import { hash } from './townkit.js';
@@ -93,7 +94,7 @@ export const lookTrees = (world, x, z) => world.grove?.look(x, z);
 
 /** Take over all trees that the parts of a map cell have asked for: ctx.trees = [x, z, size, 1 | 2 (dark), kind, height of the foot (then nobody can bump into it)]. */
 export function growTrees(ctx) {
-  const wet = ctx.town.water, T = ctx.trees.filter(t => !wet.some(r => pointInPoly(t[0], t[1], r))), n = T.length; ctx.planted = T; ctx.trees = []; if (!n) return;      // no tree stands in the water, nor on the bridge above it
+  const wet = ctx.town.water, lake = !!ctx.town.cfg.rect, T = ctx.trees.filter(t => !wet.some(r => pointInPoly(t[0], t[1], r)) && !(lake && onLake(t[0], t[1]))), n = T.length; ctx.planted = T; ctx.trees = []; if (!n) return;      // no tree stands in the water, nor on the bridge above it
   const root = ctx.root, W = ctx.world, M = new Float32Array(n * 16), C = new Float32Array(n * 3), kind = [], mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), list = []; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   T.forEach((t, i) => {
     const [x, z] = t, block = hash(Math.floor(x / 70), Math.floor(z / 70), 8), k = t[4] || (t[3] === 2 ? 'lim' : hash(Math.floor(x / 70), Math.floor(z / 70), 9) < 0.16 ? 'muong' : STREET_KINDS[Math.floor(block * STREET_KINDS.length)]);      // along one stretch of street stand trees of one kind
@@ -107,6 +108,11 @@ export function growTrees(ctx) {
 
 // ------------------------------------------------------------------ where they stand
 const WOOD = ['sau', 'xacu', 'lim', 'muong', 'nhan', 'vai', 'lim', 'xacu'], pick = (k, list) => list[Math.floor(k * list.length)];
+/** Trees that were read off a picture from above come with the radius of their crown: which kind that may be, and at which size it has this crown. */
+const CROWN = new Map(), crown = (k) => { if (!CROWN.has(k)) { const g = treeGeometry(k); g.computeBoundingBox(); const b = g.boundingBox; CROWN.set(k, (b.max.x - b.min.x + b.max.z - b.min.z) / 4); } return CROWN.get(k); };
+export function crownTree(x, z, r, kind) { const k = kind || pick(hash(x, z, 84), r < 1.5 ? ['cau', 'dudu', 'chuoi'] : r < 2.8 ? ['nhan', 'vai', 'nhan'] : ['sau', 'xacu', 'lim', 'nhan', 'muong', 'xacu']); return [x, z, Math.max(0.45, Math.min(1.75, r * 1.08 / crown(k))), 1, k]; }
+/** What grows in a garden: bananas, fruit trees, areca palms, papayas. */
+export const gardenKind = (x, z) => pick(hash(x, z, 85), ['chuoi', 'chuoi', 'nhan', 'vai', 'cau', 'dudu', 'chuoi']);
 /** The kind of a tree in a wood or a green: mixed, with whole stands of bamboo and fruit trees here and there. */
 export const woodKind = (x, z) => { const k = hash(Math.floor(x / 48), Math.floor(z / 48), 81); return k < 0.12 ? 'tre' : k < 0.3 ? pick(hash(x, z, 82), ['nhan', 'vai']) : pick(hash(x, z, 83), WOOD); };
 /** Fruit trees, areca palms, papayas and bananas behind and beside the houses. No map shows single garden trees: this is only the usual mix, where there is room for it. */

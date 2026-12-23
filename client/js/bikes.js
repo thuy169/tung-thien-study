@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { makeBicycle } from './avatars.js';
 import { makeVehicle, VEHICLES } from './traffic.js';
+import { bicycle } from './carlod.js';
 
 export const PARK_TIME = 60;   // seconds
 
@@ -11,7 +12,7 @@ export class ParkedBikes {
   constructor(scene) { this.scene = scene; this.list = []; }
   park(pos, yaw, color, kind = '', owner = '') {
     if (kind && owner) this.removeOwned(owner);
-    const { g } = kind ? makeVehicle(kind) : makeBicycle(color), b = { g, x: pos.x, y: pos.y, z: pos.z, yaw, t: kind ? 1e9 : PARK_TIME, kind, owner };
+    const { g } = kind ? makeVehicle(kind) : bicycle(makeBicycle, color), b = { g, x: pos.x, y: pos.y, z: pos.z, yaw, t: kind ? 1e9 : PARK_TIME, kind, owner };
     g.rotation.order = 'YXZ'; g.position.set(pos.x, pos.y, pos.z); g.rotation.set(0, yaw, kind ? (VEHICLES[kind].car ? 0 : 0.1) : 0.13);   // leaning on its stand
     this.scene.add(g); this.list.push(b); return b;
   }

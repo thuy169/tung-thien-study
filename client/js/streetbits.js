@@ -66,8 +66,8 @@ export const isConcrete = (r) => r.w <= 5.5 && !r.o && (!r.n || /^(Ngõ|Ngách|H
 
 /** Pavements, gutters, kerbs, drain covers. asph: the mesh of the asphalt; paver tiles go into town.pav, concrete into the yards (town.court). */
 export function pavements(town, ctx, asph) {
-  const own = {}, bag = (k) => k === 'paver' ? [town.pav, 3] : [own[k] ||= new Mesher(), paving(k).tile], wide = town.roads.filter(r => r.k === 'r' && (r.w >= 7 || r.o)).sort((a, b) => a.w - b.w);
-  for (const r of town.roads) if (r.k === 'r') { const k = 0.8 + hash(r.p[0][0], r.p[0][1], 3) * 0.12; town.court.ribbon(r.p, r.w + (r.w >= 5 ? 4.8 : 1.5), 0.015, [k, k, k * 0.98], 4); }
+  const own = {}, bag = (k) => k === 'paver' ? [town.pav, 3] : [own[k] ||= new Mesher(), paving(k).tile], wide = town.roads.filter(r => r.k === 'r' && (r.w >= 7 || r.o) && !r.nv).sort((a, b) => a.w - b.w);
+  for (const r of town.roads) if (r.k === 'r') { const k = 0.8 + hash(r.p[0][0], r.p[0][1], 3) * 0.12; if (r.s !== 'e') town.court.ribbon(r.p, r.w + (r.nv ? 1.7 : r.w >= 5 ? 4.8 : 1.5), 0.015, [k, k, k * 0.98], 4); }      // nv: no pavement there, only the concrete slabs of the drain beside the asphalt
   wide.forEach((r, i) => {      // the wider the street, the higher its tiles: at a corner one pattern ends at the other
     const [M, tile] = bag(paveKind(r)), y = 0.018 + (i % 10) * 0.0005, e = r.w / 2 + 0.36, t = 0.94 + hash(i, r.w, 5) * 0.1; strip(M, r.p, e, r.w / 2 + 2.35, y, [t, t, t], tile, e); if (!r.o) strip(M, r.p, -r.w / 2 - 2.35, -e, y, [t, t, t], tile, -e);
     asph.ribbon(r.p, r.w + 0.76, 0.026, GUTTER, 6); for (const s of r.o ? [1] : [1, -1]) stones(asph, r.p, s > 0 ? r.w / 2 + 0.12 : -e, s > 0 ? e : -r.w / 2 - 0.12, 0.0275, 1, 0.03, [2.05, 2.02, 1.92], 0.24);
@@ -79,13 +79,13 @@ export function pavements(town, ctx, asph) {
   };
   for (const p of town.data.slab || []) lay(p.map(v => [v[0] / 10, v[1] / 10]), 0.0245, 'stone');
   for (const p of town.data.pave || []) {      // wide pavements of a surveyed street: pieces of 20 m, laid like the rest of that street
-    const q = p.map(v => [v[0] / 10, v[1] / 10]), m = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2]; let best = null, bd = 1e9; for (const r of wide) for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((m[0] - a[0]) * dx + (m[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(m[0] - a[0] - dx * t, m[1] - a[1] - dz * t); if (d < bd) { bd = d; best = r; } }
-    lay(q, 0.016, best ? paveKind(best) : 'paver');
+    const q = p.map(v => [v[0] / 10, v[1] / 10]), m = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2]; let best = null, bd = 1e9; for (const r of town.roads) if (r.nv || wide.includes(r)) for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((m[0] - a[0]) * dx + (m[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(m[0] - a[0] - dx * t, m[1] - a[1] - dz * t); if (d < bd) { bd = d; best = r; } }
+    if (best?.nv) town.court.poly(q, 0.0165, [0.9, 0.9, 0.88], 4); else lay(q, 0.016, best ? paveKind(best) : 'paver');      // nv: concrete aprons that join the asphalt
   }
   for (const r of town.roads) if (r.k === 'r' && r.w >= 4 && isConcrete(r)) { const s = hash(r.p[0][0], r.p[0][1], 6) < 0.5 ? 1 : -1, a = s * (r.w / 2 - 0.62), b = s * (r.w / 2 - 0.16); strip(asph, r.p, Math.min(a, b), Math.max(a, b), 0.0305, [0.7, 0.68, 0.62], 6, a); stones(asph, r.p, Math.min(a, b) + 0.02, Math.max(a, b) - 0.02, 0.031, 1.1, 0.05, [1.3, 1.28, 1.22], 0.3); }      // the covered drain along one side of a lane
   for (const k in own) { const m = own[k].build(paving(k).mat, { cast: false }); ctx.root.add(m); }
 }
-export const laneColour = (r) => { const k = 0.92 + hash(r.p[0][0], r.p[0][1], 2) * 0.16; return mul(CONCRETE, k); };
+export const laneColour = (r) => { const k = 0.92 + hash(r.p[0][0], r.p[0][1], 2) * 0.16; return r.s === 'e' ? [1.5 * k, 1.12 * k, 0.76 * k] : mul(CONCRETE, k); };      // s 'e': a track of beaten earth
 
 /** Square bed of soil with a stone frame round a street tree; dx, dz = along the street. */
 export function treePit(asph, x, z, dx, dz) {
@@ -106,9 +106,9 @@ const CAP = lin('#a8a498'), PAINTS = ['#e0cf9e', '#d8d4c6', '#c3cdb4', '#d9b98c'
 /** Low walls along a street where no house can stand: grey mortar, old paint, raw brick, or an iron railing between small pillars. */
 export function gardenWalls(town, ctx) {
   for (const w of town.walls) {
-    const k = hash(w[0][0], w[0][1], 31), kind = k < 0.28 ? 0 : k < 0.52 ? 1 : k < 0.7 ? 2 : 3, c = kind === 1 ? PAINTS[Math.floor(hash(w[0][1], w[0][0], 32) * PAINTS.length)] : MORTAR, H = kind === 3 ? 0.62 : 0.95, S = kind === 2 ? STRIP.brick : STRIP.plaster, iron = IRONS[Math.floor(hash(w[0][0], w[0][1], 33) * IRONS.length)], foot = mul(c, 0.62);
+    const k = hash(w[0][0], w[0][1], 31) * (w.h ? 0.7 : 1), kind = w.c ? w.c === '#a5583f' ? 2 : 0 : k < 0.28 ? 0 : k < 0.52 ? 1 : k < 0.7 ? 2 : 3, c = w.c ? lin(w.c) : kind === 1 ? PAINTS[Math.floor(hash(w[0][1], w[0][0], 32) * PAINTS.length)] : MORTAR, H = w.h || (kind === 3 ? 0.62 : 0.95), S = kind === 2 ? STRIP.brick : STRIP.plaster, iron = IRONS[Math.floor(hash(w[0][0], w[0][1], 33) * IRONS.length)], foot = mul(c, 0.62);
     for (let i = 0; i < w.length - 1; i++) {
-      const W = wall(w[i], w[i + 1]), L = W.L; if (L < 0.2) continue; ctx.coll.seg(w[i], w[i + 1], 0.24, 0, 1.6);
+      const W = wall(w[i], w[i + 1]), L = W.L; if (L < 0.2) continue; ctx.coll.seg(w[i], w[i + 1], 0.24, 0, Math.max(1.6, H));
       for (let s = 0; s < L; s += 12) { const e = Math.min(L, s + 12), u = hash(W.x + s, W.z) * (14 - (e - s)), t = stripUV(S, u, u + e - s, kind === 2 ? 0.2 : 0, kind === 2 ? 0.2 + H : H * 1.4); F.face(W, s, e, 0, H, 0.09, t, foot, c); F.back(W, s, e, 0, H, -0.09, t, foot, c); }
       F.left(W, 0, -0.09, 0.09, 0, H, FLAT, foot, c); F.right(W, L, -0.09, 0.09, 0, H, FLAT, foot, c); F.box(W, -0.04, L + 0.04, H, H + 0.09, -0.14, 0.14, FLAT, CAP, CAP, 47); if (kind !== 3) continue;
       const n = Math.max(1, Math.round(L / 2.6)); for (let j = 0; j <= n; j++) { const s = L * j / n; F.box(W, s - 0.11, s + 0.11, H, 1.56, -0.11, 0.11, FLAT, c, CAP, 47); if (j < n) B.face(W, s + 0.11, L * (j + 1) / n - 0.11, H + 0.09, 1.46, 0, BIT.bars, iron); }

@@ -1,6 +1,6 @@
 // Sự kiện Noel: cây thông, người tuyết, trang trí hàng quán, người đi đường, ông già Noel, ném bóng tuyết.
 // Bật / tắt trong Cài đặt (noel-config.js); tuyết rơi nhẹ nằm ở weather.js, mặt đất không phủ trắng – không đụng tới dữ liệu của trường gốc.
-import { FRONT, front, frontLocal } from './roads.js';
+import { FRONT, front } from './roads.js';
 import { PEDS } from './npc-questions.js';
 import * as THREE from 'three';
 import { Builder } from './kit.js';
@@ -211,7 +211,7 @@ export class Noel {
       this.lights(at(0.22, 0.6, 2.95), at(0.22, 6.7, 2.95), 0.18, 0.3); this.lights(at(w - 0.22, 0.6, 2.95), at(w - 0.22, 6.7, 2.95), 0.18, 0.3);
       this.garland(at(0.3, 6.82, 2.95), at(w - 0.3, 6.82, 2.95), { swags: 3, sag: 0.2 });
       if (S.counter) { const c = S.counter; this.garland(at(c.u - c.w / 2, c.v - 0.36, 0.9), at(c.u + c.w / 2, c.v - 0.36, 0.9), { swags: 3, sag: 0.1, s: 0.8 }); }
-      const t = at(w - 0.55, -0.75, 0); this.pine(b, t.x, 0.18, t.z, 1.75, { gifts: 2, collide: false });
+      const t = at(w - 0.55, -0.75, 0); this.pine(b, t.x, 0, t.z, 1.75, { gifts: 2, collide: false });
       W.coll.aabb(t.x - 0.28, t.x + 0.28, t.z - 0.28, t.z + 0.28, 0, 1.6);
     }
     // the family houses: a light string above the gate, some with a wreath
@@ -259,7 +259,7 @@ export class Noel {
   }
 
   /** Places with a roof but no storey above: canteen, gym, shops (no snow to pick up there). */
-  roofed(x, z) { return (x > -50 && x < -16 && z > 30 && z < 52) || (z < 78 ? frontLocal(x, z).x > 95 : x > 95) || z < -87; }
+  roofed(x, z) { return (x > -50 && x < -16 && z > 30 && z < 52) || [...this.world.shopFronts || [], ...this.world.homeFronts || []].some(S => { const [a, b] = S.P(0, 0), [c, d] = S.P(1, 0), dx = x - a, dz = z - b, ux = c - a, uz = d - b, u = dx * ux + dz * uz, v = Math.abs(dz * ux - dx * uz); return u > 0 && u < S.w && v < 7 && (S.P(0, 1)[0] - a) * dx + (S.P(0, 1)[1] - b) * dz > 0; }); }
 
   setQuality(q) { this.quality = q; }      // the flakes themselves: weather.js
 
@@ -268,7 +268,7 @@ export class Noel {
     const W = this.world;
     // pedestrians walk up and down the pavements; their place follows the clock, so every player sees the same
     const lane = (c, a0, a1, axis = 'z') => ({ c, a0, a1, axis });
-    const E = lane(92.75, -60, 70), E2 = lane(92.3, -34, 52), WS = lane(78.4, -62, 60), NS = lane(-84.9, -40, 74, 'x');
+    const E = { ...lane(92.1, -60, 70), y: 0.03 }, E2 = { ...lane(91.7, -34, 52), y: 0.03 }, WS = lane(78.9, -62, 60), NS = { ...lane(-83.4, 4, 96, 'x'), y: 0.03 };
     this.walkers = [E, E2, WS, E, E2, NS, E2, E, WS, E2, NS, E].map((L, i) => {
       const av = new Avatar('noel-ped-' + i, '#ffffff', { showLabel: false, adult: { lanyard: false, scale: 0.98 + (i % 4) * 0.035, ...OUTFITS[i % OUTFITS.length] } });
       this.scene.add(av.root);
@@ -294,7 +294,7 @@ export class Noel {
       const d = me ? Math.hypot(me.x - x, me.z - z) : 40;
       w.av.root.visible = d < 75; w.pos = w.av.root.position;
       const dir = L.axis === 'z' ? (fwd ? Math.PI : 0) + FRONT.ry : (fwd ? -Math.PI / 2 : Math.PI / 2);
-      w.av.target.set(x, 0.18, z); w.av.targetRy = dir;
+      w.av.target.set(x, L.y ?? (d < 75 ? this.world.heightAt(x, z, 0.6) : 0.18), z);      // (the kerb is lowered at the gate) w.av.targetRy = dir;
       if (!w.av.hasTarget) { w.av.root.position.copy(w.av.target); w.av.hasTarget = true; }
       if (d > 80) { w.av.root.position.copy(w.av.target); continue; }
       w.say -= dt;
