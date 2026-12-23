@@ -73,10 +73,11 @@ export class MiniMap {
       if (pol.state === 'chase') dot(at(pol.x, pol.z, true), 4.2, blink ? '#ff3b30' : '#3d8bff');
     }
     for (const b of c.bikes()) dot(at(b.x, b.z, b.mine), b.mine ? 3.4 : 2, b.mine ? '#b06cff' : '#9aa3ad', b.mine ? '#fff' : null);
-    for (const b of c.cars?.() || []) { const q = at(b.x, b.z, b.mine); dot(q, b.tow ? 5 : b.mine ? 3.6 : 2.2, b.tow ? '#e8730c' : b.bad ? '#e0342b' : b.mine ? '#b06cff' : '#9aa3ad', b.mine || b.tow ? '#fff' : null); }      // own vehicles (red: broken), those of the others, tow trucks
-    if (rg?.ready) for (const q of rg.places) if (q.garage) { const w = at(q.x, q.z, c.needGarage?.()); if (w) { dot(w, 6, '#e8730c'); g.fillStyle = '#fff'; g.font = `bold ${7.5 * PX}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('G', w[0], w[1] + PX * 0.5); } } else if (!q.fuel) dot(at(q.x, q.z), 2.4, '#d7261e');
+    for (const b of c.cars?.() || []) { const q = at(b.x, b.z, b.mine); dot(q, b.mine ? 3.6 : 2.2, b.mine ? '#b06cff' : '#9aa3ad', b.mine ? '#fff' : null); }      // own vehicles, those of the others
+    if (rg?.ready) for (const q of rg.places) if (!q.fuel) dot(at(q.x, q.z), 2.4, '#d7261e');
     if (rg?.ready) { const low = c.lowFuel?.(); for (const q of rg.places) if (q.fuel) { const w = at(q.x, q.z, low); if (!w) continue; dot(w, 6.4, low && blink ? '#ffd21f' : q.fuel); g.fillStyle = low && blink ? '#1d1f22' : '#fff'; pumpIcon(g, w[0], w[1], 4 * PX); } }      // petrol stations; with little petrol left they stay on the rim
     for (const o of c.others()) dot(at(o.x, o.z, true), 3.4, o.color || '#4cd964');
+    for (const o of c.claims?.() || []) dot(at(o.x, o.z, true), blink ? 5 : 3.8, o.col);      // who has to be caught, or who is after the player (claims.js)
     const j = c.jobs()?.job, to = j && (j.stage ? j.to : j.from);
     if (to) { const q = at(to.x, to.z, true); dot(q, 5, '#ffd21f', '#3b2f00'); if (q) { g.fillStyle = '#3b2f00'; g.font = `bold ${7 * PX}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(j.type === 'ship' ? '▣' : '$', q[0], q[1] + PX * 0.5); } }
     // the player: an arrow that points where they look

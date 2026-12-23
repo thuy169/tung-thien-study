@@ -325,11 +325,11 @@ export class Traffic {
       const L = v.lane, half = v.len / 2; let blocked = false, honk = false, near = null, beside = false; if (v.skipT > 0) v.skipT -= dt;
       if (v.crash > 0) { v.crash -= dt; v.hold += w; v.now = 0; for (const o of obs) if (Math.hypot(o.x - v.x, o.z - v.z) < 12) careful(v, o); continue; }
       for (const o of obs) {
-        if (v.skipT > 0 && o.hl > 0.5 && Math.hypot(o.vx || 0, o.vz || 0) < 0.5) continue; if (Math.abs(o.x - v.x) > 24 || Math.abs(o.z - v.z) > 24) continue; const e = extent(o, v.x, v.z, v.fx, v.fz); if (v.goal !== null && e.a1 > -half - 1.2 && e.a0 < half + 6 && o.who !== 'foot' && Math.hypot(o.vx || 0, o.vz || 0) < 0.5 && e.l0 - v.dodge < v.halfW + 0.3 && e.l1 - v.dodge > -v.halfW - 0.3) beside = true;
+        if (v.skipT > 0 && o.who === 'car' && Math.hypot(o.vx || 0, o.vz || 0) < 0.5) continue; if (Math.abs(o.x - v.x) > 24 || Math.abs(o.z - v.z) > 24) continue; const e = extent(o, v.x, v.z, v.fx, v.fz); if (v.goal !== null && e.a1 > -half - 1.2 && e.a0 < half + 6 && o.who !== 'foot' && Math.hypot(o.vx || 0, o.vz || 0) < 0.5 && e.l0 - v.dodge < v.halfW + 0.3 && e.l1 - v.dodge > -v.halfW - 0.3) beside = true;
         if (e.a1 < -half || e.a0 > half + 3.5 || e.l0 > v.halfW + 0.25 || e.l1 < -v.halfW - 0.25 || !careful(v, o)) continue; blocked = true; honk ||= o.who === 'foot' || o.who === 'me'; if (!near || e.a0 < near.e.a0) near = { o, e };
       }
       v.wait = near ? v.wait + dt : 0; let k = 1; if (near && (v.goal === null || Math.abs(v.goal - v.dodge) < 0.15) && v.wait > 2.5 && near.o.who !== 'foot' && Math.hypot(near.o.vx || 0, near.o.vz || 0) < 0.5) { const d = around(near.e, v.halfW, v.dodge); if (d !== null && room(v, this.vehicles, d, v.halfW, v.wait)) { v.goal = d; v.past = near.o.key; } }
-      if (near && v.wait > 20 && near.o.hl > 0.5 && Math.hypot(near.o.vx || 0, near.o.vz || 0) < 0.5) { v.skipT = 12; v.wait = 0; }      // the last way out: straight through it, better than a street that stands for ever
+      if (near && v.wait > 20 && near.o.who === 'car' && Math.hypot(near.o.vx || 0, near.o.vz || 0) < 0.5) { v.skipT = 12; v.wait = 0; }      // the last way out: straight through it, better than a street that stands for ever
       if (v.goal !== null) {
         const off = v.goal - v.dodge; if (near && Math.abs(off) > 0.15 && near.e.a0 > half + 0.4) { blocked = false; k = 0.12; } else if (!near) k = 0.45; if (v.goal && !beside && !near) v.goal = 0;
         const step = Math.max(-1.3 * dt, Math.min(1.3 * dt, off)); v.dodge += step; v.tilt = (v.tilt || 0) + ((dt > 0 ? Math.atan2(step / dt, 4) : 0) - (v.tilt || 0)) * Math.min(1, dt * 5); if (v.goal === 0 && Math.abs(v.dodge) < 0.01) { v.dodge = 0; v.goal = null; v.past = ''; }

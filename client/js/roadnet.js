@@ -1,4 +1,4 @@
-// The way along the streets from one spot to another: for the tow truck and for the driver who brings a car (tow.js). The network is data/roads.json (tools/bake-roads.mjs).
+// The way along the streets from one spot to another: for the driver who brings a car (bring.js). The network is data/roads.json (tools/bake-roads.mjs).
 // A drive() is a table of time and place, worked out once: bends slow it down, so everybody who knows start, end and time sees the vehicle at the same spot, also after the page was loaded again.
 let net = null, wait = null;
 const CELL = 60;

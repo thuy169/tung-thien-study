@@ -92,7 +92,7 @@ export class CampusMap {
     const rg = this.region;
     if (rg?.ready) {
       group('Sơn Tây (gần nhất trước)');
-      for (const [p, d] of rg.places.map(p => [p, Math.hypot(p.x - me.x, p.z - me.z)]).sort((a, b) => a[1] - b[1])) button(p.garage ? '🔧' : p.fuel ? '⛽' : /Thành cổ/.test(p.group) ? '🏯' : /Đường Lâm/.test(p.group) ? '🏘️' : /[Nn]hà thờ/.test(p.name) ? '⛪' : /[Cc]hùa|[Đđ]ền|[Đđ]ình|[Ll]ăng/.test(p.name) ? '🛕' : /^(Hồ|Đập) /.test(p.name) ? '🏞️' : '🛣️', p, d);
+      for (const [p, d] of rg.places.map(p => [p, Math.hypot(p.x - me.x, p.z - me.z)]).sort((a, b) => a[1] - b[1])) button(p.fuel ? '⛽' : /Thành cổ/.test(p.group) ? '🏯' : /Đường Lâm/.test(p.group) ? '🏘️' : /[Nn]hà thờ/.test(p.name) ? '⛪' : /[Cc]hùa|[Đđ]ền|[Đđ]ình|[Ll]ăng/.test(p.name) ? '🛕' : /^(Hồ|Đập) /.test(p.name) ? '🏞️' : '🛣️', p, d);
     }
     const rooms = (this.world.roomPlaces || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'vi'));
     if (rooms.length) { group('Phòng chức năng trong trường'); for (const p of rooms) button('🚪', p); }

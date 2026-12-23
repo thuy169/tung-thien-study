@@ -27,7 +27,7 @@ export class Player {
     this.holdBall = -1;          // index of the ball held in the hands (-1 = none)
     this.tray = null;            // canteen tray: list of food ids, or null
     this.airborne = false; this.vy = 0;
-    this.onHit = null; this.decks = null; this.broken = false; this.jolt = 0;      // crash.js: called with the speed lost at a wall; height of the vehicles one can stand on; too damaged to drive; the picture shakes
+    this.onHit = null; this.decks = null; this.jolt = 0;      // crash.js: called with the speed lost at a wall; height of the vehicles one can stand on; the picture shakes
     this.joy = null; this.touch = false;   // phones: thumb stick { x, z, m }, and no mouse to lock
     this.camera.rotation.order = 'YXZ';
 
@@ -138,7 +138,7 @@ export class Player {
       const shift = k.has('ShiftLeft') || k.has('ShiftRight');
       const speed = this.bike ? (this.vehSpeed ? this.vehSpeed[shift ? 1 : 0] : (shift ? 8.5 : 6.2) * this.bikeBoost) : (shift ? 4.3 : 2.3 * (joy ? joy.m : 1)) * (this.walkBoost || 1);
       const accel = this.bike ? (this.vehSpeed ? (wish.lengthSq() > 0 ? 1.5 : 2.4) : wish.lengthSq() > 0 ? 2.6 : 1.8) : wish.lengthSq() > 0 ? 12 : 10;
-      if (this.bike && (this.noFuel || this.broken)) this.coast(dt, fwd, mz);
+      if (this.bike && this.noFuel) this.coast(dt, fwd, mz);
       else {
         this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, accel * dt);
         this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, accel * dt);

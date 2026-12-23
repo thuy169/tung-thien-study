@@ -51,7 +51,7 @@ export class TouchUI {
     document.body.classList.add('touch'); watchModals();
     const hud = document.getElementById('hud'), el = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
     this.base = el('<div class="t-stick"><i></i></div>');
-    this.top = el('<div class="t-top"><button data-a="jobs" class="t-x" aria-label="Việc làm">💼</button><button data-a="car" class="t-x" aria-label="Gara, gọi xe">🚗</button><button data-a="study" aria-label="Bảng học tập">📚</button><button data-a="chat" aria-label="Chat">💬</button><button data-a="menu" aria-label="Menu">☰</button></div>');
+    this.top = el('<div class="t-top"><button data-a="jobs" class="t-x" aria-label="Việc làm">💼</button><button data-a="car" class="t-x" aria-label="Xe của bạn">🚗</button><button data-a="study" aria-label="Bảng học tập">📚</button><button data-a="chat" aria-label="Chat">💬</button><button data-a="menu" aria-label="Menu">☰</button></div>');
     this.pad = el(`<div class="t-pad"><div class="t-row"><button data-b="eat">😋<small>Ăn</small></button><button data-b="drop">⤵️<small>Cất</small></button><button data-b="wheelie">🚲<small>Bốc đầu</small></button><button data-b="snow">❄️<small>Ném</small></button><button data-b="sit">🧘<small>Ngồi</small></button></div>
       <div class="t-row"><button data-b="jump">⤒<small>Nhảy</small></button><button data-b="act" class="t-act">✋<small>Dùng</small></button></div></div>`);
     hud.append(this.base, this.top, this.pad);
