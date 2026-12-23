@@ -32,9 +32,9 @@ tung-thien-study/
 │  ├─ js/citadel.js, village.js, landmarks.js, heritage/   Thành cổ, làng Đường Lâm, đình, chùa, nhà thờ, bến xe, chợ
 │  ├─ js/nt/                Ngã tư Viện 105: mặt đường, đèn và xe, cửa hàng vào được, bệnh viện, chung cư cho thuê, cầu cong, dải phân cách, hai cây xăng, tường và cổng Học viện, trường Trung Sơn Trầm (số đo ở plan.js, acadplan.js), bốn chốt CSGT (vị trí ở chotplan.js)
 │  ├─ js/fuelcfg.js, fuel.js  Xăng: mọi con số (giá, bình, mức cảnh báo) ở fuelcfg.js; đồng hồ, bơm, gọi cứu hộ ở fuel.js
-│  ├─ js/carcfg.js           Va chạm, sửa xe, xe cứu hộ: mọi con số (mức hỏng, giá, tốc độ)
-│  ├─ js/crash.js, bodies.js, heed.js  Xe đâm tường, đâm nhau, đâm người, đứng lên xe; xe tự chạy nhìn đường và vòng qua xe đỗ
-│  ├─ js/carpark.js, tow.js, roadnet.js  Xe đỗ đâu nằm đó, gara, xe cứu hộ và tài xế chạy theo mạng đường data/roads.json (tạo lại bằng tools/bake-roads.mjs khi đổi đường)
+│  ├─ js/carcfg.js           Va chạm, đền tiền: mọi con số (giá, thời gian đuổi, tỉ lệ tài xế ẩu)
+│  ├─ js/crash.js, bodies.js, heed.js  Xe đâm nhau, đâm người, đứng lên xe (claims.js: bắt được mới phải đền); xe tự chạy nhìn đường và vòng qua xe đỗ
+│  ├─ js/carpark.js, bring.js, roadnet.js  Xe đỗ đâu nằm đó, tài xế lái xe tới theo mạng đường data/roads.json (tạo lại bằng tools/bake-roads.mjs khi đổi đường)
 │  ├─ js/daytime.js          Ngày đêm: 24 phút = 1 ngày (16 phút sáng, 8 phút tối), ai cũng thấy cùng một giờ
 │  ├─ js/water.js, fields.js, trees.js, weather.js, season.js, haze.js, horizon.js   Sông hồ, ruộng, cây, thời tiết, đường chân trời
 │  ├─ js/places.js, arrival.js, minimap.js   Điểm dịch chuyển, chỗ đứng khi tới nơi, bản đồ nhỏ
@@ -91,10 +91,12 @@ Nếu chỉ sửa một khu: tạo lại vào thư mục khác rồi chạy `nod
 - Đỗ cạnh trụ bơm ở cây xăng, bấm **E** để đổ đầy hoặc đổ theo số tiền. Hết xăng giữa đường thì gọi cứu hộ (50.000 đ, không đủ tiền thì miễn phí).
 - Mức xăng của từng xe lưu cùng tài khoản. Xe có từ trước bắt đầu với bình đầy.
 
-## Hỏng xe, cứu hộ, đền tiền
-- Tông tường, tông xe khác là xe hỏng: 30 km/h khoảng 6 %, 60 km/h khoảng 25 %, 85 km/h khoảng 50 %. Trên 50 % xe không chạy được, phải dừng rồi bấm **E** gọi xe cứu hộ. Xe cứu hộ chạy thật tới nơi, móc xe rồi kéo theo đường về gara cạnh cây xăng xanh; có thể ngồi cùng.
-- Ai đâm người ấy đền: bạn đâm xe khác hay người khác thì trừ ví, xe tự chạy đâm vào bạn hoặc vào xe đang đỗ của bạn thì họ đền.
-- Xe đỗ đâu nằm đó, tải lại trang vẫn còn. Ở xa thì mở **Gara (X)** gọi tài xế lái tới. Mức hỏng và chỗ đỗ lưu cùng tài khoản.
+## Đâm xe và đền tiền
+- Xe không hỏng. Ai đâm thì phải đền, nhưng **bắt được mới phải đền**.
+- Bạn đâm xe tự chạy: tài xế xuống xe chạy bộ đuổi theo. Đứng lại hoặc đi chậm là bị bắt và phải đền, chạy xa khoảng 55 m là thoát.
+- Xe tự chạy đâm bạn, hoặc đâm xe bạn đang đỗ: xe đó đứng lại vài giây rồi chạy mất. Xuống xe, chạy lại chỗ có dấu **!** nhấn **E** để bắt đền. Khoảng một phần tư tài xế chạy ẩu, dễ đâm vào người chơi.
+- Người chơi đâm nhau cũng theo luật này: người bị đâm có 90 giây để xuống xe đuổi kịp.
+- Xe đỗ đâu nằm đó, tải lại trang vẫn còn. Ở xa thì mở **Xe của bạn (X)** gọi tài xế lái tới. Chỗ đỗ lưu cùng tài khoản.
 - Nhảy lên đứng được trên nắp ca-pô, nóc xe, kể cả xe đang chạy.
 
 ## Chạy thử
