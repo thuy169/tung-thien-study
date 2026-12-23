@@ -1448,8 +1448,8 @@ function loop() {
   } else {
     // cinematic idle camera behind the menu
     const t = elapsed * 0.05;
-    gfx.camera.position.set(64 + Math.sin(t) * 6, 7 + Math.sin(t * 1.3) * 0.6, 22 + Math.cos(t) * 5);
-    gfx.camera.lookAt(12, 8.5, 0);
+    gfx.camera.position.set(66 + Math.sin(t) * 6, 7 + Math.sin(t * 1.3) * 0.6, 33 + Math.cos(t) * 5);
+    gfx.camera.lookAt(14, 7.5, 19);
     audio.update(dt, 0.1, true);
   }
 

@@ -16,6 +16,7 @@ import { pavements, laneColour, isConcrete, treePit, covers, poles, trafficSigns
 import { asphaltMap, pavementMap, cementMap, brickLaneMap, earthMap, treeMaterial, treeGeometry, bikeGeometry, STREET_KINDS } from './nature.js';
 import { gardens, growTrees, woodKind, crownTree, gardenKind } from './trees.js';
 import { WALKIN, plotOf } from './schoolshops.js';
+import { atGate } from './schoollake.js';
 import { heap, planks } from './heaps.js';
 import { buildWater } from './water.js';
 import { buildFields } from './fields.js';
@@ -131,7 +132,7 @@ export class Town {
   }
   insideHouse(x, z) { if (this.data.vic && WALKS.some(q => pointInPoly(x, z, q))) return true; for (const i of this.bGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []) if (pointInPoly(x, z, this.houses[i].r)) return true; return false; }
   /** Is something there already, a house or a surveyed place that the street puts nothing in front of? */
-  taken(x, z) { return this.insideHouse(x, z) || this.clear.some(q => pointInPoly(x, z, q)); }
+  taken(x, z) { return atGate(x, z) || this.insideHouse(x, z) || this.clear.some(q => pointInPoly(x, z, q)); }
 
   // ---------------------------------------------------------------- ground, water, parks
   buildGround(ctx, cit) {
@@ -241,7 +242,7 @@ export class Town {
         const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L, e = r.w / 2 + 1.15;
         const at = (s, sd) => [a[0] + dx * s - dz * e * sd, a[1] + dz * s + dx * e * sd];
         for (; signAt <= acc + L; signAt = Infinity) {
-          let [x, z] = at(signAt - acc, 1); while (this.onRoad(x, z, 0.1) && signAt + 3 < acc + L) [x, z] = at((signAt += 3) - acc, 1); if (this.insideHouse(x, z) || !this.inB(x, z) || this.onRoad(x, z, 0.1)) break;
+          let [x, z] = at(signAt - acc, 1); while ((this.onRoad(x, z, 0.1) || atGate(x, z)) && signAt + 3 < acc + L) [x, z] = at((signAt += 3) - acc, 1); if (this.insideHouse(x, z) || atGate(x, z) || !this.inB(x, z) || this.onRoad(x, z, 0.1)) break;
           const ni = names.indexOf(r.n); done.set(r.n, (done.get(r.n) || 0) + 1);
           b.box(M.metal, 0.07, 2.9, 0.07, x, 1.45, z);
           for (const s of [1, -1]) plates.quad([x - dx * 0.62 * s - dz * 0.045 * s, 2.5, z - dz * 0.62 * s + dx * 0.045 * s], [x + dx * 0.62 * s - dz * 0.045 * s, 2.5, z + dz * 0.62 * s + dx * 0.045 * s], [x + dx * 0.62 * s - dz * 0.045 * s, 2.86, z + dz * 0.62 * s + dx * 0.045 * s], [x - dx * 0.62 * s - dz * 0.045 * s, 2.86, z - dz * 0.62 * s + dx * 0.045 * s], streetUV(ni), [1, 1, 1]);

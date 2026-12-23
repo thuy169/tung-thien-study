@@ -47,3 +47,5 @@ const LB = box(LAKE);
 /** Inside the lake's outline? */
 export const onLake = (x, z) => x > LB[0] && x < LB[1] && z > LB[2] && z < LB[3] && inside(LAKE, x, z);
 export const onPlot = (x, z) => inside(PLOT, x, z);
+/** In front of the main gate: no poles, signs or street trees. */
+export const atGate = (x, z) => Math.hypot(x - 82.5, z - 21) < 11.5;

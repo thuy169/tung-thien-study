@@ -1,6 +1,6 @@
 // Sự kiện Noel: cây thông, người tuyết, trang trí hàng quán, người đi đường, ông già Noel, ném bóng tuyết.
 // Bật / tắt trong Cài đặt (noel-config.js); tuyết rơi nhẹ nằm ở weather.js, mặt đất không phủ trắng – không đụng tới dữ liệu của trường gốc.
-import { FRONT, front } from './roads.js';
+import { FRONT, front, GATE_Z } from './roads.js';
 import { PEDS } from './npc-questions.js';
 import * as THREE from 'three';
 import { Builder } from './kit.js';
@@ -172,31 +172,29 @@ export class Noel {
     const free = (x, z, y, pad) => ![0.3, 1, 1.6].some(h => W.coll.pointBlocked(x, y + h, z, pad));
     const tree = (x, z, H, opt = {}) => { const y = W.heightAt(x, z, opt.y ?? 0.5); if (free(x, z, y, H * 0.2)) { this.pine(b, x, y, z, H, opt); return true; } return false; };
     // the big tree in the middle of the schoolyard, light strings from its top to the lamp posts
-    this.big = new V3(58, 0, 0);
-    this.pine(b, 58, 0, 0, 9.5, { gifts: 13 });
-    for (const l of W.lampSpots) if (l.x > 15 && l.x < 75 && Math.abs(l.z) < 24) this.lights(new V3(58, 9.0, 0), l.clone(), 0.9, 0.6, 2.4);
+    this.big = new V3(62, 0, 21);
+    this.pine(b, 62, 0, 21, 9.5, { gifts: 13 });
+    const yard = (l) => l.x > 30 && l.x < 76 && Math.abs(l.z - 21) < 23; for (const l of W.lampSpots) if (yard(l)) this.lights(new V3(62, 9.0, 21), l.clone(), 0.9, 0.6, 2.4);
     // smaller trees: gate, stage, paths, block entrances, sports grounds
-    for (const [x, z, H] of [[...front(72.5, 9.8), 3.2], [...front(72.5, -9.8), 3.2], [31.8, 6.6, 2.8], [31.8, -6.6, 2.8], [20, 11, 3], [20, -11, 3], [22.5, 18, 2.6], [22.5, -18, 2.6],
-      [34, 20.5, 2.6], [34, -20.5, 2.6], [62, 20, 2.8], [62, -20, 2.8], [-14, 10, 2.8], [-14, -10, 2.8], [-18, 27.5, 2.6], [-27, 27.5, 2.6], [-12, -29, 2.6], [27, -64, 2.8], [33, -64, 2.8], [8, 48, 3], [34, 55, 3], [-35.5, 0, 3], [-92, 12, 2.8]]) tree(x, z, H);
+    for (const [x, z, H] of [[...front(72.5, GATE_Z + 14.6), 3.2], [...front(71, GATE_Z + 9), 2.8], [31, 13, 2.8], [31, 29, 2.8], [28, 8.6, 3], [28, 33.4, 3], [46, 9.5, 2.6], [46, 32.5, 2.6], [70, 8, 2.8], [70, 34, 2.8], [-34, 14, 2.8], [-38, 27.5, 2.6], [-30, -15.4, 2.6], [41.5, -66.6, 2.6], [52.6, -66.6, 2.6], [40, -13, 3], [40, 55, 3], [-46, 62, 3], [-70, 70, 2.8]]) tree(x, z, H);
     // indoors: the main hall and the canteen
-    for (const [x, z, H] of [[14.5, 4.6, 2.5], [14.5, -4.6, 2.5], [6, 5.5, 2.4], [-17.3, 31.2, 2.4], [-17.3, 43.6, 2.4], [-28.8, 31.2, 2.4]]) tree(x, z, H, { y: 0.9 });
-    const gy = 0.3;
-    this.garland(new V3(-29.6, gy + 3.5, 30.25), new V3(-16.3, gy + 3.5, 30.25), { swags: 5, sag: 0.22 });
-    this.garland(new V3(-16.3, gy + 3.5, 30.3), new V3(-16.3, gy + 3.5, 51.6), { swags: 8, sag: 0.22 });
+    for (const [x, z, H] of [[15.6, 15.4, 2.5], [15.6, 26.6, 2.5], [9, 11, 2.4]]) tree(x, z, H, { y: 0.9 });
+    { const G = W.gymPlan, P = (x, y, z) => { const [a, c] = G.P(x, z); return new V3(a, y, c); }; this.garland(P(0.4, 3.45, -0.25), P(23.8, 3.45, -0.25), { swags: 9, sag: 0.22 }); this.garland(P(23.7, 3.3, 0.4), P(23.7, 3.3, 15.6), { swags: 6, sag: 0.18 }); for (const x of [1, 22.8]) { const [a, c] = G.P(x, 1); tree(a, c, 2.3, { y: 0.9 }); } }
+    for (const s of [-1, 1]) this.garland(new V3(17.4, 3.35, 21 + s * 1.4), new V3(17.4, 3.35, 21 + s * 14.6), { swags: 5, sag: 0.2 });
     // main gate: garlands on both faces of the beam, wreaths on the pillars
     for (const dx of [-0.5, 0.5]) {
       const F = (x, y, z) => { const [a, c] = front(x, z); return new V3(a, y, c); };
-      this.garland(F(76 + dx, 4.12, -7), F(76 + dx, 4.12, 7), { swags: 7, sag: 0.16, s: 1.2 });
-      for (const z of [-7.4, 7.4]) { const q = F(76 + dx * 1.04, 3.1, z), k = dx > 0 ? -1 : 1; this.wreath(b, q.x, q.y, q.z, FRONT.dx * k, FRONT.dz * k, 0.34); }
+      this.garland(F(76 + dx * 0.9, 3.2, GATE_Z + 7.8), F(76 + dx * 0.9, 3.2, GATE_Z + 16.8), { swags: 5, sag: 0.16, s: 1.2 }); this.garland(F(dx > 0 ? 77.65 : 69.95, 3.6, GATE_Z - 13.4), F(dx > 0 ? 77.65 : 69.95, 3.6, GATE_Z - 2.9), { swags: 5, sag: 0.16, s: 1.2 });
+      for (const z of [GATE_Z - 3.1, GATE_Z + 7.35]) { const q = F(76 + dx * 0.56, 2.3, z), k = dx > 0 ? -1 : 1; this.wreath(b, q.x, q.y, q.z, FRONT.dx * k, FRONT.dz * k, 0.34); }
     }
-    for (const z of [-67.6, -68.4]) this.garland(new V3(25.9, 3.15, z), new V3(34.1, 3.15, z), { swags: 4, sag: 0.16 });
+    for (const z of [-67.6, -68.4]) this.garland(new V3(42.9, 3.15, z), new V3(51.1, 3.15, z), { swags: 4, sag: 0.16 });
     // lamp posts and the guestbook board
-    for (const l of W.lampSpots) { if (l.x < 15 || l.x > 75 || Math.abs(l.z) > 24) continue; for (let i = 0; i < 22; i++) { const a = i * 0.95, z = l.z + Math.sign(l.z) * -0.6 * -1; this.tuft(l.x + Math.cos(a) * 0.1, 0.5 + i * 0.13, z + Math.sin(a) * 0.1, 0.62); if (i % 3 === 0) this.bulb(l.x + Math.cos(a) * 0.15, 0.5 + i * 0.13, z + Math.sin(a) * 0.15, 0.9); } }
-    this.garland(new V3(43.6, 4.1, 18.2), new V3(50.4, 4.1, 18.2), { swags: 4, sag: 0.16 });
+    for (const l of W.lampSpots) { if (!yard(l)) continue; for (let i = 0; i < 22; i++) { const a = i * 0.95, z = l.z + Math.sign(l.z - 21) * 0.6; this.tuft(l.x + Math.cos(a) * 0.1, 0.5 + i * 0.13, z + Math.sin(a) * 0.1, 0.62); if (i % 3 === 0) this.bulb(l.x + Math.cos(a) * 0.15, 0.5 + i * 0.13, z + Math.sin(a) * 0.15, 0.9); } }
+    this.garland(new V3(19.1, 4.1, 37.9), new V3(25.9, 4.1, 37.9), { swags: 4, sag: 0.16 });
     // snowmen + soft snow drifts in the yard
-    for (const [x, z, ry, s] of [[51.5, 7.2, 0.7, 1], [53.2, 8.2, 0.4, 0.72], [65, -7.5, 2.4, 1.05], [33.5, -15.5, 3.4, 1], [70.5, 14.5, 0.9, 0.9], [2, 50, 0.2, 1], [-30, 20, 0.5, 1]]) if (free(x, z, 0, 0.5)) this.snowman(b, x, z, ry, s);
+    for (const [x, z, ry, s] of [[55.5, 28.2, 0.7, 1], [57.2, 29.2, 0.4, 0.72], [69, 13.5, 2.4, 1.05], [33.5, 10.5, 3.4, 1], [74.5, 33.5, 0.9, 0.9], [2, 66, 0.2, 1], [-40, 24, 0.5, 1]]) if (free(x, z, 0, 0.5)) this.snowman(b, x, z, ry, s);
     for (let i = 0; i < 70; i++) {
-      const x = 14 + r() * 60, z = (r() < 0.5 ? -1 : 1) * (16 + r() * 9); if (!free(x, z, 0, 0.9)) continue;
+      const x = 32 + r() * 44, z = 21 + (r() < 0.5 ? -1 : 1) * (13 + r() * 12); if (!free(x, z, 0, 0.9)) continue;
       b.geo(this.M.snow, new THREE.SphereGeometry(1, 18, 8, 0, TAU, 0, Math.PI / 2), [x, 0, z], [0, r() * 3, 0], [0.7 + r() * 1.1, 0.1 + r() * 0.17, 0.5 + r() * 0.7]);
     }
     // every shop on the street
@@ -259,7 +257,7 @@ export class Noel {
   }
 
   /** Places with a roof but no storey above: canteen, gym, shops (no snow to pick up there). */
-  roofed(x, z) { return (x > -50 && x < -16 && z > 30 && z < 52) || [...this.world.shopFronts || [], ...this.world.homeFronts || []].some(S => { const [a, b] = S.P(0, 0), [c, d] = S.P(1, 0), dx = x - a, dz = z - b, ux = c - a, uz = d - b, u = dx * ux + dz * uz, v = Math.abs(dz * ux - dx * uz); return u > 0 && u < S.w && v < 7 && (S.P(0, 1)[0] - a) * dx + (S.P(0, 1)[1] - b) * dz > 0; }); }
+  roofed(x, z) { const [gx, gz] = this.world.gymPlan.back(x, z); return (gx > 0 && gx < 36.4 && gz > 0 && gz < 16) || [...this.world.shopFronts || [], ...this.world.homeFronts || []].some(S => { const [a, b] = S.P(0, 0), [c, d] = S.P(1, 0), dx = x - a, dz = z - b, ux = c - a, uz = d - b, u = dx * ux + dz * uz, v = Math.abs(dz * ux - dx * uz); return u > 0 && u < S.w && v < 7 && (S.P(0, 1)[0] - a) * dx + (S.P(0, 1)[1] - b) * dz > 0; }); }
 
   setQuality(q) { this.quality = q; }      // the flakes themselves: weather.js
 
@@ -276,7 +274,7 @@ export class Noel {
     });
     // Santa Claus next to the big tree, with his sack of presents
     const s = this.santa = new Avatar('Ông già Noel', '#e53935', { adult: { girl: false, shirt: 0xc21f1f, pants: 0xb71c1c, hair: 'short', hairColor: '#f4f4f2', glasses: true, lanyard: false, scale: 1.2, noel: { hat: 0xc21f1f, coat: true, santa: true } } });
-    const x = 52.2, z = 2.6; s.setState(x, 0, z, Math.PI / 2, -1, [], 0); this.scene.add(s.root);
+    const x = 56.2, z = 23.6; s.setState(x, 0, z, Math.PI / 2, -1, [], 0); this.scene.add(s.root);
     this.santaPos = new V3(x, 0, z); this.santaGreet = 0;
     W.addInteract({ type: 'santa', pos: this.santaPos.clone(), label: 'Nói chuyện với ông già Noel' });
     const b = new Builder();

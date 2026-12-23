@@ -16,9 +16,9 @@ const slab = (W, x0, x1, z0, z1) => { W.b.box(W.M.concrete, x1 - x0, 0.04, z1 - 
 
 /** Ribbed sheet on purlins and rafters: x0…x1 by z ± half, its middle at height y; tilt > 0 = the edge at −z is the higher one. xs = places of the
  *  rafters, which reach from z + reach[0] to z + reach[1]; feet = where along them the posts stand. */
-function leanRoof(W, { x0, x1, z, half, y, tilt, xs, feet, reach = [-half + 0.12, half - 0.12], purlins = 3, t = 0.09, post = 0.11 }) {
+function leanRoof(W, { x0, x1, z, half, y, tilt, xs, feet, reach = [-half + 0.12, half - 0.12], purlins = 3, t = 0.09, post = 0.11, mat = W.M.blueRoof }) {
   const M = W.M, b = W.b, L = x1 - x0, cx = (x0 + x1) / 2, at = (o) => y - o * Math.tan(tilt), low = tilt < 0 ? -half : half;
-  b.box(M.blueRoof, L, 0.03, half * 2, cx, y, z, { rx: tilt, tile: 1 }); b.box(M.white, L, 0.1, 0.09, cx, at(low) - 0.05, z + low + Math.sign(low) * 0.03, { tile: 2 });      // (gutter)
+  b.box(mat, L, 0.03, half * 2, cx, y, z, { rx: tilt, tile: 1 }); b.box(M.white, L, 0.1, 0.09, cx, at(low) - 0.05, z + low + Math.sign(low) * 0.03, { tile: 2 });      // (gutter)
   for (let i = 0; i < purlins; i++) { const o = (half - 0.3) * (i / (purlins - 1) * 2 - 1); b.box(M.steel, L - 0.06, 0.07, 0.05, cx, at(o) - 0.05, z + o); }
   for (const x of xs) {
     b.add(M.steel, stick([x, at(reach[0]) - 0.085 - t / 2, z + reach[0]], [x, at(reach[1]) - 0.085 - t / 2, z + reach[1]], t));
@@ -50,14 +50,12 @@ function bikeRows(W, list) {
   });
   for (const [x, z, yaw] of put) W.coll.add(x, z, 0.08, 0.6, Math.cos(yaw), -Math.sin(yaw), 0, 1);
 }
-/** Two sheds, 56 × 3.6 m each, on one paved ground; the way from gate C (4 m) leads through at x = 30. */
+/** Three long roofs of light blue sheet along the north fence, 6.8 m wide, as on the board: the one nearest to the class blocks is shorter and shelters the teachers'
+ *  cars (9), the two others the pupils' bicycles (8), two rows under each. */
 export function bikeSheds(W) {
-  const M = W.M, xs = Array.from({ length: 15 }, (_, i) => -4 + i * 4), bikes = [], lines = [];
-  for (const [x0, x1] of [[-4.7, 28], [32, 52.7]]) { slab(W, x0, x1, -65.3, -55.9); for (const z of [-57.2, -58.8, -62.2, -63.8]) lines.push(flat(x0 + 0.4, x1 - 0.4, z - 0.03, z + 0.03, 0.045)); }
-  for (const z of [-58, -63]) {
-    leanRoof(W, { x0: -4.1, x1: 52.1, z, half: 1.8, y: 2.75, tilt: 0.11, xs, feet: [-1.6, 1.6] });
-    for (let x = -3.2; x < 51.5; x += 0.75) if ((x < 27.6 || x > 32.4) && hash(x, z, 9) > 0.2) bikes.push([x, z, z < -60 ? Math.PI : 0]);      // (here and there a free place)
-  }
+  const M = W.M, bikes = [], lines = [], X0 = -38, xs = (x1) => { const n = Math.round((x1 - X0) / 6.2); return Array.from({ length: n + 1 }, (_, i) => X0 + 0.4 + (x1 - X0 - 0.8) * i / n); };
+  for (const [x1, z] of [[24, -44.4], [44, -52.6], [44, -60.8]]) leanRoof(W, { x0: X0, x1, z, half: 3.4, y: 2.85, tilt: 0.05, xs: xs(x1), feet: [-2.9, 2.9], purlins: 5, t: 0.12, post: 0.13, mat: M.shedRoof });
+  for (const z of [-52.6, -60.8]) for (const s of [-1, 1]) { lines.push(flat(X0 + 0.4, 43.6, z + s * 0.55 - 0.03, z + s * 0.55 + 0.03, 0.045)); for (let x = X0 + 1; x < 43.2; x += 0.86) if (hash(x, z * s, 9) > 0.42 && xs(44).every(q => Math.abs(q - x) > 0.35)) bikes.push([x, z + s * 1.6, s < 0 ? 0 : Math.PI]); }
   W.b.add(M.white, quads(lines)); bikeRows(W, bikes);
 }
 
@@ -85,11 +83,10 @@ export function defineCar(I, M) {
     for (const s of [-1, 1]) { b.geo(M.black, softBox(0.3, 0.09, 0.2, 0.04), [s * 0.6, 0.66, -2.08], [0, s * 0.35, 0]); b.geo(M.red, softBox(0.3, 0.12, 0.16, 0.04), [s * 0.62, 0.84, 2.1], [0, -s * 0.3, 0]); b.geo(M.white, softBox(0.2, 0.12, 0.1, 0.035), [s * 0.89, 0.965, -0.7]); }
   });
 }
-/** Roof for the teachers' cars, 16 × 7 m, bays of 3.2 m. */
+/** Places for the teachers' cars under the first roof, 2.9 m each. */
 export function carPort(W) {
-  const xs = [58, 61.2, 64.4, 67.6, 70.8], r = rng(5); slab(W, 56.8, 73.2, -54.8, -47.2);
-  leanRoof(W, { x0: 57, x1: 73, z: -51, half: 3.5, y: 2.72, tilt: 0.03, xs, feet: [-3, 3], purlins: 5, t: 0.12, post: 0.12 }); W.b.add(W.M.white, quads(xs.map(x => flat(x - 0.05, x + 0.05, -53.8, -48.2, 0.045))));
-  for (let x = 59.6; x < 72; x += 3.2) if (r() < 0.7) { W.inst.place('car', x, 0.04, -51, 0); W.coll.aabb(x - 0.9, x + 0.9, -53.2, -48.8, 0, 1.5); }
+  const r = rng(5), xs = Array.from({ length: 22 }, (_, i) => -37.2 + i * 2.85); W.b.add(W.M.white, quads(xs.map(x => flat(x - 0.05, x + 0.05, -47, -41.8, 0.045))));
+  for (let i = 0; i + 1 < xs.length; i++) if (r() < 0.55) { const x = (xs[i] + xs[i + 1]) / 2; W.inst.place('car', x, 0.03, -44.4, 0); W.coll.aabb(x - 0.9, x + 0.9, -46.6, -42.2, 0, 1.5); }
 }
 
 // ---------------------------------------------------------------- pump house (7) and water tank (B)

@@ -18,10 +18,10 @@ const PW = 64, PH = 8, GLOW = 1.5;      // places in the palette; the brightest 
 
 /** Materials that share a texture, or whose textures are the same pattern in another tone. The first one lends its textures; k = room for tints lighter than it. */
 const FAMILIES = {
-  plaster: { of: ['ext', 'white', 'violet', 'violet2', 'wall', 'ceil'], k: 1.25, roughness: 0.85 },
-  concrete: { of: ['concrete', 'roof', 'stair'], k: 1, roughness: 0.9 },
+  plaster: { of: ['ext', 'white', 'violet', 'violet2', 'wall', 'ceil', 'roof', 'path'], k: 1.25, roughness: 0.85 },
+  concrete: { of: ['concrete', 'stair'], k: 1, roughness: 0.9 },
   wood: { of: ['wood', 'woodDark', 'brown'], k: 1 },
-  ribs: { of: ['roofMetal', 'blueRoof'], k: 1, metalness: 0.5 },
+  ribs: { of: ['roofMetal', 'blueRoof', 'shedRoof'], k: 1, metalness: 0.25 },
   tiles: { of: ['floor', 'corrFloor'], k: 1 },
   road: { of: ['asphalt', 'streetAsphalt'], k: 1.75 },
 };
@@ -119,10 +119,10 @@ export class CampusLod {
   constructor(world) {
     this.W = world; this.groups = new Map(); this.houses = new Map(); this.paints = new Map(); this.fams = new Map(); this.casters = []; this.tag = null; this.area = ''; this.far = FAR; this.pal = new Palette(); const lod = this;
     /** Where the rest of the building code leaves its geometry; it notes for which room or part of the map each piece is. */
-    this.b = new (class extends Builder { add(mat, g) { g = super.add(mat, g); g.userData.tag = lod.tag; return g; } })();
+    this.b = new (class extends Builder { add(mat, g) { g = super.add(mat, g); if (lod.T) g.applyMatrix4(lod.T.M); g.userData.tag = lod.tag; return g; } })();
     this.inst = new (class extends Instancer {
       define(name, fn) { const b = new Builder(); fn(b); this.protos.set(name, { parts: [...b.parts], mats: [], tags: [] }); }
-      place(...a) { super.place(...a); this.protos.get(a[0]).tags.push(lod.tag); }
+      place(...a) { if (lod.T) { const [n, x, y, z, yaw = 0, s = 1] = a, [X, Z] = lod.T.P(x, z); a = [n, X, y, Z, yaw + lod.T.a, s]; } super.place(...a); this.protos.get(a[0]).tags.push(lod.tag); }
     })();
     for (const n of Object.keys(FAMILIES)) this.family(n);      // (walls first: three.js draws by material, and they hide most of the rest)
     this.fam(this.pal.plain = this.pal.look({ name: 'plain' }), true); this.fam(this.pal.lit = this.pal.look({ name: 'lit', emissive: 0xffffff, emissiveMap: this.pal.light, emissiveIntensity: GLOW }), true); this.fam(this.pal.clear = this.pal.look({ name: 'clear', transparent: true }), true);
@@ -140,7 +140,7 @@ export class CampusLod {
   /** The group for high things of the present room, or the present part. */
   here() { return this.home(this.tag, {}); }
   /** Meshes made elsewhere that are to be switched with the present room or part. */
-  hang(...list) { this.here().root.add(...list); }
+  hang(...list) { if (this.T) for (const o of list) o.applyMatrix4(this.T.M); this.here().root.add(...list); }
 
   group(key, spec) { let G = this.groups.get(key); if (!G) { G = { key, k: -1, open: false, reach: FAR, ...spec, on: true, rest: 0, root: new THREE.Group(), stacks: new Map(), sets: new Map(), box: new THREE.Box3() }; G.root.name = 'lod ' + key; G.root.matrixAutoUpdate = false; this.groups.set(key, G); } return G; }
   /** The group for something of family fam whose highest point is `top`. High things of all storeys go together: they show in the windows from below, low ones do not. */

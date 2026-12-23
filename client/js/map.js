@@ -181,7 +181,7 @@ export class CampusMap {
     // big things first; a label that finds no free place waits until you zoom in
     const area = (q) => { let a = 0; for (let i = 0; i < q.length; i++) { const p = q[i], r = q[(i + 1) % q.length]; a += p[0] * r[1] - r[0] * p[1]; } return Math.abs(a / 2); }, rank = { building: 0, gate: 1 };
     for (const sh of shapes.filter(q => q.label).sort((p, q) => (rank[p.kind] ?? 2) - (rank[q.kind] ?? 2) || area(q.pts) - area(p.pts))) {
-      const [x, y] = this.toScreen(sh.pts.reduce((t, p) => t + p[0], 0) / sh.pts.length, sh.pts.reduce((t, p) => t + p[1], 0) / sh.pts.length), k = Math.min(1.35, 0.94 + this.zoom * 0.06), light = sh.kind !== 'building';
+      const [x, y] = this.toScreen(...(sh.at || [0, 1].map(i => sh.pts.reduce((t, p) => t + p[i], 0) / sh.pts.length))), k = Math.min(1.35, 0.94 + this.zoom * 0.06), light = sh.kind !== 'building';
       const one = [[sh.label, 14 * k, 700]], two = sh.sub ? [...one, [sh.sub, 11.5 * k, 500]] : one, opt = { fill: light ? '#fff' : '#1d2a44', halo: light ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.85)', at: [[0, 0], ...AROUND] };
       if (sh.sub && this.zoom >= 1.2 && L.put(two, x, y, opt)) continue; L.put(one, x, y, opt);
     }

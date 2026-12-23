@@ -236,16 +236,12 @@ export function bannerTexture(text, { bg = '#b3201b', fg = '#ffd54a', w = 2048, 
 /** Centred line of text that is made smaller until it fits into maxW. */
 function fitText(ctx, s, x, y, px, maxW, font = 'bold', face = '"Segoe UI", Arial, sans-serif') { do { ctx.font = `${font} ${px}px ${face}`; } while (ctx.measureText(s).width > maxW && (px -= 2) > 10); ctx.fillText(s, x, y); }
 
-export function schoolSignTexture() {
-  const w = 4096, h = 272, c = mkCanvas(w, h), ctx = c.getContext('2d');      // the board is 13 × 0.86 m: the same proportion, or the letters come out stretched
-  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1f4e9c'); g.addColorStop(1, '#173a76');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#f2d16b'; ctx.lineWidth = 7; ctx.strokeRect(14, 14, w - 28, h - 28);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff'; fitText(ctx, 'SỞ GIÁO DỤC VÀ ĐÀO TẠO HÀ NỘI', w / 2, 72, 80, w * 0.8);
-  ctx.fillStyle = '#ffe27a'; fitText(ctx, 'TRƯỜNG THPT TÙNG THIỆN', w / 2, 184, 136, w * 0.8);
+/** The white field of the wall beside the main gate: the name in brown letters. */
+export function gateWallTexture() {
+  const w = 2048, h = 569, c = mkCanvas(w, h), ctx = c.getContext('2d'); ctx.fillStyle = '#f1ece4'; ctx.fillRect(0, 0, w, h); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#6d3a2a'; fitText(ctx, 'SỞ GIÁO DỤC VÀ ĐÀO TẠO HÀ NỘI', w / 2, 120, 78, w * 0.8); ctx.fillStyle = '#9c3b26'; fitText(ctx, 'TRƯỜNG THPT TÙNG THIỆN', w / 2, 285, 170, w * 0.92); ctx.fillStyle = '#6d3a2a'; fitText(ctx, 'Phường Tùng Thiện – Thành phố Hà Nội', w / 2, 455, 72, w * 0.8);
   return toTexture(c);
 }
-
 export function corkboardTexture() {
   const w = 1024, h = 640, c = mkCanvas(w, h), ctx = c.getContext('2d');
   const img = ctx.createImageData(w, h);

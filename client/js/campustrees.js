@@ -8,16 +8,12 @@ import { ringMould } from './campuskit.js';
 
 const KINDS = ['xacu', 'sau', 'bang', 'phuong', 'banglang', 'cauvua'];
 const NEAR = { cauvua: 20 }, FAR = 36, STEP = 5;      // full trees up to so many metres, back to thin ones 6 m farther out, looked at again after a walk of 5 m
-const START = [40, 6];                     // where new players stand (server.js)
+const START = [50, 26];                    // where new players stand (server.js)
 
 /** xà cừ and sấu along the fence, the inner roads and the pitch, bằng lăng beside the class blocks, a mixture in the gardens. */
 export function kindAt(x, z, old = 'green') {
   const h = hash(Math.round(x * 10), Math.round(z * 10), 17);
   if (x > -80 && x < 76 && z < -60) return Math.round(x / 10) % 2 ? 'sau' : 'xacu';      // north fence and gate C
-  if (x > -80 && x < 0 && z > 62 && z < 68) return 'xacu';                               // road along the pitch
-  if (x < -70 && x > -73 && z > 68) return 'sau';                                        // west side of the pitch
-  if (x > 60 && z < -18 && z > -46) return h < 0.75 ? 'banglang' : 'phuong';             // head of the northern class block
-  if (z > 44 && z < 52 && x > -5 && x < 68) return 'banglang';                           // behind the southern class block
   return old === 'autumn' ? (h < 0.6 ? 'bang' : 'banglang') : ['phuong', 'sau', 'xacu', 'sau', 'bang'][Math.floor(h * 5)];
 }
 

@@ -13,6 +13,8 @@ export const frontLocal = (x, z) => ({ x: 86 + (x - F0X) * FDZ - z * FDX, z: (x 
 export const EAST_W = 6.5;
 /** The middle of the asphalt in front of the school, in front coordinates. */
 export const ROAD_X = 87.5;
+/** Where the axis of the school (yard, main building) meets the fence: the middle of the main gate, in front coordinates; in the world (81.2, 21). */
+export const GATE_Z = 23.9;
 
 const SEG = EAST.slice(1).map((b, i) => { const a = EAST[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, b, L, dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L, s0: 0 }; });
 let acc = 0; for (const g of SEG) { g.s0 = acc; acc += g.L; }

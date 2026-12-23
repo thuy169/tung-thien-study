@@ -54,14 +54,14 @@ export function railing(W, P, Q, y, h) {
 }
 
 /** One bay on one floor. C0 C1 = corridor edge, W0 W1 = corridor wall, B0 B1 = back wall, E0 E1 / G0 G1 = 0.7 m outside of the two edges; doors = openings of the corridor wall. */
-export function dressBay(W, { k, F, y, top, t, C0, C1, W0, W1, B0, B1, E0, E1, G0, G1, f, bay, open, foot, doors, back }) {
+export function dressBay(W, { k, F, y, top, t, C0, C1, W0, W1, B0, B1, E0, E1, G0, G1, f, bay, open, foot, doors, back, hole = null, bands = false }) {
   const M = W.M, b = W.b, L = dist(W0, W1), ux = (W1[0] - W0[0]) / L, uz = (W1[1] - W0[1]) / L, n = [-f.nx, -f.nz], ry = f.planeRy(0, -1), P = (a, o = 0) => [W0[0] + ux * a + n[0] * (0.1 + o), W0[1] + uz * a + n[1] * (0.1 + o)], put = (g, a, h, o = 0) => { const [x, z] = P(a, o); b.geo(M.sheets, g, [x, h, z], [0, ry, 0]); };
   if (foot && k === 0) for (const [P0, P1, Q1, Q0] of [open ? [] : [C0, C1, E1, E0], [B0, B1, G1, G0]]) if (P0) paving(W, P0, P1, Q1, Q0, foot, !bay.prev, !bay.next);      // paving round the house
   { const bn = [f.nx, f.nz], l = dist(B0, B1), at = (a) => [B0[0] + (B1[0] - B0[0]) / l * a + bn[0] * 0.1, B0[1] + (B1[1] - B0[1]) / l * a + bn[1] * 0.1], s = back.filter(o => o.y0 > y + 0.05).flatMap(o => bar(at(o.a0 - 0.07), at(o.a1 + 0.07), bn, o.y0 - 0.06, o.y0 - 0.005, 0.07, 1, k > 0)); if (s.length) b.add(M.white, quads(s)); }      // window sills
   if (!open) {
-    if (k > 0) { b.add(M.white, quads([...beam(C0, C1, n, y), ...bar(C0, C1, [f.nx, f.nz], y, y + 0.05, 0.125, 2)])); weather(W, C0, C1, n, y + 0.05, y + 1.05, bay.index * 3.1 + k * 1.7); }      // (gives the parapets a shadow line)
-    else b.box(M.stair, 0.54, 0.52, 0.54, C0[0], 0.26, C0[1], { ry: f.ry, tile: 1.5 });      // foot of the column
-    if (k === 0 && bay.index % 2 === 0) {      // rainwater pipe beside every second column, roof to ground
+    if (k > 0) { b.add(M.white, quads([...beam(C0, C1, n, y), ...bar(C0, C1, [f.nx, f.nz], y, y + 0.05, 0.125, 2)])); const l = dist(C0, C1), A = (a) => [C0[0] + (C1[0] - C0[0]) / l * a, C0[1] + (C1[1] - C0[1]) / l * a]; for (const [p, q] of hole ? [[0, hole[0]], [hole[1], l]] : [[0, l]]) weather(W, A(p), A(q), n, y + 0.05, y + 1.05, bay.index * 3.1 + k * 1.7); }      // (gives the parapets a shadow line)
+    else if (!bands) b.box(M.stair, 0.54, 0.52, 0.54, C0[0], 0.26, C0[1], { ry: f.ry, tile: 1.5 });      // foot of the column
+    if (k === 0 && bay.index % 2 === 0 && !bands) {      // rainwater pipe beside every second column, roof to ground
       const [x, z] = [C0[0] + f.dx * 0.3 + n[0] * 0.19, C0[1] + f.dz * 0.3 + n[1] * 0.19], h = floorY(F) + 0.2; b.geo(M.frame, new THREE.CylinderGeometry(0.052, 0.052, h, 8, 1, true), [x, h / 2 + 0.12, z]); b.box(M.frame, 0.15, 0.22, 0.17, x, h + 0.1, z, { ry: f.ry }); b.box(M.frame, 0.12, 0.07, 0.24, x + n[0] * 0.06, 0.14, z + n[1] * 0.06, { ry: f.ry }); for (let i = 0; i < 2; i++) b.box(M.steel, 0.13, 0.03, 0.12, x, floorY(i) + 1.9, z, { ry: f.ry });
     }
   }

@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 import { inWater } from './boats.js';
 import { FENCE } from './world.js';
-import { front } from './roads.js';
+import { front, GATE_Z } from './roads.js';
 import { pointInPoly } from './kit.js';
 import { CAREERS, CAREER, runShift } from './careers.js';
 
 const DAILY = [100000, 150000, 200000, 300000, 400000, 600000, 1000000];   // day 1 … day 7 of a streak
-const CAMPUS = [{ name: 'Cổng chính trường', x: front(78.5, 0)[0], z: front(78.5, 0)[1] }, { name: 'Cổng phụ phía bắc', x: 30, z: -73 }, { name: 'Bến thuyền của trường', x: -58, z: 136 }];
+const CAMPUS = [{ name: 'Cổng chính trường', x: front(78.5, GATE_Z)[0], z: front(78.5, GATE_Z)[1] }, { name: 'Cổng phụ phía bắc', x: 47, z: -73 }, { name: 'Bến thuyền của trường', x: -58, z: 136 }];
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const CANS = 16, km = (d) => d < 950 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
 const day = (t = Date.now()) => new Date(t).toLocaleDateString('sv');

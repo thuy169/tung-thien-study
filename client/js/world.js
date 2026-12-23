@@ -1,37 +1,32 @@
-// Trường THPT Tùng Thiện — new campus after the "Tổng mặt bằng" master plan (Thanh Bình renders).
-//   x = east, z = south. Lake on the west & south, roads on the east & north.
-//   Khối 4  : central admin block (corridor east) + round lobby (rotunda) with orange fins & red roof sign
-//   Khối 5/3: two curved 4-storey classroom wings wrapping the assembly courtyard (S)
-//   Khối 2  : library + subject rooms (NW, wood cladding)       Khối 6: canteen + multipurpose gym (SW)
-//   T: football pitch + running track, basketball court, grandstand. H: gardens, pergola, lake embankment.
-//   1: main gate + guard house (east). C: north gate. 8: bike shed. 9: teacher parking. 7/B: pump house / water tank.
+// The campus of THPT Tùng Thiện after the project board at the building site (campusplan.js: what stands where; here: rooms, furniture, play, the rest of the world).
+//   x = east, z = south. The street (ĐT416) lies in the east, the lake in the west and south; the axis of the school runs along z = 21.
 import * as THREE from 'three';
 import { SHOPS } from './shops.js';
 import { menuBoardTexture } from './food.js';
 import { periodicTableTexture, posterTexture, pcScreenTexture } from './labtex.js';
 import * as T from './textures.js';
-import { Collision, Floors, Frame, FY, FH, floorY, rotY, pointInPoly } from './kit.js';
+import { Collision, Floors, Frame, FY, FH, floorY, rotY, turnedPlan } from './kit.js';
 import { CampusLod } from './campuslod.js';
-import { buildWing } from './buildings.js';
+import { classBlock, COURT, fenceTrees, grounds, mainHouse, PITCH, sportsHall, subjectBlock, VOLLEY } from './campusplan.js';
 import { buildDock, DOCK } from './boats.js';
 import { SHORE, PLOT, LAKE } from './schoollake.js';
 import { buildLakeside } from './lakeside.js';
 import { WALKIN } from './schoolshops.js';
 import { CROSSINGS } from './police.js';
-import { EAST, EAST_SEG, EAST_W, ROAD_X, eastNear, FRONT, front } from './roads.js';
+import { EAST, EAST_SEG, EAST_W, ROAD_X, FRONT, front, GATE_Z } from './roads.js';
 import { furnishHome, HOME_DOOR, HOME_ROOM, HOME_FLOOR } from './homes.js';
 import { productAtlas, foodAtlas, cellPlane, cellBand } from './props.js';
 import { CampusTrees, definePlanters, plantBed } from './campustrees.js';
-import { yardGround, stage, poleFoot, flowerBed, flowerMesh, pathWay, defineYard } from './campusyard.js';
+import { flowerMesh, defineYard, poleFoot } from './campusyard.js';
 import { fenceRun, mainGate, northGate, guardHouse, gateApron, kerbCut, rods } from './campusgate.js';
-import { hallFront, hallLobby, defineSofa, definePot } from './campushall.js';
+import { defineSofa, definePot } from './campushall.js';
 import { sheetTexture, plate } from './campussheets.js';
-import { roomLandings, dressBoard, dressBack, curtains, skirting, railing, bentParapet } from './campusclass.js';
+import { roomLandings, dressBoard, dressBack, curtains, skirting, railing } from './campusclass.js';
 import { washroom, sickRoom, canteenRoom, painting, palette } from './campusrooms.js';
 import { defineLabs, defineMusicArt, fumeCupboard, stillLife } from './campuslabs.js';
 import { basket, goalNet, volleyNet, umpireChair } from './campussport.js';
 import { bikeSheds, carPort, defineCar, defineHallChair, grandstand, pumpHouse, standRail } from './campussheds.js';
-import { openFrame, pane, tubeLamp, wallRim, raised, wallFaces, softBox, turned, without, runMould } from './campuskit.js';
+import { openFrame, pane, tubeLamp, wallRim, raised, wallFaces, softBox, turned, without } from './campuskit.js';
 
 export { FY, FH, floorY };
 export const CY = FH - 0.3;
@@ -40,38 +35,10 @@ const SLAB = 0.3;
 const TAU = Math.PI * 2;
 
 // ------------------------------------------------------------------ layout
-const B4 = { path: [[-4, -21], [-4, 21]], D: 11, cw: 2.6 };
-const ROT = { R: 9.5, cz: 0, xCut: B4.path[0][0] + B4.D / 2 };
-ROT.cx = ROT.xCut + Math.sqrt(ROT.R * ROT.R - 4.6 * 4.6);
-const NORTH = [[3, -24], [14, -30], [27, -35], [42, -38], [58, -39]];
-const SOUTH = NORTH.map(([x, z]) => [x, -z]);
-const B2 = [[-14, -36], [-50, -44]];
-const B6 = { x0: -50, x1: -16, xm: -30, z0: 30, z1: 52 };
 const SITE = { x0: -126, x1: 76 /* in front coordinates */, z0: -68, z1: 142 };
 // The school's real plot (surveyed outline, a few metres of error), walked clockwise from the north-east corner. The east
 // side runs parallel to ĐT416, 10 m from its centre line.
 export const FENCE = [front(76, -67.48), [-43, -68], [-44.8, -58.8], [-62, -43.2], [-103.3, -6.7], [-119.7, 7.9], [-125.9, 23.2], [-123.9, 52.3], [-122.4, 86.1], [-120.2, 93.2], [-111.9, 95.8], [-92.5, 90.2], [-83.6, 94.4], [-74.8, 105.5], [-79.7, 120.6], [-74.5, 133.2], [-62.7, 142.1], [-46.4, 136.1], [-26.3, 131.4], [-2.9, 138.9], [3.3, 129.7], [11, 129.8], [17.3, 94.2], [51.5, 95.2], [62, 80], front(76, 72)];
-const PITCH = { cx: -32, cz: 97, L: 69, W: 49 };
-const COURT = { cx: -66, cz: -4 };
-
-const B4_ROOMS = [
-  [{ type: 'office', label: 'Văn phòng', sub: 'Tiếp dân – Hành chính' }, { type: 'hallway', label: 'Sảnh khối 4', sub: 'Ra vườn bậc thang' }, { type: 'medical', label: 'Phòng Y tế', sub: 'Sơ cứu – nghỉ ngơi' }],
-  [{ type: 'office', label: 'Phòng Hiệu trưởng', sub: 'Ban Giám hiệu', principal: true }, { type: 'meeting', label: 'Phòng họp Hội đồng', sub: 'Họp – sinh hoạt chuyên môn' }, { type: 'office', label: 'Phó Hiệu trưởng', sub: 'Ban Giám hiệu' }],
-  [{ type: 'teachers', label: 'Phòng Giáo viên', sub: 'Nghỉ giữa giờ' }, { type: 'union', label: 'Phòng Đoàn TN', sub: 'Đoàn Thanh niên' }, { type: 'teachers', label: 'Tổ chuyên môn', sub: 'Toán – Lý – Hóa' }],
-  [{ type: 'class', label: 'Phòng 401', sub: 'Ôn thi THPT' }, { type: 'class', label: 'Phòng 402', sub: 'Ôn thi THPT' }, { type: 'class', label: 'Phòng 403', sub: 'Ôn thi THPT' }],
-];
-const B2_ROOMS = [
-  [{ type: 'library', label: 'Thư viện', sub: 'Kho sách mở' }, { type: 'library', label: 'Thư viện', sub: 'Phòng đọc học sinh' }, { type: 'library', label: 'Thư viện', sub: 'Phòng đọc giáo viên', quiet: true }],
-  [{ type: 'lab', lab: 'phys', label: 'Phòng Vật lý', sub: 'Thực hành thí nghiệm' }, { type: 'lab', lab: 'chem', label: 'Phòng Hóa học', sub: 'Thực hành thí nghiệm' }, { type: 'lab', lab: 'bio', label: 'Phòng Sinh học', sub: 'Thực hành thí nghiệm' }],
-  [{ type: 'it', label: 'Phòng Tin học 1', sub: 'Máy tính' }, { type: 'it', label: 'Phòng Tin học 2', sub: 'Máy tính' }, { type: 'lang', label: 'Phòng Ngoại ngữ', sub: 'Lab tiếng Anh' }],
-  [{ type: 'music', label: 'Phòng Âm nhạc', sub: 'Nhấn E vào đàn' }, { type: 'art', label: 'Phòng Mỹ thuật', sub: 'Vẽ – thiết kế' }, { type: 'stem', label: 'Phòng STEM', sub: 'Robot – sáng tạo' }],
-];
-
-const fill = (L, pre = [], post = []) => {
-  const fixed = [...pre, ...post].reduce((s, b) => s + b.len, 0);
-  const rest = L - fixed, n = Math.max(1, Math.round(rest / 8));
-  return [...pre, ...Array.from({ length: n }, () => ({ len: rest / n, type: 'room' })), ...post];
-};
 const quad = (f, u0, u1, v0, v1) => [f.p(u0, v0), f.p(u1, v0), f.p(u1, v1), f.p(u0, v1)];
 const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -110,10 +77,14 @@ export class World {
       floor: std({ ...tx(T.floorTileTexture()), roughness: 1, name: 'floor' }),
       corrFloor: std({ ...tx(T.floorTileTexture()), color: 0xd9d0c2, roughness: 1, name: 'corrFloor' }),
       concrete: std({ ...tx(conc), roughness: 0.95, name: 'concrete' }),
-      roof: std({ ...tx(conc), color: 0x9a9ea5, roughness: 0.95, name: 'roof' }),
+      roof: std({ ...tx(render), color: 0xc6c1c9, roughness: 0.95, name: 'roof' }),
       stair: std({ ...tx(conc), color: 0xe0d9cd, roughness: 0.7, name: 'stair' }),
       wood: std({ ...tx(wood), roughness: 1, name: 'wood' }),
       woodDark: std({ ...tx(woodDark), roughness: 1, name: 'woodDark' }),
+      path: std({ ...tx(render), color: 0xd9ccb6, roughness: 0.95, name: 'path' }),
+      brickRed: std({ color: 0x8d4a3a, roughness: 0.8, name: 'brickRed' }),
+      white2: std({ ...tx(render), color: 0xf7f7f4, roughness: 0.8, side: THREE.DoubleSide, name: 'violet2' }),
+      shedRoof: std({ map: ribs, color: 0x8fcdf0, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide, name: 'shedRoof' }),
       brown: std({ ...tx(wood), color: 0xa8734b, roughness: 0.8, name: 'brown' }),
       metal: std({ color: 0x3b3f45, roughness: 0.45, metalness: 0.8, name: 'metal' }),
       steel: std({ color: 0xc2c6cc, roughness: 0.3, metalness: 0.9, name: 'steel' }),
@@ -122,11 +93,10 @@ export class World {
       curtain: new THREE.MeshPhysicalMaterial({ color: 0x5f8fb0, roughness: 0.04, metalness: 0.3, transparent: true, opacity: 0.42, depthWrite: false, envMapIntensity: 2.6, side: THREE.DoubleSide, forceSinglePass: true, name: 'curtain' }),
       orange: std({ color: 0xe9782b, roughness: 0.55, name: 'orange' }),
       violet: std({ ...tx(render), color: 0x7073c4, roughness: 0.8, name: 'violet' }),
-      violet2: std({ ...tx(render), color: 0x7073c4, roughness: 0.8, side: THREE.DoubleSide, name: 'violet2' }),
       roofMetal: std({ map: ribs, color: 0xc9ccd0, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide, name: 'roofMetal' }),
       black: std({ color: 0x15161a, roughness: 0.35, metalness: 0.2, name: 'black' }),
       red: std({ color: 0xc43b2f, roughness: 0.6, name: 'red' }),
-      blueRoof: std({ map: ribs, color: 0x2f6fbf, roughness: 0.45, metalness: 0.4, side: THREE.DoubleSide, name: 'blueRoof' }),
+      blueRoof: std({ map: ribs, color: 0x6f9ff2, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide, name: 'blueRoof' }),
       green: std({ color: 0x3f7d3a, roughness: 0.85, name: 'green' }),
       lightBlue: std({ color: 0x9cc7e6, roughness: 0.8, side: THREE.DoubleSide, name: 'lightBlue' }),
       grass: std({ ...tx(T.grassTexture()), roughness: 1, name: 'grass' }),
@@ -523,7 +493,7 @@ export class World {
     }
     for (const o of openings) {
       // windows are glass, not holes: they block the player like the wall does
-      if (o.y0 > y0 + 0.01) this.coll.seg(at(o.a0), at(o.a1), thick + 0.02, y0, Math.max(o.y1, y0 + 2));
+      if (o.y0 > y0 + 0.01) this.coll.seg(at(o.a0), at(o.a1), thick + 0.02, o.y0 > y0 + 2.4 ? o.y0 : y0, Math.max(o.y1, y0 + 2));      // (high windows leave a door below them free)
       const w = o.a1 - o.a0, h = o.y1 - o.y0, [mx, mz] = at((o.a0 + o.a1) / 2), ym = (o.y0 + o.y1) / 2, ft = 0.06;
       const door = o.y0 <= y0 + 0.01;
       this.b.geo(frame, openFrame(w, h, ft, thick + 0.04, { door, post: !door && w > 1.2 && !o.tall }), [mx, ym, mz], [0, ry, 0]); if (door) continue;
@@ -549,6 +519,7 @@ export class World {
     return yaw;
   }
   seatAt(x, y, z, yaw, h = 0.46, label) {
+    if (this.T) yaw += this.T.a;
     const index = this.seats.length;
     const seat = { index, pos: new V3(x, y, z), yaw, seatY: y + h };
     this.seats.push(seat);
@@ -561,6 +532,7 @@ export class World {
     return this.seatAt(x + ox, y, z + oz, yaw, h, label);
   }
   addInteract(it) {
+    if (this.T && it.type !== 'ball') [it.pos.x, it.pos.z] = this.T.P(it.pos.x, it.pos.z);
     this.interactables.push(it);
     const k = Math.floor(it.pos.x / 4) + ',' + Math.floor(it.pos.z / 4);
     if (!this.iGrid.has(k)) this.iGrid.set(k, []);
@@ -590,20 +562,30 @@ export class World {
     this.addInteract({ type: 'board', id, pos: new V3(sx, yc - 1.55 + 0.02, sz), label: 'Mở bảng học tập' + (label ? ' – ' + label : '') });
   }
   zone(area) { this.lod.take(area); }
+  /** Runs fn, which lays things out in a plan of its own (x, z round its origin); all of it lands in the world turned by a and moved to (ox, oz). */
+  turned(ox, oz, a, fn) {
+    const T = this.T = this.lod.T = this.coll.T = this.fl.T = turnedPlan(ox, oz, a), LISTS = ['interiorLightSpots', 'lampSpots', 'fans', 'hoops', 'sunWindows', 'leafCards', 'flowers', 'places', 'mapShapes', 'roomSpots'], from = LISTS.map(k => this[k]?.length || 0), kids = this.root.children.length, look = (yaw) => yaw + a;
+    fn(); this.T = this.lod.T = this.coll.T = this.fl.T = null;
+    const fresh = (k) => (this[k] || []).slice(from[LISTS.indexOf(k)]), move = (v) => { [v.x, v.z] = T.P(v.x, v.z); }, triple = (p) => { [p[0], p[2]] = T.P(p[0], p[2]); };
+    for (const k of ['interiorLightSpots', 'lampSpots', 'fans', 'hoops']) fresh(k).forEach(move);
+    for (const w of fresh('sunWindows')) { triple(w.c); w.u = T.D(...w.u); w.n = T.D(...w.n); }
+    for (const l of fresh('leafCards')) triple(l.p); for (const l of fresh('flowers')) { triple(l.p); l.r[1] += a; }
+    for (const p of fresh('places')) { move(p); p.yaw = look(p.yaw); if (p.look) p.look = T.P(...p.look); }
+    for (const s of fresh('mapShapes')) s.pts = s.pts.map(p => T.P(...p)); for (const s of fresh('roomSpots')) s.f = T.frame(s.f);
+    for (const o of this.root.children.slice(kids)) if (!o.userData.placed) o.applyMatrix4(T.M);
+  }
 
   // ---------------------------------------------------------------- build
   build() {
     this.coll.autoTop = true;
     this.buildGround(); this.zone('grounds');
-    this.buildBlock4(); this.zone('Khối 4');
-    this.buildRotunda(); this.zone('hall');
-    this.buildWingN(); this.zone('Khối 5');
-    this.buildWingS(); this.zone('Khối 3');
-    this.buildBlock2(); this.zone('Khối 2');
-    this.buildBlock6(); this.zone('Khối 6');
-    this.buildCourtyard(); this.zone('grounds');
-    this.buildSports(); this.buildVolleyball(); this.zone('grounds');
-    this.buildGardens(); this.zone('grounds');
+    mainHouse(this); this.zone('Nhà hiệu bộ');
+    classBlock(this, false); this.zone('Dãy A');
+    classBlock(this, true); this.zone('Dãy B');
+    subjectBlock(this); this.zone('Khối bộ môn');
+    sportsHall(this); this.zone('Nhà đa năng');
+    grounds(this); this.zone('grounds');
+    this.buildSports(); this.turned(VOLLEY.ox, VOLLEY.oz, VOLLEY.a, () => this.buildVolleyball()); this.zone('grounds');
     this.buildService(); this.zone('service');
     this.buildFence(); this.zone('service');
     this.coll.autoTop = false;
@@ -1007,207 +989,6 @@ export class World {
     WALKIN.forEach((h, i) => { this.lod.part('walk-in ' + i, undefined, 90); house(h); }); this.lod.all();
     this.coll.seg([138.28, -134.31], [146.25, -133.59], 0.73, 0, 3.3);      // the hollow between the home and the phone shop next to it: who slipped down behind the furniture was pushed through the thin wall and stood there for good
   }
-  // ---------------------------------------------------------------- Khối 4 + rotunda
-  buildBlock4() {
-    const res = buildWing(this, {
-      name: 'Khối 4', path: B4.path, D: B4.D, cw: B4.cw, s: 1, floors: 4, tallBack: true, view: { sill: 0.5 },      // (view: its tall back windows begin 0.5 m above the floor, so tables show from below; see campuslod.js)
-      bays: (i, L) => fill(L, [{ len: 3.6, type: 'stair' }, { len: 3.6, type: 'wc' }], [{ len: 3.6, type: 'wc' }, { len: 3.6, type: 'stair' }]),
-      room: (k, b) => {
-        if (b.type === 'stair') return { type: 'stair' };
-        if (b.type === 'wc') return { type: 'wc', label: 'WC', sub: b.index < 3 ? 'Nam' : 'Nữ' };
-        return B4_ROOMS[k][b.roomIndex];
-      },
-      openEdge: (k, b) => b.index === 3,
-    });
-    this.mapShapes.push({ kind: 'building', pts: res.outline, label: 'Khối 4', sub: 'Hiệu bộ' });
-    // tall glass bands + vertical fins on the west (back) facade, as in the rear render
-    const f = res.segs[0].fv;
-    for (let u = 1; u < 42; u += 1.2) {
-      const [x, z] = f.p(u, B4.D + 0.25);
-      this.b.box(this.M.white, 0.12, floorY(4) + 0.6, 0.4, x, (floorY(4) + 0.6) / 2, z, { ry: f.ry, tile: 2 });
-      this.coll.frameBox(f, u - 0.08, u + 0.08, B4.D + 0.03, B4.D + 0.47, 0, floorY(4) + 0.6);
-    }
-    // amphitheatre / stepped garden behind (west) facing the pitch
-    const amph = new Frame(-11, 0, 0, 1, 1); // u = z, v = west
-    for (let i = 0; i < 6; i++) {
-      const v0 = 1.5 + i * 1.3, h = 0.3 + (5 - i) * 0.4;
-      this.b.box(this.M.concrete, 1.3, h, 26, -11 - v0 - 0.65, h / 2, 0, { tile: 1.5 });
-      this.b.box(this.M.grass, 0.6, 0.03, 26, -11 - v0 - 0.95, h + 0.015, 0, { tile: 2 });
-      this.fl.poly([[-11 - v0, -13], [-11 - v0, 13], [-11 - v0 - 1.3, 13], [-11 - v0 - 1.3, -13]], h);
-      this.stepBlock(-11 - v0 - 1.3, -11 - v0, -13, 13, 0, h);
-      for (let z = -11.5; z <= 11.5; z += 1.5) this.seatAt(-11 - v0 - 0.45, h, z, Math.PI / 2, 0.02, 'Ngồi bậc thang');
-    }
-    void amph;
-    for (const z of [-14, 14]) this.b.box(this.M.stone, 9, 2.6, 0.5, -16.4, 1.3, z, { tile: 1 }), this.coll.aabb(-20.9, -11.9, z - 0.25, z + 0.25, 0, 2.6);
-    this.places.push({ name: 'Vườn bậc thang', x: -26.5, z: 10.5, yaw: -Math.PI / 2, look: [-14, 0] });      // from the lawn, looking up the terraces
-  }
-
-  buildRotunda() {
-    const { cx, cz, R, xCut } = ROT, M = this.M, b = this.b;
-    const th0 = Math.acos((xCut - cx) / R);
-    const arc = (r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; });
-    const poly = arc(R, -th0, th0, 48);
-    for (let k = 0; k <= 4; k++) this.slab(poly, k, { roof: k === 4, mat: k === 1 ? M.wood : null, sides: k === 4 });
-    // facade: glass curtain wall with white spandrels, entrance to the east (mitred bands, once on each side of the entrance on the ground floor)
-    const segs = arc(R - 0.1, -th0, th0, 48), e0 = segs.findIndex((_, i) => Math.abs(-th0 + (2 * th0) * (i + 0.5) / 48) < 0.2);
-    for (let k = 0; k < 4; k++) {
-      const y = floorY(k), top = floorY(k + 1) - SLAB, h = y + (k ? 0.9 : 0.15);
-      for (const way of k ? [segs] : [segs.slice(0, e0 + 1), segs.slice(48 - e0)]) b.add(M.white, runMould(way, [[0.1, y], [0.1, h], [-0.1, h], [-0.1, y]], { tile: 2, caps: true }));
-      for (let i = 0; i < segs.length - 1; i++) {
-        const P = segs[i], Q = segs[i + 1], am = -th0 + (2 * th0) * (i + 0.5) / 48;
-        if (k === 0 && Math.abs(am) < 0.2) { this.b.span(M.frame, P, Q, top - 0.4, top, 0.12); continue; } // entrance
-        const spand = k === 0 ? 0.15 : 0.9;
-        without(b.span(M.curtain, P, Q, y + spand, top, 0.03, { tile: 0 }), 0, 1, 2, 3);
-        without(b.box(M.frame, 0.06, top - y - spand, 0.12, P[0], (y + spand + top) / 2, P[1]), 2, 3);
-        this.coll.seg(P, Q, 0.25, y, top);
-        const n = [Math.cos(am), Math.sin(am)];
-        const [mx, mz] = [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2], L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
-        this.sunWindows.push({ c: [mx, (y + spand + top) / 2, mz], u: [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L], hw: L / 2, hh: (top - y - spand) / 2, n, depth: 12, base: y });
-      }
-      // edge band at each slab (white horizontal stripes)
-      const lo = y - SLAB - 0.05;
-      if (k > 0) b.add(M.white, runMould(arc(R + 0.15, -th0, th0, 48), [[-0.15, lo + 0.06], [-0.15, lo], [0.15, lo], [0.15, y + 0.1], [-0.15, y + 0.1]], { tile: 2 }));
-    }
-    // roof parapet
-    bentParapet(this, arc(R - 0.05, -th0, th0, 48), floorY(4), 1.3);
-    // orange vertical fins (east half) — signature element of the front facade
-    for (let a = -1.75; a <= 1.75; a += 0.055) {
-      const r1 = R + 0.75, x = cx + Math.cos(a) * r1, z = cz + Math.sin(a) * r1;
-      const y0 = floorY(1) - 0.6, y1 = floorY(4) + 1.3;
-      without(b.box(M.orange, 0.11, y1 - y0, 0.85, x, (y0 + y1) / 2, z, { ry: -a + Math.PI / 2, tile: 1 }), 2, 3);
-    }
-    for (const yy of [floorY(1) - 0.6, floorY(4) + 1.25]) {
-      b.add(M.orange, runMould(arc(R + 0.75, -1.78, 1.78, 40), [[-0.45, yy - 0.06], [0.45, yy - 0.06], [0.45, yy + 0.06], [-0.45, yy + 0.06], [-0.45, yy - 0.06]], { caps: true }));
-    }
-    // red school name around the top
-    const signTex = T.letterSignTexture('TRƯỜNG THPT TÙNG THIỆN');
-    const sg = new THREE.CylinderGeometry(R + 1.3, R + 1.3, 1.9, 64, 1, true, Math.PI / 2 - 0.95, 1.9);
-    const sign = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: signTex, transparent: true, alphaTest: 0.4, roughness: 0.5, side: THREE.FrontSide }));
-    sign.position.set(cx, floorY(4) + 2.55, cz);
-    this.root.add(sign);
-    for (let a = -0.9; a <= 0.95; a += 0.3) b.box(M.steel, 0.06, 1.3, 0.06, cx + Math.cos(a) * (R + 1.2), floorY(4) + 1.9, cz + Math.sin(a) * (R + 1.2));
-    hallFront(this, { cx, cz, R, th0, y: floorY(0), top: floorY(1) - SLAB });      // portal, canopy, platform
-    // central round column
-    b.geo(M.white, new THREE.CylinderGeometry(0.45, 0.45, floorY(4), 20), [cx - 2, floorY(4) / 2, cz]);
-    this.coll.add(cx - 2, cz, 0.45, 0.45, 1, 0, 0, floorY(4));
-    // interiors -------------------------------------------------
-    const F = new Frame(cx, cz, -1, 0, 1); // u toward the corridor (west), v toward north
-    // ground floor lobby
-    let y = floorY(0); const storey = (k) => this.lod.room('hall', k, { reach: 110 }); storey(0);      // (seen from afar through its glass)
-    const hb = new Frame(cx + 3.2, cz, 1, 0, 1);
-    hallLobby(this, { cx, cz, y, top: floorY(1) - SLAB });
-    this.plane(M.honor, 4.24, 2.4, hb, 0.1, 0, y + 1.5, 1, 0); this.planBoard = [cx + 3.1, y + 1.5, cz];      // (its back: the plan of the school, see buildFence)
-    this.coll.aabb(cx + 2.95, cx + 3.45, cz - 2.3, cz + 2.3, y, y + 2.7);
-    this.addInteract({ type: 'honor', pos: new V3(cx + 4.4, y, cz), label: 'Xem Bảng vàng thành tích' });
-    this.addInteract({ type: 'map', pos: new V3(cx + 2.0, y, cz), label: 'Xem bản đồ trường' });
-    for (const [px, pz, yaw] of [[cx + 1, cz - 5.5, 0], [cx + 1, cz + 5.5, Math.PI]]) {
-      this.inst.place('sofa', px, y, pz, yaw);
-      for (const dx of [-0.6, 0, 0.6]) { const [ox, oz] = rotY(dx, 0.05, yaw); this.seatAt(px + ox, y, pz + oz, yaw, 0.44); }
-    }
-    for (const [px, pz] of [[cx + 7.5, cz - 4], [cx + 7.5, cz + 4], [cx - 4, cz - 6.5], [cx - 4, cz + 6.5]]) this.inst.place('pot', px, y, pz, 0);
-    this.addLabel('Sảnh chính', 'Khối 4 – Hiệu bộ', cx - 6.5, y + 2.6, cz - 4.2, Math.PI / 2, 1.3, 0.4);
-    this.places.push({ name: 'Sảnh chính', x: cx + 31, z: cz, yaw: Math.PI / 2, look: [cx, cz] });      // on the yard, 18 m in front of the canopy
-    // floor 1: hội trường (assembly hall)
-    y = floorY(1); storey(1);
-    b.box(M.wood, 2.4, 0.4, 9, cx + 6.2, y + 0.2, cz, { tile: 1 });
-    this.fl.poly([[cx + 5, cz - 4.5], [cx + 8, cz - 4.5], [cx + 8, cz + 4.5], [cx + 5, cz + 4.5]], y + 0.4);
-    const hf = new Frame(cx + 6.8, cz, -1, 0, 1);
-    this.screenAt('hall', hf, -0.2, 0, y + 2.1, 'Hội trường');
-    for (let i = 0; i < 6; i++) for (let j = -4; j <= 4; j++) {
-      const px = cx + 3.2 - i * 1.1, pz = cz + j * 0.62;
-      if (Math.hypot(px - cx, pz - cz) > R - 1.2 || Math.abs(j) < 1 && i < 1) continue;
-      if (Math.hypot(px - (cx - 2), pz - cz) < 0.9) continue;
-      this.inst.place('hallChair', px, y, pz, -Math.PI / 2);
-      this.seatAt(px, y, pz, -Math.PI / 2, 0.46);
-    }
-    this.addLabel('Hội trường', 'Sinh hoạt – sự kiện', cx - 6.5, y + 2.6, cz - 4.2, Math.PI / 2, 1.3, 0.4);
-    // floor 2: phòng truyền thống
-    y = floorY(2); storey(2);
-    for (let a = -2.2; a <= 2.2; a += 0.55) this.inst.place('case', cx + Math.cos(a) * 6.3, y, cz + Math.sin(a) * 6.3, -a - Math.PI / 2);
-    for (let a = -2.2; a <= 2.2; a += 0.55) this.coll.add(cx + Math.cos(a) * 6.3, cz + Math.sin(a) * 6.3, 0.7, 0.35, -Math.sin(a), Math.cos(a), y, y + 1.6);
-    b.box(M.woodDark, 0.25, 2.7, 4.4, cx + 2.6, y + 1.35, cz, { tile: 1 });
-    this.plane(M.honor, 4.2, 2.6, new Frame(cx + 2.6, cz, 1, 0, 1), 0.13, 0, y + 1.5, 1, 0);
-    this.plane(M.flag, 1.8, 1.2, new Frame(cx + 2.6, cz, 1, 0, 1), -0.13, 0, y + 1.8, -1, 0);
-    this.coll.aabb(cx + 2.45, cx + 2.75, cz - 2.2, cz + 2.2, y, y + 2.7);
-    this.addInteract({ type: 'honor', pos: new V3(cx + 3.8, y, cz), label: 'Xem Bảng vàng thành tích' });
-    this.addLabel('Phòng truyền thống', 'Lịch sử nhà trường', cx - 6.5, y + 2.6, cz - 4.2, Math.PI / 2, 1.3, 0.4);
-    // floor 3: STEM / sáng tạo
-    y = floorY(3); storey(3);
-    const sf = new Frame(cx + 7.5, cz, -1, 0, 1);
-    this.screenAt('class', sf, 0, 0, y + 1.6, 'Phòng sáng tạo');
-    for (const [px, pz] of [[cx + 3, cz - 3.2], [cx + 3, cz + 3.2], [cx - 0.5, cz - 4.6], [cx - 0.5, cz + 4.6], [cx + 4.5, cz]]) {
-      this.inst.place('roundTable', px, y, pz, 0);
-      this.coll.add(px, pz, 0.75, 0.75, 1, 0, y, y + 0.8);
-      for (let a = 0; a < TAU; a += TAU / 4) {
-        const sx = px + Math.cos(a) * 1.15, sz = pz + Math.sin(a) * 1.15, yaw = Math.atan2(Math.cos(a), Math.sin(a));
-        this.inst.place('chair', sx, y, sz, yaw);
-        this.seatAt(sx, y, sz, yaw, 0.46);
-      }
-    }
-    this.addLabel('Phòng Sáng tạo', 'Khoa học – Công nghệ', cx - 6.5, y + 2.6, cz - 4.2, Math.PI / 2, 1.3, 0.4);
-    this.lod.all();
-    for (let k = 0; k < 4; k++) {
-      if (k) for (const [a, r] of [[0, 4], [2.2, 5], [-2.2, 5], [1, 7], [-1, 7]]) this.b.box(M.tube, 1.2, 0.05, 0.05, cx + Math.cos(a) * r, floorY(k + 1) - SLAB - 0.05, cz + Math.sin(a) * r, { tile: 0 });
-      if (k) this.interiorLightSpots.push(new V3(cx, floorY(k + 1) - 0.9, cz));
-    }
-    void F;
-    this.mapShapes.push({ kind: 'building', pts: poly, label: 'Sảnh', sub: 'Hội trường', color: '#f08a3c' });
-  }
-
-  // ---------------------------------------------------------------- classroom wings 5 (north) and 3 (south)
-  wingRooms(grades, k, b, special) {
-    if (b.type === 'stair') return { type: 'stair' };
-    if (b.type === 'wc') return { type: 'wc', label: 'WC', sub: k % 2 ? 'Nữ' : 'Nam' };
-    if (special && special[k]) return special[k][b.roomIndex];
-    const g = grades[k];
-    return { type: 'class', label: `${g.grade}A${g.start + b.roomIndex}`, sub: `Lớp ${g.grade}A${g.start + b.roomIndex}` };
-  }
-  wingSpec(name, path, s, grades, special) {
-    return {
-      name, path, D: 10, cw: 2.4, s, floors: 4, solar: true, capEnd: 'round',
-      bays: (i, L) => i === 0 ? fill(L, [{ len: 3.6, type: 'stair' }]) : i === path.length - 2 ? fill(L, [], [{ len: 3.6, type: 'wc' }, { len: 3.6, type: 'stair' }]) : fill(L),
-      room: (k, b) => this.wingRooms(grades, k, b, special),
-      louvers: (b, k) => b.index >= 7 && k >= 1,
-    };
-  }
-  buildWingN() {
-    const res = buildWing(this, this.wingSpec('Khối 5', NORTH, -1, [{ grade: 10, start: 1 }, { grade: 10, start: 7 }, { grade: 11, start: 1 }, { grade: 11, start: 7 }]));
-    this.mapShapes.push({ kind: 'building', pts: res.outline, label: 'Khối 5', sub: 'Lớp 10 – 11' });
-    const f = res.segs[1].fv;
-    const [x, z] = f.p(4, 1.2);
-    this.places.push({ name: 'Khối 5 (lớp 10–11)', x, z, yaw: f.yaw(1, 0) });
-  }
-  buildWingS() {
-    const special = { 2: [
-      { type: 'lab', lab: 'phys', label: 'Vật lý 2', sub: 'Phòng bộ môn' }, { type: 'lab', lab: 'chem', label: 'Hóa học 2', sub: 'Phòng bộ môn' },
-      { type: 'lab', lab: 'bio', label: 'Sinh học 2', sub: 'Phòng bộ môn' }, { type: 'it', label: 'Tin học 3', sub: 'Phòng bộ môn' },
-      { type: 'lang', label: 'Ngoại ngữ 2', sub: 'Phòng bộ môn' }, { type: 'art', label: 'Mỹ thuật 2', sub: 'Phòng bộ môn' }] };
-    const res = buildWing(this, this.wingSpec('Khối 3', SOUTH, 1, [{ grade: 12, start: 1 }, { grade: 12, start: 7 }, null, { grade: 11, start: 13 }], special));
-    this.mapShapes.push({ kind: 'building', pts: res.outline, label: 'Khối 3', sub: 'Lớp 12 + bộ môn' });
-    const f = res.segs[1].fv;
-    const [x, z] = f.p(4, 1.2);
-    this.places.push({ name: 'Khối 3 (lớp 12)', x, z, yaw: f.yaw(1, 0) });
-  }
-
-  // ---------------------------------------------------------------- Khối 2: library + subject rooms
-  buildBlock2() {
-    const res = buildWing(this, {
-      name: 'Khối 2', path: B2, D: 10, cw: 2.4, s: 1, floors: 4, backFins: true, capStart: 'round',
-      bays: (i, L) => fill(L, [{ len: 3.6, type: 'stair' }], [{ len: 3.6, type: 'wc' }, { len: 3.6, type: 'stair' }]),
-      room: (k, b) => b.type === 'stair' ? { type: 'stair' } : b.type === 'wc' ? { type: 'wc', label: 'WC', sub: k % 2 ? 'Nữ' : 'Nam' } : B2_ROOMS[k][b.roomIndex],
-      louvers: () => false,
-    });
-    // brown wood cladding panels on the corridor side, like the render
-    const f = res.segs[0].fv, L = res.segs[0].L;
-    for (let k = 1; k < 4; k++) for (let u = 0.3; u < L; u += 7.4) {
-      const [x, z] = f.p(u + 1.5, -0.2);
-      this.b.box(this.M.brown, 3, 1.05, 0.1, x, floorY(k) + 0.525, z, { ry: f.ry, tile: 1 });
-    }
-    this.mapShapes.push({ kind: 'building', pts: res.outline, label: 'Khối 2', sub: 'Thư viện – bộ môn', color: '#b98559' });
-    const [x, z] = f.p(4.3, -3.2);
-    this.places.push({ name: 'Thư viện (khối 2)', x, z, yaw: f.yaw(1, 1), look: f.p(13, 4) });      // on the lawn, looking through its door at the shelves
-  }
-
   /** Canteen serving line: hot counter with sneeze guard and food pans, rice cooker, soup pots, tray stack,
    *  drinks fridge, cutlery, menu board, tray-return trolley and hand-wash sinks. E at the counter opens the menu UI. */
   buildServingLine(xm, x1, z1, y, room) {
@@ -1261,7 +1042,7 @@ export class World {
       b.geo(P.mat, P.dab(r % 2 ? new THREE.BoxGeometry(0.07, 0.2, 0.07).translate(0, 0.1, 0) : turned([[0.034, 0], [0.036, 0.14], [0.014, 0.2], [0.014, 0.24]], 7), c), [fx - 0.3 + i * 0.12, y + 0.315 + r * 0.38, fz - 0.14]);
     }
     // kitchen behind: back counter, stove with woks, hood
-    for (const [a, c] of [[cx - len / 2, x1 - 5.2], [x1 - 2.75, cx + len / 2]]) { b.box(M.steel, c - a, 0.9, 0.7, (a + c) / 2, y + 0.45, z1 - 0.6, { tile: 1 }); this.coll.aabb(a, c, z1 - 1.0, z1 - 0.2, y, y + 1.0); }      // (the back door between them stays free)
+    for (const [a, c] of [[cx - len / 2, Math.min(x1 - 5.2, cx + len / 2)], [x1 - 2.75, cx + len / 2]]) { if (c <= a) continue; b.box(M.steel, c - a, 0.9, 0.7, (a + c) / 2, y + 0.45, z1 - 0.6, { tile: 1 }); this.coll.aabb(a, c, z1 - 1.0, z1 - 0.2, y, y + 1.0); }      // (the back door between them stays free)
     for (let x = cx - 4; x < cx + 1; x += 2) {
       b.geo(M.black, new THREE.CylinderGeometry(0.28, 0.18, 0.12, 16, 1, true), [x, y + 0.98, z1 - 0.6]);
       b.box(M.black, 0.5, 0.02, 0.5, x, y + 0.91, z1 - 0.6);
@@ -1270,7 +1051,7 @@ export class World {
     // collider of the line (counter + sneeze guard): students stay on their side
     this.coll.aabb(cx - len / 2, cx + len / 2, cz - 0.72, cz + 0.4, y, y + 1.2);
     // menu board above the counter
-    this.plane(this.M.menuBoard, 3.6, 1.3, new Frame(cx, cz + 0.45, 1, 0, 1), 0, 0, y + 2.4, 0, -1); b.box(M.black, 3.66, 1.36, 0.03, cx, y + 2.4, cz + 0.47); for (const dx of [-1.4, 1.4]) b.box(M.steel, 0.02, room.top - y - 3.07, 0.02, cx + dx, (room.top + y + 3.07) / 2, cz + 0.47);
+    const yb = Math.min(y + 2.4, room.top - 0.76); this.plane(this.M.menuBoard, 3.6, 1.3, new Frame(cx, cz + 0.45, 1, 0, 1), 0, 0, yb, 0, -1); b.box(M.black, 3.66, 1.36, 0.03, cx, yb, cz + 0.47); for (const dx of [-1.4, 1.4]) b.box(M.steel, 0.02, room.top - yb - 0.67, 0.02, cx + dx, (room.top + yb + 0.67) / 2, cz + 0.47);
     // light walls and lamps, tray rack and wash trough near the exit (east side)
     const [rx, rz] = canteenRoom(this, { xm, x1, z1, y, ...room });
     this.addInteract({ type: 'trayReturn', pos: new V3(rx - 0.9, y, rz), label: 'Trả khay' });
@@ -1278,82 +1059,16 @@ export class World {
     // where students stand to order
     for (let x = cx - len / 2 + 1.5; x < cx + len / 2; x += 3) this.addInteract({ type: 'food', pos: new V3(x, y, cz - 1.1), label: 'Chọn món – lấy khay cơm' });
   }
-  // ---------------------------------------------------------------- Khối 6: canteen + multipurpose gym
-  buildBlock6() {
-    const { x0, x1, xm, z0, z1 } = B6, M = this.M, b = this.b, y = FY;
-    const rect = (a, c, d, e) => [[a, d], [c, d], [c, e], [a, e]];
-    this.slab(rect(x0, xm, z0, z1), 0, { mat: M.wood });
-    const gymTop = y + 9, canTop = y + 4.6;
-    const N = (P, Q, top, ops, out) => this.wall(M.violet, P, Q, y, top, ops, { out, depth: 10 });
-    // gym walls (vertical window bands)
-    const bands = (L, top) => { const o = []; for (let a = 1.5; a < L - 1.5; a += 2.4) o.push({ a0: a, a1: a + 0.8, y0: y + 3.2, y1: top - 0.8, tall: true }); return o; };
-    N([x0, z0], [xm, z0], gymTop, [{ a0: 8.5, a1: 11.5, y0: y, y1: y + 3 }, ...bands(20, gymTop).filter(o => o.a1 < 8 || o.a0 > 12)], [0, -1]);
-    N([xm, z1], [x0, z1], gymTop, bands(20, gymTop), [0, 1]);
-    N([x0, z1], [x0, z0], gymTop, bands(22, gymTop), [-1, 0]);
-    const gymDoors = [{ a0: 4, a1: 6.5, y0: y, y1: y + 2.8 }, { a0: 15, a1: 17.5, y0: y, y1: y + 2.8 }]; this.wall(M.white, [xm, z0], [xm, z1], y, gymTop, gymDoors);
-    // canteen walls
-    const walls = [      // from, to, openings, normal into the room
-      [[xm, z0], [x1, z0], [{ a0: 5.5, a1: 8.5, y0: y, y1: y + 2.8 }, { a0: 1.2, a1: 4.5, y0: y + 1, y1: y + 3.4 }, { a0: 9.8, a1: 13, y0: y + 1, y1: y + 3.4 }], [0, 1]],
-      [[x1, z0], [x1, z1], [{ a0: 9.5, a1: 12.5, y0: y, y1: y + 2.8 }, { a0: 2, a1: 6, y0: y + 1, y1: y + 3.4 }, { a0: 15, a1: 19, y0: y + 1, y1: y + 3.4 }], [-1, 0]],
-      [[x1, z1], [xm, z1], [{ a0: 3, a1: 5, y0: y, y1: y + 2.4 }], [0, -1]]];
-    for (const [P, Q, ops, n] of walls) N(P, Q, canTop, ops, [-n[0], -n[1]]); walls.push([[xm, z0], [xm, z1], gymDoors, [1, 0]]);
-    b.box(M.violet, 0.06, gymTop - canTop - 0.35, z1 - z0, xm + 0.13, (canTop + 0.35 + gymTop) / 2, (z0 + z1) / 2, { tile: 2 });      // cladding above the canteen roof, on the outside only
-    // roofs: barrel roof over the gym, flat roof over the canteen
-    const Rr = 16, half = (z1 - z0) / 2, beta = Math.asin(half / Rr), sag = Rr - Math.sqrt(Rr * Rr - half * half);
-    const roof = new THREE.CylinderGeometry(Rr, Rr, xm - x0 + 1, 40, 1, true, Math.PI / 2 - beta, 2 * beta);
-    { const a = roof.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getY(i) * (xm - x0 + 1), a.getX(i) * 2 * beta * Rr); }      // the ribs run over the arch
-    b.geo(M.roofMetal, roof, [(x0 + xm) / 2, gymTop - (Rr - sag), (z0 + z1) / 2], [0, 0, Math.PI / 2]);
-    for (const xx of [x0 - 0.102, xm + 0.162]) {      // gables, flush with the walls below
-      const sh = new THREE.Shape(); sh.moveTo(-half, 0);
-      for (let i = 0; i <= 20; i++) { const a = -beta + 2 * beta * i / 20; sh.lineTo(Rr * Math.sin(a), Rr * Math.cos(a) - (Rr - sag)); }
-      sh.lineTo(half, 0);
-      b.geo(M.violet2, new THREE.ShapeGeometry(sh), [xx, gymTop, (z0 + z1) / 2], [0, -Math.PI / 2, 0]);
-    }
-    this.slab(rect(xm, x1, z0, z1), 0, {}); // canteen floor (tiles)
-    b.prism(M.roof, rect(xm + 0.05, x1 + 0.3, z0 - 0.3, z1 + 0.3), canTop, canTop + 0.35, { tile: 3 });      // (ends inside the gym wall)
-    // brown board with three balls on the north facade + white slats
-    this.plane(M.sports, 9, 4.5, new Frame(x0 + 10, z0 - 0.13, 1, 0, 1), 0, 0, y + 6.2, 0, -1);
-    for (let x = x1 - 13.5; x < x1 - 0.5; x += 0.6) b.box(M.white, 0.08, 1.0, 0.3, x, canTop - 0.4, z0 - 0.25, { tile: 1 });
-    // gym interior: court, hoops, bleacher bench
-    this.lod.room('gym', 0, { sill: Infinity, reach: 90 });      // (the coloured court shows in the open door as far as the corridors of Khối 2)
-    const court = new THREE.Mesh(new THREE.PlaneGeometry(20, 13), new THREE.MeshStandardMaterial({ map: T.courtTexture(20, 13, 6.25), roughness: 0.6 }));      // a small training court: the hall is only 22 m long
-    court.rotation.set(-Math.PI / 2, 0, Math.PI / 2); court.position.set((x0 + xm) / 2, y + 0.012, (z0 + z1) / 2); court.receiveShadow = true;
-    this.lod.hang(court);
-    basket(this, -40, z0 + 1, 0, 1, y, 0.9); basket(this, -40, z1 - 1, 0, -1, y, 0.9);      // on brackets: the door below stays free
-    this.bleachers(x0 + 0.25, x0 + 3.45, z0 + 2.2, z1 - 2.2, y, 'x+', 4, 'Ngồi khán đài nhà thi đấu');
-
-    // a ball leaving the gym court (bleachers, doors…) is put back on the court
-    this.ball('basket', -40, y + 0.3, (z0 + z1) / 2, { x0: (x0 + xm) / 2 - 7.3, x1: (x0 + xm) / 2 + 7.3, z0: z0 + 0.4, z1: z1 - 0.4, y });
-    for (let x = x0 + 3; x < xm; x += 6) for (const z of [z0 + 6, z1 - 6]) this.b.box(M.tube, 1.2, 0.08, 0.3, x, gymTop - 0.6, z, { tile: 0 });
-    this.interiorLightSpots.push(new V3(-40, gymTop - 2, 41));
-    this.addLabel('Nhà đa năng', 'Thể chất – thi đấu', xm + 0.12, y + 3.2, z0 + 5.2, Math.PI / 2, 1.3, 0.4);
-    // canteen interior: serving counter + tables
-    this.lod.room('canteen', 0, { sill: Infinity, reach: 90 });
-    this.buildServingLine(xm, x1, z1, y, { z0, top: canTop, walls });
-    this.plane(M.banner, 6, 0.6, new Frame((xm + x1) / 2, z1 - 0.14, 1, 0, 1), 0, 0, y + 3.85, 0, -1);
-    for (let x = xm + 2.5; x < x1 - 1.5; x += 3.3) for (let z = z0 + 2.5; z < z1 - 7; z += 2.6) {
-      this.inst.place('ctable', x, y, z, 0);
-      this.coll.aabb(x - 0.9, x + 0.9, z - 0.4, z + 0.4, y, y + 0.8);
-      for (const sz of [-0.62, 0.62]) for (const sx of [-0.5, 0.5]) this.seatAt(x + sx, y, z + sz, sz < 0 ? Math.PI : 0, 0.46);
-    }
-    this.lod.all();
-    this.interiorLightSpots.push(new V3(-23, canTop - 0.8, 38), new V3(-23, canTop - 0.8, 46));
-    this.addLabel('Nhà ăn', 'Bếp ăn bán trú', xm + 4, y + 3.3, z0 - 0.12, Math.PI, 1.3, 0.4);
-    this.mapShapes.push({ kind: 'building', pts: rect(x0, x1, z0, z1), label: 'Khối 6', sub: 'Nhà ăn – đa năng', color: '#7073c4' });
-    this.places.push({ name: 'Nhà ăn', x: -21.5, z: z0 - 11, yaw: Math.PI, look: [-22.5, z0] });
-    this.places.push({ name: 'Nhà đa năng', x: -41, z: z0 - 15.5, yaw: Math.PI, look: [-40, z0] });
-  }
-
   /** Outdoor volleyball court (18 × 9 m) south of block 2, with a real net the ball has to clear. */
   buildVolleyball() {
     const M = this.M, b = this.b;
-    const cx = -66, cz = 26, hx = 9, hz = 4.5, netH = 2.35;
-    this.volley = { cx, cz, hx, hz };
+    const cx = 0, cz = 0, hx = 9, hz = 4.5, netH = 2.35;
+    this.volley = { cx, cz, hx, hz, T: this.T };
     // surface: orange-red court with blue free zone and white lines
-    const c = document.createElement('canvas'), ppm = 56; c.width = 24 * ppm; c.height = 15 * ppm;
+    const c = document.createElement('canvas'), ppm = 56; c.width = 22 * ppm; c.height = 12 * ppm;
     const g = c.getContext('2d');
     g.fillStyle = '#2d6fb5'; g.fillRect(0, 0, c.width, c.height);
-    const ox = 3 * ppm, oz = 3 * ppm;
+    const ox = 2 * ppm, oz = 1.5 * ppm;
     g.fillStyle = '#d0623a'; g.fillRect(ox, oz, 18 * ppm, 9 * ppm);
     g.strokeStyle = '#ffffff'; g.lineWidth = 0.05 * ppm * 2;
     g.strokeRect(ox, oz, 18 * ppm, 9 * ppm);
@@ -1362,8 +1077,8 @@ export class World {
     for (const z of [-1.75, 9.2]) for (const x of [6, 12]) for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(ox + x * ppm, oz + (z + i * 0.35) * ppm); g.lineTo(ox + x * ppm, oz + (z + i * 0.35 + 0.15) * ppm); g.stroke(); }
     for (const x of [-0.35, 18.2]) for (const z of [0, 9]) { g.beginPath(); g.moveTo(ox + x * ppm, oz + z * ppm); g.lineTo(ox + (x + 0.15) * ppm, oz + z * ppm); g.stroke(); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const court = new THREE.Mesh(new THREE.PlaneGeometry(24, 15), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
-    court.rotation.x = -Math.PI / 2; court.position.set(cx, 0.03, cz); court.receiveShadow = true;
+    const court = new THREE.Mesh(new THREE.PlaneGeometry(22, 12), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
+    court.rotation.x = -Math.PI / 2; court.position.set(cx, 0.045, cz); court.receiveShadow = true;
     this.root.add(court);
     // posts + net
     for (const s of [-1, 1]) {
@@ -1385,43 +1100,6 @@ export class World {
     this.ball('volley', cx - 4, 0.3, cz + 1);
     this.mapShapes.push({ kind: 'pitch', pts: [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]], label: 'Bóng chuyền', sub: '' });
     this.places.push({ name: 'Sân bóng chuyền', x: cx - 7, z: cz + 1, yaw: -Math.PI / 2 });
-  }
-
-  // ---------------------------------------------------------------- courtyard S, main gate side
-  buildCourtyard() {
-    const M = this.M, b = this.b;
-    b.box(M.pavers, 76, 0.03, 58, 39, 0.015, 0, { tile: 1.2 });
-    b.prism(M.pavers, [[77, -29], front(76, -27.45), front(76, 32.07), [77, 29]], 0, 0.03, { tile: 1.2 });      // up to the slanting fence
-    gateApron(this);
-    // assembly circle + flagpole
-    b.geo(M.stone, new THREE.CylinderGeometry(9, 9, 0.06, 64), [42, 0.03, 0]);
-    b.geo(M.pavers, new THREE.CylinderGeometry(8.4, 8.4, 0.065, 64), [42, 0.035, 0]);
-    this.flagpole(48, 0);
-    this.guestbook(47, 18.4);
-    // rows of trees in brick planters (their caps are the benches): phượng and bàng in turn
-    for (const z of [-13, 13]) for (let x = 26; x <= 68; x += 7) {
-      if (Math.abs(x - 47) < 3) continue;
-      this.inst.place('planter', x, 0, z, 0);
-      this.coll.aabb(x - 1.6, x + 1.6, z - 1.6, z + 1.6, 0, 0.5);
-      this.fl.poly([[x - 1.6, z - 1.6], [x + 1.6, z - 1.6], [x + 1.6, z + 1.6], [x - 1.6, z + 1.6]], 0.5);
-      for (const [dx, dz, yaw] of [[0, -1.35, 0], [0, 1.35, Math.PI]]) this.seatAt(x + dx, 0, z + dz, yaw, 0.5);
-      this.tree(x, z, 0.9, true, ((x - 26) / 7 + (z > 0 ? 1 : 0)) % 2 ? 'bang' : 'phuong', 0.45); plantBed(this.leafCards, x, z, 0.46, 1.08);
-    }
-    // royal palms from the gate towards the round hall: beside the way (7 m to each side stay free), clear of the Christmas lights
-    for (const z of [-9.2, 9.2]) for (const x of [55.4, 60.6, 65.8]) { this.treeRing(x, z); this.tree(x, z, 0.95, true, 'cauvua', 0.26); }
-    // lamp posts
-    for (const z of [-22, 22]) for (let x = 22; x <= 70; x += 12) {
-      this.inst.place('lampPost', x, 0, z, z < 0 ? Math.PI : 0);
-      const [ox, oz] = rotY(0, -0.6, z < 0 ? Math.PI : 0);
-      this.lampSpots.push(new V3(x + ox, 3.95, z + oz));
-      this.coll.aabb(x - 0.1, x + 0.1, z - 0.1, z + 0.1, 0, 4);
-    }
-    // stage / tribune in front of the rotunda (lễ chào cờ)
-    stage(this, 28, 0);
-    this.places.push({ name: 'Sân trường (S)', x: 40, z: 8, yaw: Math.PI / 2 });
-    this.mapShapes.push({ kind: 'paving', pts: [[12, -26], front(76, -24.37), front(76, 29), [12, 26]], label: 'Sân trường', sub: 'S' });
-    // paths linking the blocks
-    yardGround(this);
   }
 
   /** Bảng lưu bút: a roofed cork board on two posts; the face is a canvas redrawn from the shared notes. */
@@ -1460,19 +1138,22 @@ export class World {
 
   // ---------------------------------------------------------------- sports: pitch + track, basketball, grandstand
   buildSports() {
-    const M = this.M, b = this.b, { cx, cz, L, W } = PITCH;
-    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: T.pitchTexture(W, L), roughness: 0.95 }));
-    pitch.rotation.set(-Math.PI / 2, 0, Math.PI / 2); pitch.position.set(cx, 0.02, cz); pitch.receiveShadow = true;
+    this.turned(PITCH.ox, PITCH.oz, PITCH.a, () => this.pitch()); this.turned(COURT.ox, COURT.oz, COURT.a, () => this.outdoorCourt());
+  }
+  pitch() {
+    const M = this.M, b = this.b, { L, W, track } = PITCH, cx = 0, cz = 0;
+    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: T.pitchTexture(W, L, track), roughness: 0.95 }));
+    pitch.rotation.set(-Math.PI / 2, 0, Math.PI / 2); pitch.position.set(cx, 0.045, cz); pitch.receiveShadow = true;
     this.root.add(pitch);
     // goals
     this.goals = [];
     for (const dir of [-1, 1]) {
-      const gx = cx + dir * (L / 2 - 6), gz = cz;
+      const gx = cx + dir * (L / 2 - track - 1.5), gz = cz;
       for (const dz of [-2.5, 2.5]) { b.box(M.white, 0.1, 2.1, 0.1, gx, 1.05, gz + dz); this.coll.aabb(gx - 0.06, gx + 0.06, gz + dz - 0.06, gz + dz + 0.06, 0, 2.1); }
       b.box(M.white, 0.1, 0.1, 5.1, gx, 2.1, gz);
       goalNet(this, gx, gz, dir, 2.5, 2.1);
       this.coll.aabb(Math.min(gx + dir * 1.4, gx + dir * 1.45) - 0.03, Math.max(gx + dir * 1.4, gx + dir * 1.45) + 0.03, gz - 2.5, gz + 2.5, 0, 2);
-      this.goals.push({ x: gx, z: gz, dir });
+      this.goals.push({ x: gx, z: gz, dir, T: this.T });
     }
     this.ball('foot', cx, 0.3, cz);
     // floodlight masts
@@ -1484,89 +1165,42 @@ export class World {
     }
     grandstand(this, cx, cz + W / 2 + 3, 'Ngồi khán đài');      // south side, facing the pitch
     this.mapShapes.push({ kind: 'pitch', pts: [[cx - L / 2, cz - W / 2], [cx + L / 2, cz - W / 2], [cx + L / 2, cz + W / 2], [cx - L / 2, cz + W / 2]], label: 'Sân bóng', sub: 'T' });
-    this.places.push({ name: 'Sân bóng (T)', x: cx + 8, z: cz + 4, yaw: Math.PI / 2 });
-    // basketball court
+    this.places.push({ name: 'Sân bóng (T)', x: cx - L / 2 - 2.5, z: cz - W / 2 - 1.5, yaw: 0, look: [0, 0] });
+    for (let x = -24; x <= 24; x += 8) this.tree(x, -W / 2 - 4.4, 0.85, true, x % 16 ? 'sau' : 'xacu'); for (let z = -14; z <= 14; z += 7) this.tree(-L / 2 - 4.4, z, 0.85, true, 'sau');
+  }
+  outdoorCourt() {
+    const M = this.M, b = this.b, COURT = { cx: 0, cz: 0 };
     const court = new THREE.Mesh(new THREE.PlaneGeometry(28, 15), new THREE.MeshStandardMaterial({ map: T.courtTexture(28, 15), roughness: 0.7 }));
-    court.rotation.x = -Math.PI / 2; court.position.set(COURT.cx, 0.03, COURT.cz); court.receiveShadow = true;
+    court.rotation.x = -Math.PI / 2; court.position.set(COURT.cx, 0.05, COURT.cz); court.receiveShadow = true;
     this.root.add(court);
-    b.box(M.concrete, 31, 0.025, 18, COURT.cx, 0.012, COURT.cz, { tile: 2 });
+    b.box(M.concrete, 31, 0.04, 17.4, COURT.cx, 0.02, COURT.cz, { tile: 2 });
     basket(this, COURT.cx - 14, COURT.cz, 1, 0); basket(this, COURT.cx + 14, COURT.cz, -1, 0);
     this.ball('basket', COURT.cx + 2, 0.3, COURT.cz + 1, { x0: COURT.cx - 15.5, x1: COURT.cx + 15.5, z0: COURT.cz - 9, z1: COURT.cz + 9, y: 0 });
     this.mapShapes.push({ kind: 'court', pts: [[COURT.cx - 14, COURT.cz - 7.5], [COURT.cx + 14, COURT.cz - 7.5], [COURT.cx + 14, COURT.cz + 7.5], [COURT.cx - 14, COURT.cz + 7.5]], label: 'Bóng rổ' });
-    this.bleachers(COURT.cx - 12, COURT.cx + 12, COURT.cz + 9.6, COURT.cz + 12.8, 0, 'z-', 4, 'Ngồi khán đài bóng rổ');
-    this.places.push({ name: 'Sân bóng rổ', x: COURT.cx + 14, z: COURT.cz + 8, yaw: Math.PI / 4 });
-    // trees around the pitch
-    for (let x = cx - L / 2; x <= cx + L / 2; x += 9) this.tree(x, cz - W / 2 - 6, 1.05, true, 'green');
-    for (let z = cz - W / 2; z <= cz + W / 2; z += 9) this.tree(cx - L / 2 - 5, z, 1.1, true, z % 2 ? 'autumn' : 'green');
-  }
-  // ---------------------------------------------------------------- gardens H, pergola, lake edge
-  buildGardens() {
-    const M = this.M, b = this.b, r = rng(29);
-    // winding path through the south garden
-    const path = [];
-    for (let x = -12; x <= 72; x += 3) path.push([x, 55 + Math.sin(x * 0.11) * 4]);
-    pathWay(this, path, 2.4, M.brick, { y: 0.05, tile: 1.2 });
-    // pergola walkway
-    for (let x = 6; x <= 40; x += 2.2) {
-      const z = 55 + Math.sin(x * 0.11) * 4;
-      for (const dz of [-1.5, 1.5]) { b.box(M.woodDark, 0.15, 2.6, 0.15, x, 1.3, z + dz); this.coll.aabb(x - 0.08, x + 0.08, z + dz - 0.08, z + dz + 0.08, 0, 2.6); }
-      b.box(M.wood, 0.12, 0.15, 3.6, x, 2.65, z, { tile: 1 });
-      if (r() < 0.8) this.leafClump(x, 2.9, z, 1.6, 0.33);
-    }
-    for (let x = 6; x <= 40; x += 0.7) { const z = 55 + Math.sin(x * 0.11) * 4; b.box(M.wood, 0.08, 0.08, 3.4, x, 2.78, z, { ry: -Math.cos(x * 0.11) * 0.44 }); }
-    // grassy mounds + trees (autumn and green mix, as in the renders)
-    for (const [x, z, s] of [[52, 61, 4.6], [64, 51.2, 3.1], [-4, 60, 4.2], [72.5, -34, 3.5], [71.5, -40.5, 2.6]]) {      // (beside the paths, not on them)
-      b.geo(M.grass, new THREE.SphereGeometry(s, 20, 10, 0, TAU, 0, Math.PI / 2), [x, -0.02, z], [0, 0, 0], [1, 0.28, 1]);
-      this.fl.mound(x, z, s, s * 0.28 - 0.02);   // walk over the mound instead of sinking into it
-    }
-    for (let i = 0; i < 26; i++) {
-      const x = -10 + r() * 84, z = 47 + r() * 15;
-      if (Math.abs(z - (55 + Math.sin(x * 0.11) * 4)) < 2.5) continue;
-      const k = 0.8 + r() * 0.5, kind = r() < 0.5 ? 'autumn' : 'green'; if (eastNear(x, z).d > 11.5) this.tree(x, z, k, true, kind, Math.max(0, this.fl.heightAt(x, z, 1.5) - 0.15));
-    }
-    for (let i = 0; i < 10; i++) { const x = 66 + r() * 8, z = -44 + r() * 24, s = 0.8 + r() * 0.4, paved = z > -29.6 || Math.abs(x - 67) < 2.1; if (paved) this.treeRing(x, z); this.tree(x, z, s, true, r() < 0.5 ? 'autumn' : 'green', paved ? 0.26 : 0); }      // (four stand in the yard, one in the path to the car port)
-    // garden benches along the path
-    for (let x = 0; x <= 66; x += 11) {
-      const z = 55 + Math.sin(x * 0.11) * 4 + 2.2;
-      this.inst.place('parkBench', x, 0, z, Math.PI);
-      for (const dx of [-0.4, 0.4]) this.seatAt(x + dx, 0, z - 0.05, Math.PI, 0.46);
-    }
-    // flower beds
-    for (let i = 0; i < 18; i++) {
-      const x = 16 + i * 3, z = 46.5;
-      flowerBed(this, x, z, [[0.99, 0.75, 0.42], [0.13, 0.95, 0.52], [0.055, 0.95, 0.52]][i % 3]);
-    }
-    this.mapShapes.push({ kind: 'garden', pts: [[-14, 46], [74, 46], [70.5, 63], [-14, 63]], label: 'Vườn – hồ', sub: 'H' });
-    this.places.push({ name: 'Vườn hoa – bờ hồ', x: 45, z: 50.4, yaw: Math.PI / 2, look: [30, 50.4] });      // flower beds on one side, the pergola on the other
+    this.bleachers(COURT.cx - 4, COURT.cx + 12, COURT.cz + 9.6, COURT.cz + 12.8, 0, 'z-', 4, 'Ngồi khán đài bóng rổ');
+    this.places.push({ name: 'Sân bóng rổ', x: 0, z: -8.6, yaw: Math.PI, look: [0, 4] });
   }
 
   // ---------------------------------------------------------------- bike shed, parking, guard house, pump house, water tank
   buildService() {
     const M = this.M, b = this.b;
     { const n = this.root.children.length; bikeSheds(this); this.lod.part('bikes', 90); this.lod.hang(...this.root.children.slice(n)); this.lod.all(); }      // (8)
-    this.mapShapes.push({ kind: 'shed', pts: [[-5, -65], [53, -65], [53, -56], [-5, -56]], label: 'Nhà xe HS', sub: '8' });
+    for (const [x0, x1, z, label, sub] of [[-38, 24, -44.4, 'Xe GV', '9'], [-38, 44, -52.6, 'Nhà xe HS', '8'], [-38, 44, -60.8, 'Nhà xe HS', '8']]) this.mapShapes.push({ kind: 'shed', pts: [[x0, z - 3.4], [x1, z - 3.4], [x1, z + 3.4], [x0, z + 3.4]], label, sub });
     // take a bicycle and ride it (E again to get off)
-    for (let x = 0; x <= 48; x += 6) for (const z of [-55.4, -65.6]) this.addInteract({ type: 'bike', pos: new V3(x === 30 ? 33.6 : x, 0, z), label: 'Lấy xe đạp – đạp quanh trường' });
-    this.places.push({ name: 'Nhà xe học sinh', x: -8.5, z: -55, yaw: 0, look: [12, -59.5] });
-    carPort(this);      // teachers' parking (9)
-    this.mapShapes.push({ kind: 'shed', pts: [[57, -55], [73, -55], [73, -47], [57, -47]], label: 'Xe GV', sub: '9' });
-    guardHouse(this, 70, -10.5);      // at the main gate (1)
+    for (let x = -36; x <= 42; x += 6) for (const z of [-48.5, -56.7]) if (x < 26 || z < -50) this.addInteract({ type: 'bike', pos: new V3(x, 0, z), label: 'Lấy xe đạp – đạp quanh trường' });
+    this.places.push({ name: 'Nhà xe học sinh', x: 46.2, z: -46.5, yaw: Math.PI / 2, look: [24, -56] });
+    guardHouse(this, 73.4, GATE_Z - 9.6);      // at the main gate (1)
     // pump house (7) + water tank (B)
-    const px = -108, pz = 36;
+    const px = -53, pz = -40;
     pumpHouse(this, px, pz);
     this.mapShapes.push({ kind: 'shed', pts: [[px - 3, pz - 2], [px + 10.5, pz - 2], [px + 10.5, pz + 2], [px - 3, pz + 2]], label: 'Bơm – bể nước', sub: '7·B' });
-    // trees along the north side
-    for (let x = -30; x <= 70; x += 10) if (x !== 30) this.tree(x, -66, 0.95, true, x % 20 ? 'green' : 'autumn');      // (x = 30 is the middle of gate C)
-    // the lawn of the southern part of the plot, and the old pitch ground
-    const rs = rng(77);
-    for (const [x0, x1, z0, z1, n] of [[20, 62, 67, 92, 16], [-118, -82, 56, 86, 14], [-112, -88, 2, 26, 7], [-100, -44, -34, -18, 0]]) for (let i = 0; i < n; i++) { const x = x0 + rs() * (x1 - x0), z = z0 + rs() * (z1 - z0); if (pointInPoly(x, z, FENCE)) this.tree(x, z, 0.85 + rs() * 0.5, true, rs() < 0.4 ? 'autumn' : 'green'); }
   }
 
   // ---------------------------------------------------------------- fence + gates 1 (east) and C (north)
   buildFence() {
     const M = this.M, b = this.b, { x1, z0 } = SITE;
     // the fence follows the real plot; openings: north gate (C), main gate (1), the gate to the boat landing
-    const GATES = [[30, z0, 4], [...front(x1, 0), 7], [DOCK.x, 140.4, 2]];
+    const GATES = [[47, z0, 4], [...front(x1, GATE_Z), 7.6], [DOCK.x, 140.4, 2]]; fenceTrees(this, FENCE, GATES);
     for (let i = 0; i < FENCE.length; i++) {
       const P = FENCE[i], Q = FENCE[(i + 1) % FENCE.length], dx = Q[0] - P[0], dz = Q[1] - P[1], L = Math.hypot(dx, dz), gaps = [];
       for (const [gx, gz, hw] of GATES) { const t = ((gx - P[0]) * dx + (gz - P[1]) * dz) / L, d = Math.abs((gx - P[0]) * dz - (gz - P[1]) * dx) / L; if (d < 1 && t > 0 && t < L) gaps.push([Math.max(0, t - hw), Math.min(L, t + hw)]); }
@@ -1576,10 +1210,10 @@ export class World {
     this.mapShapes.push({ kind: 'fence', pts: FENCE });
     // main gate (1): pillars, arch beam and the blue school sign
     const gx = x1, fry = FRONT.ry, fbox = (mat, sx, sy, sz, x, y, z, tile = 1) => { const [a, c] = front(x, z); b.box(mat, sx, sy, sz, a, y, c, { ry: fry, tile }); };      // (front coordinates)
-    mainGate(this, new THREE.MeshStandardMaterial({ map: T.schoolSignTexture(), roughness: 0.5 }));
-    this.addInteract({ type: 'map', pos: new V3(front(gx - 3, 9)[0], 0, front(gx - 3, 9)[1]), label: 'Xem bản đồ trường' });
+    mainGate(this, new THREE.MeshStandardMaterial({ map: T.gateWallTexture(), roughness: 0.6 }));
+    this.addInteract({ type: 'map', pos: new V3(front(gx - 4, GATE_Z + 9)[0], 0, front(gx - 4, GATE_Z + 9)[1]), label: 'Xem bản đồ trường' });
     {   // the map board inside the gate: the plan of the school is printed on both faces, readable while walking past
-      const bx = gx - 3, bz = 9.8, BW = 3.3, BH = 2.3, cy = 1.85, cv = document.createElement('canvas'); cv.width = 1320; cv.height = 920;
+      const bx = gx - 3, bz = GATE_Z + 10.4, BW = 3.3, BH = 2.3, cy = 1.85, cv = document.createElement('canvas'); cv.width = 1320; cv.height = 920;
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
       fbox(M.woodDark, 0.14, BH + 0.24, BW + 0.24, bx, cy, bz);
       for (const dz of [-BW / 2 + 0.2, BW / 2 - 0.2]) fbox(M.woodDark, 0.16, cy - BH / 2, 0.16, bx, (cy - BH / 2) / 2, bz + dz);
@@ -1605,8 +1239,8 @@ export class World {
         const fence = this.mapShapes.find(q => q.kind === 'fence'); if (fence) { g.strokeStyle = '#333'; g.setLineDash([10, 6]); g.lineWidth = 2.5; poly(fence.pts); g.stroke(); g.setLineDash([]); }
         for (const sh of shapes) {
           if (!sh.label) continue;
-          const cx = sh.pts.reduce((t, p) => t + p[0], 0) / sh.pts.length, cz = sh.pts.reduce((t, p) => t + p[1], 0) / sh.pts.length, [x, y] = S(cx, cz);
-          g.font = 'bold 22px "Segoe UI", Arial'; g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(sh.label, x, y - (sh.sub ? 11 : 0)); g.fillStyle = '#16233d'; g.fillText(sh.label, x, y - (sh.sub ? 11 : 0));
+          const [cx, cz] = sh.at || [0, 1].map(i => sh.pts.reduce((t, p) => t + p[i], 0) / sh.pts.length), [x, y] = S(cx, cz);
+          g.font = 'bold 20px "Segoe UI", Arial'; g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(sh.label, x, y - (sh.sub ? 11 : 0)); g.fillStyle = '#16233d'; g.fillText(sh.label, x, y - (sh.sub ? 11 : 0));
           if (sh.sub) { g.font = '17px "Segoe UI", Arial'; g.strokeText(sh.sub, x, y + 13); g.fillText(sh.sub, x, y + 13); }
         }
         const [hx, hy] = S(...front(bx, bz)); g.fillStyle = '#e02020'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -1622,12 +1256,13 @@ export class World {
         tex.needsUpdate = true;
       });
     }
-    this.places.push({ name: 'Cổng chính (1)', x: front(gx + 15.7, 0)[0], z: front(gx + 15.7, 0)[1], yaw: Math.PI / 2 + fry, look: front(gx, 0) });      // on the pavement across the street, looking at the gate
+    this.places.push({ name: 'Cổng chính (1)', x: front(gx + 15.7, GATE_Z - 2.6)[0], z: front(gx + 15.7, GATE_Z - 2.6)[1], yaw: Math.PI / 2 + fry, look: front(gx, GATE_Z) });      // on the pavement across the street, looking at the gate
+    gateApron(this);
     // north gate (C)
-    northGate(this, 30, z0);
-    this.places.push({ name: 'Cổng phụ (C)', x: 30, z: z0 - 15.4, yaw: Math.PI, look: [30, z0] });      // on the lane, looking at the gate
-    this.mapShapes.push({ kind: 'gate', pts: [front(gx - 1, -7.5), front(gx + 1, -7.5), front(gx + 1, 7.5), front(gx - 1, 7.5)], label: 'Cổng 1' });
-    this.mapShapes.push({ kind: 'gate', pts: [[25.5, z0 - 1], [34.5, z0 - 1], [34.5, z0 + 1], [25.5, z0 + 1]], label: 'C' });
+    northGate(this, 47, z0);
+    this.places.push({ name: 'Cổng phụ (C)', x: 47, z: z0 - 15.4, yaw: Math.PI, look: [47, z0] });      // on the lane, looking at the gate
+    this.mapShapes.push({ kind: 'gate', pts: [front(gx - 1, GATE_Z - 7.5), front(gx + 1, GATE_Z - 7.5), front(gx + 1, GATE_Z + 7.5), front(gx - 1, GATE_Z + 7.5)], label: 'Cổng 1' });
+    this.mapShapes.push({ kind: 'gate', pts: [[42.5, z0 - 1], [51.5, z0 - 1], [51.5, z0 + 1], [42.5, z0 + 1]], label: 'C' });
   }
 
   // ---------------------------------------------------------------- rooms
@@ -1688,7 +1323,7 @@ export class World {
     this.coll.frameBox(w0, 0.62, 1.28, 0.8, 2.2, y, y + 0.95);
     this.seatLocal(w0, 0.95, 1.5, y + 0.18, ty, 0, 0.55, 0.46);
     const sy = f.yaw(-1, 0);
-    for (let u = 2.7; u + 0.75 < uL - 0.4; u += 1.25) for (const dv of [-2.3, 0, 2.3]) {
+    for (let u = 2.7; u + 0.75 < uL - 0.4; u += 1.25) for (const dv of vL > 11 ? [-3.1, -0.8, 1.5, 3.8] : [-2.3, 0, 2.3]) {
       const v = vL / 2 + dv;
       this.put('desk2', f, u, v, y, -1, 0);
       this.coll.frameBox(f, u - 0.23, u + 0.23, v - 0.6, v + 0.6, y, y + 0.76);
@@ -1704,11 +1339,11 @@ export class World {
     const w1 = f.w1 || f;
     const LAB_LABEL = { chem: 'Làm thí nghiệm Hóa (ống nghiệm, đèn cồn, buret)', phys: 'Làm thí nghiệm Lý (mạch điện, con lắc, thấu kính)', bio: 'Soi kính hiển vi' };
     this.boardWall(f, uL, vL, y, room);
-    const ty = this.put('tdesk', f, 0.95, 1.5, y, 1, 0);
-    this.coll.frameBox(f, 0.62, 1.28, 0.8, 2.2, y, y + 0.95);
-    this.seatLocal(f, 0.95, 1.5, y, ty, 0, 0.55, 0.46);
+    const tv = vL > 11 ? 3.4 : 1.5, ty = this.put('tdesk', f, 0.95, tv, y, 1, 0);      // (in the deep rooms well clear of the door)
+    this.coll.frameBox(f, 0.62, 1.28, tv - 0.7, tv + 0.7, y, y + 0.95);
+    this.seatLocal(f, 0.95, tv, y, ty, 0, 0.55, 0.46);
     const sy = f.yaw(-1, 0);
-    for (let u = 2.6; u + 1.2 < uL; u += 1.9) for (const dv of [-1.75, 1.75]) {
+    for (let u = 2.6; u + 1.2 < uL; u += 1.9) for (const dv of vL > 11 ? [-2.6, 0.8, 4.2] : [-1.75, 1.75]) {
       const v = vL / 2 + dv;
       this.put('labBench', f, u, v, y, -1, 0);
       this.put((room.lab || 'chem') + 'Set', f, u, v, y, -1, 0);   // full set of equipment on every bench
@@ -1737,7 +1372,7 @@ export class World {
   fIT(f, uL, vL, y, top, room) {
     this.boardWall(f, uL, vL, y, room, { chalk: false });
     const sy = f.yaw(-1, 0);
-    for (let u = 2.2; u + 0.9 < uL; u += 1.55) for (const dv of [-2.0, 0, 2.0]) {
+    for (let u = 2.2; u + 0.9 < uL; u += 1.55) for (const dv of vL > 11 ? [-3.0, -1.0, 1.0, 3.0] : [-2.0, 0, 2.0]) {
       const v = vL / 2 + dv;
       if (Math.abs(dv) < 0.1 && u < 2.5) continue;
       this.put('pcDesk', f, u, v, y, -1, 0);
@@ -1796,7 +1431,7 @@ export class World {
   fStem(f, uL, vL, y, top, room) {
     this.boardWall(f, uL, vL, y, room, { chalk: false });
     let k = 0;
-    for (let u = 2.9; u < uL - 2.4; u += 2.8) for (const v of [vL * 0.3, vL * 0.72]) {
+    for (let u = 2.9; u < uL - 2.4; u += 2.8) for (const v of vL > 11 ? [vL * 0.18, vL * 0.43, vL * 0.68] : [vL * 0.3, vL * 0.72]) {
       const [cx, cz] = f.p(u, v);
       this.inst.place('roundTable', cx, y, cz, 0);
       this.coll.add(cx, cz, 0.75, 0.75, 1, 0, y, y + 0.8);
@@ -1824,7 +1459,7 @@ export class World {
       const [x, z] = f.p(u, vL - 1.1);
       this.addInteract({ type: 'book', pos: new V3(x, y, z), label: 'Lấy sách tham khảo' });
     }
-    for (let u = 2.4; u + 1.1 < uL; u += 2.6) for (const v of [2.0, 4.3]) {
+    for (let u = 2.4; u + 1.1 < uL; u += 2.6) for (const v of [2.0, 4.3, 6.6, 8.9]) {
       if (v + 1.4 > vL - 0.6) continue;
       const [x, z] = f.p(u, v), yaw = f.yaw(0, -1);
       this.inst.place('rtable', x, y, z, yaw);
@@ -1889,7 +1524,7 @@ export class World {
   // ---------------------------------------------------------------- trees, fans, balls
   /** kind: one of nature.js, or 'green' / 'autumn' = campustrees.js picks the kind that belongs there. */
   tree(x, z, s = 1, collide = true, kind = 'green', y0 = 0) {
-    this.trees.add(kind, x, y0, z, s);
+    this.trees.add(kind, ...(this.T ? (([a, c]) => [a, y0, c])(this.T.P(x, z)) : [x, y0, z]), s);
     if (collide) this.coll.aabb(x - 0.3 * s, x + 0.3 * s, z - 0.3 * s, z + 0.3 * s, y0, y0 + 3.6 * s);
   }
   /** Small brick ring with plants round a tree that stands in the paving (foot of the tree: 0.26). */
@@ -1932,6 +1567,7 @@ export class World {
   }
 
   ball(kind, x, y, z, court = null) {
+    const plan = this.T; if (plan) [x, z] = plan.P(x, z);
     const r = kind === 'foot' ? 0.11 : kind === 'volley' ? 0.105 : 0.12;
     const tex = (() => {
       const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
@@ -1941,9 +1577,9 @@ export class World {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
     })();
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }));
-    mesh.castShadow = true; mesh.position.set(x, y, z);
+    mesh.castShadow = true; mesh.position.set(x, y, z); mesh.userData.placed = true;
     this.root.add(mesh);
-    const ball = { i: this.balls.length, kind, r, mesh, pos: mesh.position, vel: new V3(), home: new V3(x, y, z), sleep: false, cool: 0, holder: null, court, outT: 0, lastBy: null };
+    const ball = { T: plan, i: this.balls.length, kind, r, mesh, pos: mesh.position, vel: new V3(), home: new V3(x, y, z), sleep: false, cool: 0, holder: null, court, outT: 0, lastBy: null };
     this.balls.push(ball);
     const world = this;
     this.addInteract({
@@ -1995,9 +1631,10 @@ export class World {
       // serve: aim to land ~4.5 m past the net when facing it, otherwise a firm forward serve
       let sp = 8;
       const V = this.volley;
-      if (V && Math.abs(b.pos.z - V.cz) < V.hz + 4) {
-        const toNet = (V.cx - b.pos.x) * Math.sign(forward.x || 1);
-        if (toNet > 0 && Math.abs(forward.x) > 0.3) sp = Math.min(9, Math.max(4.2, (toNet / Math.abs(forward.x) + 4.5) / 1.6));
+      const [vx, vz] = V ? V.T.back(b.pos.x, b.pos.z) : [0, 99], fx = V ? V.T.turn(forward.x, forward.z)[0] : 0;
+      if (V && Math.abs(vz) < V.hz + 4) {
+        const toNet = -vx * Math.sign(fx || 1);
+        if (toNet > 0 && Math.abs(fx) > 0.3) sp = Math.min(9, Math.max(4.2, (toNet / Math.abs(fx) + 4.5) / 1.6));
       }
       b.vel.set(forward.x * sp, 7.2 + Math.max(0, pitch) * 3, forward.z * sp); kind = 'serve';
     }
@@ -2045,11 +1682,11 @@ export class World {
       if (b.holder) { b.sleep = false; b.outT = 0; continue; }   // carried: position comes from the holder's hands
       // basketball out of its court: after a moment it is put back inside (shared with everyone via onBall)
       if (b.court) {
-        const C = b.court, out = b.pos.x < C.x0 || b.pos.x > C.x1 || b.pos.z < C.z0 || b.pos.z > C.z1 || b.pos.y < C.y - 1;
+        const C = b.court, [bx, bz] = b.T ? b.T.back(b.pos.x, b.pos.z) : [b.pos.x, b.pos.z], out = bx < C.x0 || bx > C.x1 || bz < C.z0 || bz > C.z1 || b.pos.y < C.y - 1;
         if (!out) b.outT = 0;
         else if ((b.outT += dt) > (b.pos.y - b.r - this.fl.heightAt(b.pos.x, b.pos.z, b.pos.y) < 0.3 ? 0.5 : 1.6)) {
           const m = 1.8;
-          b.pos.set(Math.min(C.x1 - m, Math.max(C.x0 + m, b.pos.x)), C.y + 1.4, Math.min(C.z1 - m, Math.max(C.z0 + m, b.pos.z)));
+          const nx = Math.min(C.x1 - m, Math.max(C.x0 + m, bx)), nz = Math.min(C.z1 - m, Math.max(C.z0 + m, bz)), [wx, wz] = b.T ? b.T.P(nx, nz) : [nx, nz]; b.pos.set(wx, C.y + 1.4, wz);
           b.vel.set(0, 0, 0); b.sleep = false; b.outT = 0; b.dead = false;
           const mine = b.lastBy === 'me';
           if (mine) this.onBall?.(b);
@@ -2073,8 +1710,8 @@ export class World {
           if (b.kind === 'volley' && this.volley && b.vel.y < -2.5 && !b.dead) {
             b.dead = true;
             const V = this.volley;
-            if (Math.abs(b.pos.x - V.cx) < V.hx && Math.abs(b.pos.z - V.cz) < V.hz) this.onScore?.('volley', b, b.pos.x < V.cx ? 'west' : 'east');
-            else if (Math.abs(b.pos.x - V.cx) < V.hx + 6 && Math.abs(b.pos.z - V.cz) < V.hz + 5) this.onScore?.('volleyOut', b);
+            const [vx, vz] = V.T.back(b.pos.x, b.pos.z); if (Math.abs(vx) < V.hx && Math.abs(vz) < V.hz) this.onScore?.('volley', b, vx < 0 ? 'west' : 'east');
+            else if (Math.abs(vx) < V.hx + 6 && Math.abs(vz) < V.hz + 5) this.onScore?.('volleyOut', b);
           }
           b.vel.y *= -(b.kind === 'foot' ? 0.45 : b.kind === 'volley' ? 0.55 : 0.72);
           if (b.kind !== 'foot' && b.vel.y > 0.9) this.onBounce?.(b);
@@ -2098,8 +1735,8 @@ export class World {
         }
       }
       if (b.kind === 'foot') for (const gl of this.goals || []) {
-        const crossed = (prev.x - gl.x) * gl.dir < 0 && (b.pos.x - gl.x) * gl.dir >= 0;
-        if (crossed && Math.abs(b.pos.z - gl.z) < 2.5 && b.pos.y < 2.1) { this.onScore?.('goal', b); setTimeout(() => { b.pos.copy(b.home); b.vel.set(0, 0, 0); this.onBall?.(b); }, 2500); }
+        const [px] = gl.T.back(prev.x, prev.z), [qx, qz] = gl.T.back(b.pos.x, b.pos.z), crossed = (px - gl.x) * gl.dir < 0 && (qx - gl.x) * gl.dir >= 0;
+        if (crossed && Math.abs(qz - gl.z) < 2.5 && b.pos.y < 2.1) { this.onScore?.('goal', b); setTimeout(() => { b.pos.copy(b.home); b.vel.set(0, 0, 0); this.onBall?.(b); }, 2500); }
       }
       if (b.pos.y < -5 || Math.abs(b.pos.x) > 200 || Math.abs(b.pos.z) > 200) { b.pos.copy(b.home); b.vel.set(0, 0, 0); }
       if (b.vel.lengthSq() < 0.0004 && b.pos.y - b.r <= g + 0.01) { b.vel.set(0, 0, 0); b.sleep = true; }
@@ -2196,7 +1833,7 @@ export class World {
   }
 
   update(dt, t, player) {
-    const E = this.eyes ||= [new V3(), new V3()], cam = player?.camera; if (player) { E[1].copy(player.pos); E[1].y += 1.5; E[0].copy(cam ? cam.position : E[1]); } else E[0].copy(E[1].set(64, 7, 22));      // (the picture behind the start page is taken from there)
+    const E = this.eyes ||= [new V3(), new V3()], cam = player?.camera; if (player) { E[1].copy(player.pos); E[1].y += 1.5; E[0].copy(cam ? cam.position : E[1]); } else E[0].copy(E[1].set(68, 7, 36));      // (the picture behind the start page is taken from there)
     this.lod.update(E, dt);
     for (const f of this.animated) f(dt, t);
     if (player) this.trees.update(player.pos.x, player.pos.z);

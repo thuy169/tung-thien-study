@@ -165,6 +165,11 @@ export class Frame {
   sub(u, v) { const [x, z] = this.p(u, v); const f = new Frame(x, z, this.dx, this.dz, 1); f.nx = this.nx; f.nz = this.nz; return f; }
 }
 
+/** A ground plan turned by a (as three.js turns about y) and moved to (ox, oz): P = a point of it in the world, D = a direction, back / turn = the way back. */
+export function turnedPlan(ox, oz, a) {
+  const c = Math.cos(a), s = Math.sin(a), P = (x, z) => [ox + x * c + z * s, oz - x * s + z * c], D = (x, z) => [x * c + z * s, -x * s + z * c], turn = (x, z) => [x * c - z * s, x * s + z * c];
+  return { ox, oz, a, P, D, turn, back: (x, z) => turn(x - ox, z - oz), M: new THREE.Matrix4().makeRotationY(a).setPosition(ox, 0, oz), frame(f) { const [x, z] = P(f.ox, f.oz), g = new Frame(x, z, ...D(f.dx, f.dz)); [g.nx, g.nz] = D(f.nx, f.nz); return g; } };
+}
 export const rotY = (x, z, yaw) => [x * Math.cos(yaw) + z * Math.sin(yaw), -x * Math.sin(yaw) + z * Math.cos(yaw)];
 
 // ------------------------------------------------------------------ collision
@@ -173,6 +178,7 @@ export class Collision {
   constructor() { this.list = []; this.grid = new Map(); this.autoTop = false; }
   /** Oriented box: centre, half sizes along axis (ax,az) and its normal. */
   add(cx, cz, hx, hz, ax, az, minY, maxY) {
+    if (this.T) { [cx, cz] = this.T.P(cx, cz); [ax, az] = this.T.D(ax, az); }      // (inside World.turned)
     const L = Math.hypot(ax, az) || 1; ax /= L; az /= L;
     const c = { cx, cz, hx, hz, ax, az, minY, maxY };
     // low solid things (tables, beds, planters...) get a standable top: the collider stops 0.1 m under the
@@ -268,11 +274,13 @@ export class Floors {
       }
   }
   poly(pts, y) {
+    if (this.T) pts = pts.map(p => this.T.P(p[0], p[1]));
     const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
     this._insert({ type: 'poly', pts, y }, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
   }
   /** Ramp in a frame: height goes from y0 at v0 to y1 at v1. */
   ramp(f, u0, u1, v0, v1, y0, y1) {
+    if (this.T) f = this.T.frame(f);
     const pts = [f.p(u0, v0), f.p(u1, v0), f.p(u1, v1), f.p(u0, v1)];
     const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
     this._insert({ type: 'ramp', f, u0: Math.min(u0, u1), u1: Math.max(u0, u1), v0, v1, y0, y1 }, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
@@ -284,6 +292,7 @@ export class Floors {
   obox(c, y) { this._insert({ type: 'obox', c, y }, c.minX, c.maxX, c.minZ, c.maxZ); }
   /** Grassy mound: squashed hemisphere of radius r, height h (walkable slope). */
   mound(cx, cz, r, h, y0 = 0) {
+    if (this.T) [cx, cz] = this.T.P(cx, cz);
     this._insert({ type: 'mound', cx, cz, r, h, y0 }, cx - r, cx + r, cz - r, cz + r);
   }
   heightAt(x, z, fromY = 99) {

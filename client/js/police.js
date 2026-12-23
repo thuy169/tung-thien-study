@@ -1,7 +1,7 @@
 // Traffic police on the streets outside the school: cycling on the wrong side or walking in the roadway is
 // whistled at first; whoever goes on is followed by motorbike, stopped, and has to answer a question on traffic rules.
 // Each player has their own officer (nothing is sent over the network).
-import { EAST_W, ROAD_X, eastAt, eastNear, eastSide, FRONT, front, frontLocal } from './roads.js';
+import { EAST_W, ROAD_X, eastAt, eastNear, eastSide, FRONT, front, frontLocal, GATE_Z } from './roads.js';
 import { fresh, unseen } from './npc-questions.js';
 import { Avatar } from './avatars.js';
 import { makePoliceBike } from './traffic.js';
@@ -9,9 +9,9 @@ import { PoliceBikes } from './lightbikes.js';
 import { modal, show } from './rooms.js';
 
 // pedestrian crossings: [road axis, position along it ('z': in front coordinates, see roads.js)] – painted by world.js
-export const CROSSINGS = [['z', 0], ['z', -50], ['z', 45]];
+export const CROSSINGS = [['z', GATE_Z], ['z', -50], ['z', 58]];
 const FINE = 500000;   // game money, taken from the wallet at every arrest
-const POST = { x: front(78.7, -13)[0], z: front(78.7, -13)[1], yaw: -Math.PI / 2 + FRONT.ry }, HOME = front(83.1, -14.6);      // (the motorbike: between pavement and asphalt)
+const POST = { x: front(78.7, GATE_Z - 15)[0], z: front(78.7, GATE_Z - 15)[1], yaw: -Math.PI / 2 + FRONT.ry }, HOME = front(83.1, GATE_Z - 16.6);      // (the motorbike: between pavement and asphalt)
 const LAW = [
   ['Xe đạp phải đi ở phía nào của đường hai chiều?', ['Bên phải theo chiều đi của mình', 'Bên trái theo chiều đi của mình', 'Giữa đường'], 0, 'Ở Việt Nam mọi xe đi bên phải theo chiều đi của mình, đúng làn và đúng phần đường quy định.'],
   ['Muốn sang đường, người đi bộ nên đi ở đâu?', ['Chỗ nào vắng xe thì chạy qua', 'Vạch kẻ cho người đi bộ, cầu vượt hoặc hầm', 'Đi chéo cho nhanh'], 1, 'Qua đường ở nơi có vạch kẻ, cầu vượt, hầm hoặc đèn tín hiệu, và luôn quan sát xe hai phía.'],
@@ -34,7 +34,7 @@ const TOP = 150 / 3.6;   // the police motorbike's top speed
 const SPEED = 25;      // m/s = 90 km/h: faster than this on a street is an offence
 const NPOST = 14;      // officers shown at once, on the streets nearest to the player
 // the street in front of the school: [x, z, yaw] (further posts come from the map cells)
-const CAMPUS_POSTS = [[...front(ROAD_X + HALF + 0.8, 60), FRONT.ry], [...front(ROAD_X + HALF + 0.8, -45), FRONT.ry]];
+const CAMPUS_POSTS = [[...front(ROAD_X + HALF + 0.8, 66), FRONT.ry], [...front(ROAD_X + HALF + 0.8, -45), FRONT.ry]];
 /** Where officers stand in one cell of the map: at the kerb of every street, about every 110 m. */
 function postsOf(c) {
   const out = [];
