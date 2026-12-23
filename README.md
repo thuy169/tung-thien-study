@@ -30,6 +30,7 @@ tung-thien-study/
 │  ├─ js/region.js, town.js  Nạp từng ô bản đồ Sơn Tây quanh người chơi và dựng đường, vỉa hè, nhà, cây
 │  ├─ js/housebits.js, housetiles.js, streetbits.js   Nhà ống, mặt tiền, vỉa hè, cột điện
 │  ├─ js/citadel.js, village.js, landmarks.js, heritage/   Thành cổ, làng Đường Lâm, đình, chùa, nhà thờ, bến xe, chợ
+│  ├─ js/nt/                Ngã tư Viện 105: mặt đường, đèn và xe, cửa hàng vào được, bệnh viện, chung cư cho thuê, cầu cong (số đo ở plan.js)
 │  ├─ js/water.js, fields.js, trees.js, weather.js, season.js, haze.js, horizon.js   Sông hồ, ruộng, cây, thời tiết, đường chân trời
 │  ├─ js/places.js, arrival.js, minimap.js   Điểm dịch chuyển, chỗ đứng khi tới nơi, bản đồ nhỏ
 │  ├─ js/refcam.js           Phím F9: phủ ảnh chụp thật lên khung hình để so

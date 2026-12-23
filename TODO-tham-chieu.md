@@ -84,6 +84,16 @@ Trên ảnh vệ tinh mới nhất chỗ này đang làm đất và trên mạng
 | 2 | Chợ Nghệ: bên trong nhà lồng, phía sau | Trong chợ | Các dãy sạp xếp theo hàng, mặt tiền phía tây theo ảnh |
 | 3 | Bến xe Sơn Tây và bến xe buýt Xuân Khanh: bên trong nhà chờ | Trong nhà chờ | Theo ảnh ngoài phố |
 
+## 7a. Ngã tư Viện 105 – `reference/pho/`
+
+| Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |
+|---|---|---|---|
+| 1 | Bốn cột đèn giao thông | Từ vạch dừng của từng nhánh, nhìn lên đèn | Kiểu cột cần vươn, đèn ngang có đếm giây, theo một ảnh mờ |
+| 1 | Bệnh viện 105: sảnh, hành lang, lối cấp cứu | Chỗ khách được phép chụp | Kiểu bệnh viện Việt Nam thường gặp |
+| 2 | Các cửa hàng góc ngã tư và dãy quán ven ĐT87A | Từ vườn hoa nhìn sang | Ngành hàng tự chọn, có người bán |
+| 2 | Tòa nhà trắng ở phố Thanh Vị sau vườn hoa: thật ra là nhà gì | Trước cổng | Chung cư bảy tầng theo yêu cầu |
+| 2 | Cầu trên phố Chùa Thông cách ngã tư khoảng 750 m: tên cầu, trụ, lan can | Trên cầu và dưới bờ sông | Cầu vòm cong theo yêu cầu, không ghi tên |
+
 ## 7b. Sông, hồ, ruộng, buổi tối – `reference/pho/`
 
 | Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |

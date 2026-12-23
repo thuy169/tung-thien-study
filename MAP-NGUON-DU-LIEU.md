@@ -14,6 +14,7 @@ Quy tắc khi dựng: **ảnh thực tế → OpenStreetMap → đề bài**. Ng
 | Từng ngôi nhà trên các phố đã đi xem | Xem Street View rồi ghi lại từng nhà: số tầng, màu, mái, cửa, biển | `tools/survey/pho-*.mjs`, `tools/survey/dt416-son-loc.mjs` |
 | Khu 600 × 600 m quanh trường mới: 630 nhà, 38 ngõ, sân, vườn, hồ, cây, tường | Đo bằng mắt trên ảnh vệ tinh và Street View (tháng 5/2026), chỉ lấy con số | `tools/school-vicinity.json`, `client/js/schoollake.js`, `client/js/schoolshops.js` |
 | Công trình dựng riêng | Mặt bằng từ OpenStreetMap, phần trên theo ảnh | `client/js/heritage/`, `client/js/citadel.js`, `client/js/landmarks.js` |
+| Ngã tư Viện 105, bệnh viện, chung cư, cửa hàng quanh ngã tư, cầu trên phố Chùa Thông | Đo trên ảnh vệ tinh (sai số 1–2 m), xem bằng Street View (5/2026); đường bao nhà bệnh viện © OpenStreetMap contributors | `client/js/nt/` (số đo: `plan.js`), `tools/survey/zz-nga-tu.mjs`, `tools/survey/zz-cau.mjs` |
 | Khuôn viên trường mới | Mặt bằng và phối cảnh trên biển dự án "Xây dựng trường THPT Tùng Thiện" (Street View, 5/2026), ranh giới khu đất 34.594,8 m² | `client/js/campusplan.js`, `client/js/world.js`, các tệp `campus*.js` |
 
 | Cây, ruộng, nước, thời tiết | Ruộng, ao, sông, hàng cây lấy vị trí từ OpenStreetMap; loài cây, mùa lúa, màu nước theo ảnh và hiểu biết chung | `client/js/trees.js`, `fields.js`, `water.js`, `weather.js`, `season.js` |
@@ -50,6 +51,16 @@ Có một chỗ duy nhất đổi qua lại giữa kinh vĩ độ và tọa đ�
 | Chợ Nghệ | way 921987261 | Street View 2026 và ảnh | Mặt tiền tây 25 gian, tháp khoảng 20 m |
 | Nhà thờ Sơn Tây | way 947089976, khu đất way 947089977 | Street View 5/2026, ảnh | Hai tháp vuông, sân trước có hàng rào kiểu gô-tích |
 | Sân vận động | way 921987263, khán đài way 1062770958, 1062770959, sân cỏ way 1062770962 | Ảnh | Mái khán đài A theo ảnh |
+
+### Ngã tư Viện 105 (phố Tùng Thiện – Chùa Thông – Thanh Vị – QL21A)
+
+| Công trình | Nguồn vị trí | Phần trên lấy từ | Số liệu chính |
+|---|---|---|---|
+| Mặt đường, làn rẽ phải, vạch kẻ, vườn tam giác | Ảnh vệ tinh, đo theo lưới mét, gốc 21,1163 ; 105,49545 | Street View 5/2026 | Lòng ngã tư rộng khoảng 45 × 45 m; làn rẽ phải dài khoảng 95 m, ngăn bằng khối bê tông |
+| Đèn giao thông | Bốn vị trí do người đặt hàng vẽ trên ảnh vệ tinh | Một ảnh Street View mờ | Chu kỳ 60 giây (xanh 25, vàng 3, đỏ cả hai hướng 2), giống nhau cho mọi người chơi |
+| Bệnh viện 105: nhà chính, nhà năm tầng, căng tin, cổng, tường | OpenStreetMap và ảnh vệ tinh | Ảnh tòa nhà chính và cổng trên mạng, Street View | Nhà chính 86 × 75 m, khối đế bốn tầng, tháp mười tầng |
+| Chung cư Thanh Vị | Mặt bằng tòa nhà trắng có thật ở góc này (ảnh vệ tinh) | Tự thiết kế theo yêu cầu | Bảy tầng, 36 căn |
+| Cầu trên phố Chùa Thông | Khảo sát phố và sông của OpenStreetMap | Lan can, gờ đỏ trắng theo Street View; độ cong theo yêu cầu | Dài 96 m, giữa cầu cao 2,9 m |
 
 ### Đường Lâm và các nơi khác
 
@@ -138,6 +149,10 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Sân vận động | Cổng và chữ, mặt sau khán đài A, số bậc, màu ghế, khán đài B, đèn |
 | Nhà hát, Nhà Thiếu nhi, Nhà thi đấu, trụ sở UBND, hai tòa nhà ba tầng, ngân hàng – bưu điện | Mặt sau, mặt bên, bên trong; số tầng của tòa ngân hàng theo ảnh xa |
 | Chợ Nghệ | Bên trong, phần nhà hai đầu, chiều cao tháp |
+| Bệnh viện 105 | Bên trong toàn bộ (phòng, khoa, tầng nào có gì), mặt sau và mặt bên, số tầng của tháp, mái che lối cấp cứu |
+| Chung cư Thanh Vị | Toàn bộ phần trên mặt bằng: thực tế ở đó không phải chung cư, mà là một tòa nhà khoảng năm tầng |
+| Cửa hàng quanh ngã tư | Nhà nào bán gì, bề rộng, màu, bên trong; tên trên biển chỉ là tên ngành hàng |
+| Cầu trên phố Chùa Thông | Vòm, trụ, độ cong, đèn; tên cầu chưa rõ nên không ghi |
 | Phố chưa xem | Loại gạch vỉa hè, nắp cống, biển báo, cây ở dải phân cách, đồ đạc trước nhà |
 | Sông Hồng, ruộng, ao | 14 bãi cát, mép bùn, bèo và sen ở từng ao, ranh từng thửa ruộng |
 
@@ -160,7 +175,9 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Đường cạnh trường | Đề bài và bản cũ: hai đường 12 m. Ảnh: ĐT 416 rộng khoảng 6–6,5 m, Ngõ 183 (way 737077145) rộng khoảng 3,6 m và cong | Ảnh |
 | Hồ cạnh trường | OpenStreetMap (nhận dạng tự động từ vệ tinh) khác hẳn ảnh | Ảnh |
 | Trường mới | Biển dự án "Xây dựng trường THPT Tùng Thiện" trên Street View (phía nam Ngõ 183, đúng khu đất trong game) khác bản vẽ dùng trước đây | Theo biển dự án, từ 23/12/2026 |
-| Bệnh viện, doanh trại | Có trên bản đồ | Không ghi tên, chỉ có tường và cây |
+| Doanh trại | Có trên bản đồ | Không ghi tên, chỉ có tường và cây |
+| Bệnh viện 105 | Trước đây để trống; người đặt hàng yêu cầu dựng | Dựng như bệnh viện nhiều khoa thông thường, không có chi tiết riêng của đơn vị |
+| Lòng đường ở ngã tư Viện 105 | Bản đồ vẽ các đường lệch ảnh vệ tinh 4–6 m và có dải phân cách giữa ngã tư | Ảnh vệ tinh |
 
 ## 7. Trang đã đọc để lấy thông tin
 
