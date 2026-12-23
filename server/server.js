@@ -172,12 +172,11 @@ function cleanData(d) {
   if (d?.goods && typeof d.goods === 'object' && !Array.isArray(d.goods)) o.goods = Object.fromEntries(Object.entries(d.goods).filter(([k, n]) => k.length < 60 && Number.isInteger(n) && n > 0 && n < 1e6).slice(0, 700));
   if (d?.fuel && typeof d.fuel === 'object' && !Array.isArray(d.fuel)) o.fuel = Object.fromEntries(Object.entries(d.fuel).filter(([k, n]) => /^[a-z0-9]{1,12}$/i.test(k) && Number.isFinite(n) && n >= 0 && n <= 1000).slice(0, 120));      // litres left in each vehicle
   const cars = d?.cars, near = (v) => Number.isFinite(v) && Math.abs(v) <= 20000, spot = (p) => Array.isArray(p) && p.length === 3 && p.every(near);
-  if (cars && typeof cars === 'object' && !Array.isArray(cars)) {      // where each vehicle stands (p, u), or that it was never fetched (g) or is on its way (r)
+  if (cars && typeof cars === 'object' && !Array.isArray(cars)) {      // where each vehicle stands (p, u), or that it was never fetched (g)
     o.cars = {}; for (const [k, r] of Object.entries(cars).slice(0, 120)) {
       if (!/^[a-z0-9]{1,12}$/i.test(k) || !r || typeof r !== 'object') continue; const q = o.cars[k] = { s: 'g' };
       if (near(r.x) && near(r.z) && near(r.a)) { q.x = r.x; q.z = r.z; q.a = r.a; q.y = near(r.y) ? r.y : 0; if (r.s === 'p' || r.s === 'u') q.s = r.s; }
-      if (r.s === 'r' && r.r?.k === 'tow' && spot(r.r.f)) { [q.x, q.z, q.a] = r.r.f; q.y = 0; q.s = 'p'; }      // (there were tow trucks for one day)
-      if (r.s === 'r' && r.r?.k === 'bring' && spot(r.r.f) && spot(r.r.to) && Number.isFinite(r.r.t)) { q.s = 'r'; q.r = { k: r.r.k, f: r.r.f, to: r.r.to, t: r.r.t, h: Number.isFinite(r.r.h) ? r.r.h : 0 }; }
+      if (r.s === 'r' && spot(r.r?.f)) { [q.x, q.z, q.a] = r.r.f; q.y = 0; q.s = 'p'; }      // (until 24 December 2026 they were towed or driven to their owner)
     }
   }
   if (Array.isArray(d?.owned)) o.owned = [...new Set(d.owned.filter(x => typeof x === 'string' && x.length < 40))].slice(0, 200);
@@ -341,9 +340,9 @@ function broadcast(room, msg, exceptId = null) {
   for (const p of room.players.values()) if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(data);
 }
 function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state, look: p.look || null, mic: !!p.mic, cars: p.cars || [] }; }
-/** The vehicles of a player that stand somewhere or are being brought: [[code, x, z, yaw, 0, y, run?], …]. */
+/** The vehicles of a player that stand somewhere: [[code, x, z, yaw, 0, y], …]. */
 function cleanCars(l) {
-  const n = (v, m = FAR) => Number.isFinite(v) && Math.abs(v) <= m, spot = (p) => Array.isArray(p) && p.length === 3 && p.every(v => n(v)); return (Array.isArray(l) ? l.slice(0, 60) : []).filter(q => Array.isArray(q) && Number.isInteger(q[0]) && q[0] > 3 && q[0] < 200 && q.slice(1, 6).length === 5 && q.slice(1, 6).every(v => n(v)) && (q[6] === undefined || (q[6] && q[6].k === 'bring' && spot(q[6].f) && spot(q[6].to) && n(q[6].t, 1e14)))).map(q => [...q.slice(0, 6), ...(q[6] ? [{ k: q[6].k, f: q[6].f, to: q[6].to, t: q[6].t, h: n(q[6].h, 1e9) ? q[6].h : 0 }] : [])]);
+  return (Array.isArray(l) ? l.slice(0, 60) : []).filter(q => Array.isArray(q) && Number.isInteger(q[0]) && q[0] > 3 && q[0] < 200 && q.length === 6 && q.every(v => Number.isFinite(v) && Math.abs(v) <= FAR));
 }
 function packInfo(room) {
   if (!room.pack) return null;
@@ -701,7 +700,7 @@ wss.on('connection', (ws) => {
         // m = 1: both were driving: the first page that reports it decides who pays.
         const to = room.players.get(Number(m.to)), k = Number(m.k), v = Array.isArray(m.v) ? m.v.slice(0, 2).map(Number) : [], now = Date.now(), [x, , z] = player.state.p, n = Number(m.n), d = Number(m.d), by = (a, b) => Math.hypot(a - x, b - z) < 25;
         if (!to || to.id === player.id || !Number.isSafeInteger(n) || n < 0 || n > 1e11 || !Number.isInteger(k) || k < 0 || k > 199 || !(d >= 0 && d <= 100) || v.length !== 2 || v.some(q => !isFinite(q) || Math.abs(q) > 150)) return;
-        const H = (player.hits ||= new Map()), key = to.id + ':' + k, car = k ? (to.cars || []).find(q => q[0] === k && (q[6] || by(q[1], q[2]))) : null; if (now - (H.get(key) || 0) < 700 || !(car || by(to.state.p[0], to.state.p[2]))) return; H.set(key, now);
+        const H = (player.hits ||= new Map()), key = to.id + ':' + k, car = k ? (to.cars || []).find(q => q[0] === k && by(q[1], q[2])) : null; if (now - (H.get(key) || 0) < 700 || !(car || by(to.state.p[0], to.state.p[2]))) return; H.set(key, now);
         if (m.m) { if (now - (to.hits?.get(player.id + ':d') || 0) < 2000) return send(ws, { t: 'crashed', to: to.id, k, n: 0, ask: 0, both: 1 }); H.set(to.id + ':d', now); }
         (to.claims ||= new Map()).set(player.id, { n: Math.max(n, to.claims.get(player.id)?.until > now ? to.claims.get(player.id).n : 0), until: now + 95000 });      // (ask, not n: pages that were opened before 24 December take n for money that has moved)
         send(to.ws, { t: 'crash', from: player.id, k, d: 0, n: 0, ask: n, v }); send(ws, { t: 'crashed', to: to.id, k, n: 0, ask: n });
