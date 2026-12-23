@@ -45,6 +45,8 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
           return parts.filter(p => Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[1] - p[0][1]) > 30).map(p => ({ ...r, p: [...p] }));
         });
       }
+      // widen: a mapped street without a name gets its real width (and its name) all the way: [{ line, w, n }]
+      for (const { line, w, n } of l.widen || []) { const P = line.map(Q), far = ([x, z]) => Math.min(...P.slice(1).map((b, i) => { const a = P[i], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x / 10 - a[0]) * ex + (z / 10 - a[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(x / 10 - a[0] - ex * t, z / 10 - a[1] - ez * t); })); for (const c of cells.values()) for (const r of c.roads) if (r.k === 'r' && !r.n && r.p.every(p => far(p) < 1)) { r.w = w; r.n = n; } }
       // wipe: everything that was surveyed or planted inside the area goes, too (the place is drawn anew); lines: its streets for cars, police and the small maps, drawn by the place itself (x: 1)
       if (l.wipe) for (const c of cells.values()) {
         const inA = (x, z) => inPoly(x / 10, z / 10, A), mid = (r) => inA(r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length);
@@ -93,6 +95,8 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
     for (const r of all) if (own(r)) { const ls = r.p.map(lane), l = ls[0]?.l; if (l && ls.every(x => x && x.l === l)) r.w = l[4]; r.p.forEach((p, i) => { if (ls[i]?.l) moved.set(key(p), P(ls[i].q[0], ls[i].l[3]).map(T)); }); }
     for (const r of all) r.p = r.p.map(p => moved.get(key(p)) || p);
   }
+  // V.nomed: the planted strip in the middle from … to is built by hand
+  if (V.nomed) for (const c of cells.values()) if (c.med) c.med = c.med.flatMap(r => { const q = r.p.map(p => back(p[0] / 10, p[1] / 10)); if (!q.every(a => Math.abs(a[1]) < 6)) return [r]; const keep = r.p.filter((_, i) => q[i][0] < V.nomed[0] || q[i][0] > V.nomed[1]); return keep.length > 1 ? [{ ...r, p: keep }] : []; });
   const rows = V.rows || [V.west, V.east], drop = V.drop || [];
   if (drop.length) for (const c of cells.values()) c.buildings = c.buildings.filter(b => { const q = b.r.map(p => back(p[0] / 10, p[1] / 10)), s = q.reduce((a, p) => a + p[0], 0) / q.length, e = q.reduce((a, p) => a + p[1], 0) / q.length; return !drop.some(d => s > d[0] && s < d[1] && e > d[2] && e < d[3]); });
   const look = ([lv, c, t, g, u, sg, aw]) => ({ lv, c, t, g: G[g], u: U[u], s: Array.isArray(sg) ? sg[0] : sg, ...(Array.isArray(sg) ? { b: sg[1], ...(sg[2] ? { bc: sg[2] } : {}) } : {}), ...(aw ? { w: aw } : {}) });
