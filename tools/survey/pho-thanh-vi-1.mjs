@@ -2,14 +2,12 @@
 // Only what was seen is written down; no picture is copied. s = metres from the crossroads with Phố Chùa Thông, e = metres to the side, + = left (south).
 // line = the middle between the two carriageways (© OpenStreetMap contributors). Positions are good to about 3-5 m, widths are estimates.
 // North side after 286: not surveyed yet. South side: the compound behind the wall is a guarded one, so only its wall and the street trees are built.
-const bush = (a, b) => Array.from({ length: Math.floor((b - a) / 2.7) }, (_, i) => [a + i * 2.7, 0, 0.7, 0.55, 0, 0.75, '#4f7f35', 1]);
-const WALL = '#d9bf86', PIL = '#e3cd9a', RED = '#7c2a2e', BRICK = '#8f4034', TILE = '#c9603a', CREAM = '#e6d6b0';
-const N = 109, W0 = 128, STEP = 3.3;   // the wall: 109 bays of about 3.3 m
+const RED = '#7c2a2e', BRICK = '#8f4034', TILE = '#c9603a', CREAM = '#e6d6b0';
 const hoarding = (a, b, e) => [[(a + b) / 2, e, (b - a) / 2, 0.05, 0, 2.3, RED, 1], ...Array.from({ length: Math.floor((b - a) / 3) + 1 }, (_, i) => [a + i * 3, e + 0.08, 0.05, 0.05, 0, 2.4, '#5a2024', 0])];
 export default {
   name: 'Phố Thanh Vị', len: 488,
   line: [[21.116393,105.495426],[21.116324,105.495319],[21.116178,105.495086],[21.116059,105.494903],[21.1157352,105.4944681],[21.1155964,105.4943457],[21.115486,105.4941895],[21.1149313,105.4934297],[21.1143781,105.4926708],[21.113459,105.4914134],[21.1133521,105.4911812],[21.1133017,105.4909786]],
-  drop: [[14.5, 54, -34.5, -13]],
+  drop: [[14.5, 54, -34.5, -13]], nomed: [120, 489],      // the strip in the middle: client/js/nt/strip.js
   zone: [[14, 128, -34, -8], [128, 286, -34, -9.6], [126, 488, 9.6, 60]],
   pave: [[24, 56, -14.2, -7.2], [56, 88, -15, -7.2], [88, 128, -14.6, -7.6], [128, 186, -16.5, -9.8], [192, 286, -16.5, -9.8], [128, 488, 9.8, 19.2]],
   rows: [
@@ -38,7 +36,6 @@ export default {
   ],
   known: [],
   boxes: [
-    ...bush(130, 186), ...bush(195, 362), ...bush(371, 486),
     // yellow frame of the phone supermarket and the round mark on its black front
     [16.55, -15.1, 4.7, 0.08, 7.3, 7.6, '#e8a21c', 0], [16.55, -15.08, 4.7, 0.1, 3.2, 4.1, '#e8961c', 0], [12, -15.05, 0.15, 0.1, 0, 7.4, '#e8a21c', 0], [21.1, -15.05, 0.15, 0.1, 0, 7.4, '#e8a21c', 0],
     // primary school: clipped hedge behind low posts, then the red-brown gate under tiled roofs, blue boards on both sides
@@ -60,12 +57,9 @@ export default {
     // gateway of the housing estate over the lane
     [184, -17, 0.55, 0.55, 0, 6.6, '#d9dad6', 1], [194.2, -17, 0.55, 0.55, 0, 6.6, '#d9dad6', 1], [189.1, -17, 6.4, 0.5, 5.2, 6.6, '#dcddd9', 0], [189.1, -16.45, 4.6, 0.04, 5.75, 6.4, '#7f8a5c', 0], [189.1, -16.45, 4.2, 0.04, 5.3, 5.65, '#2456b8', 0], [193.6, -16.44, 0.5, 0.05, 5.5, 6.4, '#d8421e', 0],
     ...Array.from({ length: 9 }, (_, i) => [183.6 + i * 1.35, -17, 0.03, 0.03, 6.6, 8, '#8f9498', 0]), ...Array.from({ length: 9 }, (_, i) => [183.85 + i * 1.35, -17, 0.22, 0.02, 7.1, 8, ['#d8323a', '#e3c02a', '#d87a9a'][i % 3], 0]), [196.6, -15.6, 1.8, 0.05, 2.4, 4.4, '#e4e4e0', 0], ...[195, 198.2].map(s => [s, -15.6, 0.05, 0.05, 0, 4.4, '#8f9498', 1]),
-    // south side: the beige wall, square pillars, sunk panels, thin spikes on top
-    [W0 + N * STEP / 2, 19.6, N * STEP / 2, 0.12, 0, 2.6, WALL, 1], [W0 + N * STEP / 2, 19.6, N * STEP / 2, 0.2, 2.6, 2.75, PIL, 0], [W0 + N * STEP / 2, 19.6, N * STEP / 2, 0.2, 0, 0.45, '#c4a870', 0],
-    ...Array.from({ length: N + 1 }, (_, i) => [W0 + i * STEP, 19.6, 0.24, 0.26, 0, 2.95, PIL, 0]), ...Array.from({ length: N }, (_, i) => [W0 + (i + 0.5) * STEP, 19.46, 1.05, 0.03, 0.75, 2.2, '#cbae74', 0]),
-    [W0 + N * STEP / 2, 19.6, N * STEP / 2, 0.02, 3.1, 3.13, '#6a665c', 0],
+    // (south side: the wall of the academy with its gate: client/js/nt/academy.js)
   ],
   fence: [],
-  trees: { size: 1.1, rows: [[-12.6, 8.5, 88, 128], [-12.2, 8.5, 130, 182], [-12.2, 8.5, 198, 284], [12.6, 8.8, 132, 486]], gaps: [] },
+  trees: { size: 1.1, rows: [[-12.6, 8.5, 88, 128], [-12.2, 8.5, 130, 182], [-12.2, 8.5, 198, 284], [12.6, 8.8, 160, 486]], gaps: [[1, 337, 381]] },
   palms: [],
 };
