@@ -29,7 +29,7 @@ async function height(lon, lat, z) {
 }
 const STEP = 150, X0 = -9900, Z0 = -7200, N = 89, grid = [];
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) grid.push(Math.round(await height(...worldToLonLat(X0 + i * STEP, Z0 + j * STEP), 13)));
-const VIEWS = { 'Trường Tùng Thiện': [ORIGIN.lon, ORIGIN.lat], 'Thành cổ': [105.5045, 21.1391], 'Đường Lâm': [105.4705, 21.1585], 'Xuân Khanh': [105.45, 21.11] }, views = [];
+const VIEWS = { 'Trường Tùng Thiện': [ORIGIN.lon, ORIGIN.lat], 'Thành cổ': [105.5045, 21.1391], 'Đường Lâm': [105.4705, 21.1585], 'Xuân Khanh': [105.45, 21.11], 'Hồ Đồng Mô': [105.45528, 21.08054] }, views = [];
 for (const [name, [lon, lat]] of Object.entries(VIEWS)) {
   const h0 = await height(lon, lat, 13) + 1.6, a = [];
   for (let d = 0; d < 360; d++) { let best = 0; for (let r = 3000; r < 45000; r *= 1.02) { const e = Math.sin(d * Math.PI / 180) * r, n = Math.cos(d * Math.PI / 180) * r, h = await height(lon + e / KX, lat + n / KY, 11) - h0 - r * r / 14.8e6; best = Math.max(best, Math.atan2(h, r) * 180 / Math.PI); } a.push(+best.toFixed(2)); }

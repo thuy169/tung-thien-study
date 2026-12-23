@@ -122,6 +122,10 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
   for (const c of cells.values()) if (c.roads.some(r => r.n === V.name && r.p.some(p => { const q = back(p[0] / 10, p[1] / 10); return Math.abs(q[1]) < 8 && q[0] > 1 && q[0] < V.len; }))) (c.nt ||= []).push(V.name);
   console.log(`${V.name}: ${nNew} houses added, ${nKnown} of ${V.known.length} mapped houses described, ${nTree} trees, look guessed for ${rows.flatMap(r => r.list).filter(h => h[9]).length + V.known.filter(h => h[B ? 9 : 8]).length}`);
 }
+// the walk-in shops and homes near the school are built by client/js/world.js: they leave the cells
+const { WALKIN, plotOf } = await import('../client/js/schoolshops.js'); let nWalk = 0;
+for (const h of WALKIN) { const q = plotOf(h); for (const c of cells.values()) c.buildings = c.buildings.filter(b => { const m = b.r.reduce((s, p) => [s[0] + p[0] / b.r.length / 10, s[1] + p[1] / b.r.length / 10], [0, 0]); if (!inPoly(m[0], m[1], q) && !(b.rt && inPoly(...plotOf({ ...h, w: h.w / 2, d: h.d / 2 })[2], b.r.map(p => [p[0] / 10, p[1] / 10])))) return true; nWalk++; return false; }); }
+console.log('walk-in houses taken out of the cells:', nWalk, 'of', WALKIN.length);
 // the streets round the citadel, [width, points in metres]: client/js/citadel.js plants the walk along the moat beside them
 if (ix.citadel) { ix.citadel.ring = [...cells.values()].flatMap(c => c.roads).filter(r => r.k === 'r' && r.w >= 5 && r.p.some(p => Math.hypot(p[0] / 10 - ix.citadel.x, p[1] / 10 - ix.citadel.z) < 420)).map(r => [r.w, r.p.map(p => [p[0] / 10, p[1] / 10])]); fs.writeFileSync(D + '/index.json', JSON.stringify(ix)); }
 files.forEach((f, i) => fs.writeFileSync(D + '/' + f, JSON.stringify(tiles[i])));

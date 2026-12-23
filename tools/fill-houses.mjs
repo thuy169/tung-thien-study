@@ -3,9 +3,9 @@
 //   node tools/fill-houses.mjs <folder with raw *.json> <client/data/region>
 // These rows are NOT surveyed houses. A row follows its street exactly: neighbours share their side walls and stand at one distance
 // from the kerb. They are cut as tube houses ("nhà ống"): fronts of 3.8–5.2 m, every tenth one of double width, plots 10–16 m deep where
-// there is room, less where there is none. A cell gets  fill: { d: depth, s: 1 on a shopping street, p: packed points between the
+// there is room, less where there is none. A cell gets  fill: { d: depth, s: 1 on a shopping street (2 in a commune: lower houses), p: packed points between the
 // house fronts, see client/js/rows.js, g: 1 / 2 the first / last of these points belongs to the piece of the row in the next cell }  and  wall: packed lines = low garden walls where no house can stand (ponds, parks, narrow
-// gaps). Military areas, water, parks, woods, the citadel and the surroundings of named places stay free. Running it twice gives
+// gaps). Military areas, water, parks, woods, the shore of Hồ Đồng Mô (index: areas), the citadel and the surroundings of named places stay free. Running it twice gives
 // the same result.
 // In the old village (Đường Lâm) the narrow lanes run between laterite walls: a cell gets  lw: packed lines of walls wherever no house
 // stands at the lane,  gt: [[x, z, nx, nz]] small roofed gates in them (n = away from the lane, ×100)  and  vt: [[x, z, size, kind]] trees in the yards.
@@ -16,6 +16,7 @@ import { lonLatToWorld } from '../client/js/geo.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const { LAKE } = await import(pathToFileURL(path.join(root, 'client', 'js', 'schoollake.js')).href);
 const { rowRings } = await import(pathToFileURL(path.join(root, 'client', 'js', 'rows.js')).href);
 const [RAW, D] = process.argv.slice(2);
 const files = fs.readdirSync(D).filter(f => /^r_.*\.json$/.test(f)), tiles = files.map(f => JSON.parse(fs.readFileSync(D + '/' + f, 'utf8'))), ix = JSON.parse(fs.readFileSync(D + '/index.json', 'utf8'));
@@ -32,22 +33,23 @@ class Grid {
 const hitPoly = (G, x, z) => G.at(x, z).some(r => inPoly(x, z, r));
 
 // ---- what is there already
-const pieces = [], HG = new Grid(16), FI = new Grid(40), NO = new Grid(40), RG = new Grid(24), RV = new Grid(24), FG = new Grid(16), FR = new Grid(16), ZN = [];
+const pieces = [], HG = new Grid(16), FI = new Grid(40), NO = new Grid(40), RG = new Grid(24), RV = new Grid(24), FG = new Grid(16), FR = new Grid(16), FQ = new Grid(16), ZN = [];
 const segs = (G, p, w, pad, o) => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; G.add(Math.min(a[0], b[0]) - w / 2 - pad, Math.max(a[0], b[0]) + w / 2 + pad, Math.min(a[1], b[1]) - w / 2 - pad, Math.max(a[1], b[1]) + w / 2 + pad, [a, b, w, o]); } };
 const spots = ix.places.map(p => [p.x, p.z, 16]);
 for (const t of tiles) for (const k in t) {
   const c = t[k]; delete c.fill; delete c.wall; delete c.lw; delete c.gt; delete c.vt; delete c.nr; delete c.nc;
   for (const r of c.roads) { const p = r.p.map(m), o = { ...r, p }; pieces.push(o); segs(RG, p, r.w, 9, o); }
   for (const b of c.buildings) {
-    const r = b.r.map(m); HG.poly(r);      // … and a strip of 2.2 m before each of its fronts stays open, so that its door or shop can be reached (FR)
-    r.forEach((p, i) => { const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!(+b.f?.[i] >= 2) || l < 1.6) return; const x = (q[0] - p[0]) / l, z = (q[1] - p[1]) / l, at = (s, o) => [p[0] + x * s + z * o, p[1] + z * s - x * o]; FR.poly([at(0.4, 0.1), at(0.4, 2.2), at(l - 0.4, 2.2), at(l - 0.4, 0.1)]); });
+    const r = b.r.map(m); HG.poly(r);      // … and a strip of 2.2 m before each of its fronts stays open, so that its door or shop can be reached (FR; FQ: a little deeper, for the check at the end)
+    r.forEach((p, i) => { const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!(+b.f?.[i] >= 2) || l < 1.6) return; const x = (q[0] - p[0]) / l, z = (q[1] - p[1]) / l, at = (s, o) => [p[0] + x * s + z * o, p[1] + z * s - x * o]; FR.poly([at(0.4, 0.1), at(0.4, 2.2), at(l - 0.4, 2.2), at(l - 0.4, 0.1)]); FQ.poly([at(0.4, 0.1), at(0.4, 2.3), at(l - 0.4, 2.3), at(l - 0.4, 0.1)]); });
   }
   for (const w of [...c.water, ...(c.pond || [])]) NO.poly(w.map(m)); for (const w of c.plaza) NO.poly(w.map(m));
-  for (const w of c.zone || []) { const z = w.map(m); NO.poly(z); ZN.push(z); }
+  for (const w of c.zone || []) { const z = w.map(m); NO.poly(z); ZN.push(z); } for (const y of c.yard || []) NO.poly(y.map(m));      // yard: a block whose houses are mapped one by one
   for (const g of c.green) (g.k === 'f' ? FI : NO).poly(g.r.map(m));
   for (const r of c.rivers) segs(RV, r.p.map(m), r.w, 3);
   for (const l of c.labels) spots.push([l.p[0] / 10, l.p[1] / 10, 24]);
 }
+NO.poly(LAKE); for (const a of ix.areas || []) NO.poly(a[1]); const shore = (x, z) => (ix.areas || []).some(a => inPoly(x, z, a[1]));      // the banks of a reservoir are not built on, and no wall stands between its shore road and the water
 const P = (g) => lonLatToWorld(g.lon, g.lat);
 // military areas: closed ways, and relations stitched from their outer ways (an area that will not close is kept free by its box)
 let nMil = 0; const seen = new Set(), same = (a, b) => a.lat === b.lat && a.lon === b.lon;
@@ -89,7 +91,7 @@ const pack = (pts) => { const o = []; let x = 0, z = 0; for (const p of pts) { c
 /** Does a house of the map data stand behind this point of a street's side (nx, nz = away from the street)? Then that is the real row, set back behind its pavement. */
 const real = (x, z, nx, nz) => { for (let d = 0; d <= 16; d += 1) if (hitPoly(HG, x + nx * d, z + nz * d)) return true; return false; };
 /** Do two convex plots overlap? */
-const cut = (A, B) => { for (const [X, Y] of [[A, B], [B, A]]) for (let i = 0; i < X.length; i++) { const a = X[i], b = X[(i + 1) % X.length], nx = a[1] - b[1], nz = b[0] - a[0]; let hi = -1e9; for (const p of Y) hi = Math.max(hi, (p[0] - a[0]) * nx + (p[1] - a[1]) * nz); if (hi <= 0.05 * Math.hypot(nx, nz)) return false; } return true; };
+const cut = (A, B, least = 0.05) => { for (const [X, Y] of [[A, B], [B, A]]) for (let i = 0; i < X.length; i++) { const a = X[i], b = X[(i + 1) % X.length], nx = a[1] - b[1], nz = b[0] - a[0]; let hi = -1e9; for (const p of Y) hi = Math.max(hi, (p[0] - a[0]) * nx + (p[1] - a[1]) * nz); if (hi <= least * Math.hypot(nx, nz)) return false; } return true; };
 /** May a house stand on this plot? */
 const free = (q, own, w, back1 = 2.4) => {      // back1: how narrow the back may be
   let A = 0;
@@ -105,7 +107,15 @@ const free = (q, own, w, back1 = 2.4) => {      // back1: how narrow the back ma
   for (const f of near) if (cut(q, f)) return false;
   return true;
 };
-let nH = 0, nRow = 0, nWall = 0, mWall = 0, mVil = 0;
+/** Mapped houses and invented ones must not stand in each other's way: is this plot within 2.2 m before a mapped front, or a mapped house within 2.2 m before its own? */
+const tight = (q) => {
+  const a = q[0], b = q[1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (b[0] - a[0]) / l, z = (b[1] - a[1]) / l, at = (s, o) => [a[0] + x * s + z * o, a[1] + z * s - x * o], S = [at(0.4, 0.1), at(l - 0.4, 0.1), at(l - 0.4, 2.2), at(0.4, 2.2)], near = new Set();
+  for (let i = 0; i < 4; i++) { const u = q[i], v = q[(i + 1) % 4], n = Math.ceil(Math.hypot(v[0] - u[0], v[1] - u[1]) / 4); for (let s = 0; s < n; s++) for (const f of FQ.at(u[0] + (v[0] - u[0]) * s / n, u[1] + (v[1] - u[1]) * s / n)) near.add(f); } for (const f of near) if (cut(q, f, 0.1)) return true;
+  const m = Math.ceil(l / 1.2); for (let i = 0; i <= m; i++) for (const o of [0.3, 1.2, 2.2]) if (hitPoly(HG, ...at(0.4 + (l - 0.8) * i / m, o))) return true; for (const c of S) for (const h of HG.at(...c)) if (h.some(v => inPoly(v[0], v[1], S))) return true; return false;
+};
+// In the communes (xã) and on the far bank of the river the houses on the streets are lower than in the two wards (phường): rows there get s: 2
+const WARDS = JSON.parse(fs.readFileSync(path.join(root, 'client', 'data', 'wards.json'), 'utf8')).filter(w => /^Phường /.test(w[0])).flatMap(w => w[1]), town = (p) => WARDS.some(r => inPoly(p[0], p[1], r));
+let nH = 0, nRow = 0, nWall = 0, mWall = 0, mVil = 0, nTight = 0;
 const inOld = (x, z) => OLD.some(o => Math.hypot(x - o[0], z - o[1]) < o[2]);      // no invented houses in the lanes of the old village: walls and trees stand there instead (below)
 for (const st of streets) for (const side of st.w < 6 && inOld(...st.p[st.p.length >> 1]) ? [] : st.o ? [1] : [1, 0]) {
   const p = side ? st.p : st.p.slice().reverse(), acc = [0]; for (let i = 1; i < p.length; i++) acc.push(acc[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
@@ -116,9 +126,9 @@ for (const st of streets) for (const side of st.w < 6 && inOld(...st.p[st.p.leng
   const covered = [], vil = st.p.some(q => OLD.some(o => Math.hypot(q[0] - o[0], q[1] - o[1]) < o[2] + 45)), depths = vil ? [11, 8, 5.5] : st.w >= 7 ? [16, 14, 12, 10, 8, 5.5] : [13, 11, 9.5, 8, 5.5], b1 = vil ? 3.2 : 2.4; let s = 0.5, row = null, dep = 0, s0 = 0;      // vil: the streets that pass the old village keep their first, wider plots, because walls, gates and trees of its lanes were laid round them
   const flush = () => {
     if (!row) return;
-    const rings = rowRings(row, dep), key = (q) => keyOf((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2);
-    rings.forEach(q => FG.poly(q)); nH += rings.length; nRow++; covered.push([s0, s]);
-    for (let i = 0; i < rings.length;) { let j = i; const k = key(rings[i]); while (j < rings.length && key(rings[j]) === k) j++; const c = cellOf.get(k), g = (i ? 1 : 0) + (j < rings.length ? 2 : 0); if (c) (c.fill ||= []).push({ d: dep, ...(st.w >= 7 ? { s: 1 } : {}), ...(g ? { g } : {}), p: pack(row.slice(g & 1 ? i - 1 : i, g & 2 ? j + 2 : j + 1)) }); i = j; }
+    const rings = rowRings(row, dep), key = (q) => q.no ? '' : keyOf((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2);
+    rings.forEach(q => { FG.poly(q); if (tight(q)) { q.no = true; nTight++; nH--; } }); nH += rings.length; nRow++; covered.push([s0, s]);      // q.no: this one plot of the row stays empty
+    for (let i = 0; i < rings.length;) { let j = i; const k = key(rings[i]); while (j < rings.length && key(rings[j]) === k) j++; const c = cellOf.get(k), g = (i ? 1 : 0) + (j < rings.length ? 2 : 0); if (c) (c.fill ||= []).push({ d: dep, ...(st.w >= 7 ? { s: town(rings[i][0]) ? 1 : 2 } : {}), ...(g ? { g } : {}), p: pack(row.slice(g & 1 ? i - 1 : i, g & 2 ? j + 2 : j + 1)) }); i = j; }
     row = null;
   };
   if (vil) mVil += L;
@@ -141,7 +151,7 @@ for (const st of streets) for (const side of st.w < 6 && inOld(...st.p[st.p.leng
   for (let q = 0.5; q < L; q += 1) {
     while (ci < covered.length && covered[ci][1] < q) ci++;
     const [x, z] = front(q), inRow = ci < covered.length && covered[ci][0] < q;
-    if (inRow || toRoad(x, z, st.own) < 5 || toRoad(x, z) < back(st.w) - 0.5 || hitPoly(HG, x, z) || hitPoly(FG, x, z) || special(x, z) || ZN.some(r => inPoly(x, z, r)) || behind(q)) { end(); len = 0; continue; }
+    if (inRow || toRoad(x, z, st.own) < 5 || toRoad(x, z) < back(st.w) - 0.5 || hitPoly(HG, x, z) || hitPoly(FG, x, z) || special(x, z) || shore(x, z) || ZN.some(r => inPoly(x, z, r)) || behind(q)) { end(); len = 0; continue; }
     if (++len % 32 === 0) { end(); q += 1; continue; }      // a way through on foot
     run.push([x, z]);
   }
@@ -197,5 +207,5 @@ for (const [k, c] of cellOf) for (const q of c.clear || []) { const to = new Set
 console.log(`ends of streets given to the next cell ${nNear}`);
 console.log(`old village: streets beside it with their first plots ${(mVil / 1000).toFixed(1)} km (each side counted), walls ${nLane} (${(mLane / 1000).toFixed(1)} km), gates ${nGate}, trees ${nTree}`);
 files.forEach((f, i) => fs.writeFileSync(D + '/' + f, JSON.stringify(tiles[i])));
-console.log(`streets ${streets.length}, new houses ${nH} in ${nRow} rows, low walls ${nWall} (${(mWall / 1000).toFixed(0)} km), military shapes kept free ${nMil}, data ${(files.reduce((a, f) => a + fs.statSync(D + '/' + f).size, 0) / 1048576).toFixed(1)} MB, biggest file ${Math.max(...files.map(f => fs.statSync(D + '/' + f).size / 1024)).toFixed(0)} KB`);
+console.log(`streets ${streets.length}, new houses ${nH} in ${nRow} rows (${nTight} plots left empty before mapped houses), low walls ${nWall} (${(mWall / 1000).toFixed(0)} km), military shapes kept free ${nMil}, data ${(files.reduce((a, f) => a + fs.statSync(D + '/' + f).size, 0) / 1048576).toFixed(1)} MB, biggest file ${Math.max(...files.map(f => fs.statSync(D + '/' + f).size / 1024)).toFixed(0)} KB`);
 const top = [...cellOf].map(([k, c]) => [(c.fill || []).reduce((a, r) => a + r.p.length / 2 - 1 - (r.g & 1) - (r.g >> 1), 0), k, c.buildings.length]).sort((a, b) => b[0] - a[0]); console.log('most new houses in a cell', top.slice(0, 5).map(t => t.join('/')).join(' '), 'average', (nH / top.length).toFixed(0));
