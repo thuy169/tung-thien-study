@@ -171,6 +171,14 @@ function cleanData(d) {
   for (const k of ['look', 'gifts', 'phone']) if (d?.[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) o[k] = d[k];
   if (d?.goods && typeof d.goods === 'object' && !Array.isArray(d.goods)) o.goods = Object.fromEntries(Object.entries(d.goods).filter(([k, n]) => k.length < 60 && Number.isInteger(n) && n > 0 && n < 1e6).slice(0, 700));
   if (d?.fuel && typeof d.fuel === 'object' && !Array.isArray(d.fuel)) o.fuel = Object.fromEntries(Object.entries(d.fuel).filter(([k, n]) => /^[a-z0-9]{1,12}$/i.test(k) && Number.isFinite(n) && n >= 0 && n <= 1000).slice(0, 120));      // litres left in each vehicle
+  const cars = d?.cars, near = (v) => Number.isFinite(v) && Math.abs(v) <= 20000, spot = (p) => Array.isArray(p) && p.length === 3 && p.every(near);
+  if (cars && typeof cars === 'object' && !Array.isArray(cars)) {      // where each vehicle stands (p, u), or that it is in the garage (g) or on its way (r), and how badly it is damaged
+    o.cars = {}; for (const [k, r] of Object.entries(cars).slice(0, 120)) {
+      if (!/^[a-z0-9]{1,12}$/i.test(k) || !r || typeof r !== 'object') continue; const q = o.cars[k] = { d: Number.isFinite(r.d) ? Math.max(0, Math.min(100, r.d)) : 0, s: 'g' };
+      if (near(r.x) && near(r.z) && near(r.a)) { q.x = r.x; q.z = r.z; q.a = r.a; q.y = near(r.y) ? r.y : 0; if (r.s === 'p' || r.s === 'u') q.s = r.s; } if (Number.isFinite(r.rp)) q.rp = r.rp;
+      if (r.s === 'r' && r.r && (r.r.k === 'tow' || r.r.k === 'bring') && spot(r.r.f) && spot(r.r.to) && Number.isFinite(r.r.t)) { q.s = 'r'; q.r = { k: r.r.k, f: r.r.f, to: r.r.to, t: r.r.t, h: Number.isFinite(r.r.h) ? r.r.h : 0 }; }
+    }
+  }
   if (Array.isArray(d?.owned)) o.owned = [...new Set(d.owned.filter(x => typeof x === 'string' && x.length < 40))].slice(0, 200);
   if (JSON.stringify(o).length > 40000) throw Object.assign(new Error('too big'), { status: 413 });
   return o;
@@ -195,13 +203,13 @@ async function accountApi(m, ip) {
         const rec = { user, salt, hash: await scrypt(pass, salt), tokens: [sha(token)], data: cleanData(m.data), created: Date.now(), saved: Date.now() };
         if (!(await accWrite(user, rec, true))) { acc.cache.delete(user); return [409, 'Tên đăng nhập này đã có người dùng, hãy chọn tên khác.']; }
         accSet(user, rec);
-        return [200, { user, token, data: rec.data }];
+        return [200, { user, token, data: rec.data, saved: rec.saved }];
       }
       const rec = await accGet(user), got = Buffer.from(await scrypt(pass, rec?.salt || 'none'), 'hex');
       if (!rec || !crypto.timingSafeEqual(got, Buffer.from(rec.hash, 'hex'))) { hit('fail' + user, 600000); return [401, BAD_LOGIN]; }
       rec.tokens = [...rec.tokens, sha(token)].slice(-5);   // signed in on up to five devices
       await accWrite(user, rec);
-      return [200, { user, token, data: rec.data }];
+      return [200, { user, token, data: rec.data, saved: rec.saved }];
     });
   }
   if (op !== 'load' && op !== 'save' && op !== 'fuel' && op !== 'logout') return [400, 'Yêu cầu không hợp lệ.'];
@@ -212,8 +220,9 @@ async function accountApi(m, ip) {
     if (op === 'logout') { rec.tokens = rec.tokens.filter(x => x !== t); await accWrite(user, rec); return [200, {}]; }
     if (over('save' + user, 40, 60000)) return [429, 'Lưu quá nhanh, đợi một chút nhé.'];
     hit('save' + user, 60000);
-    if (op === 'fuel') rec.data = cleanData({ ...rec.data, fuel: m.fuel });      // only the petrol: the rest stays as whichever device left it
-    else rec.data = cleanData(m.data); rec.saved = Date.now();
+    if (m.base !== undefined && m.base !== rec.saved && rec.by !== t) return [409, { ok: false, msg: 'Máy khác vừa lưu.', data: rec.data, saved: rec.saved }];      // another device has saved since this one looked: it has to put both together first (account.js, merge)
+    if (op === 'fuel') rec.data = cleanData({ ...rec.data, fuel: m.fuel, ...(m.cars && { cars: m.cars }) });      // only petrol, places and dents of the vehicles: the rest stays as whichever device left it
+    else rec.data = cleanData(m.data); rec.saved = Math.max(Date.now(), (rec.saved || 0) + 1); rec.by = t;
     await accWrite(user, rec);
     return [200, { saved: rec.saved }];
   });
@@ -330,7 +339,11 @@ function broadcast(room, msg, exceptId = null) {
   const data = JSON.stringify(msg);
   for (const p of room.players.values()) if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(data);
 }
-function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state, look: p.look || null, mic: !!p.mic }; }
+function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state, look: p.look || null, mic: !!p.mic, cars: p.cars || [] }; }
+/** The vehicles of a player that stand somewhere or are towed / brought: [[code, x, z, yaw, damage, y, run?], …]. */
+function cleanCars(l) {
+  const n = (v, m = FAR) => Number.isFinite(v) && Math.abs(v) <= m, spot = (p) => Array.isArray(p) && p.length === 3 && p.every(v => n(v)); return (Array.isArray(l) ? l.slice(0, 60) : []).filter(q => Array.isArray(q) && Number.isInteger(q[0]) && q[0] > 3 && q[0] < 200 && q.slice(1, 6).length === 5 && q.slice(1, 6).every(v => n(v)) && (q[6] === undefined || (q[6] && (q[6].k === 'tow' || q[6].k === 'bring') && spot(q[6].f) && spot(q[6].to) && n(q[6].t, 1e14)))).map(q => [...q.slice(0, 6), ...(q[6] ? [{ k: q[6].k, f: q[6].f, to: q[6].to, t: q[6].t, h: n(q[6].h, 1e9) ? q[6].h : 0 }] : [])]);
+}
 function packInfo(room) {
   if (!room.pack) return null;
   const { pack, subjects, questions } = room.pack;
@@ -675,6 +688,23 @@ wss.on('connection', (ws) => {
         const over = () => { clearTimeout(late); if (ws.readyState !== 1) return; send(to.ws, { t: 'money', from: player.id, n }); send(ws, { t: 'gave', to: to.id, n }); };
         const late = setTimeout(() => { to.ws.off('message', over); send(ws, { t: 'gave', err: 'Bạn đó đang mất kết nối, tiền vẫn ở trong ví của bạn.' }); }, 4000);
         to.ws.once('message', over); send(to.ws, { t: 'there' });
+        break;
+      }
+      case 'cars': {
+        // where the vehicles of this player stand: everybody sees them and can run into them
+        player.cars = cleanCars(m.l); broadcast(room, { t: 'cars', id: player.id, l: player.cars }, player.id);
+        break;
+      }
+      case 'crash': {
+        // this player has driven into somebody else (k = 0) or into his vehicle (k = its code): he pays n and the other one gets it. Only for who is really beside him.
+        // m = 1: both were driving: the first page that reports it decides who pays. h: what is in his wallet; the other one never gets more than that.
+        const to = room.players.get(Number(m.to)), k = Number(m.k), v = Array.isArray(m.v) ? m.v.slice(0, 2).map(Number) : [], now = Date.now(), have = Number(m.h), [x, , z] = player.state.p; let n = Number(m.n), d = Number(m.d); const by = (a, b) => Math.hypot(a - x, b - z) < 25;
+        if (!to || to.id === player.id || !Number.isSafeInteger(n) || n < 0 || n > 1e11 || !Number.isInteger(k) || k < 0 || k > 199 || !(d >= 0 && d <= 100) || v.length !== 2 || v.some(q => !isFinite(q) || Math.abs(q) > 150)) return;
+        const H = (player.hits ||= new Map()), key = to.id + ':' + k, car = k ? (to.cars || []).find(q => q[0] === k && (q[6] || by(q[1], q[2]))) : null; if (now - (H.get(key) || 0) < 700 || !(car || by(to.state.p[0], to.state.p[2]))) return; H.set(key, now);
+        if (m.m) { if (now - (to.hits?.get(player.id + ':d') || 0) < 2000) return send(ws, { t: 'crashed', to: to.id, k, n: 0, both: 1 }); H.set(to.id + ':d', now); }
+        if (car) { const left = Math.max(0, 100 - car[4]); if (d > left) { n = Math.round(n * left / d); d = left; } }      // nobody pays for what was broken before
+        const P = (player.paid ||= new Map()), l = (P.get(to.id) || []).filter(q => now - q < 36e5), pay = l.length < 15 && have > 0 ? Math.min(n, Math.floor(have)) : 0; P.set(to.id, [...l, now].slice(-20));
+        send(to.ws, { t: 'crash', from: player.id, k, d, n: pay, v }); send(ws, { t: 'crashed', to: to.id, k, n });
         break;
       }
       case 'mic': {
