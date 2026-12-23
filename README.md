@@ -34,7 +34,7 @@ tung-thien-study/
 │  ├─ js/fuelcfg.js, fuel.js  Xăng: mọi con số (giá, bình, mức cảnh báo) ở fuelcfg.js; đồng hồ, bơm, gọi cứu hộ ở fuel.js
 │  ├─ js/carcfg.js           Va chạm, đền tiền: mọi con số (giá, thời gian đuổi, tỉ lệ tài xế ẩu)
 │  ├─ js/crash.js, bodies.js, heed.js  Xe đâm nhau, đâm người, đứng lên xe (claims.js: bắt được mới phải đền); xe tự chạy nhìn đường và vòng qua xe đỗ
-│  ├─ js/carpark.js, bring.js, roadnet.js  Xe đỗ đâu nằm đó, tài xế lái xe tới theo mạng đường data/roads.json (tạo lại bằng tools/bake-roads.mjs khi đổi đường)
+│  ├─ js/carpark.js          Xe đỗ đâu nằm đó, gọi là xe hiện ra ngay
 │  ├─ js/daytime.js          Ngày đêm: 24 phút = 1 ngày (16 phút sáng, 8 phút tối), ai cũng thấy cùng một giờ
 │  ├─ js/water.js, fields.js, trees.js, weather.js, season.js, haze.js, horizon.js   Sông hồ, ruộng, cây, thời tiết, đường chân trời
 │  ├─ js/places.js, arrival.js, minimap.js   Điểm dịch chuyển, chỗ đứng khi tới nơi, bản đồ nhỏ
@@ -96,7 +96,7 @@ Nếu chỉ sửa một khu: tạo lại vào thư mục khác rồi chạy `nod
 - Bạn đâm xe tự chạy: tài xế xuống xe chạy bộ đuổi theo. Đứng lại hoặc đi chậm là bị bắt và phải đền, chạy xa khoảng 55 m là thoát.
 - Xe tự chạy đâm bạn, hoặc đâm xe bạn đang đỗ: xe đó đứng lại vài giây rồi chạy mất. Xuống xe, chạy lại chỗ có dấu **!** nhấn **E** để bắt đền. Khoảng một phần tư tài xế chạy ẩu, dễ đâm vào người chơi.
 - Người chơi đâm nhau cũng theo luật này: người bị đâm có 90 giây để xuống xe đuổi kịp.
-- Xe đỗ đâu nằm đó, tải lại trang vẫn còn. Ở xa thì mở **Xe của bạn (X)** gọi tài xế lái tới. Chỗ đỗ lưu cùng tài khoản.
+- Xe đỗ đâu nằm đó, tải lại trang vẫn còn. Mở **Xe của bạn (X)** bấm **Gọi xe** là xe hiện ra ngay chỗ bạn đứng. Chỗ đỗ lưu cùng tài khoản.
 - Nhảy lên đứng được trên nắp ca-pô, nóc xe, kể cả xe đang chạy.
 
 ## Chạy thử
