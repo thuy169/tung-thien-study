@@ -542,7 +542,7 @@ wss.on('connection', (ws) => {
       player = {
         id: nextId++, name, ws, moved: true,
         color: COLORS.find(c => !used.has(c)) || COLORS[nextId % COLORS.length],
-        state: { p: [38 + Math.random() * 4, 0, 4 + Math.random() * 4], ry: Math.PI / 2, sit: -1, mv: 0 },
+        state: { p: [48 + Math.random() * 4, 0, 24 + Math.random() * 4], ry: Math.PI / 2, sit: -1, mv: 0 },
       };
       room.players.set(player.id, player);
       if (!room.hostId) room.hostId = player.id;
