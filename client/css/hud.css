@@ -817,3 +817,24 @@ canvas#scene { height: 100dvh; touch-action: none; }
   .wd { grid-template-columns: 1fr; } .wd-side { position: static; flex-direction: row; align-items: center; justify-content: center; } .wd-shot { width: 120px; height: 180px; } .wd-list { max-height: none; overflow: visible; }
 }
 @media (orientation: landscape) and (max-height: 520px) { .wd { grid-template-columns: 130px 1fr; } .wd-side { flex-direction: column; position: sticky; } }
+
+/* ---- petrol: gauge beside the small map, window at the pump (fuel.js) ---- */
+#fuelHud { position: fixed; right: 222px; bottom: 124px; width: 128px; box-sizing: border-box; padding: 8px 8px 7px; text-align: center; z-index: 4; pointer-events: none !important; }
+#fuelHud.hidden { display: none; }
+#fuelHud svg { display: block; width: 100%; overflow: visible; }
+#fuelHud path { fill: none; stroke-linecap: round; }
+#fuelHud .f-bg { stroke: rgba(255,255,255,.16); stroke-width: 8; } #fuelHud .f-low { stroke: rgba(255,92,92,.75); stroke-width: 8; stroke-linecap: butt; }
+#fuelHud .f-on { stroke: #2ed3a0; stroke-width: 8; stroke-linecap: butt; }
+#fuelHud .f-ticks path { stroke: rgba(255,255,255,.7); stroke-width: 1.6; } #fuelHud .f-needle { transform-origin: 60px 64px; transition: transform .35s ease-out; } #fuelHud .f-needle path { fill: #fff; stroke: none; }
+#fuelHud circle { fill: #fff; } #fuelHud text { fill: rgba(255,255,255,.8); font: 700 9px var(--font); text-anchor: middle; } #fuelHud .f-ic { font-size: 12px; }
+#fuelHud b { font-size: 15px; margin-right: 6px; } #fuelHud small { font-size: 11.5px; color: var(--muted); }
+#fuelHud[data-s="low"] { border-color: rgba(255,190,60,.8); } #fuelHud[data-s="low"] .f-on { stroke: #ffbe3c; } #fuelHud[data-s="low"] b { color: #ffbe3c; }
+#fuelHud[data-s="empty"], #fuelHud[data-s="out"] { border-color: #ff5c5c; animation: fuelBlink .8s steps(2, jump-none) infinite; } #fuelHud[data-s="empty"] .f-on, #fuelHud[data-s="out"] .f-on { stroke: #ff5c5c; } #fuelHud[data-s="empty"] b, #fuelHud[data-s="out"] b { color: #ff7b7b; }
+@keyframes fuelBlink { from { background: rgba(120, 14, 14, .82); } to { background: var(--bg); } }
+.touch #fuelHud { right: auto; left: calc(194px + env(safe-area-inset-left)); bottom: auto; top: calc(64px + env(safe-area-inset-top)); width: 92px; padding: 5px 6px; } @media (orientation: portrait) { .touch #fuelHud { left: calc(158px + env(safe-area-inset-left)); top: calc(112px + env(safe-area-inset-top)); } } .touch:has(.music-box:not(.hidden)) #fuelHud { left: calc(10px + env(safe-area-inset-left)); top: calc(312px + env(safe-area-inset-top)); } @media (max-height: 520px) and (orientation: landscape) { .touch:has(.music-box:not(.hidden)) #fuelHud { left: calc(404px + env(safe-area-inset-left)); top: calc(64px + env(safe-area-inset-top)); } } .touch #fuelHud b { font-size: 12.5px; margin-right: 4px; } .touch #fuelHud small { font-size: 10px; }
+.fu-top { display: flex; gap: 12px; align-items: center; } .fu-top small { display: block; color: var(--muted); margin-top: 2px; } .fu-ic { font-size: 34px; }
+.fu-bar { position: relative; height: 26px; margin: 14px 0; border-radius: 9px; overflow: hidden; background: rgba(255,255,255,.09); border: 1px solid var(--line); } .fu-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ff7a59, #ffc24d 30%, #2ed3a0 70%); } .fu-bar b { position: relative; display: block; text-align: center; line-height: 24px; font-size: 13px; text-shadow: 0 1px 3px #000; }
+.fu-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; } .fu-pick .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 6px; } .fu-pick .btn small { font-weight: 400; color: var(--muted); font-size: 11.5px; } .fu-pick .btn.on, .fu-own.on { border-color: #ffc24d; background: rgba(255,194,77,.16); }
+.fu-own { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--line); font-size: 13.5px; } .fu-own input { flex: 1; min-width: 0; font: 600 15px var(--font); color: var(--text); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; text-align: right; }
+.fu-count { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 6px; } .fu-count div { background: #0b1510; border: 1px solid #24402f; border-radius: 10px; padding: 8px 12px; } .fu-count small { color: #7fae95; font-size: 11px; letter-spacing: .06em; } .fu-count b { display: block; font: 700 24px ui-monospace, Consolas, monospace; color: #58f0a0; }
+.fu-note { color: var(--muted); font-size: 13px; margin: 8px 0; min-height: 1.4em; }
