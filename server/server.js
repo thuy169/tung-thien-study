@@ -47,7 +47,9 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(CLIENT_DIR + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
     const st = await stat(file).catch(() => null);
     if (!st || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    const tag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;      // the browser asks again every time, but what it still has is not sent again (map files of a district one comes back to)
+    if (String(req.headers['if-none-match'] || '').includes(tag)) { res.writeHead(304, { etag: tag, 'cache-control': 'no-cache' }); return res.end(); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache', etag: tag });
     res.end(await readFile(file));
   } catch (e) {
     res.writeHead(500); res.end('Server error');
