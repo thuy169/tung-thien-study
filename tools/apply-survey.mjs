@@ -8,7 +8,7 @@ import { ORIGIN, NORTH, KX as kx, KY as ky, enToWorld } from '../client/js/geo.j
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), D = process.argv[2], CELL = 300;
 const files = fs.readdirSync(D).filter(f => /^r_.*\.json$/.test(f)), tiles = files.map(f => JSON.parse(fs.readFileSync(D + '/' + f, 'utf8'))), ix = JSON.parse(fs.readFileSync(D + '/index.json', 'utf8'));
-const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t[k]; cells.set(k, c); c.buildings = c.buildings.filter(b => !b.sv); for (const b of c.buildings) delete b.a; for (const n of ['box', 'pave', 'slab', 'clear', 'tree', 'palm', 'zone', 'nt', 'lm', 'pond', 'bare']) delete c[n]; for (const r of c.roads) delete r.pv; }
+const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t[k]; cells.set(k, c); c.buildings = c.buildings.filter(b => !b.sv); for (const b of c.buildings) delete b.a; for (const n of ['box', 'pave', 'slab', 'clear', 'tree', 'palm', 'zone', 'nt', 'lm', 'pond', 'bare']) delete c[n]; c.roads = c.roads.filter(r => !r.x); for (const r of c.roads) delete r.pv; }
 if (ix.water0) ix.water.length = ix.water0;
 const LAT0 = ORIGIN.lat, LON0 = ORIGIN.lon, C = Math.cos(NORTH), S = Math.sin(NORTH), [OX, OZ] = enToWorld(0, 0);
 const T = (v) => Math.round(v * 10), area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
@@ -45,7 +45,17 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
           return parts.filter(p => Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[1] - p[0][1]) > 30).map(p => ({ ...r, p: [...p] }));
         });
       }
-      const near = new Set(A.map(p => key(...p))); near.add(key(...m)); for (const k of near) { const c = cells.get(k); if (!c) continue; (c.zone ||= []).push(A.map(p => p.map(T))); if (l.bare) (c.bare ||= []).push(A.map(p => p.map(T))); }
+      // wipe: everything that was surveyed or planted inside the area goes, too (the place is drawn anew); lines: its streets for cars, police and the small maps, drawn by the place itself (x: 1)
+      if (l.wipe) for (const c of cells.values()) {
+        const inA = (x, z) => inPoly(x / 10, z / 10, A), mid = (r) => inA(r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length);
+        c.buildings = c.buildings.filter(b => !mid(b.r)); for (const n of ['box', 'tree', 'palm', 'tr', 'lp']) if (c[n]) c[n] = c[n].filter(q => !inA(q[0], q[1])); for (const n of ['pave', 'slab', 'clear', 'yard', 'plaza']) if (c[n]) c[n] = c[n].filter(r => !mid(r));
+        if (c.med) c.med = c.med.flatMap(r => { const parts = []; let cur = []; for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10)); for (let k = i === 1 ? 0 : 1; k <= n; k++) { const q = [Math.round(a[0] + (b[0] - a[0]) * k / n), Math.round(a[1] + (b[1] - a[1]) * k / n)]; if (inA(...q)) { if (cur.length > 1) parts.push(cur); cur = []; } else { if (cur.length > 1 && !cur.corner) cur.pop(); cur.push(q); cur.corner = k === n; } } } if (cur.length > 1) parts.push(cur); return parts.map(p => ({ ...r, p: [...p] })); });
+      }
+      for (const [n, w, one, pts] of l.lines || []) {
+        const W = pts.map(Q); let cur = null, at = null; const put = () => { if (cur?.length > 1) cells.get(at)?.roads.push({ p: cur.map(p => p.map(T)), w, k: 'r', x: 1, ...(n ? { n } : {}), ...(one ? { o: 1 } : {}) }); };
+        for (let i = 1; i < W.length; i++) { const a = W[i - 1], b = W[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (let k = 1; k <= n; k++) { const p = [a[0] + (b[0] - a[0]) * (k - 1) / n, a[1] + (b[1] - a[1]) * (k - 1) / n], q = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], c = key((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); if (c !== at) { put(); cur = [p]; at = c; } else if (k > 1) cur.pop(); cur.push(q); } } put();
+      }
+      const near = new Set(A.map(p => key(...p))); near.add(key(...m)); if (l.wipe) { const X = A.map(p => p[0]), Y = A.map(p => p[1]); for (let x = Math.min(...X); x <= Math.max(...X); x += 10) for (let z = Math.min(...Y); z <= Math.max(...Y); z += 10) if (inPoly(x, z, A)) near.add(key(x, z)); } for (const k of near) { const c = cells.get(k); if (!c) continue; (c.zone ||= []).push(A.map(p => p.map(T))); if (l.bare) (c.bare ||= []).push(A.map(p => p.map(T))); }
       for (const z of l.zones || []) { const W = z.map(Q), M = W.reduce((a, p) => [a[0] + p[0] / W.length, a[1] + p[1] / W.length], [0, 0]); for (const k of new Set([...W, M].map(p => key(...p)))) { const c = cells.get(k); if (c) (c.zone ||= []).push(W.map(p => p.map(T))); } }
       for (const z of l.clear || []) { const W = z.map(Q); for (const k of new Set([...W, W.reduce((a, p) => [a[0] + p[0] / W.length, a[1] + p[1] / W.length], [0, 0])].map(p => key(...p)))) { const c = cells.get(k); if (c) (c.clear ||= []).push(W.map(p => p.map(T))); } }
       for (const z of l.ponds || []) {
