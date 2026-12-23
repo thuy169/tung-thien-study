@@ -14,7 +14,7 @@ Quy tắc khi dựng: **ảnh thực tế → OpenStreetMap → đề bài**. Ng
 | Từng ngôi nhà trên các phố đã đi xem | Xem Street View rồi ghi lại từng nhà: số tầng, màu, mái, cửa, biển | `tools/survey/pho-*.mjs`, `tools/survey/dt416-son-loc.mjs` |
 | Khu 600 × 600 m quanh trường mới: 630 nhà, 38 ngõ, sân, vườn, hồ, cây, tường | Đo bằng mắt trên ảnh vệ tinh và Street View (tháng 5/2026), chỉ lấy con số | `tools/school-vicinity.json`, `client/js/schoollake.js`, `client/js/schoolshops.js` |
 | Công trình dựng riêng | Mặt bằng từ OpenStreetMap, phần trên theo ảnh | `client/js/heritage/`, `client/js/citadel.js`, `client/js/landmarks.js` |
-| Khuôn viên trường mới | Bản vẽ tổng mặt bằng của trường và ranh giới khu đất 34.594,8 m² | `client/js/world.js`, các tệp `campus*.js` |
+| Khuôn viên trường mới | Mặt bằng và phối cảnh trên biển dự án "Xây dựng trường THPT Tùng Thiện" (Street View, 5/2026), ranh giới khu đất 34.594,8 m² | `client/js/campusplan.js`, `client/js/world.js`, các tệp `campus*.js` |
 
 | Cây, ruộng, nước, thời tiết | Ruộng, ao, sông, hàng cây lấy vị trí từ OpenStreetMap; loài cây, mùa lúa, màu nước theo ảnh và hiểu biết chung | `client/js/trees.js`, `fields.js`, `water.js`, `weather.js`, `season.js` |
 
@@ -69,23 +69,20 @@ Có một chỗ duy nhất đổi qua lại giữa kinh vĩ độ và tọa đ�
 
 ### Khuôn viên trường mới: bảng số liệu
 
-Vị trí, chiều dài, chiều rộng và hướng lấy từ bản vẽ tổng mặt bằng của trường. Chiều cao mỗi tầng 3,60 m, nền tầng một cao hơn sân 0,30 m. Hướng là hướng mặt trước, tính từ Bắc thật theo chiều kim đồng hồ.
+Từ ngày 23/12/2026 khuôn viên theo **biển dự án** dựng ven ĐT 416, phía nam đầu Ngõ 183 (Street View, tháng 5/2026, điểm 21.1090994 ; 105.4885221). Mặt bằng trên biển được nắn thẳng theo ranh giới khu đất rồi đo bằng mắt, sai số khoảng 1–2 m; hình dáng, số tầng, màu và cổng theo các phối cảnh trên cùng biển. Trên biển trục trường lệch khoảng 2–3° so với cạnh phía bắc khu đất; trong game hai hướng này song song. Chiều cao mỗi tầng 3,60 m, nền tầng một cao hơn sân 0,30 m (tự chọn).
 
-| Công trình | Dài × rộng (m) | Tầng | Cao (m) | Dáng | Hướng |
-|---|---|---|---|---|---|
-| Khối 2 – Thư viện | 36,9 × 10, đầu tròn bán kính 5 | 4 | 15,6 | Thẳng | 231° (Tây Nam) |
-| Khối 3 – Lớp 12 | 57,8 × 10, đầu tròn bán kính 5 | 4 | 15,6 | Cánh cung, bán kính 97,7 | 54° (Đông Bắc) |
-| Khối 4 – Hiệu bộ, Hội trường | 42 × 11 | 4 | 15,6 | Thẳng | 128,7° (Đông Nam) |
-| Khối 5 – Lớp 10–11 | 57,8 × 10, đầu tròn bán kính 5 | 4 | 15,6 | Cánh cung, bán kính 97,7 | 203,4° (Nam Tây Nam) |
-| Sảnh tròn | Bán kính 9,5 (276 m²) | 4 | 16,0; tính cả chữ khoảng 18,2 | Tròn, lam đứng màu cam, kính | 128,7° (Đông Nam) |
-| Khối 6 – Nhà đa năng | 20 × 22 | 1 | Mép mái 9,3; đỉnh 13,7 | Mái vòm bán kính 16 | 38,7° (Đông Bắc) |
-| Nhà ăn | 14 × 22 | 1 | 5,25 | Thẳng | 38,7° (Đông Bắc) |
+| Công trình | Dài × rộng (m) | Tầng | Dáng |
+|---|---|---|---|
+| Dãy A (lớp 10–11) và Dãy B (lớp 12, phòng bộ môn) | Phần thẳng 61 × 11,4; phần trước chéo 45° dài 23, đầu tròn bán kính 5,7 | 4 | Đối xứng nhau, cách nhau 41 m |
+| Nhà hiệu bộ | 30 × 40, có hai ô sân trong | 4 | Mặt trước cong bán kính 27 m, cột trắng, lam đứng màu gạch, chữ đỏ trên mái |
+| Khối bộ môn (thư viện, phòng thí nghiệm, tin học) | 29,6 × 15 | 4 | Chéo 45°, phía sau Dãy A |
+| Nhà đa năng, tầng một là nhà ăn | 36,4 × 16 | Cao bằng 4 tầng | Chéo 45°, phía sau Dãy B |
+| Nhà xe | 82 × 6,8 (hai dãy) và 62 × 6,8 | 1 | Mái xanh nhạt, dọc hàng rào phía bắc |
 
-- Gian: Khối 3 và 5 có hai cầu thang 3,6 m, các phòng rộng 6,96–8,93 m, khu vệ sinh 3,6 m; Khối 2 ba phòng 8,69 m; Khối 4 ba phòng 9,20 m.
-- Màu: tường trắng, tường hành lang màu kem, lam cam ở Khối 3, 5 và sảnh, lam nâu ở Khối 2, tím ở Khối 6, mái xám, pin mặt trời xanh trên Khối 3 và 5. Lan can: tường trắng cao 1,05 m và tay vịn thép.
-- Sân: sân trường 76 × 58, cột cờ 11 m, bóng rổ 28 × 15, bóng chuyền 18 × 9, sân bóng 69 × 49 có đường chạy, vườn bậc thang 88 × 17, hồ 26.091 m², hai nhà xe học sinh 56,2 × 3,6.
-- Cổng chính rộng 13,9 m, nhìn hướng 142°; cổng phụ C rộng 8,2 m, nhìn hướng 38,7°.
-- Cây: 150 cây (xà cừ, sấu, bàng, phượng, bằng lăng, cau vua), 12 bồn gạch.
+- Sân: sân bóng 54 × 36 tính cả đường chạy, xoay 45°; bóng rổ 28 × 15; cổng chính rộng 14 m trên trục giữa, bên trái là tường biển tên, bên phải là mái che bốt bảo vệ; cổng phụ C rộng 8,2 m ra Ngõ 183.
+- Màu: tường và lan can trắng chạy liền, mái vòm tôn xanh trên các phòng, tháp thang màu gạch, lối đi màu cát.
+- Biển **không** cho biết, nên tự chọn: phòng nào ở đâu và toàn bộ nội thất, sân bóng chuyền, khán đài, trạm bơm, cột cờ, bảng lưu bút, đèn sân, loài cây từng chỗ. Khoảng hình bán nguyệt sau nhà hiệu bộ được hiểu là vườn; bảng chú giải trên biển quá mờ để đọc.
+- Bản vẽ khuôn viên dùng trước ngày này (khối 2–6, sảnh tròn) không còn trong game.
 
 **Không có ảnh của trường đã xây xong.** Kiểu cổng, cửa, hành lang, đồ trong lớp, loài cây ở từng chỗ là đoán theo trường phổ thông Việt Nam thường gặp.
 
@@ -162,7 +159,7 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Sân trước nhà hát | Bản đồ nông hơn ảnh khoảng 8 m | Bản đồ, để không lấn đường |
 | Đường cạnh trường | Đề bài và bản cũ: hai đường 12 m. Ảnh: ĐT 416 rộng khoảng 6–6,5 m, Ngõ 183 (way 737077145) rộng khoảng 3,6 m và cong | Ảnh |
 | Hồ cạnh trường | OpenStreetMap (nhận dạng tự động từ vệ tinh) khác hẳn ảnh | Ảnh |
-| Vị trí trường mới | Biển dự án "Xây dựng trường THPT Tùng Thiện" trên Street View đứng ở phía nam Ngõ 183, đúng khu đất trong game | Giữ nguyên |
+| Trường mới | Biển dự án "Xây dựng trường THPT Tùng Thiện" trên Street View (phía nam Ngõ 183, đúng khu đất trong game) khác bản vẽ dùng trước đây | Theo biển dự án, từ 23/12/2026 |
 | Bệnh viện, doanh trại | Có trên bản đồ | Không ghi tên, chỉ có tường và cây |
 
 ## 7. Trang đã đọc để lấy thông tin

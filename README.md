@@ -2,7 +2,7 @@
 
 Game 3D nhiều người chơi: học sinh vào chung một phòng trong khuôn viên trường THPT Tùng Thiện (Sơn Tây, Hà Nội) và cùng giải câu hỏi ôn thi.
 
-> Khuôn viên được dựng theo **Tổng mặt bằng** và phối cảnh dự án *Xây dựng Trường THPT Tùng Thiện* (khối 2, 3, 4, 5, 6, sảnh tròn, sân S, sân bóng T, vườn H, hồ, cổng 1 và C, nhà xe 8, 9). Đây là bản dựng thủ tục từ ảnh phối cảnh nên tỉ lệ và chi tiết chỉ gần đúng; số liệu bố cục nằm ở đầu `client/js/world.js` (`B4`, `NORTH`, `B2`, `B6`, `PITCH`…).
+> Khuôn viên được dựng theo **mặt bằng và phối cảnh trên biển dự án** *Xây dựng Trường THPT Tùng Thiện* (hai dãy lớp học gấp khúc đối xứng, nhà hiệu bộ mặt cong có sân trong, khối bộ môn, nhà đa năng, sân bóng, vườn, cổng 1 và C, nhà xe). Kích thước đo bằng mắt từ biển nên chỉ gần đúng; số liệu bố cục nằm ở `client/js/campusplan.js`, nguồn và chỗ tự chọn ghi trong `MAP-NGUON-DU-LIEU.md`.
 
 ## Công nghệ
 
@@ -24,8 +24,9 @@ tung-thien-study/
 │  ├─ index.html, css/hud.css
 │  ├─ js/main.js             Khởi động, vòng lặp, nối mạng ↔ HUD
 │  ├─ js/geo.js              Đổi kinh vĩ độ ↔ tọa độ trong game (chỗ duy nhất)
-│  ├─ js/world.js            Khuôn viên: các khối nhà, sảnh tròn, sân, hồ, nội thất, bóng
-│  ├─ js/campus*.js          Chi tiết khuôn viên: cây theo loài, cổng – hàng rào, sảnh tròn, sân – vườn, hành lang – lớp học, phòng chức năng, sân thể thao, nhà xe – khán đài
+│  ├─ js/campusplan.js       Mặt bằng khuôn viên: các khối nhà, sân, vườn
+│  ├─ js/world.js            Vật liệu, nội thất từng phòng, bóng, cổng và hàng rào
+│  ├─ js/campus*.js          Chi tiết khuôn viên: cây theo loài, cổng – hàng rào, sảnh chính, sân – vườn, hành lang – lớp học, phòng chức năng, sân thể thao, nhà xe – khán đài
 │  ├─ js/region.js, town.js  Nạp từng ô bản đồ Sơn Tây quanh người chơi và dựng đường, vỉa hè, nhà, cây
 │  ├─ js/housebits.js, housetiles.js, streetbits.js   Nhà ống, mặt tiền, vỉa hè, cột điện
 │  ├─ js/citadel.js, village.js, landmarks.js, heritage/   Thành cổ, làng Đường Lâm, đình, chùa, nhà thờ, bến xe, chợ

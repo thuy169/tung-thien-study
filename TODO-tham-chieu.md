@@ -8,21 +8,21 @@ Mức ưu tiên: **1** = người Sơn Tây nhìn là biết ngay nếu sai; **2
 
 ## 1. Trường THPT Tùng Thiện, cơ sở mới – `reference/truong-tung-thien/`
 
-Trên ảnh vệ tinh mới nhất chỗ này đang làm đất và trên mạng không có ảnh nào của trường đã xây xong. Toàn bộ khuôn viên đang theo bản vẽ mặt bằng của trường và ranh giới khu đất.
+Trên ảnh vệ tinh mới nhất chỗ này đang làm đất và trên mạng không có ảnh nào của trường đã xây xong. Toàn bộ khuôn viên đang theo mặt bằng và phối cảnh trên biển dự án ven ĐT 416 (Street View, tháng 5/2026) và ranh giới khu đất.
 
 | Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |
 |---|---|---|---|
-| 1 | Cổng chính: trụ, biển tên, cánh cổng, bốt bảo vệ | Ngoài phố Trung Sơn Trầm, cách cổng 15–20 m, nhìn thẳng vào | Theo vị trí trên bản vẽ, kiểu cổng trường phổ thông |
-| 1 | Sảnh tròn: lam che nắng, chữ tên trường, số tầng | Giữa sân trường nhìn thẳng vào sảnh | Theo bản vẽ, màu lam cam |
-| 1 | Hai khối lớp học hình cánh cung (Khối 3 và Khối 5) | Từ sân trường, mỗi khối một ảnh toàn cảnh | Bán kính cong theo bản vẽ, màu tường và lan can chọn theo kiểu trường học |
+| 1 | Biển dự án, chụp gần và thẳng, rõ bảng chú giải số | Ven ĐT 416, ngay phía nam đầu Ngõ 183 | Đã theo mặt bằng và phối cảnh; chưa đọc được chú giải nên tên và công dụng từng khối là tự đặt |
+| 1 | Cổng chính: tường biển tên, cánh cổng, bốt bảo vệ | Ngoài phố Trung Sơn Trầm, cách cổng 15–20 m, nhìn thẳng vào | Theo phối cảnh, kích thước ước lượng |
+| 1 | Mặt cong nhà hiệu bộ: lam, cột, chữ tên trường | Giữa sân trường nhìn thẳng vào | Theo phối cảnh |
+| 1 | Hai dãy lớp học (Dãy A, Dãy B) | Từ sân trường, mỗi dãy một ảnh toàn cảnh | Theo phối cảnh, bên trong tự chọn |
 | 1 | Toàn cảnh từ trên cao (ảnh flycam hoặc phối cảnh) | Trên cao nhìn xuống, thấy cả khu đất | Chưa có |
-| 2 | Khối 2 (thư viện), Khối 4 (hiệu bộ, hội trường), Khối 6 (nhà ăn, nhà đa năng), nhà xe | Mỗi khối một ảnh mặt trước, một ảnh góc | Theo bản vẽ |
+| 2 | Phía sau: khối bộ môn, nhà đa năng, khoảng bán nguyệt sau nhà hiệu bộ | Từ sân bóng nhìn về phía cổng | Mặt sau không có trên biển, chọn theo mặt trước |
 | 2 | Một lớp học và một phòng thí nghiệm bên trong | Đứng cuối lớp nhìn lên bảng | Kiểu lớp học Việt Nam thường gặp |
-| 1 | Biển dự án có phối cảnh trường mới, chụp rõ | Ven ĐT 416, ngay phía nam đầu Ngõ 183 | Chưa so được hết với bản vẽ đang dùng |
 | 2 | Ngôi trường ba tầng hình chữ U ở phía bắc Ngõ 183: tên, cổng, mặt trước | Ven ĐT 416, trước cổng | Khối trắng ba tầng, mái xám xanh, không ghi tên |
 | 2 | Bờ hồ phía bên kia trường và mặt hồ (mùa nào có bèo) | Từ bờ kè của trường nhìn sang | Bờ theo vệ tinh, cây đoán, bèo như trong ảnh vệ tinh |
 | 2 | Nhà trong Ngõ 183 và các ngõ quanh trường | Đi dọc ngõ, chụp hai bên | Vị trí và màu mái theo vệ tinh, mặt tiền đoán |
-| 3 | Vườn bậc thang, hồ, bến thuyền, trạm bơm – bể nước | Tại chỗ | Theo bản vẽ |
+| 3 | Hồ, bến thuyền, trạm bơm – bể nước | Tại chỗ | Không có trên biển, tự đặt |
 
 ## 2. Thành cổ Sơn Tây – `reference/thanh-co/`
 
