@@ -10,6 +10,7 @@ import { loft, panel, curve, sectionXY, sectionXZ } from './shapes.js';
 import { Kit, Rig, Fleet, SKIN, wheel, tube, ball, quad, strip, roundBox, bare, thin, pick, low, lower, midShape, farShape, dyed } from './carlod.js';
 
 import { EAST_LEN, eastPose } from './roads.js';
+import { careful, extent, around, room } from './heed.js';
 
 const lenOf = () => EAST_LEN - 40;   // ĐT416 follows its real, bent line: see roads.js
 // lanes: direction and distance from the middle line (the lane beside the school is too narrow for through traffic); 3.25 m for a car and a motorbike side by side: they pass each other with a hand's breadth
@@ -288,7 +289,7 @@ export class Traffic {
         v.lane = lane;
         v.base = (i / n) * lenOf(lane) + rnd() * (lenOf(lane) / n) * 0.5;   // spacing along the loop
         v.wobble = rnd() * 10;
-        v.hold = 0;      // seconds spent waiting for people in the lane
+        v.hold = 0; v.dodge = 0; v.goal = null; v.wait = 0; v.crash = 0; v.now = v.speed;      // seconds spent waiting for people in the lane; metres to the left of its lane (round a parked vehicle), where it wants to be; how long it waits behind somebody; seconds it stands after a crash; speed
         v.s = 0; v.prevS = null;
         this.vehicles.push(v);
       }
@@ -297,54 +298,51 @@ export class Traffic {
     this.honkT = 0;
   }
 
-  /** time: wall-clock seconds (shared by all players); player: local Player (to stop for / push aside / carry). */
-  update(dt, time, player, audio) {
-    this.honkT -= dt;
+  /** time: wall-clock seconds (shared by all players); player: local Player (to carry); obs: whatever stands or drives in the way (bodies of crash.js). */
+  update(dt, time, player, audio, obs = []) {
+    this.honkT -= dt; const w = Math.max(0, Math.min(5, time - (this.lastT ?? time - dt))); this.lastT = time;      // w: how far the clock went on; dt is cut off when a picture takes long, and whoever stands would creep on
     // 1) place every vehicle from the shared clock, minus the time it spent waiting (local only)
     for (const v of this.vehicles) {
       const L = v.lane;
       const RL = lenOf(L);
       let s = ((v.base + (time - v.hold) * v.speed) % RL + RL) % RL - RL / 2;
       s *= L.dir;
-      const off = L.off + (v === this.riding ? 0 : Math.sin(time * 0.3 + v.wobble) * (L.kind === 'moto' ? 0.06 : 0.05)) + (v.bus ? 0.14 * L.dir : 0), lat = L.c + off;
+      const off = L.off + (v === this.riding ? 0 : Math.sin(time * 0.3 + v.wobble) * (L.kind === 'moto' ? 0.06 : 0.05)) + (v.bus ? 0.14 * L.dir : 0) + v.dodge * L.dir, lat = L.c + off;
       v.along = s; v.lat = lat; v.off = off; v.atEnd = Math.abs(s) > RL / 2 - 18;
       let fx, fz;
       if (L.axis === 'z') { const c = eastPose(s + EAST_LEN / 2); v.nx = c.dz; v.nz = -c.dx; v.x = c.x + v.nx * off; v.z = c.z + v.nz * off; fx = c.dx * L.dir; fz = c.dz * L.dir; }
       else { v.nx = 0; v.nz = 1; v.x = s; v.z = lat; fx = L.dir; fz = 0; }
       v.fx = fx; v.fz = fz;      // unit vector of travel; the vehicle's right-hand side is (-fz, fx)
       v.g.position.set(v.x, 0, v.z);
-      v.yaw = Math.atan2(-fx, -fz); v.g.rotation.y = v.yaw;
+      v.yaw = Math.atan2(-fx, -fz) + (v.tilt || 0); v.g.rotation.y = v.yaw;
       const moved = v.prevS === null ? 0 : Math.abs(s - v.prevS);
       v.moving = moved > 1e-3 && moved < 5; v.prevS = s;
       const spin = moved < 5 ? moved / v.r : 0;
       for (const w of v.wheels) w.rotation.x -= spin;
     }
-    // 2) who has to wait: someone standing in the lane ahead, or the vehicle in front of us waiting
-    const p = player && !this.riding && player.pos.y < 1.5 ? player.pos : null;
+    // 2) who has to wait: someone or something in the lane ahead, or the vehicle in front of us waiting. Whoever stands behind a parked vehicle for a while drives round it.
     for (const v of this.vehicles) {
-      const L = v.lane;
-      let blocked = false, honk = false;
-      if (p) {
-        const ahead = (p.x - v.x) * v.fx + (p.z - v.z) * v.fz, side = Math.abs((p.z - v.z) * v.fx - (p.x - v.x) * v.fz);
-        if (ahead > -v.len / 2 && ahead < v.len / 2 + 3.5 && side < v.halfW + 0.55) { blocked = true; honk = true; }
+      const L = v.lane, half = v.len / 2; let blocked = false, honk = false, near = null, beside = false; if (v.skipT > 0) v.skipT -= dt;
+      if (v.crash > 0) { v.crash -= dt; v.hold += w; v.now = 0; for (const o of obs) if (Math.hypot(o.x - v.x, o.z - v.z) < 12) careful(v, o); continue; }
+      for (const o of obs) {
+        if (v.skipT > 0 && o.hl > 0.5 && Math.hypot(o.vx || 0, o.vz || 0) < 0.5) continue; if (Math.abs(o.x - v.x) > 24 || Math.abs(o.z - v.z) > 24) continue; const e = extent(o, v.x, v.z, v.fx, v.fz); if (v.goal !== null && e.a1 > -half - 1.2 && e.a0 < half + 6 && o.who !== 'foot' && Math.hypot(o.vx || 0, o.vz || 0) < 0.5 && e.l0 - v.dodge < v.halfW + 0.3 && e.l1 - v.dodge > -v.halfW - 0.3) beside = true;
+        if (e.a1 < -half || e.a0 > half + 3.5 || e.l0 > v.halfW + 0.25 || e.l1 < -v.halfW - 0.25 || !careful(v, o)) continue; blocked = true; honk ||= o.who === 'foot' || o.who === 'me'; if (!near || e.a0 < near.e.a0) near = { o, e };
       }
-      if (!blocked) for (const o of this.vehicles) {
-        if (o === v || o.lane !== L) continue;
+      v.wait = near ? v.wait + dt : 0; let k = 1; if (near && (v.goal === null || Math.abs(v.goal - v.dodge) < 0.15) && v.wait > 2.5 && near.o.who !== 'foot' && Math.hypot(near.o.vx || 0, near.o.vz || 0) < 0.5) { const d = around(near.e, v.halfW, v.dodge); if (d !== null && room(v, this.vehicles, d, v.halfW, v.wait)) { v.goal = d; v.past = near.o.key; } }
+      if (near && v.wait > 20 && near.o.hl > 0.5 && Math.hypot(near.o.vx || 0, near.o.vz || 0) < 0.5) { v.skipT = 12; v.wait = 0; }      // the last way out: straight through it, better than a street that stands for ever
+      if (v.goal !== null) {
+        const off = v.goal - v.dodge; if (near && Math.abs(off) > 0.15 && near.e.a0 > half + 0.4) { blocked = false; k = 0.12; } else if (!near) k = 0.45; if (v.goal && !beside && !near) v.goal = 0;
+        const step = Math.max(-1.3 * dt, Math.min(1.3 * dt, off)); v.dodge += step; v.tilt = (v.tilt || 0) + ((dt > 0 ? Math.atan2(step / dt, 4) : 0) - (v.tilt || 0)) * Math.min(1, dt * 5); if (v.goal === 0 && Math.abs(v.dodge) < 0.01) { v.dodge = 0; v.goal = null; v.past = ''; }
+      } else if (v.tilt) v.tilt = Math.abs(v.tilt) < 0.002 ? 0 : v.tilt * (1 - Math.min(1, dt * 5));
+      let give = false; if (!blocked) for (const o of this.vehicles) {
+        if (o === v) continue; if (o.lane !== L) { if (Math.abs(o.dodge) > 0.3 && v.goal === null && Math.abs(o.x - v.x) < 16 && Math.abs(o.z - v.z) < 16) { const e = extent({ x: o.x, z: o.z, fx: o.fx, fz: o.fz, hl: o.len / 2, hw: o.halfW }, v.x, v.z, v.fx, v.fz); if (e.a1 > half && e.a0 < half + 7 && e.l0 < v.halfW + 0.2 && e.l1 > -v.halfW - 0.2) give = true; } continue; }      // somebody drives round a parked vehicle and comes over to this side
         const gap = (o.along - v.along) * L.dir;   // > 0: o is in front of us
         if (gap > 0 && gap < (o.len + v.len) / 2 + 2.2) { blocked = true; break; }
       }
+      v.give = give ? (v.give || 0) + dt : 0; if (give && v.give < 7) blocked = true; if (blocked) k = 0; v.hold += w * (1 - k); v.now = v.speed * k;
       if (blocked) {
-        v.hold += dt;
         if (honk && this.honkT <= 0 && audio?.honk) { audio.honk(L.kind === 'moto'); this.honkT = 2.5; }
       }
-    }
-    // 3) never walk through a vehicle: push the player out of its body
-    if (p) for (const v of this.vehicles) {
-      let a = (p.x - v.x) * v.fx + (p.z - v.z) * v.fz, l = (p.z - v.z) * v.fx - (p.x - v.x) * v.fz;     // along the vehicle, and to its right
-      const ea = v.len / 2 + 0.3 - Math.abs(a), el = v.halfW + 0.3 - Math.abs(l);
-      if (ea <= 0 || el <= 0) continue;
-      if (el < ea) l = Math.sign(l || 1) * (v.halfW + 0.3); else a = Math.sign(a || 1) * (v.len / 2 + 0.3);
-      p.x = v.x + v.fx * a - v.fz * l; p.z = v.z + v.fz * a + v.fx * l;
     }
   }
 

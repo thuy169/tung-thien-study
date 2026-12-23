@@ -63,6 +63,9 @@ export class Graphics {
     if (this.composer) { this.composer.setPixelRatio(this.pixelRatio); this.composer.setSize(w, h); }
   }
 
+  /** Programs for everything in the scene, ready before it is seen (also for the picture that the effects are laid over). */
+  compile() { const r = this.renderer, t = this.composer ? this.composer.renderTarget1 : null, was = r.getRenderTarget(); r.setRenderTarget(t); r.compile(this.scene, this.camera); r.setRenderTarget(was); }
+
   render() {
     const r = this.renderer, every = QUALITY[this.quality].shadowEvery || 1, s = this.sum; r.info.reset();
     r.shadowMap.autoUpdate = every === 1; if (every > 1 && ++this.frame % every === 0) r.shadowMap.needsUpdate = true;      // a shadow one frame late is not seen, but drawing it costs as much as the picture

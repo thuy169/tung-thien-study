@@ -73,7 +73,8 @@ export class MiniMap {
       if (pol.state === 'chase') dot(at(pol.x, pol.z, true), 4.2, blink ? '#ff3b30' : '#3d8bff');
     }
     for (const b of c.bikes()) dot(at(b.x, b.z, b.mine), b.mine ? 3.4 : 2, b.mine ? '#b06cff' : '#9aa3ad', b.mine ? '#fff' : null);
-    if (rg?.ready) for (const q of rg.places) if (!q.fuel) dot(at(q.x, q.z), 2.4, '#d7261e');
+    for (const b of c.cars?.() || []) { const q = at(b.x, b.z, b.mine); dot(q, b.tow ? 5 : b.mine ? 3.6 : 2.2, b.tow ? '#e8730c' : b.bad ? '#e0342b' : b.mine ? '#b06cff' : '#9aa3ad', b.mine || b.tow ? '#fff' : null); }      // own vehicles (red: broken), those of the others, tow trucks
+    if (rg?.ready) for (const q of rg.places) if (q.garage) { const w = at(q.x, q.z, c.needGarage?.()); if (w) { dot(w, 6, '#e8730c'); g.fillStyle = '#fff'; g.font = `bold ${7.5 * PX}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('G', w[0], w[1] + PX * 0.5); } } else if (!q.fuel) dot(at(q.x, q.z), 2.4, '#d7261e');
     if (rg?.ready) { const low = c.lowFuel?.(); for (const q of rg.places) if (q.fuel) { const w = at(q.x, q.z, low); if (!w) continue; dot(w, 6.4, low && blink ? '#ffd21f' : q.fuel); g.fillStyle = low && blink ? '#1d1f22' : '#fff'; pumpIcon(g, w[0], w[1], 4 * PX); } }      // petrol stations; with little petrol left they stay on the rim
     for (const o of c.others()) dot(at(o.x, o.z, true), 3.4, o.color || '#4cd964');
     const j = c.jobs()?.job, to = j && (j.stage ? j.to : j.from);
@@ -86,7 +87,7 @@ export class MiniMap {
     // where you are: landmark, street or ward
     this.nameT -= gone; if (this.at && Math.hypot(px - this.at[0], pz - this.at[1]) > 30) this.nameT = 0; this.at = [px, pz];
     if (this.nameT <= 0) {
-      this.nameT = 0.5; const best = placeName(c.world, rg, px, pz);
+      this.nameT = 0.5; const time = c.clock?.(), best = (time ? time + ' · ' : '') + placeName(c.world, rg, px, pz);
       if (best !== this.street) this.label.textContent = this.street = best;
     }
   }

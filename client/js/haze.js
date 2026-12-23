@@ -22,28 +22,29 @@ export const REACH = { low: 0, medium: 700, high: 950, ultra: 950 };
   }
 }
 const soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, blend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-/** How thick a winter morning's mist is (0..1): full until half past six, gone at nine. */
-export const mistAt = (d = new Date()) => 1 - soft(6.5, 9, d.getHours() + d.getMinutes() / 60);
+/** How thick a winter morning's mist is at an hour of the game (0..1): it rises before dawn, is thickest until half past six and gone at nine. */
+export const mistAt = (h) => soft(3.6, 5.2, h) * (1 - soft(6.5, 9, h));
 
 export class Haze {
   constructor(lighting) {
     this.L = lighting; this.m = 0; this.t = 0; this.version = 0; lighting.scene.fog = new THREE.Fog(0xffffff, 80, 335); this.veil = this.disc = this.dome = null;
   }
   /** Thickness of the mist now; chosen by hand in the settings it stays. */
-  thick(d) { return this.L.weather !== 'fog' ? 0 : loadSettings().weather === 'fog' ? 1 : mistAt(d); }
+  thick() { return this.L.weather !== 'fog' ? 0 : this.byHand ? 1 : mistAt(this.L.hour); }
   get rise() { return SUN.w; }
   get grey() { return this.L.weather === 'drizzle' || this.m > 0.5; }
   /** The colour of the haze in a direction (length 1). */
   at(x, y, z, out = new THREE.Color()) { const s = (0.5 + 0.5 * (x * SUN.x + y * SUN.y + z * SUN.z)) ** 4; return out.setRGB(BASE.x + GLOW.x * s, BASE.y + GLOW.y * s, BASE.z + GLOW.z * s); }
   /** Colours, reach, sky and sunlight for the preset and the weather. */
-  apply(d) {
-    const L = this.L, p = L.preset, rain = L.weather === 'drizzle', m = this.m = this.thick(d), k = rain ? 1 : Math.sqrt(m), dark = p.lamps > 0, e = 1 / p.exposure, f = L.scene.fog;
-    const dull = dark ? [[0.1, 0.122, 0.17], [0, 0, 0]] : rain ? [[0.5 * e, 0.535 * e, 0.555 * e], [0, 0, 0]] : [[0.48 * e, 0.5 * e, 0.515 * e], [0.5 * e, 0.28 * e, 0.08 * e]], B = blend(p.haze, dull[0], k), G = blend(p.glow, dull[1], k);
+  apply() { this.byHand = loadSettings().weather === 'fog'; const p = this.L.preset; this.tint(); this.version++; this.front(this.L.weather === 'drizzle' ? 1 : this.m, this.m > 0.6 && p.dark < 0.3, p); }
+  /** Colours and strength alone, cheap enough for every frame. */
+  tint() {
+    const L = this.L, p = L.preset, rain = L.weather === 'drizzle', m = this.m = this.thick(), k = rain ? 1 : Math.sqrt(m), e = 1 / p.exposure, f = L.scene.fog;
+    const night = 1 - 0.62 * p.deep, day = rain ? [[0.5 * e, 0.535 * e, 0.555 * e], [0, 0, 0]] : [[0.48 * e, 0.5 * e, 0.515 * e], [0.5 * e, 0.28 * e, 0.08 * e]], low = 0.35 + 0.65 * soft(-1, 9, p.el), dull = [blend(day[0].map(v => v * low), [0.1 * night, 0.122 * night, 0.17 * night], p.dark), blend(day[1].map(v => v * low), [0, 0, 0], p.dark)], B = blend(p.haze, dull[0], k), G = blend(p.glow, dull[1], k);
     [BASE.x, BASE.y, BASE.z] = B; [GLOW.x, GLOW.y, GLOW.z] = G; SUN.x = L.sunDir.x; SUN.y = L.sunDir.y; SUN.z = L.sunDir.z; SUN.w = rain ? 0 : 0.9 * m;
     f.color.setRGB(...B); const r = m ** 0.6; f.near = rain ? 26 : 110 + (5 - 110) * r; f.far = rain ? 205 : 335 + (105 - 335) * r;
     const R = REACH[L.quality] || 0, wide = R && !rain ? (1 - r) ** 2 : 0; f.near += 40 * wide; f.far += (R - 350) * wide; f.rise = SUN.w; GLOW.w = wide;      // the wide view of clear days: none in drizzle and thick mist, it opens while the last mist goes
     L.sky.visible = !rain && m < 0.985; L.scene.background = L.sky.visible ? null : f.color; L.sun.intensity = p.sunI * (rain ? 0.18 : 1 - 0.82 * m); L.hemi.intensity = p.hemiI * (rain ? 1.5 : 1 + 0.5 * m);
-    this.version++; this.front(rain ? 1 : m, m > 0.6 && !dark, p);
   }
   /** The veil before the sky (all of it in drizzle, less and less while mist thins out) and the disc of the sun in thick mist; in thinner mist the sun of the sky shines through. */
   front(m, sun, p) {
@@ -64,11 +65,10 @@ export class Haze {
     this.m = this.thick(); if (!this.grey) return this.L.envScene; if (!this.dome) { const g = new THREE.SphereGeometry(50, 16, 12); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); this.dome = new THREE.Scene(); this.dome.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, side: THREE.BackSide }))); }
     const g = this.dome.children[0].geometry, P = g.attributes.position, C = g.attributes.color; for (let i = 0; i < P.count; i++) C.setXYZ(i, ...this.overcast(P.getY(i) / 50)); C.needsUpdate = true; return this.dome;
   }
-  overcast(y) { const p = this.L.preset, v = (p.lamps > 0 ? 0.08 : 0.66 / p.exposure) * (y < -0.02 ? 0.22 : 0.9 + 0.55 * y); return [v * 0.96, v, v * 1.03]; }
+  overcast(y) { const p = this.L.preset, v = (0.08 * (1 - 0.6 * p.deep) * p.dark + 0.66 / p.exposure * (0.35 + 0.65 * soft(-1, 9, p.el)) * (1 - p.dark)) * (y < -0.02 ? 0.22 : 0.9 + 0.55 * y); return [v * 0.96, v, v * 1.03]; }
   update(dt, focus) {
     for (const o of [this.veil, this.disc]) if (o?.visible) { o.position.set(focus.x, focus.y, focus.z); if (o === this.disc) o.position.addScaledVector(this.L.sunDir, 865); }
-    if ((this.t -= dt) > 0) return; this.t = 2; wetGround(this.L.world.root, this.L.weather === 'drizzle'); if (this.L.weather !== 'fog' || Math.abs(this.thick() - this.m) < 0.004) return;
-    const was = this.grey; this.apply(); if (this.grey !== was) this.L.setPreset(this.L.presetName);
+    if ((this.t -= dt) > 0) return; this.t = 2; wetGround(this.L.world.root, this.L.weather === 'drizzle');
   }
 }
 /** The sun through mist: a yellow disc with a wide pale glow. */

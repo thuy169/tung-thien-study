@@ -27,6 +27,7 @@ export class Player {
     this.holdBall = -1;          // index of the ball held in the hands (-1 = none)
     this.tray = null;            // canteen tray: list of food ids, or null
     this.airborne = false; this.vy = 0;
+    this.onHit = null; this.decks = null; this.broken = false; this.jolt = 0;      // crash.js: called with the speed lost at a wall; height of the vehicles one can stand on; too damaged to drive; the picture shakes
     this.joy = null; this.touch = false;   // phones: thumb stick { x, z, m }, and no mouse to lock
     this.camera.rotation.order = 'YXZ';
 
@@ -103,7 +104,8 @@ export class Player {
     else if (!inWater(p.x, z)) p.z = z; else if (!inWater(x, p.z)) p.x = x; else { p.x = x; p.z = z; }
   }
 
-  teleport(x, y, z, yaw) { this.onTeleport?.(); if (this.ride) { this.ride = null; this.onLeaveRide?.(); } this.seat = -1; this.ground = false; this.pos.set(x, y, z); this.footY = this.hull = undefined; this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; if (yaw !== undefined) this.yaw = yaw; }
+  /** quiet: only into a vehicle that stands here, no journey (a chase goes on). */
+  teleport(x, y, z, yaw, quiet) { if (!quiet) this.onTeleport?.(); if (this.ride) { this.ride = null; this.onLeaveRide?.(); } this.seat = -1; this.ground = false; this.pos.set(x, y, z); this.footY = this.hull = undefined; this.vel.set(0, 0, 0); this.airborne = false; this.vy = 0; if (yaw !== undefined) this.yaw = yaw; }
 
   update(dt) {
     const k = this.keys;
@@ -128,6 +130,7 @@ export class Player {
     this.tilt += ((this.wheelie ? 1 : 0) - this.tilt) * Math.min(1, dt * 6);
 
     if (this.seat < 0 && !this.ground) {
+      const came = rolling, floor = (x, z, y) => (this.bike || !this.decks ? this.world.heightAt(x, z, y) : Math.max(this.world.heightAt(x, z, y), this.decks(x, z, y)));
       const fwd = this.forward();
       const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
       const wish = new THREE.Vector3().addScaledVector(fwd, mz).addScaledVector(right, mx);
@@ -135,12 +138,12 @@ export class Player {
       const shift = k.has('ShiftLeft') || k.has('ShiftRight');
       const speed = this.bike ? (this.vehSpeed ? this.vehSpeed[shift ? 1 : 0] : (shift ? 8.5 : 6.2) * this.bikeBoost) : (shift ? 4.3 : 2.3 * (joy ? joy.m : 1)) * (this.walkBoost || 1);
       const accel = this.bike ? (this.vehSpeed ? (wish.lengthSq() > 0 ? 1.5 : 2.4) : wish.lengthSq() > 0 ? 2.6 : 1.8) : wish.lengthSq() > 0 ? 12 : 10;
-      if (this.bike && this.noFuel) this.coast(dt, fwd, mz);
+      if (this.bike && (this.noFuel || this.broken)) this.coast(dt, fwd, mz);
       else {
         this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, accel * dt);
         this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, accel * dt);
       }
-      const before = this.pos.clone(); this.sx = this.sz = 0;
+      const before = this.pos.clone(); 
       // sub-steps of ≤ 6 cm so a low frame rate can never tunnel through a thin wall
       const stepLen = Math.hypot(this.vel.x, this.vel.z) * dt, n = Math.max(1, Math.ceil(stepLen / (this.bike && this.vehSpeed ? 0.14 : 0.06)));
       let foot = this.airborne ? this.pos.y : Math.max(this.pos.y, this.footY ?? -1e9);      // the ground under the feet, followed step by step: somebody fast would otherwise be under a rising road (a bridge) before anybody looks where it is
@@ -153,11 +156,12 @@ export class Player {
       // slide along walls: drop the velocity part that pushes into what we hit
       const realX = dt > 0 ? (this.pos.x - before.x) / dt : 0, realZ = dt > 0 ? (this.pos.z - before.z) / dt : 0;
       if (dt > 0 && Math.hypot(realX - this.vel.x, realZ - this.vel.z) > 0.05) {
-        this.vel.x = realX; this.vel.z = realZ; const s = Math.hypot(this.sx, this.sz);
-        // being pushed off a kerb (keepOff) is no speed: a standing car whose driver looks round must not roll away. Only what still drives into the kerb is lost.
-        if (s > 1e-6) { this.vel.x -= this.sx / dt; this.vel.z -= this.sz / dt; const nx = this.sx / s, nz = this.sz / s, into = this.vel.x * nx + this.vel.z * nz; if (into < 0) { this.vel.x -= nx * into; this.vel.z -= nz * into; } }
+        const ax = this.vel.x, az = this.vel.z;
+        // being pushed off a kerb or a wall is no speed: a standing car whose driver looks round must not roll away. Only what still drives into it is lost (and only what the vehicle had before is a blow: somebody may keep pushing against a wall).
+        if (this.bike) { const cx = realX - ax, cz = realZ - az, l = Math.hypot(cx, cz), nx = cx / l, nz = cz / l, into = -(ax * nx + az * nz); if (into > 0) { this.vel.x += nx * into; this.vel.z += nz * into; const lost = Math.min(into, came); if (lost > 2) this.onHit?.(lost); } }
+        else { this.vel.x = realX; this.vel.z = realZ; }
       }
-      const h = this.bike && !this.airborne ? foot : this.world.heightAt(this.pos.x, this.pos.z, this.pos.y);
+      const h = this.bike && !this.airborne ? foot : floor(this.pos.x, this.pos.z, this.pos.y);
       // jump (Space) — only from the ground, and not again until the key is released
       if (this.enabled && k.has('Space') && !this.airborne && !this.jumpHeld && !this.bike) {
         this.airborne = true; this.vy = 5.2; this.jumpHeld = true; this.onJump?.();
@@ -170,7 +174,7 @@ export class Player {
         this.pos.y += this.vy * dt;
         // head against a ceiling / overhang
         if (this.vy > 0 && this.world.coll.pointBlocked(this.pos.x, this.pos.y + 1.72, this.pos.z, 0)) this.vy = 0;
-        const g = this.world.heightAt(this.pos.x, this.pos.z, this.pos.y);
+        const g = floor(this.pos.x, this.pos.z, this.pos.y);
         if (this.pos.y <= g) { this.pos.y = g; this.airborne = false; if (this.vy < -3) this.onLand?.(); this.vy = 0; }
       } else {
         // follow stairs/ramps closely
@@ -199,17 +203,22 @@ export class Player {
     this.world.coll.resolve(this.pos, RADIUS, feet + 0.36, feet + 1.66);
     if (this.bike) this.keepOff(feet); else this.hull = undefined;
   }
-  /** Kerbs that no vehicle gets over (c.veh): the whole length of it stays outside, not just the spot where the rider sits. */
+  /** Kerbs that no vehicle gets over (c.veh), and walls: the whole length of it stays outside, not just the spot where the rider sits. */
   keepOff(feet) {
-    const p = this.pos, L = this.vehCar ? 1.45 : 0.6, r = this.vehCar ? 0.85 : 0.3, q = this.tip ||= new THREE.Vector3(), x0 = p.x, z0 = p.z;
+    const p = this.pos, L = this.vehCar ? 1.45 : 0.6, r = this.vehCar ? 0.85 : 0.3, q = this.tip ||= new THREE.Vector3();
     if (this.hull === undefined) this.hull = this.yaw = this.fitYaw(this.vehCar) ?? this.yaw;      // just got on
-    // turned in small steps: a nose that jumped over the middle of a thin kerb would be pushed to its far side and wedge the car
-    const turn = Math.atan2(Math.sin(this.yaw - this.hull), Math.cos(this.yaw - this.hull)), n = Math.max(1, Math.ceil(Math.abs(turn) / 0.12));
-    for (let i = 1; i <= n; i++) {
-      const a = this.hull + turn * i / n, fx = -Math.sin(a), fz = -Math.cos(a);
-      for (let k = 0; k < 2; k++) for (const s of [0, L, -L]) { q.set(p.x + fx * s, feet, p.z + fz * s); const x = q.x, z = q.z; this.world.coll.resolve(q, r, feet + 0.05, feet + 1.66, true); p.x += q.x - x; p.z += q.z - z; }
-    }
-    this.hull = this.yaw; this.sx = (this.sx || 0) + p.x - x0; this.sz = (this.sz || 0) + p.z - z0;
+    /** Pushes nose, middle and tail off kerbs and walls for the direction a; how far (move: really). */
+    const push = (a, move) => {
+      const fx = -Math.sin(a), fz = -Math.cos(a); let far = 0; for (const s of [0, L, -L]) {
+        q.set(p.x + fx * s, feet, p.z + fz * s); const x = q.x, z = q.z, in_ = this.vehCar && s ? s * 0.12 : 0; this.world.coll.resolve(q, r, feet + 0.05, feet + 1.66, true);
+        if (this.vehSpeed) { q.x -= fx * in_; q.z -= fz * in_; this.world.coll.resolve(q, this.vehCar ? 0.72 : r, feet + 0.36, feet + 1.4); q.x += fx * in_; q.z += fz * in_; }
+        far = Math.max(far, Math.hypot(q.x - x, q.z - z)); if (move) { p.x += q.x - x; p.z += q.z - z; }
+      } return far;
+    };
+    push(this.hull, true); push(this.hull, true);
+    // turned in small steps: a nose that jumped over the middle of a thin kerb would be pushed to its far side and wedge the car. Where there is no room to turn, the vehicle stays as it stands; the view goes on alone.
+    const turn = Math.atan2(Math.sin(this.yaw - this.hull), Math.cos(this.yaw - this.hull)), n = Math.max(1, Math.ceil(Math.abs(turn) / 0.06)), h0 = this.hull;
+    if (Math.abs(turn) > 1e-6) for (let i = 1; i <= n; i++) { const a = h0 + turn * i / n, x = p.x, z = p.z; for (let k = 0; k < 4; k++) if (push(a, true) < 0.01) break; if (Math.hypot(p.x - x, p.z - z) > 0.16 || push(a, false) > 0.03) { p.x = x; p.z = z; break; } this.hull = a; }
   }
   /** The direction nearest to where the player looks in which a vehicle fits here between the kerbs; undefined: in none. */
   fitYaw(car) {

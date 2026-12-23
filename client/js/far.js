@@ -357,7 +357,7 @@ export class Ring {
   /** Once per tick: the way ahead, the lamps, and what is left far behind. */
   tick(x, z, look) {
     const now = performance.now(), dt = (now - this.at) / 1000; if (this.eye && dt > 0.05) { const dx = (x - this.eye[0]) / dt, dz = (z - this.eye[1]) / dt; this.run = Math.hypot(dx, dz) < 500 ? [(this.run[0] + dx) / 2, (this.run[1] + dz) / 2] : [0, 0]; } this.eye = [x, z]; this.at = now; if (look) { const l = Math.hypot(look[0], look[1]) || 1; this.way = [look[0] / l, look[1] / l]; }
-    const on = (this.world.lampMaterial?.emissiveIntensity || 0) > 0; if (SKIN && on !== this.lamps) { this.lamps = on; const m = SKIN.mat; m.emissive.setScalar(on ? 0.85 : 0); m.emissiveMap = on ? SKIN.lit : null; m.needsUpdate = true; }
+    const glow = Math.min(1, (this.world.lampMaterial?.emissiveIntensity || 0) / 6), on = glow > 0; if (SKIN) { SKIN.mat.emissive.setScalar(0.85 * glow); if (on !== this.lamps) { this.lamps = on; const m = SKIN.mat; m.emissiveMap = on ? SKIN.lit : null; m.needsUpdate = true; } }
     const R = this.R, [X, Z] = this.soon(x, z), d = (c, x, z) => c.site ? this.gapSite(x, z) : this.region.gap(c, x, z); for (const [k, c] of this.cells) if (!R || (d(c, x, z) > R + KEEP && d(c, X, Z) > R + KEEP)) { this.drop(k); if (R) break; } if (!R) this.job = null;
   }
   /** After a jump: everything out of reach at once. */

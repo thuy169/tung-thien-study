@@ -15,7 +15,7 @@ const FADE = [17, 25, 48];      // degrees: on the way up red goes first, blue l
 /** Colour of the sky (linear, before exposure) in a direction of length 1. On the horizon it is exactly the haze of haze.js (Haze.at), so that streets and hills fade into it without an edge;
  *  above it the band where the sun went down (glow, then band), overhead the deep blue (top). p = the preset, sun = direction of the sun. */
 export function dusk(p, sun, x, y, z, out = [0, 0, 0]) {
-  const h = Math.hypot(x, z) || 1, s = (0.5 + 0.5 * (x * sun.x + z * sun.z) / h) ** 4, e = Math.asin(Math.max(0, Math.min(1, y))) * 57.296, b = Math.exp(-((e / 6.5) ** 1.4)), c = (e / 5 * Math.exp(1 - e / 5)) ** 2;
+  p = p.night; const h = Math.hypot(x, z) || 1, s = (0.5 + 0.5 * (x * sun.x + z * sun.z) / h) ** 4, e = Math.asin(Math.max(0, Math.min(1, y))) * 57.296, b = Math.exp(-((e / 6.5) ** 1.4)), c = (e / 5 * Math.exp(1 - e / 5)) ** 2;
   for (let i = 0; i < 3; i++) out[i] = p.top[i] + (p.haze[i] - p.top[i]) * Math.exp(-e / FADE[i]) + s * (p.glow[i] * b + p.band[i] * c);
   return out;
 }
@@ -31,9 +31,14 @@ function ball(r) {
 function paint(g, p, sun, ground) {
   const P = g.attributes.position, C = g.attributes.color, o = [0, 0, 0]; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), l = Math.hypot(x, y, z); if (ground && y / l < -0.001) C.setXYZ(i, ...ground); else { dusk(p, sun, x / l, y / l, z / l, o); C.setXYZ(i, o[0], o[1], o[2]); } } C.needsUpdate = true;
 }
+/** The moon with a pale ring of light, seas and all, 128 × 128. */
+function moonlight() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 9, 64, 64, 63); r.addColorStop(0, 'rgba(150,175,230,.42)'); r.addColorStop(0.35, 'rgba(110,140,210,.12)'); r.addColorStop(1, 'rgba(90,120,200,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#fbf6e6'; g.beginPath(); g.arc(64, 64, 11, 0, 7); g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(150,150,160,.42)'; for (const [x, y, q] of [[60, 59, 4], [67, 62, 3.2], [61, 68, 2.6], [69, 69, 2.2], [57, 65, 1.8]]) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); } g.restore(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 /** So early only the brighter stars are out, high up and away from the band in the west. */
-function stars() {
-  const P = [], C = []; for (let i = 0; P.length < 3 * 54; i++) { const a = hash(i, 301) * 2 * Math.PI, y = 0.3 + 0.68 * hash(i, 302), q = Math.sqrt(1 - y * y), k = 0.10 + 0.9 * hash(i, 303) ** 5, w = hash(i, 304); P.push(Math.cos(a) * q * 985, y * 985, Math.sin(a) * q * 985); C.push(k * (0.8 + 0.2 * w), k * 0.92, k * (1.08 - 0.2 * w)); }
+function stars(count = 54, seed = 0, low = 0.3) {
+  const P = [], C = []; for (let n = 0; P.length < 3 * count; n++) { const i = n + seed, a = hash(i, 301) * 2 * Math.PI, y = low + (0.98 - low) * hash(i, 302), q = Math.sqrt(1 - y * y), k = 0.10 + 0.9 * hash(i, 303) ** 5, w = hash(i, 304); P.push(Math.cos(a) * q * 985, y * 985, Math.sin(a) * q * 985); C.push(k * (0.8 + 0.2 * w), k * 0.92, k * (1.08 - 0.2 * w)); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
 }
 
@@ -94,41 +99,51 @@ export class Night {
   constructor(L) {
     this.L = L; this.on = false; this.seen = new WeakMap(); this.spots = []; this.lit = this.SH = null; this.hdr = null; this.map = null; this.eye = new THREE.Vector3(1e9, 0, 0);
     const flat = (o) => new THREE.MeshBasicMaterial({ fog: false, ...o });
-    this.dome = new THREE.Mesh(ball(1000), flat({ vertexColors: true, side: THREE.BackSide, depthWrite: false, dithering: true, name: 'duskSky' })); this.dome.renderOrder = 1;      // after everything solid: most of it is hidden
-    this.stars = new THREE.Points(stars(), new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, name: 'duskStars' })); this.stars.renderOrder = -6;
-    this.env = new THREE.Mesh(ball(50), flat({ vertexColors: true, side: THREE.BackSide, toneMapped: false })); L.envScene.add(this.env); L.sky.add(this.dome, this.stars);
+    this.dome = new THREE.Mesh(ball(1000), flat({ vertexColors: true, side: THREE.BackSide, depthWrite: false, dithering: true, transparent: true, name: 'duskSky' })); this.dome.renderOrder = -5;      // after everything solid (most of it is hidden), before all other transparent things; it comes over the sky of the day while that one fades
+    this.stars = new THREE.Points(stars(), new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, name: 'duskStars' })); this.stars.renderOrder = -4.6;
+    this.late = new THREE.Points(stars(420, 700, 0.06), this.stars.material.clone()); this.late.material.size = 1.3; this.late.renderOrder = -4.7;      // the many fainter ones of the deep night
+    this.moon = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)), new THREE.PointsMaterial({ map: moonlight(), size: 96, sizeAttenuation: false, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, name: 'moon' })); this.moon.renderOrder = -4.5;
+    this.env = new THREE.Mesh(ball(50), flat({ vertexColors: true, side: THREE.BackSide, toneMapped: false, transparent: true, depthWrite: false })); L.envScene.add(this.env); L.sky.add(this.dome, this.stars, this.late, this.moon);
     // the light of a lamp multiplies what lies under it, so grain, joints and paint stay visible and nothing is lit twice as fog
     // (pulled towards the eye a little more than the paving laid over other paving: 'stone+++' of heritage/index.js has -9)
     const inst = (n, mat, order) => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, n); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.count = 0; m.frustumCulled = false; m.renderOrder = order; L.scene.add(m);
       let had = 0; m.onBeforeRender = (r, s, c, g, q) => { if (q !== mat) { had = m.count; m.count = 0; } }; m.onAfterRender = (r, s, c, g, q) => { if (q !== mat) m.count = had; }; return m; };      // light is no solid thing: left out where the scene is drawn with another material (contact shadows of the quality 'ultra')
     this.pools = inst(N_POOL, flat({ transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -9.5, polygonOffsetUnits: -9.5, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, name: 'lampPools' }), 1); this.pools.geometry.rotateX(-Math.PI / 2);
     this.halos = inst(N_HALO, flat({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, name: 'lampHalos' }), 4);
-    for (const o of [this.dome, this.stars, this.env, this.pools, this.halos]) { o.visible = false; o.frustumCulled = false; }
+    for (const o of this.all = [this.dome, this.stars, this.late, this.moon, this.env, this.pools, this.halos]) { o.visible = false; o.frustumCulled = false; }
   }
   /** Evening on or off; also called when the weather changes. */
   set(on) {
-    const p = this.L.preset, all = [this.dome, this.stars, this.env, this.pools, this.halos]; if (on) { paint(this.dome.geometry, p, this.L.sunDir); const w = this.sum(p); paint(this.env.geometry, p, this.L.sunDir, w.map(v => v * 0.2)); }
-    if (on === this.on) return; this.on = on; for (const o of all) o.visible = on; this.eye.x = 1e9;
-    if (!on) { for (const t of this.towns()) { const p = this.seen.get(t.root)?.panes; if (p) p.visible = false; } for (const o of all) o.geometry.dispose(); this.pools.dispose(); this.halos.dispose(); this.hdr = null; for (const m of [this.pools.material, this.halos.material]) { m.map?.dispose(); m.map = null; m.needsUpdate = true; } this.map?.dispose(); for (const l of [...this.L.lamps, ...this.L.interior]) { l.spot = null; l.want = undefined; l.intensity = 0; l.position.set(0, 0, 0); } for (const l of this.L.lamps) l.distance = 20; for (const l of this.L.interior) { l.distance = 11; l.color.set(0xf2f5ff); } }      // (lighting.js gives the class rooms their light back right after)
+    const p = this.L.preset; if (on && !(p.deep === 1 && this.painted === 1)) { this.painted = p.deep; paint(this.dome.geometry, p, this.L.sunDir); const w = this.sum(p); paint(this.env.geometry, p, this.L.sunDir, w.map(v => v * 0.2)); }
+    if (on === this.on) return; this.on = on; for (const o of this.all) o.visible = on; this.eye.x = 1e9;
+    if (!on) { this.painted = 0; for (const t of this.towns()) { const p = this.seen.get(t.root)?.panes; if (p) p.visible = false; } for (const l of [...this.L.lamps, ...this.L.interior]) { l.spot = null; l.want = undefined; l.intensity = 0; l.position.set(0, 0, 0); } for (const l of this.L.lamps) l.distance = 20; for (const l of this.L.interior) { l.distance = 11; l.color.set(0xf2f5ff); } }      // (lighting.js gives the class rooms their light back right after)
     this.fronts(on);
+  }
+  /** How far the night has come, every frame: the dark sky comes over that of the day, stars, moon, lamps, windows and signs get brighter. */
+  level(p) {
+    if (!this.on) return; const L = this.L; this.dome.material.opacity = this.env.material.opacity = p.dark; this.dome.visible = this.env.visible = p.dark > 0; this.stars.material.opacity = soft(0.6, 1, p.dark); this.late.material.opacity = 0.9 * p.deep; this.late.visible = p.deep > 0;
+    if (L.moonDir) { const m = L.moonDir; this.moon.position.set(m.x, m.y, m.z).multiplyScalar(980); this.moon.visible = m.y > 0.02; this.moon.material.opacity = soft(0.02, 0.2, m.y) * soft(0.7, 1, p.dark); this.moon.material.size = 96 * (L.renderer.domElement.height / 900); }
+    if (this.top) { const P = this.pools.material, H = this.halos.material; P.color.setRGB(...this.top).multiplyScalar(p.lamps); H.color.setScalar((this.hdr ? 0.7 : 1) * p.lamps); }
+    if (this.lit) { this.front().emissiveIntensity = p.window; this.SH.signs.emissiveIntensity = p.sign; for (const t of this.towns()) for (const q of t.own) if (q.emissiveMap && q.emissiveMap === q.map) q.emissiveIntensity = 0.45 * p.window; }
+    if (this.pane) { this.pane.color.setScalar(Math.max(0.3, p.window)); for (const t of this.towns()) { const q = this.seen.get(t.root)?.panes; if (q) q.visible = p.window > 0.3; } }
   }
   /** Light that falls on level ground from the whole evening sky (radiance of white ground). */
   sum(p) { const o = [0, 0, 0], c = [0, 0, 0], n = 240; for (let i = 0; i < n; i++) { const y = Math.sqrt((i + 0.5) / n), a = i * 2.39996, q = Math.sqrt(1 - y * y); dusk(p, this.L.sunDir, Math.cos(a) * q, y, Math.sin(a) * q, c); for (let j = 0; j < 3; j++) o[j] += c[j] / n; } return o; }
   /** The two round pictures. How strong the light of a lamp shows depends on how bright the ground is without it, and on where the blending happens: with high quality in linear light, otherwise in the
    *  finished picture, where three times the light is not three times the number. */
   discs() {
-    const L = this.L, p = L.preset, hdr = L.quality === 'high' || L.quality === 'ultra'; if (this.hdr === hdr) return; this.hdr = hdr; const A = this.sum(p), h = new THREE.Color(p.hemiSky), s = new THREE.Color(p.sunColor), up = L.sun.position.clone().sub(L.sunTarget.position).normalize().y;
-    const amb = [h.r, h.g, h.b].map((v, i) => A[i] * p.envI + (v * p.hemiI + [s.r, s.g, s.b][i] * p.sunI * up) / Math.PI), k = LAMP.map((v, i) => p.pool * v / Math.PI / amb[i]), f = hdr ? (v) => v : (v) => Math.min(1, (1 + v) ** 0.6 - 1), top = k.map(v => f(v));
+    const L = this.L, p = L.preset, hdr = L.quality === 'high' || L.quality === 'ultra', A = this.sum(p), h = new THREE.Color(p.hemiSky), s = new THREE.Color(p.sunColor), up = L.sun.position.clone().sub(L.sunTarget.position).normalize().y;
+    const amb = [h.r, h.g, h.b].map((v, i) => A[i] * p.envI + (v * p.hemiI + [s.r, s.g, s.b][i] * p.sunI * up) / Math.PI); if (this.hdr === hdr && Math.abs(amb[1] / this.amb - 1) < 0.08) return; const first = this.hdr === null; this.hdr = hdr; this.amb = amb[1]; const k = LAMP.map((v, i) => p.pool * v / Math.PI / amb[i]), f = hdr ? (v) => v : (v) => Math.min(1, (1 + v) ** 0.6 - 1), top = k.map(v => f(v));
     for (const m of [this.pools.material, this.halos.material]) m.map?.dispose();
-    const P = this.pools.material, H = this.halos.material; P.map = disc(64, (r) => k.map((v, i) => f(v * under(r)) / top[i]), !hdr); P.color.setRGB(...top.map(v => hdr ? v : dec(v))); P.needsUpdate = true;
-    H.map = disc(64, (r) => { const c = 1 - soft(0.10, 0.17, r), g = 0.40 * Math.max(0, 1 - r) ** 2.6; return [c + g, c * 0.93 + g * 0.72, c * 0.8 + g * 0.42]; }, !hdr); H.color.setScalar(hdr ? 0.7 : 1); H.needsUpdate = true;
+    const P = this.pools.material, H = this.halos.material; P.map = disc(64, (r) => k.map((v, i) => f(v * under(r)) / top[i]), !hdr); this.top = top.map(v => hdr ? v : dec(v)); if (first) P.needsUpdate = true;
+    H.map = disc(64, (r) => { const c = 1 - soft(0.10, 0.17, r), g = 0.40 * Math.max(0, 1 - r) ** 2.6; return [c + g, c * 0.93 + g * 0.72, c * 0.8 + g * 0.42]; }, !hdr); if (first) H.needsUpdate = true; this.level(p);
   }
   /** Lamps, lit windows and shops of the pieces of the map that are drawn now. */
   collect() {
     const W = this.L.world, out = this.spots = []; for (const v of W.lampSpots) { let s = this.seen.get(v); if (!s) this.seen.set(v, s = this.lamp({ x: v.x, y: v.y, z: v.z, pool: 1, halo: 1 })); out.push(s); }
     const front = this.front(); this.fronts(true);
     for (const t of this.towns()) {
-      if (!t.root.visible) continue; let q = this.seen.get(t.root); for (const m of t.own) if (m.map && m.isMeshStandardMaterial && !m.emissiveMap && m.name !== 'townPlates') this.sign(m, 0.45);      // boards of the market, the coach station … (the enamel plates with the street names are not lit)
+      if (!t.root.visible) continue; let q = this.seen.get(t.root); for (const m of t.own) if (m.map && m.isMeshStandardMaterial && !m.emissiveMap && m.name !== 'townPlates') this.sign(m, 0.45 * this.L.preset.window);      // boards of the market, the coach station … (the enamel plates with the street names are not lit)
       if (q && q.parts !== t.parts) { q.panes?.removeFromParent(); q.panes?.geometry.dispose(); q = null; }      // something was added to this piece (Town.buildLate)
       if (!q) {
         this.seen.set(t.root, q = { lamps: [], shops: [], parts: t.parts }); const add = (x, y, z, o) => { const [X, Z] = t.T([x, z]); q.lamps.push(this.lamp({ x: X, y, z: Z, pool: 1, halo: 1, ...o })); };
@@ -136,7 +151,7 @@ export class Night {
         for (const [X, Z, a, b] of t.data.gt || []) if (hash(X, Z, 5) < 0.4) { const l = Math.hypot(a, b) || 1, out = (d) => [X / 10 - a / l * d, Z / 10 - b / l * d], p = out(0.36), q = out(1.1); add(p[0], 2.2, p[1], { halo: 0.5, pool: 0 }); add(q[0], 2.6, q[1], { halo: 0, pool: 0.55 }); }      // old village: a bulb under the roof of some yard gates
         t.root.traverse(o => { if (o.isMesh && o.material === front) this.windows(o, q.shops); });
       } else for (const c of t.close || []) if (c.g.visible) c.g.traverse(o => { if (o.isMesh && o.material === front && !o.geometry.attributes.aLit) this.windows(o, []); });
-      if (q.panes === undefined) q.panes = this.panes(t); if (q.panes) q.panes.visible = true; out.push(...q.lamps, ...q.shops);
+      if (q.panes === undefined) q.panes = this.panes(t); if (q.panes) q.panes.visible = this.L.preset.window > 0.3; out.push(...q.lamps, ...q.shops);
     }
   }
   /** The windows of the houses round the crossroads (litPane() in nt/stage.js), as those of all others: fewer than half are lit, warm or cool, brighter towards the top. One mesh per piece of the map, made in the first evening. */
@@ -186,7 +201,7 @@ export class Night {
     const lamps = near.filter(s => s.pool && !s.flood); for (const s of lamps) { let e = 0; for (const q of lamps) { const d = (s.x - q.x) ** 2 + (s.z - q.z) ** 2; if (d < q.r * q.r) e += q.pool * under(Math.sqrt(d) / q.r); } s.share = Math.min(1, 1 / e); }
     // the nearest lamps get the real lights; one that is about to lose its light has already faded
     const list = []; for (const s of near) { if (!s.pool || (s.flood && s.d > 95)) continue; list.push(s); if (list.length > lights.length) break; } const end = Math.min(90, list.length > lights.length ? list[lights.length].d : 1e9); list.length = Math.min(list.length, lights.length); for (const s of list) s.real = soft(0, 14, end - s.d);
-    const free = lights.filter(l => !list.includes(l.spot)); for (const s of list) { let l = lights.find(q => q.spot === s); if (!l) { l = free.pop(); l.spot = s; l.intensity = 0; l.position.set(s.x, s.y, s.z); l.color.setRGB(...LAMP); l.distance = s.flood ? s.flood[1] : Math.max(24, 3 * (s.y - s.g)); } const h = Math.max(2.4, Math.min(16, s.y - s.g)); l.want = s.real * (s.flood ? s.flood[0] : this.L.preset.pool * s.pool * s.share * h * h); } for (const l of free) { l.spot = null; l.want = 0; }
+    const free = lights.filter(l => !list.includes(l.spot)); for (const s of list) { let l = lights.find(q => q.spot === s); if (!l) { l = free.pop(); l.spot = s; l.intensity = 0; l.position.set(s.x, s.y, s.z); l.color.setRGB(...LAMP); l.distance = s.flood ? s.flood[1] : Math.max(24, 3 * (s.y - s.g)); } const h = Math.max(2.4, Math.min(16, s.y - s.g)); l.want = s.real * (s.flood ? s.flood[0] : this.L.preset.pool * s.pool * s.share * h * h) * this.L.preset.lamps; } for (const l of free) { l.spot = null; l.want = 0; }
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), seen = (d) => 1 - soft(fog.near, fog.far, d); let i = 0;
     for (const s of [...lamps, ...near.filter(s => s.shop)]) { if (i === N_POOL) break; let w = seen(s.d) * (s.shop ? 1 - soft(70, 110, s.d) : s.pool * s.share * (1 - s.real)); if (w < 0.02) continue; if (!this.hdr) w **= 2.2; if (s.shop) { Q.setFromAxisAngle(Y, s.a); S.set(s.w, 1, 6.4); } else { Q.identity(); S.set(s.r * 2, 1, s.r * 2); } this.pools.setMatrixAt(i, M.compose(P.set(s.x, s.g + POOL_Y, s.z), Q, S)); this.pools.setColorAt(i++, s.shop ? C.setRGB(...SHOP).multiplyScalar(w) : C.setScalar(w)); }
     this.pools.count = i; this.pools.instanceMatrix.needsUpdate = this.pools.instanceColor.needsUpdate = true;
@@ -195,7 +210,7 @@ export class Night {
   /** Every frame: the glow round the lamps faces the viewer; the real lights fade instead of jumping. */
   update(dt, eye, lights) {
     if (!this.on) return; const k = 1 - Math.exp(-dt * 5); for (const l of lights) if (l.want !== undefined) l.intensity += (l.want - l.intensity) * k;
-    this.dome.position.y = this.stars.position.y = eye.y; if (!this.heads || this.eye.distanceToSquared(eye) < 4e-4) return; this.eye.copy(eye); const A = this.halos.instanceMatrix.array, big = 1 + this.L.haze.m; let j = 0;
+    this.dome.position.y = this.stars.position.y = this.late.position.y = eye.y; if (!this.heads || this.eye.distanceToSquared(eye) < 4e-4) return; this.eye.copy(eye); const A = this.halos.instanceMatrix.array, big = 1 + this.L.haze.m; let j = 0;
     for (const s of this.heads) { let x = eye.x - s.x, y = eye.y - s.y, z = eye.z - s.z; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; const h = Math.hypot(x, z) || 1, r = s.halo * 1.9 * big, o = Math.min(0.45, l * 0.5); A[j] = z / h * r; A[j + 1] = 0; A[j + 2] = -x / h * r; A[j + 4] = -x * y / h * r; A[j + 5] = h * r; A[j + 6] = -z * y / h * r; A[j + 8] = x; A[j + 9] = y; A[j + 10] = z; A[j + 12] = s.x + x * o; A[j + 13] = s.y + y * o; A[j + 14] = s.z + z * o; A[j + 3] = A[j + 7] = A[j + 11] = 0; A[j + 15] = 1; j += 16; }      // columns: right, up, towards the eye
     this.halos.instanceMatrix.needsUpdate = true;
   }

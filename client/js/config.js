@@ -17,7 +17,7 @@ export function defaultServerUrl() {
 }
 
 const KEY = 'tts.settings.v1';
-const DEFAULTS = { name: '', quality: 'high', lighting: 'golden', sensitivity: 1, volume: 0.7, showFps: false, serverUrl: '', thirdPerson: false, grade: 12, noel: false, weather: 'auto' };
+const DEFAULTS = { name: '', quality: 'high', sensitivity: 1, volume: 0.7, showFps: false, serverUrl: '', thirdPerson: false, grade: 12, noel: false, weather: 'auto' };
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }

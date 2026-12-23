@@ -113,6 +113,11 @@ export class AudioEngine {
   honk(moto = false) { const f = moto ? 520 : 390; this.tone(f, 0.18, { vol: 0.07, type: 'square' }); this.tone(f * 1.26, 0.18, { vol: 0.05, type: 'square' }); this.tone(f, 0.22, { vol: 0.07, type: 'square', delay: 0.26 }); this.tone(f * 1.26, 0.22, { vol: 0.05, type: 'square', delay: 0.26 }); }
   whistle() { this.tone(2400, 0.25, { vol: 0.06, type: 'sine' }); this.tone(2600, 0.5, { vol: 0.06, type: 'sine', delay: 0.3 }); }
   /** One beat of a petrol pump: motor hum and the tick of the counter. */
+  /** Metal on metal, louder the faster (v in m/s). */
+  crash(v = 8) {
+    const k = Math.min(1, 0.25 + v / 22); this.tone(85, 0.3, { vol: 0.2 * k, type: 'sawtooth', slide: 0.4 }); this.tone(190, 0.16, { vol: 0.12 * k, type: 'square', slide: 0.5 }); for (let i = 0; i < 3; i++) this.tone(900 + Math.random() * 1700, 0.08 + 0.1 * Math.random(), { vol: 0.035 * k, type: 'triangle', delay: 0.04 + i * 0.05, slide: 0.7 });
+    if (!this.ctx || !this.whiteBuf) return; const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(), t = this.ctx.currentTime; s.buffer = this.whiteBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(3800, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.35); g.gain.setValueAtTime(0.3 * k, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); s.connect(f).connect(g).connect(this.master); s.start(t); s.stop(t + 0.42);
+  }
   pump() { this.tone(74, 0.3, { vol: 0.05, type: 'sawtooth' }); this.tone(148, 0.3, { vol: 0.02, type: 'triangle' }); this.tone(1500, 0.02, { vol: 0.03, type: 'square', delay: 0.05 }); this.tone(1500, 0.02, { vol: 0.03, type: 'square', delay: 0.18 }); }
   /** Snowball hitting something: short soft noise burst. */
   snow(vol = 1) {

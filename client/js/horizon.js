@@ -21,7 +21,7 @@ export class Horizon {
     if (this.at && Math.hypot(p.x - this.at[0], p.z - this.at[1]) < 150 && this.tone === L.haze.version) return;
     this.at = [p.x, p.z]; this.tone = L.haze.version;
     const w = this.views.map(v => 1 / (200 + Math.hypot(v.at[0] - p.x, v.at[1] - p.z)) ** 2), sum = w.reduce((a, b) => a + b, 0), pos = this.geo.attributes.position.array, col = this.geo.attributes.color.array;
-    const low = new THREE.Color(), high = new THREE.Color(), far = new THREE.Color(L.preset.lamps ? 0x232f4a : 0x53708c);
+    const low = new THREE.Color(), high = new THREE.Color(), far = new THREE.Color(0x53708c).lerp(new THREE.Color(0x232f4a), L.preset.dark).multiplyScalar((1 - 0.72 * L.preset.deep) * (0.45 + 0.55 * Math.min(1, Math.max(0, (L.preset.el + 4) / 14))) / (L.preset.dark > 0 ? 0.45 + 0.55 * (1 - L.preset.dark) : 1));
     const S = THREE.MathUtils.smoothstep, wide = S(L.scene.fog.far, 345, 600), foot = -R * 2 / 45;      // wide: how far the land of far.js runs on into the haze, whose end then has to look like the foot of the mountains; foot: well below the end of the land, also from the roof of the school
     for (let i = 0; i <= N; i++) {
       const h = i % N, yaw = headingToYaw(h), a = this.views.reduce((s, v, k) => s + v.a[h] * w[k], 0) / sum * Math.PI / 180, x = -Math.sin(yaw) * R, z = -Math.cos(yaw) * R, k = i * 9;

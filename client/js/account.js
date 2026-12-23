@@ -3,9 +3,9 @@
 import { modal, show } from './rooms.js';
 
 const KEY = 'tts.account.v1';
-/** What belongs to the account (everything else in the settings belongs to the device). Petrol goes down with every metre driven, so it travels alone (op 'fuel'):
+/** What belongs to the account (everything else in the settings belongs to the device). Petrol goes down with every metre driven, and vehicles change their place and get dents, so both travel alone (op 'fuel'):
  *  a drive must never send this device's wallet over what was earned on another one in the meantime. */
-const SYNC = ['money', 'look', 'gifts', 'phone', 'owned', 'goods', 'fuel'];
+const SYNC = ['money', 'look', 'gifts', 'phone', 'owned', 'goods', 'fuel', 'cars'];
 const START = { money: 100000 };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -14,22 +14,22 @@ export class Account {
   constructor(ctx) {
     this.ctx = ctx; this.timer = 0; this.muted = false; this.note = '';
     try { const a = JSON.parse(localStorage.getItem(KEY) || 'null'); this.s = a && a.user && a.token ? a : null; } catch { this.s = null; }
-    this.last = this.core(); this.lastFuel = this.gas(); this.fuelDirty = false;
+    this.last = this.core(); this.lastFuel = this.gas(); this.fuelDirty = !!this.s?.gasDirty; this.looked = Date.now();
     this.ready = this.s ? this.pull() : Promise.resolve();
     const flush = () => this.push(true);
-    addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+    addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else this.look(); });
     this.render();
   }
   get user() { return this.s?.user || ''; }
   write() { try { if (this.s) localStorage.setItem(KEY, JSON.stringify(this.s)); else localStorage.removeItem(KEY); } catch { /* private window */ } }
   pick() { const d = {}; for (const k of SYNC) if (this.ctx.settings[k] !== undefined) d[k] = this.ctx.settings[k]; return d; }
-  core() { const d = this.pick(); delete d.fuel; return JSON.stringify(d); }
-  gas() { return JSON.stringify(this.ctx.settings.fuel || {}); }
+  core() { const d = this.pick(); delete d.fuel; delete d.cars; return JSON.stringify(d); }
+  gas() { return JSON.stringify({ fuel: this.ctx.settings.fuel || {}, cars: this.ctx.settings.cars || {} }); }
   apply(d) {
     const s = this.ctx.settings;
     for (const k of SYNC) { if (d && d[k] !== undefined && d[k] !== null) s[k] = d[k]; else delete s[k]; }
     if (!Number.isFinite(s.money)) s.money = START.money;
-    this.last = this.core(); this.lastFuel = this.gas(); this.fuelDirty = false;
+    this.last = this.core(); this.lastFuel = this.gas(); this.fuelDirty = false; if (this.s) this.s.gasDirty = false;
     this.muted = true; this.ctx.save(); this.muted = false;
     this.ctx.onApply?.();
   }
@@ -39,14 +39,27 @@ export class Account {
     catch { throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại nhé.'); }
     const j = await r.json().catch(() => null);
     if (!j) throw new Error(r.status === 404 ? 'Máy chủ này chưa hỗ trợ tài khoản.' : 'Máy chủ đang bận, thử lại sau nhé.');
-    if (!j.ok) { const e = new Error(j.msg || 'Có lỗi, thử lại nhé.'); e.status = r.status; throw e; }
+    if (!j.ok) { const e = new Error(j.msg || 'Có lỗi, thử lại nhé.'); e.status = r.status; e.data = j.data; e.saved = j.saved; throw e; }
     return j;
   }
+  /** What server and device agreed on last (base: its number, snap: the data): only what this device has changed since then may overwrite what another device has done in the meantime. */
+  agree(data, saved) { if (!this.s) return; this.s.base = saved; this.s.snap = JSON.stringify(data); this.write(); }
+  /** Another device has saved in between: its data, plus what has changed here since the last time both agreed. */
+  merge(D, saved) {
+    const s = this.ctx.settings, B = JSON.parse(this.s.snap || '{}'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), out = { ...D }; out.money = (D.money ?? START.money) + (Number.isFinite(B.money) ? s.money - B.money : 0);
+    const had = new Set(B.owned || []), has = new Set(s.owned || []); out.owned = [...new Set([...(D.owned || []).filter(x => !had.has(x) || has.has(x)), ...[...has].filter(x => !had.has(x))])];
+    for (const k of ['look', 'gifts', 'phone', 'goods']) if (!same(s[k], B[k])) out[k] = s[k];
+    for (const k of ['fuel', 'cars']) { const o = { ...(D[k] || {}) }; for (const id of new Set([...Object.keys(s[k] || {}), ...Object.keys(B[k] || {})])) if (!same(s[k]?.[id], B[k]?.[id])) { if (s[k]?.[id] === undefined) delete o[id]; else o[id] = s[k][id]; } out[k] = o; }
+    this.apply(out); this.s.dirty = true; this.agree(D, saved);
+  }
+  /** The page is looked at again: has another device been busy? */
+  async look() { if (!this.s || this.s.dirty || this.fuelDirty || this.busy || Date.now() - this.looked < 15000) return; this.looked = Date.now(); try { const j = await this.call('load'); if (this.s && j.saved !== this.s.base && !this.s.dirty && !this.fuelDirty) { this.apply(j.data); this.agree(j.data, j.saved); } } catch { /* later */ } }
   /** At start-up: what the server has wins, unless this device still holds changes it could not send. */
   async pull() {
     try {
       if (this.s.dirty) return await this.push();
-      this.apply((await this.call('load')).data);
+      if (this.fuelDirty) { await this.push(); if (this.fuelDirty) return; }
+      const j = await this.call('load'); this.apply(j.data); this.agree(j.data, j.saved);
     } catch (e) { this.failed(e); }
     this.render();
   }
@@ -59,26 +72,26 @@ export class Account {
   changed() {
     if (!this.s || this.muted) return;
     const more = this.core() !== this.last; if (this.gas() !== this.lastFuel) this.fuelDirty = true; if (!more && !this.fuelDirty) return;
-    if (more && !this.s.dirty) { this.s.dirty = true; this.write(); }
+    if ((more && !this.s.dirty) || (this.fuelDirty && !this.s.gasDirty)) { this.s.dirty ||= more; this.s.gasDirty = this.fuelDirty; this.write(); }
     clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 4000);
   }
   async push(keepalive = false) {
-    if (!this.s || !(this.s.dirty || this.fuelDirty) || this.busy) return;
+    if (!this.s || !(this.s.dirty || this.fuelDirty) || (this.busy && !keepalive)) return;
     clearTimeout(this.timer); this.busy = true;
-    const whole = !!this.s.dirty, snap = this.core(), gas = this.gas();
+    const whole = !!this.s.dirty, snap = this.core(), gas = this.gas(), data = JSON.parse(JSON.stringify(this.pick())), base = this.s.base;
     try {
-      if (whole) await this.call('save', { data: this.pick() }, keepalive); else await this.call('fuel', { fuel: JSON.parse(gas) }, keepalive);
+      const j = whole ? await this.call('save', { data, base }, keepalive) : await this.call('fuel', { ...JSON.parse(gas), base }, keepalive); this.again = 0; if (this.s) { this.s.base = j.saved; this.s.snap = JSON.stringify(whole ? data : { ...JSON.parse(this.s.snap || '{}'), ...JSON.parse(gas) }); }
       if (whole) this.last = snap; this.lastFuel = gas; this.note = ''; this.fuelDirty = this.gas() !== gas;
-      if (this.s && whole && this.core() === snap) { this.s.dirty = false; this.write(); }
+      if (this.s) { if (whole && this.core() === snap) this.s.dirty = false; this.s.gasDirty = this.fuelDirty; this.write(); }
       if (this.s && (this.s.dirty || this.fuelDirty)) this.timer = setTimeout(() => this.push(), 4000);
-    } catch (e) { this.failed(e); if (this.s) this.timer = setTimeout(() => this.push(), 20000); }
+    } catch (e) { if (e.status === 409 && e.data && this.s) { this.merge(e.data, e.saved); this.busy = false; if ((this.again = (this.again || 0) + 1) < 4) return this.push(keepalive); this.timer = setTimeout(() => { this.again = 0; this.push(); }, 5000); return; } this.failed(e); if (this.s) this.timer = setTimeout(() => this.push(), 20000); }
     this.busy = false; this.render();
   }
   async sign(op, user, pass) {
     const guest = op === 'login' ? this.pick() : { ...START };   // what this device gets back after signing out
     const j = await this.call(op, { user, pass, token: undefined, data: op === 'register' ? this.pick() : undefined });
     this.s = { user: j.user, token: j.token, guest }; this.note = ''; this.write();
-    this.apply(j.data); this.render();
+    this.apply(j.data); this.agree(j.data, j.saved); this.render();
   }
   async signOut() {
     await this.push();

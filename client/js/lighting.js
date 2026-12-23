@@ -3,24 +3,13 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { dustSpriteTexture } from './textures.js';
-import { headingToYaw, sunAt } from './geo.js';
+import { headingToYaw } from './geo.js';
+import { look, gameHour } from './daytime.js';
 import { Haze } from './haze.js';
 import { Night } from './night.js';
 
-export const PRESETS = {
-  golden: {
-    label: 'Hoàng hôn (golden hour)', sun: sunAt(0, 5.05), sunColor: 0xffb46e, sunI: 3.4, hemiSky: 0xa8c4ff, hemiGround: 0x6b5a45, hemiI: 0.5,
-    exposure: 0.95, turbidity: 7, rayleigh: 2.6, mie: 0.006, mieG: 0.82, envI: 0.38, interior: 0.25, tube: 0.4, lamps: 0, shafts: 0.2, dust: 1, haze: [0.8, 0.76, 0.73], glow: [1.5, 1.2, 0.95],      // haze.js: what this sky shows just above the horizon away from the sun, and what is added towards it
-  },
-  day: {
-    label: 'Ban ngày', sun: sunAt(0, 2), sunColor: 0xfff4e2, sunI: 3.0, hemiSky: 0xbcd8ff, hemiGround: 0x7a6b55, hemiI: 0.8,
-    exposure: 0.72, turbidity: 4, rayleigh: 1.2, mie: 0.004, mieG: 0.8, envI: 0.5, interior: 0.45, tube: 0.9, lamps: 0, shafts: 0.07, dust: 0.5, haze: [1.22, 1.46, 1.6], glow: [0.7, 0.75, 0.72],
-  },
-  evening: {      // a quarter of an hour after sunset: the sun is under the horizon, 'sun' is the light of the sky from the west (from: its height in degrees), without shadows; night.js draws the sky, lamps and windows
-    label: 'Học buổi tối', sun: sunAt(0, 6.25), from: 40, sunColor: 0xffc9a8, sunI: 0.45, hemiSky: 0xd4dcf0, hemiGround: 0x66626a, hemiI: 0.68,
-    exposure: 1.15, turbidity: 10, rayleigh: 3, mie: 0.005, mieG: 0.8, envI: 1, interior: 1, tube: 3.2, lamps: 1, shafts: 0, dust: 0.15, haze: [0.125, 0.142, 0.227], glow: [0.758, 0.041, -0.151], band: [0.42, 0.14, 0.05], top: [0.03, 0.049, 0.137], pool: 2.4, window: 1, sign: 0.5,
-  },
-};
+/** Hours at which the light can be stopped by hand for tests and pictures (setPreset); in the game it goes on by itself, see daytime.js. */
+const STOPS = { golden: 17.05, day: 14, evening: 18.25, night: 21, dawn: 5.75, morning: 6.95 };
 
 const QUALITY_SHADOW = { low: 0, medium: 1024, high: 2048, ultra: 4096 };
 const QUALITY_DUST = { low: 150, medium: 400, high: 800, ultra: 1400 };
@@ -70,7 +59,7 @@ export class Lighting {
     this.dustTex = dustSpriteTexture();
     this.dust = null;
     this.quality = 'high';
-    this.presetName = 'golden';
+    this.held = null; this.hour = gameHour(); this.stepT = this.envT = 0; this.beam = new THREE.Vector3(0, 1, 0);      // held: an hour that stands still
   }
 
   setQuality(q) {
@@ -82,7 +71,7 @@ export class Lighting {
       this.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
     }
     this.renderer.shadowMap.type = q === 'medium' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    this.sun.castShadow = enabled && !this.preset?.from;
+    this.sun.castShadow = enabled;
     if (enabled && this.sun.shadow.mapSize.x !== size) {
       this.sun.shadow.mapSize.set(size, size);
       if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
@@ -92,37 +81,54 @@ export class Lighting {
     this.applyDust();
   }
 
-  setPreset(name) {
-    const p = PRESETS[name] || PRESETS.golden;
-    this.presetName = name in PRESETS ? name : 'golden';
-    this.preset = p;
-    const el = THREE.MathUtils.degToRad(p.sun[0]), yaw = headingToYaw(p.sun[1]);      // the real sun over Sơn Tây (21.1° north) in spring and autumn
-    this.sunDir.set(-Math.sin(yaw) * Math.cos(el), Math.sin(el), -Math.cos(yaw) * Math.cos(el)).normalize();
-    const dark = p.lamps > 0, up = THREE.MathUtils.degToRad(p.from || 0); this.beam = p.from ? new THREE.Vector3(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)) : this.sunDir;      // where the directional light comes from
-    this.daySky.visible = this.envSky.visible = !dark; this.night.set(dark);
+  /** Is it dark outside (street lamps on)? */
+  get isNight() { return (this.preset?.dark || 0) > 0.5; }
+  /** Stop the clock at an hour (0 … 24), null: let it run again. */
+  setHour(h) { this.held = h; this.whole(); }
+  setPreset(name) { this.setHour(STOPS[name] ?? null); }
+  /** Everything at once: at the start, when the weather or the quality changes, after a jump of the clock. */
+  whole() { this.flow(true); this.settle(true); this.mirror(); }
+  /** 'sunny', 'drizzle' or 'fog' (weather.js). */
+  setWeather(kind) { this.weather = kind; this.whole(); }
+
+  /** The hour of now: colours and strength of all light, every frame. turn: the sun moves on, too (its shadows would crawl if it did that in every frame). */
+  flow(turn) {
+    this.hour = this.held ?? gameHour(); const p = this.preset = look(this.hour);
+    if (turn) {
+      const dir = (el, az, out) => { const e = THREE.MathUtils.degToRad(el), yaw = headingToYaw(az); return out.set(-Math.sin(yaw) * Math.cos(e), Math.sin(e), -Math.cos(yaw) * Math.cos(e)); };      // the real sun over Sơn Tây (21.1° north) in spring and autumn
+      dir(p.el, p.az, this.sunDir); this.moonDir = this.sunDir.clone().negate();      // full moon: opposite the sun
+      // where the directional light comes from: the sun; after sunset the bright western sky (40° up), then the moon
+      if (p.el > -0.6) this.beam.copy(this.sunDir); else { dir(40, p.az, this.beam); if (p.moon) { const m = this.moonDir.clone(); m.y = Math.max(m.y, 0.35); this.beam.lerp(m.normalize(), p.moon); } this.beam.normalize(); }
+      this.beam.y = Math.max(this.beam.y, 0.012);
+    }
     for (const s of [this.daySky, this.envSky]) {
-      const u = s.material.uniforms;
+      const u = s.material.uniforms; s.visible = p.dark < 0.999;
       u.turbidity.value = p.turbidity; u.rayleigh.value = p.rayleigh; u.mieCoefficient.value = p.mie; u.mieDirectionalG.value = p.mieG;
       u.sunPosition.value.copy(this.sunDir);
     }
-    if (this.envRT) this.envRT.dispose();
-    this.envRT = this.pmrem.fromScene(this.haze.around(), 0.02);
-    this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = p.envI;
-    this.renderer.toneMappingExposure = p.exposure;
-    this.sun.color.set(p.sunColor); this.sun.intensity = p.sunI; this.sun.visible = p.sunI > 0; this.sun.castShadow = this.renderer.shadowMap.enabled && !p.from;
-    this.hemi.color.set(p.hemiSky); this.hemi.groundColor.set(p.hemiGround); this.hemi.intensity = p.hemiI;
-    this.world.tubeMaterial.emissiveIntensity = p.tube;
-    this.world.lampMaterial.emissiveIntensity = p.lamps * 6;
-    for (const sc of this.world.screens) sc.mat.emissiveIntensity = p.lamps ? 0.7 : 0.85;
-    this.haze.apply();      // fog, sky and sunlight of the weather
-    this.placeSun();
-    this.refresh(true);
-    this.applyDust();
+    this.scene.environmentIntensity = p.envI; this.renderer.toneMappingExposure = p.exposure;
+    this.sun.color.setRGB(...p.sunColor); this.hemi.color.setRGB(...p.hemiSky); this.hemi.groundColor.setRGB(...p.hemiGround);
+    // the light keeps its shadow map all the time (without it every material of the map would have to be made anew at sunset); at night it is only not drawn
+    const sh = this.sun.shadow; sh.intensity = p.shadow; sh.autoUpdate = p.shadow > 0.01;
+    this.world.tubeMaterial.emissiveIntensity = p.tube; this.world.lampMaterial.emissiveIntensity = p.lamps * 6; for (const sc of this.world.screens) sc.mat.emissiveIntensity = p.screen;
+    this.shaftMat.uniforms.uOpacity.value = p.shafts; this.night.level(p); this.haze.tint();
   }
-
-  /** 'sunny', 'drizzle' or 'fog' (weather.js). */
-  setWeather(kind) { this.weather = kind; this.setPreset(this.presetName); }
+  /** What costs more and may lag a second behind: mist, mountains, the dark sky, shafts of sunlight. */
+  settle(all) { this.night.set(this.preset.lamps > 0 || this.preset.window > 0); this.haze.apply(); this.placeSun(); this.refresh(all); this.applyDust(); }
+  /** What glass, water and wet streets mirror. */
+  mirror() { const was = this.envRT; this.envRT = this.pmrem.fromScene(this.haze.around(), 0.02); this.scene.environment = this.envRT.texture; was?.dispose(); this.seen = this.preset.el; this.seenGrey = this.haze.grey; this.seenV = this.haze.overcast(0.5)[1]; }
+  /** By day: the graphics card gets the materials of the night to prepare in the background, or the picture would stand still for a second or two when the first lamps go on. Nothing of it is seen:
+   *  the clock is back before the next picture. compile: makes the materials of everything in the scene (graphics.js). */
+  warm(compile, key) {
+    if (this.warmed === key || this.held !== null || !this.preset || this.preset.el < 4 || !this.night.front()) return; this.warmed = key; const was = this.hour;
+    this.held = 18.5; this.flow(true); this.settle(true); this.region?.far?.tick?.(this.focus.x, this.focus.z); compile(); this.held = null; this.whole(); if (Math.abs(this.hour - was) > 1) this.whole();
+  }
+  /** Every frame. */
+  turn(dt) {
+    const slow = this.preset && (this.preset.el > 22 || this.preset.deep > 0.995); this.stepT -= dt; this.envT -= dt; const step = this.stepT <= 0; this.flow(step); if (!step) return; this.stepT = slow ? 1.5 : 0.5;
+    this.lap = (this.lap || 0) + 1; this.settle(this.lap % 4 === 0 && this.preset.shafts > 0);
+    if (this.envT <= 0) { this.envT = slow ? 12 : 5; const e = this.preset.el; if (this.seen === undefined || Math.abs(e - this.seen) > (slow ? 2 : 0.6) && !(this.preset.deep > 0.995 && this.seen < -14) && !(this.haze.grey && this.seenGrey && Math.abs(this.haze.overcast(0.5)[1] / this.seenV - 1) < 0.05) || this.haze.grey !== this.seenGrey) this.mirror(); }
+  }
 
   placeSun() {
     // snap the shadow frustum to texels so shadows don't shimmer while walking
@@ -138,9 +144,9 @@ export class Lighting {
     const p = this.preset, f = this.focus, W = this.world;
     if (!p) return;
     const near = (list, n) => list.map(v => [v, (v.x - f.x) ** 2 + (v.y - f.y) ** 2 * 4 + (v.z - f.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n);
-    const rooms = near(W.interiorLightSpots, N_INTERIOR), away = p.lamps > 0 && !(rooms[0]?.[1] < 90 ** 2);      // out in the town the lights of the class rooms serve street lamps too
+    const rooms = near(W.interiorLightSpots, N_INTERIOR), away = this.night.on && !(rooms[0]?.[1] < 90 ** 2);      // out in the town the lights of the class rooms serve street lamps too
     if (!away) rooms.forEach(([v], i) => { const l = this.interior[i]; l.position.copy(v); l.intensity = p.interior * 9; l.color.set(0xf2f5ff); l.distance = 11; l.spot = null; l.want = undefined; });
-    this.night.refresh(f, away ? [...this.lamps, ...this.interior] : this.lamps); if (!p.lamps) near(W.lampSpots, N_LAMPS).forEach(([v], i) => { this.lamps[i].position.copy(v); this.lamps[i].intensity = 0; });
+    this.night.refresh(f, away ? [...this.lamps, ...this.interior] : this.lamps); if (!this.night.on) near(W.lampSpots, N_LAMPS).forEach(([v], i) => { this.lamps[i].position.copy(v); this.lamps[i].intensity = 0; });
     // nearest sun-facing windows
     const sunXZ = new THREE.Vector2(this.sunDir.x, this.sunDir.z).normalize();
     const lit = W.sunWindows
@@ -247,7 +253,7 @@ export class Lighting {
 
   /** focus = camera / player position. */
   update(dt, focus) {
-    this.time += dt;
+    this.time += dt; this.turn(dt);
     this.shaftMat.uniforms.uTime.value = this.time;
     if (focus) {
       this.haze.update(dt, focus); this.night.update(dt, focus, [...this.lamps, ...this.interior]); this.sky.position.set(focus.x, 0, focus.z);      // the sky dome follows the viewer (the town is kilometres from the school)

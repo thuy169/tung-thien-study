@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { month } from './season.js';
 
 export const WEATHER = { auto: { label: 'Theo mùa' }, sunny: { label: 'Nắng' }, drizzle: { label: 'Mưa phùn' }, fog: { label: 'Sương mù' } };
-/** The usual weather of Sơn Tây: drizzle in February and March, misty mornings from November to January. */
-export function seasonWeather(d = new Date()) {
-  const m = month(d), h = d.getHours();
-  return m === 2 || m === 3 ? 'drizzle' : (m >= 11 || m === 1) && h >= 5 && h < 9 ? 'fog' : 'sunny';
+/** The usual weather of Sơn Tây: drizzle in February and March, misty mornings from November to January. h: hour of the game (daytime.js). */
+export function seasonWeather(h, d = new Date()) {
+  const m = month(d);
+  return m === 2 || m === 3 ? 'drizzle' : (m >= 11 || m === 1) && h >= 3.6 && h < 9 ? 'fog' : 'sunny';
 }
 const SPAN = 96, SIZE = 512, COUNT = { snow: { low: 900, medium: 2000, high: 3600, ultra: 5200 }, rain: { low: 1500, medium: 3000, high: 5000, ultra: 7000 } };
 

@@ -38,6 +38,7 @@ const STYLE = {
 };
 // what makes each car its own: head = headlamps, grille, tail = rear lamps, ex = exhaust pipes (exC = in the middle), wing, intake = side intakes,
 // aero = splitter / skirts / diffuser, rails, clad = black wheel-arch trim, drl = light bar across the nose
+export const carShape = (id) => STYLE[(CARS[id] || CARS.sedan)[0]];      // the numbers of its body, for crashes (bodies.js)
 export const CARS = {
   sedan: ['sedan', { head: 'box', grille: 'bar', tail: 'slim', ex: 1 }], suv: ['suv', { head: 'box', grille: 'bar', tail: 'tall', ex: 1, rails: true, clad: true }],
   x5: ['hatch', { head: 'box', grille: 'bar', tail: 'tall', ex: 1 }], x6: ['hatch', { head: 'slim', grille: 'none', tail: 'bar', drl: true }],

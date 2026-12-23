@@ -21,6 +21,7 @@ const POINTS = [
   { name: 'Trường THCS Trung Sơn Trầm', lon: 105.490262, lat: 21.111862, heading: 190, camDistance: 9, group: 'Các khu của Sơn Tây' },
   { name: 'Cây xăng đỏ – Phố Tùng Thiện', fuel: '#c8402f', lon: 105.495542, lat: 21.115428, heading: 125, camDistance: 12, group: 'Các khu của Sơn Tây' },
   { name: 'Cây xăng xanh – Phố Tùng Thiện', fuel: '#1f4fae', lon: 105.495277, lat: 21.114888, heading: 313, camDistance: 14, group: 'Các khu của Sơn Tây' },
+  { name: 'Gara cứu hộ – sửa xe (Phố Tùng Thiện)', garage: true, lon: 105.495217, lat: 21.114846, heading: 270, camDistance: 12, group: 'Các khu của Sơn Tây' },
   { name: 'Cầu cong phố Chùa Thông', lon: 105.499552, lat: 21.121338, heading: 38, camDistance: 40, group: 'Các khu của Sơn Tây' },
   { name: 'Bến xe buýt Xuân Khanh', lon: 105.440495, lat: 21.113308, heading: 352, camDistance: 20, group: 'Các khu của Sơn Tây' },
   { name: 'Vườn hoa ngã ba Chùa Thông – Quốc lộ 32', lon: 105.510939, lat: 21.131908, heading: 87, camDistance: 18, group: 'Các khu của Sơn Tây' },
