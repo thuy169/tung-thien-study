@@ -235,6 +235,6 @@ export default function build(K) {
   }
 
   // ---- floodlight: one tall pole with a ring of lamps beyond the south end
-  K.lathe('plain', 70, 45, 0, [[0.42, 0], [0.42, 0.3], [0.24, 0.32], [0.12, 15.6], [0.05, 16.1]], { col: '#a9b0b3', n: 12 }); K.wall(69.7, 70.3, 44.7, 45.3, 0, 8); K.sweep('plain', ring(70, 45, 1.1, 0, 360, 18).map(p => [...p, 15.2]), 0.09, 0.09, { col: '#8d9598', caps: false });
+  K.glow(70, 45, 14.8, { halo: 5 }); K.lathe('plain', 70, 45, 0, [[0.42, 0], [0.42, 0.3], [0.24, 0.32], [0.12, 15.6], [0.05, 16.1]], { col: '#a9b0b3', n: 12 }); K.wall(69.7, 70.3, 44.7, 45.3, 0, 8); K.sweep('plain', ring(70, 45, 1.1, 0, 360, 18).map(p => [...p, 15.2]), 0.09, 0.09, { col: '#8d9598', caps: false });
   for (let i = 0; i < 8; i++) { const a = i * 45, k = K.sub(70, 45, Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)); k.sweep('plain', [[0.1, 0, 15.5], [1.1, 0, 15.24]], 0.06, 0.06, { col: '#8d9598', caps: false }); k.box(1.02, 1.36, -0.24, 0.24, 14.86, 15.2, '#6d757a', { under: 1 }); k.flat(1.04, 1.34, -0.21, 0.21, 14.85, '#f6f2dc', -1); }
 }

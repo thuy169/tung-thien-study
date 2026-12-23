@@ -90,11 +90,13 @@ function tub(K, u, v, s = 1) { K.lathe('plain', u, v, 0, [[0.36, 0], [0.34, 0.06
 function flowerArch(K, u, v, a) { const B = K.sub(u, v, Math.cos(a), Math.sin(a)), H = (t) => 0.62 * Math.sin(Math.PI * t) ** 0.8, n = 9; B.sweep('plain', Array.from({ length: n + 1 }, (_, i) => [lerp(-1.7, 1.7, i / n), -0.34, H(i / n)]), 0.1, 0.17, { col: '#f1f0ec' }); flowers(B, (s, t) => B.X(lerp(-1.5, 1.5, s), lerp(-0.28, 0.42, t), Math.max(0.03, H(lerp(0.06, 0.94, s)) * (1 - t * t * 0.7) + 0.13 + 0.07 * hash(s * 16, t * 4, 2))), 14, 3, u + 3); B.wall(-1.6, 1.6, -0.35, 0.35, 0, 0.8); }
 /** Lamp post with four white globes (they shine at night like the street lamps); globes go into the mesher `glow`. */
 function globeLamp(K, glow, u, v, y = 0) {
+  K.glow(u, v, y + 3.6, { halo: 1.8 });
   K.lathe('plain', u, v, y, [[0.17, 0], [0.16, 0.14], [0.07, 0.42], [0.045, 3.3], [0.08, 3.36], [0.03, 3.72]], { col: '#4b5a55', n: 6 }); K.wall(u - 0.1, u + 0.1, v - 0.1, v + 0.1, 0, 3);
   for (let i = 0; i < 4; i++) { const a = i * TAU / 3 + 0.4, r = i < 3 ? 0.42 : 0, U = u + Math.cos(a) * r, V = v + Math.sin(a) * r, Y = y + (i < 3 ? 3.44 : 3.9), c = K.X(U, V, Y); if (i < 3) K.tube('plain', [[u, v, y + 3.1], [u + Math.cos(a) * 0.26, v + Math.sin(a) * 0.26, y + 3.08], [U, V, y + 3.3]], 0.02, { col: '#4b5a55', n: 3 }); glow.grid((s, t) => { const p = s * TAU, q = Math.PI * (t - 0.5); return [c[0] + Math.cos(p) * Math.cos(q) * 0.16, c[1] + Math.sin(q) * 0.16, c[2] + Math.sin(p) * Math.cos(q) * 0.16]; }, 6, 4, { from: c }); }
 }
 /** The lamp in the shape of a weeping willow: a tall pole, three green drums, thin arching wires. */
 function willowLamp(K, u, v, y, H) {
+  K.glow(u, v, y + H - 0.4, { halo: 2.4 });
   K.lathe('plain', u, v, y, [[0.2, 0], [0.2, 0.3], [0.1, 0.36], [0.075, H]], { col: '#a9b0ae', n: 10 }); K.wall(u - 0.2, u + 0.2, v - 0.2, v + 0.2, 0, 4); const c = lin('#c9d2c8'), m = K.m('plain');
   [[0, 0.66], [1.1, 0.47], [2.15, 0.31]].forEach(([d, r], j) => K.lathe('plain', u, v, y + H - 1 + d, [[0.08, -0.08], [r, 0], [r * 1.06, 0.5 - j * 0.08], [0.06, 0.62 - j * 0.08]], { col: '#3f8f63', n: 11 }));
   for (let i = 0; i < 36; i++) {      // flat strips seen from both sides

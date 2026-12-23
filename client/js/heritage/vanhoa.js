@@ -176,7 +176,7 @@ function lobby(K) {
     K.wall(s * S, s * h, V2 - 0.1, V2, Y2 - 0.5, G - 0.5);      // nobody walks under the stair
     K.block('plaster', s * (S + 0.05), s * h, V2 - 0.12, V2 - 0.02, Y2, G - 1.2, { col: '#a2977a', sides: 'fb' });
   }
-  K.near(() => { for (const u of BAYS) { K.lathe('plain', u, 5.8, CE - 1.5, [[0, 0], [0.26, 0.12], [0.3, 0.3], [0.2, 0.46], [0.06, 0.52], [0.02, 0.56], [0.02, 1.5]], { col: '#efe9d2', n: 12 }); } for (const u of [-6.3, 6.3]) K.pot(u, 13, Y2, 1.1); });
+  K.near(() => { for (const u of BAYS) { K.lathe('plain', u, 5.8, CE - 1.5, [[0, 0], [0.26, 0.12], [0.3, 0.3], [0.2, 0.46], [0.06, 0.52], [0.02, 0.56], [0.02, 1.5]], { col: '#efe9d2', n: 12 }); K.glow(u, 5.8, CE - 1.2, { halo: 1.7 }); } for (const u of [-6.3, 6.3]) K.pot(u, 13, Y2, 1.1); });
 }
 
 /** The lower storey: banners and tall windows on the front, a big arched door in each cut-off corner, plain sides and back; a terrace with balusters on top. */
@@ -357,9 +357,10 @@ function square(K) {
 function treeRing(K, u, v, r, fill = '#7d6a4f') { K.lathe('stone', u, v, 0.03, [[r, 0], [r, 0.06], [r - 0.2, 0.06], [r - 0.2, 0.02]], { col: '#a9a59b', n: 18 }); K.ground('stone+++', circle(u, v, r - 0.19, 18), 0.055, fill); }
 function streetLamp(K, u, v) {
   const o = { col: '#7d868a', n: 10 }; K.lathe('plain', u, v, 0, [[0.24, 0], [0.24, 0.25], [0.13, 0.3], [0.1, 5], [0.075, 9.6], [0, 9.65]], o); K.wall(u - 0.16, u + 0.16, v - 0.16, v + 0.16, 0, 6);
-  for (const s of [-1, 1]) { K.tube('plain', Array.from({ length: 9 }, (_, i) => { const t = i / 8, w = t * 1.35; return [u + s * (0.05 + Math.sin(w) * 2.1), v, 7 + (1 - Math.cos(w)) * 0.4 + Math.sin(w) * 2.2]; }), 0.055, { col: '#7d868a', n: 6, size: () => 1 }); K.blob('plain', u + s * 2.35, v, 9.3, [0.42, 0.09, 0.15], { col: '#a7aeb0', n: 8, k: 5 }); K.tube('plain', Array.from({ length: 13 }, (_, i) => { const w = i * Math.PI / 12; return [u + s * Math.sin(w) * 0.42, v, 8.3 - Math.cos(w) * 0.7]; }), 0.035, { col: '#7d868a', n: 5, size: () => 1 }); }
+  for (const s of [-1, 1]) { K.tube('plain', Array.from({ length: 9 }, (_, i) => { const t = i / 8, w = t * 1.35; return [u + s * (0.05 + Math.sin(w) * 2.1), v, 7 + (1 - Math.cos(w)) * 0.4 + Math.sin(w) * 2.2]; }), 0.055, { col: '#7d868a', n: 6, size: () => 1 }); K.blob('plain', u + s * 2.35, v, 9.3, [0.42, 0.09, 0.15], { col: '#a7aeb0', n: 8, k: 5 }); K.glow(u + s * 2.35, v, 9.2, { halo: 1.7 }); K.tube('plain', Array.from({ length: 13 }, (_, i) => { const w = i * Math.PI / 12; return [u + s * Math.sin(w) * 0.42, v, 8.3 - Math.cos(w) * 0.7]; }), 0.035, { col: '#7d868a', n: 5, size: () => 1 }); }
 }
 function mast(K, u, v) {
+  K.glow(u, v, 16.2, { halo: 5 });
   K.lathe('plain', u, v, 0, [[0.5, 0], [0.5, 0.35], [0.3, 0.38], [0.13, 17.6], [0, 17.8]], { col: '#a4abae', n: 12 }); K.wall(u - 0.35, u + 0.35, v - 0.35, v + 0.35, 0, 8); K.sweep('plain', circle(u, v, 1.2, 14).concat([[u + 1.2, v]]).map(p => [...p, 16.7]), 0.1, 0.1, { col: '#8d9598', caps: false });
   for (let i = 0; i < 6; i++) { const w = i * Math.PI / 3, k = K.sub(u, v, Math.cos(w), Math.sin(w)); k.sweep('plain', [[0.1, 0, 17.1], [1.2, 0, 16.75]], 0.07, 0.07, { col: '#8d9598', caps: false }); k.box(1.1, 1.45, -0.28, 0.28, 16.3, 16.7, '#6d757a', { under: 1 }); k.flat(1.12, 1.42, -0.25, 0.25, 16.28, '#f6f2dc', -1); }
 }
@@ -379,7 +380,7 @@ function furniture(K) {
   // yellow barriers at the two drives: a gap between them stays open for people and cars
   for (const [u, v, w, t] of [[35.8, -15.4, 4.4, 0.03], [44.1, -15.1, 3.6, -0.06], [-41.9, -15.3, 2.7, 0.05], [-36, -15.5, 2.8, -0.04]]) barrier(K.sub(u, v, Math.cos(t), Math.sin(t)), w);
 }
-function goldLamp(K, u, v, y) { K.lathe('plain', u, v, y, [[0.24, 0], [0.24, 0.1], [0.17, 0.16], [0.19, 0.42], [0.11, 0.6], [0.09, 0.95], [0.12, 1], [0.07, 1.08], [0.06, 2.9], [0.1, 2.96], [0.06, 3.05], [0.07, 3.3], [0.15, 3.42], [0.1, 3.46]], { col: '#c79a35', n: 10 }); K.lathe('plain', u, v, y + 3.46, [[0.1, 0], [0.24, 0.12], [0.27, 0.34], [0.2, 0.52]], { col: '#f2e6c4', n: 10 }); K.lathe('plain', u, v, y + 3.98, [[0.25, 0], [0.22, 0.06], [0.1, 0.16], [0.04, 0.2], [0.05, 0.28], [0, 0.36]], { col: '#c79a35', n: 10 }); K.wall(u - 0.16, u + 0.16, v - 0.16, v + 0.16, 0, 3); }
+function goldLamp(K, u, v, y) { K.glow(u, v, y + 3.72, { halo: 1.5 }); K.lathe('plain', u, v, y, [[0.24, 0], [0.24, 0.1], [0.17, 0.16], [0.19, 0.42], [0.11, 0.6], [0.09, 0.95], [0.12, 1], [0.07, 1.08], [0.06, 2.9], [0.1, 2.96], [0.06, 3.05], [0.07, 3.3], [0.15, 3.42], [0.1, 3.46]], { col: '#c79a35', n: 10 }); K.lathe('plain', u, v, y + 3.46, [[0.1, 0], [0.24, 0.12], [0.27, 0.34], [0.2, 0.52]], { col: '#f2e6c4', n: 10 }); K.lathe('plain', u, v, y + 3.98, [[0.25, 0], [0.22, 0.06], [0.1, 0.16], [0.04, 0.2], [0.05, 0.28], [0, 0.36]], { col: '#c79a35', n: 10 }); K.wall(u - 0.16, u + 0.16, v - 0.16, v + 0.16, 0, 3); }
 function bench(K, u, v) { const o = { col: '#a8a69e' }; K.block('stone', u - 0.85, u + 0.85, v - 0.24, v + 0.24, 0.36, 0.48, { ...o, sides: 'lrfbtu', floor: 1 }); for (const s of [-1, 1]) K.block('stone', u + s * 0.62 - 0.12, u + s * 0.62 + 0.12, v - 0.2, v + 0.2, 0.02, 0.36, o); K.wall(u - 0.85, u + 0.85, v - 0.24, v + 0.24, 0, 0.4); }
 /** Movable barrier of yellow tube, w long, its middle in the origin of the kit. */
 function barrier(k, w) {

@@ -124,7 +124,7 @@ function droop(K, u, v, y, h = 1.5, lean = -0.35) { K.near(() => { K.tube('plain
 /** Lamp post with globes. */
 function lamp(K, u, v, H = 5.1, n = 5) {
   const c = '#2f4a46'; K.lathe('plain', u, v, 0, [[0.2, 0], [0.2, 0.12], [0.12, 0.2], [0.13, 0.7], [0.07, 0.85], [0.05, H - 0.5], [0.09, H - 0.42], [0.04, H - 0.3], [0.03, H]], { col: c, n: 7 }); K.wall(u - 0.12, u + 0.12, v - 0.12, v + 0.12, 0, 3);
-  const globe = (a, b, y) => K.blob('plain', a, b, y, [0.2, 0.2, 0.2], { col: '#f1efe6', n: 8, k: 5 }); globe(u, v, H + 0.18); for (let i = 0; i < n; i++) { const a = i * 6.283 / n + 0.4, e = [u + Math.cos(a) * 0.62, v + Math.sin(a) * 0.62]; globe(...e, H - 0.18); K.near(() => K.sweep('plain', [[u, v, H - 0.7], [(u + e[0]) / 2, (v + e[1]) / 2, H - 0.68], [...e, H - 0.4]], 0.035, 0.035, { col: c, caps: false })); }
+  const globe = (a, b, y) => { K.blob('plain', a, b, y, [0.2, 0.2, 0.2], { col: '#f1efe6', n: 8, k: 5 }); K.glow(a, b, y, { halo: 1.2, pool: y > H ? 1 : 0 }); }; globe(u, v, H + 0.18); for (let i = 0; i < n; i++) { const a = i * 6.283 / n + 0.4, e = [u + Math.cos(a) * 0.62, v + Math.sin(a) * 0.62]; globe(...e, H - 0.18); K.near(() => K.sweep('plain', [[u, v, H - 0.7], [(u + e[0]) / 2, (v + e[1]) / 2, H - 0.68], [...e, H - 0.4]], 0.035, 0.035, { col: c, caps: false })); }
 }
 
 // ------------------------------------------------------------------ ground: grey slabs before the fence, yards, beds
