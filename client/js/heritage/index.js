@@ -22,9 +22,11 @@ import pdc11, { WORDS as W12 } from './pdc11.js';
 import vuonhoa, { WORDS as W13 } from './vuonhoa.js';
 import nth, { WORDS as W14 } from './nth.js';
 import nganhang, { WORDS as W15 } from './nganhang.js';
+// the crossroads at the hospital with everything round it (nt/plan.js), the humped bridge of Phố Chùa Thông
+import { NT } from '../nt/index.js';
 
 export const SITES = { dinhmongphu: [dinhmongphu, W1], conglang: [conglang, W2], chuamia: [chuamia, W3], dinhdongsang: [dinhdongsang, W4], langngoquyen: [langngoquyen, W5], nhathosontay: [nhathosontay, W6], nhathosonloc: [nhathosonloc, W7], denva: [denva, W8], svd: [svd, W9],
-  vanhoa: [vanhoa, W10], ubnd: [ubnd, W11], pdc11: [pdc11, W12], vuonhoa: [vuonhoa, W13], nth: [nth, W14], nganhang: [nganhang, W15] };
+  vanhoa: [vanhoa, W10], ubnd: [ubnd, W11], pdc11: [pdc11, W12], vuonhoa: [vuonhoa, W13], nth: [nth, W14], nganhang: [nganhang, W15], ...NT };
 /** Small things are drawn up to this distance (metres) from the site's own middle. */
 const NEAR = 130;
 const floors = new Set();      // floors stay in the world when a cell is taken out, so they are laid once only
@@ -35,9 +37,9 @@ const OVER = new Map(), skinOf = (M, name) => { const n = name.replace(/\+/g, ''
 /** lm = [kind, x, z, ux, uz, vx, vz, footprints] as in the map data. */
 export function buildHeritage(ctx, [kind, x, z, ux, uz, vx, vz, marks]) {
   const [fn, list] = SITES[kind], T = list?.length ? words(list) : null, SH = ctx.SH, M = { ...skins(), plain: SH.plain, tiled: SH.tiled, lane: SH.brick, pave: SH.paver, lawn: SH.lawn, water: SH.water, cement: SH.yard, asphalt: SH.asphalt };
-  const S = { front: new Mesher(), pat: new Mesher(), text: new Mesher(), pave: new Mesher(), paint: new Mesher(), skin: {}, near: {}, close: false, textUV: T ? T.uv : () => [0, 0, 1, 1], first: !floors.has(kind) }; floors.add(kind);
+  const S = { front: new Mesher(), pat: new Mesher(), text: new Mesher(), pave: new Mesher(), paint: new Mesher(), skin: {}, near: {}, close: false, textUV: T ? T.uv : () => [0, 0, 1, 1], textMat: T?.mat, kind, first: !floors.has(kind) }; floors.add(kind);
   fn(new Old(ctx, new Frame(x, z, ux, uz, -uz * vx + ux * vz > 0 ? 1 : -1), S));
-  const put = (root, L) => { for (const [name, m] of Object.entries(L)) if (m.p.length) { const o = m.build(skinOf(M, name), { cast: !FLAT.has(name.replace(/\+/g, '')) }); o.name = name; root.add(o); } };
+  const put = (root, L) => { for (const [name, m] of Object.entries(L)) if (m.p.length) { const o = m.build(skinOf(M, name), { cast: !FLAT.has(name.replace(/\+/g, '')) && name !== 'glass' && name !== 'lamp' }); o.name = name; if (name === 'glass') o.renderOrder = 3; root.add(o); } };
   put(ctx.root, S.skin); const close = new THREE.Group(); close.name = 'close-' + kind; put(close, S.near);
   const all = (marks || []).flat(), mid = all.length ? all.reduce((a, p) => [a[0] + p[0] / 10 / all.length, a[1] + p[1] / 10 / all.length], [0, 0]) : [x, z], far = all.reduce((a, p) => Math.max(a, Math.hypot(p[0] / 10 - mid[0], p[1] / 10 - mid[1])), 0);
   if (close.children.length) { ctx.root.add(close); (ctx.town.close ||= []).push({ g: close, x: mid[0], z: mid[1], r: NEAR + far }); }
