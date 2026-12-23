@@ -62,6 +62,20 @@ Có một chỗ duy nhất đổi qua lại giữa kinh vĩ độ và tọa đ�
 | Chung cư Thanh Vị | Mặt bằng tòa nhà trắng có thật ở góc này (ảnh vệ tinh) | Tự thiết kế theo yêu cầu | Bảy tầng, 36 căn |
 | Cầu trên phố Chùa Thông | Khảo sát phố và sông của OpenStreetMap | Lan can, gờ đỏ trắng theo Street View; độ cong theo yêu cầu | Dài 96 m, giữa cầu cao 2,9 m |
 
+### Phố Tùng Thiện, Thanh Vị, Sơn Lộc: nâng cấp cuối tháng 12/2026
+
+Vị trí đo trên ảnh vệ tinh theo lưới mét, gốc 21,1163 ; 105,49545. Dáng theo Street View (chủ yếu tháng 5/2026, vài ảnh người dùng 2023–2024) và ảnh do người đặt hàng gửi. Ảnh chỉ để nhìn, không dán vào game. Số đo nằm ở `client/js/nt/plan.js` và `client/js/nt/acadplan.js`.
+
+| Công trình | Phần trên lấy từ | Số liệu chính |
+|---|---|---|
+| Vườn hoa tam giác ở ngã tư | Street View, yêu cầu của người đặt hàng | Bờ bó vỉa cao 0,32 m, lối vào có ba cọc chắn xe |
+| Dải phân cách phố Tùng Thiện | Street View; bó vỉa đỏ trắng và đèn theo ảnh người đặt hàng gửi | Thẳng, rộng đều, mỗi chiều hai làn, lòng đường mỗi bên 8,2 m |
+| Cây xăng đỏ (góc ngã tư) và cây xăng xanh (phố Tùng Thiện) | Street View từ ba phía | Mái, cột bơm, nhà bán hàng, bảng giá, lối vào và lối ra riêng; không ghi tên công ty |
+| Học viện Biên phòng: tường, cổng chính, cổng phụ | Street View, ảnh cổng trên mạng | Chỉ dựng phần nhìn thấy từ ngoài đường, người chơi không vào được |
+| Trạm cấp phát xăng dầu | Street View | Chỉ vào được sân trước |
+| Trường THCS Trung Sơn Trầm | Street View từ ba chỗ, ảnh sân trường trên mạng | Vào sân được, không vào trong nhà |
+| Phố Sơn Lộc (ngõ vào trường) | Street View, ảnh vệ tinh; độ rộng theo yêu cầu | Mở rộng còn 6,2 m, hai góc bo tròn |
+
 ### Đường Lâm và các nơi khác
 
 | Công trình | OpenStreetMap | Phần trên lấy từ | Số liệu chính |
@@ -153,6 +167,10 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Chung cư Thanh Vị | Toàn bộ phần trên mặt bằng: thực tế ở đó không phải chung cư, mà là một tòa nhà khoảng năm tầng |
 | Cửa hàng quanh ngã tư | Nhà nào bán gì, bề rộng, màu, bên trong; tên trên biển chỉ là tên ngành hàng |
 | Cầu trên phố Chùa Thông | Vòm, trụ, độ cong, đèn; tên cầu chưa rõ nên không ghi |
+| Học viện Biên phòng, trạm cấp phát xăng dầu | Mọi thứ sau tường (nhà, cây, sân, màu nhà phía sau), mặt sau của trạm |
+| Trường THCS Trung Sơn Trầm | Mặt sau các khối nhà, phần phía nam sân, đồ trong sân |
+| Hai cây xăng | Bên trong nhà bán hàng, chữ trên bảng quảng cáo, giá xăng (20.000 đ/lít cho mọi loại) |
+| Dải phân cách phố Tùng Thiện | Đèn, bó vỉa đỏ trắng: ngoài thực tế là bê tông trơn, rộng khoảng 2 m |
 | Phố chưa xem | Loại gạch vỉa hè, nắp cống, biển báo, cây ở dải phân cách, đồ đạc trước nhà |
 | Sông Hồng, ruộng, ao | 14 bãi cát, mép bùn, bèo và sen ở từng ao, ranh từng thửa ruộng |
 
@@ -177,6 +195,9 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Trường mới | Biển dự án "Xây dựng trường THPT Tùng Thiện" trên Street View (phía nam Ngõ 183, đúng khu đất trong game) khác bản vẽ dùng trước đây | Theo biển dự án, từ 23/12/2026 |
 | Doanh trại | Có trên bản đồ | Không ghi tên, chỉ có tường và cây |
 | Bệnh viện 105 | Trước đây để trống; người đặt hàng yêu cầu dựng | Dựng như bệnh viện nhiều khoa thông thường, không có chi tiết riêng của đơn vị |
+| Cổng chính Học viện Biên phòng | Tọa độ của một ảnh người dùng lệch khoảng 100 m so với Street View và ảnh vệ tinh | Vị trí theo Street View, lùi về phía tây nam |
+| Tên trường ở phố Sơn Lộc | Biển mới năm học 2026–2027: "Trường THCS Tùng Thiện – Phân hiệu Trung Sơn Trầm" | Tên cũ "Trường THCS Trung Sơn Trầm" theo yêu cầu |
+| Xe điện | Vài mẫu xe trong game ngoài đời chạy điện | Mọi xe có động cơ đều dùng xăng theo yêu cầu |
 | Lòng đường ở ngã tư Viện 105 | Bản đồ vẽ các đường lệch ảnh vệ tinh 4–6 m và có dải phân cách giữa ngã tư | Ảnh vệ tinh |
 
 ## 7. Trang đã đọc để lấy thông tin

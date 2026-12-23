@@ -94,6 +94,16 @@ Trên ảnh vệ tinh mới nhất chỗ này đang làm đất và trên mạng
 | 2 | Tòa nhà trắng ở phố Thanh Vị sau vườn hoa: thật ra là nhà gì | Trước cổng | Chung cư bảy tầng theo yêu cầu |
 | 2 | Cầu trên phố Chùa Thông cách ngã tư khoảng 750 m: tên cầu, trụ, lan can | Trên cầu và dưới bờ sông | Cầu vòm cong theo yêu cầu, không ghi tên |
 
+## 7a2. Học viện, trường Trung Sơn Trầm, hai cây xăng – `reference/pho/`
+
+Học viện là khu quân sự: chỉ dùng ảnh có sẵn công khai chụp từ ngoài đường, **không** đi chụp thêm.
+
+| Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |
+|---|---|---|---|
+| 1 | Trường THCS Trung Sơn Trầm: phía nam sân, mặt sau các khối nhà | Trong sân trường, khi được phép | Khối nhà theo ảnh vệ tinh, mặt sau đơn giản |
+| 2 | Hai cây xăng: bên trong nhà bán hàng, bảng giá | Từ vỉa hè | Dáng thường gặp, giá tự đặt |
+| 3 | Phố Tùng Thiện buổi tối: đèn ở dải phân cách | Từ vỉa hè | Đèn đoán |
+
 ## 7b. Sông, hồ, ruộng, buổi tối – `reference/pho/`
 
 | Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |

@@ -30,7 +30,8 @@ tung-thien-study/
 │  ├─ js/region.js, town.js  Nạp từng ô bản đồ Sơn Tây quanh người chơi và dựng đường, vỉa hè, nhà, cây
 │  ├─ js/housebits.js, housetiles.js, streetbits.js   Nhà ống, mặt tiền, vỉa hè, cột điện
 │  ├─ js/citadel.js, village.js, landmarks.js, heritage/   Thành cổ, làng Đường Lâm, đình, chùa, nhà thờ, bến xe, chợ
-│  ├─ js/nt/                Ngã tư Viện 105: mặt đường, đèn và xe, cửa hàng vào được, bệnh viện, chung cư cho thuê, cầu cong (số đo ở plan.js)
+│  ├─ js/nt/                Ngã tư Viện 105: mặt đường, đèn và xe, cửa hàng vào được, bệnh viện, chung cư cho thuê, cầu cong, dải phân cách, hai cây xăng, tường và cổng Học viện, trường Trung Sơn Trầm (số đo ở plan.js, acadplan.js), bốn chốt CSGT (vị trí ở chotplan.js)
+│  ├─ js/fuelcfg.js, fuel.js  Xăng: mọi con số (giá, bình, mức cảnh báo) ở fuelcfg.js; đồng hồ, bơm, gọi cứu hộ ở fuel.js
 │  ├─ js/water.js, fields.js, trees.js, weather.js, season.js, haze.js, horizon.js   Sông hồ, ruộng, cây, thời tiết, đường chân trời
 │  ├─ js/places.js, arrival.js, minimap.js   Điểm dịch chuyển, chỗ đứng khi tới nơi, bản đồ nhỏ
 │  ├─ js/refcam.js           Phím F9: phủ ảnh chụp thật lên khung hình để so
@@ -68,6 +69,8 @@ node tools/apply-survey.mjs client/data/region
 node tools/fill-houses.mjs data/osm client/data/region
 ```
 
+Nếu chỉ sửa một khu: tạo lại vào thư mục khác rồi chạy `node tools/keep-rows.mjs <bản cũ> <bản mới> <nơi ghi>` để các dãy nhà ở nơi khác giữ nguyên.
+
 - `tools/survey/*.mjs`: từng ngôi nhà trên các phố đã xem trong Street View, và các công trình dựng riêng.
 - Phím **F3** hiện số khung hình mỗi giây, số lệnh vẽ, tọa độ. Phím **F9** phủ ảnh trong `reference/` lên khung hình để so; cách đặt tên ảnh xem [reference/README.md](reference/README.md).
 
@@ -77,6 +80,12 @@ node tools/fill-houses.mjs data/osm client/data/region
 - **Vị trí nhân vật**: client gửi `st` (vị trí, hướng nhìn, ghế đang ngồi) khi có thay đổi. Server gom lại và phát cho cả phòng 15 lần/giây. Client làm mượt chuyển động bằng nội suy.
 - **Đáp án của đội** là phương án có nhiều phiếu nhất; nếu hòa thì lấy phương án được chọn trước. Server tự chốt khi mọi người đã chọn, khi hết giờ, hoặc khi chủ phòng bấm chốt.
 - Các gói tin chính: `hello`, `welcome`, `join`, `leave`, `host`, `st`, `emote`, `pack`, `start`, `vote`, `hint`, `lock`, `next`, `end`, `reset`, `session`, `note`, `stroke`, `clearBoard`.
+
+## Xăng
+
+- Mọi xe trừ xe đạp dùng xăng. Dưới 20 % hiện cảnh báo, dưới 5 % đồng hồ nhấp nháy, hết xăng thì xe trôi rồi dừng.
+- Đỗ cạnh trụ bơm ở cây xăng, bấm **E** để đổ đầy hoặc đổ theo số tiền. Hết xăng giữa đường thì gọi cứu hộ (50.000 đ, không đủ tiền thì miễn phí).
+- Mức xăng của từng xe lưu cùng tài khoản. Xe có từ trước bắt đầu với bình đầy.
 
 ## Chạy thử
 
