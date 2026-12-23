@@ -13,7 +13,7 @@ export const ALONG = (s, e = 0) => { const q = SEG.find(g => s <= g.s + g.l) || 
 export const GATE1 = { at: [-272.7, 226.4], a: [-0.9962, 0.0872], b: [0.0872, 0.9962] };
 const G1 = (a, b) => [GATE1.at[0] + GATE1.a[0] * a + GATE1.b[0] * b, GATE1.at[1] + GATE1.a[1] * a + GATE1.b[1] * b];
 /** The wall: first piece from the corner of the apartment house to the gate, second one from the gate on to the west. It stands 19.6 m from the middle of the street. */
-export const WALL1 = [[-88.2, 68.3], [-101.5, 83.5], [-111, 95.5], ALONG(164.5, 19.6), ALONG(344, 19.6), G1(-11.6, 0)];
+export const WALL1 = [[-85.4, 71.9], [-100.2, 85.2], [-111, 95.5], ALONG(164.5, 19.6), ALONG(344, 19.6), G1(-11.6, 0)];
 export const WALL2 = [G1(11.6, 0), ALONG(377, 19.6), ALONG(487.5, 19.6)];
 /** Open ground in front of the gate, down to the street. */
 export const COURT1 = [ALONG(339, 10.45), ALONG(352, 10.45), ALONG(379, 10.45), ALONG(377.5, 18.9), G1(11.4, -0.2), G1(11.4, 1.4), G1(-11.4, 1.4), G1(-11.4, -0.2), G1(-12, -8.6), ALONG(343.6, 19.2)];
@@ -25,7 +25,7 @@ export const BACK3 = [[-400.5, 513.5], [-404.5, 395], [-398, 330], ALONG(487.5, 
 export const BLOCKS1 = [[-256, -168, 243, 263, 5, 'main'], [-252, -154, 333, 351, 4, 'main'], [-360, -300, 290, 332, 2, 'hall']];
 export const BLOCKS2 = [[-388, -366, 440, 500, 5, 'side'], [-318, -266, 486, 512, 2, 'arch'], [-258, -206, 496, 514, 3, 'house'], [-196, -118, 497, 515, 3, 'house'], [-392, -370, 352, 404, 4, 'side'], [-256, -208, 372, 383, 2, 'house'], [-250, -210, 393, 408, 1, 'house']];
 /** Outline of the whole compound: nothing else is put in there. */
-export const SITE1 = [[-88, 68], [-104, 96], [-104, 122], [-66, 124], [-43, 122], [-43, 303], [-131.5, 303.5], [-135.5, 431], [-43, 431], [-43, 541], [-147, 541], [-147, 521], [-187, 521], [-187, 538], [-252, 538], [-321, 526.5], [-329, 516], [-400, 513], [-404, 395], [-398, 330], ALONG(487.5, 19), ALONG(377, 19), G1(11.6, -1), G1(-11.6, -1), ALONG(344, 19), ALONG(164.5, 19), [-111, 95], [-101.5, 83]];
+export const SITE1 = [[-85.2, 72.3], [-104, 96], [-104, 122], [-66, 124], [-43, 122], [-43, 303], [-131.5, 303.5], [-135.5, 431], [-43, 431], [-43, 541], [-147, 541], [-147, 521], [-187, 521], [-187, 538], [-252, 538], [-321, 526.5], [-329, 516], [-400, 513], [-404, 395], [-398, 330], ALONG(487.5, 19), ALONG(377, 19), G1(11.6, -1), G1(-11.6, -1), ALONG(344, 19), ALONG(164.5, 19), [-111, 95], [-100, 85.2]];
 
 /** The fuel depot of the barracks at the west end of the street (331 TL87A): a = to the right when you look at it, b = away from the street. */
 export const DEPOT = { at: [-866.5, 288.6], a: [-0.9715, -0.237], b: [-0.237, 0.9715] };
@@ -48,5 +48,5 @@ export const HOUSES3 = [[-46, 6, -5.4, -1.2, 9], [13.6, 1.4, 32.8, 1.4, 9.2], [2
 export const SITE2 = [[-10.6, -1], [-10.6, 64], [73.4, 64], [73.4, -1.6], [48, 0.6], [24, -0.4]].map(([a, b]) => [DEPOT.at[0] + DEPOT.a[0] * a + DEPOT.b[0] * b, DEPOT.at[1] + DEPOT.a[1] * a + DEPOT.b[1] * b]);
 export const COURT2 = [[-10.6, -6.4], [-10.6, 0], [50, 0], [73, 0], [73, -6.6], [50, -6.5]].map(([a, b]) => [DEPOT.at[0] + DEPOT.a[0] * a + DEPOT.b[0] * b, DEPOT.at[1] + DEPOT.a[1] * a + DEPOT.b[1] * b]);
 /** The planted strip of Phố Thanh Vị: starts at this point, runs in this direction; pieces in metres from there (open in front of the main gate). */
-export const STRIP2 = { at: [-130.9, 90.2], d: [-0.7891, 0.6143], half: 0.85, parts: [[-11, 181], [209, 323]] };
+export const STRIP2 = { at: [-130.9, 90.2], d: [-0.7891, 0.6143], half: 0.85, parts: [[-92, -72], [-46, 181], [209, 323]] };      // (open where the little street Thanh Vị comes in)
 void frame;

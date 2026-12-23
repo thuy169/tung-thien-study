@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { LINES, SLIP, STOPS } from './plan.js';
 import { state, toWorld } from './lights.js';
 import { Fleet } from '../carlod.js';
+import { careful, extent, around, room } from '../heed.js';
 import { makeCar, makeBus, makeMoto, carKind, taxiKind, busKind, motoKind, GLASS, CAR_COLORS, MOTO_COLORS, SHIRTS } from '../traffic.js';
 
 // ------------------------------------------------------------------ lanes
@@ -23,13 +24,13 @@ const NW_IN = [[-149, -196], [-119, -148], [-104, -129], [-92, -110], [-83, -101
 const LANE = {
   S: { L: shift(S_IN, [-1.9, -1.9, -1.9, -1.9, -1.9, -1.9, -1.9, -1.9, -2.2, -2.4]), R: shift(S_IN, [2, 2, 2, 2, 2, 2, 1.9, 1.7, 1.1, 0.8]) },
   NE: { L: shift(NE_IN, [...rep(-1.3, 5), -1.7, ...rep(-1.85, 6)]), R: shift(NE_IN, [...rep(1.7, 5), ...rep(1.6, 7)]) },
-  SW: { L: shift(SW_IN, [-1.5, -1.5, -2.5, -3.5, -4.2, -4.6, -5, -5, -5]), R: shift(SW_IN, [2, 2, 0.8, -0.6, -1.4, -2, -2.2, -2.3, -2.3]) },
+  SW: { L: shift(SW_IN, [-1.5, -1.5, ...rep(-2.1, 7)]), R: shift(SW_IN, [2, 2, ...rep(2.1, 7)]) },
   NW: { L: shift(NW_IN, rep(1.9, 8)), R: shift(NW_IN, rep(4.7, 8)) },
 };
 const OUT = {
   S: { L: shift(S_OUT, [-2.8, -2.6, -2.3, -2, -1.9, -1.9, -1.9, -1.9, -1.9, -1.9]), R: shift(S_OUT, [0.4, 0.8, 1.4, 1.8, 2, 2, 2, 2, 2, 2]) },
   NE: { L: shift(NE_OUT, [-3, -3, -3, -3, -3, -2.8, -2.6, -2.7, -2.7, -2.7]), R: shift(NE_OUT, [0, 0, 0, 0, 0, -0.3, -0.5, -0.6, -0.6, -0.6]) },
-  SW: { L: shift(SW_OUT, [1.8, 1.9, 2.1, 2.1, 2.1, 1.8, 0.9, -1.2, -1.3]), R: shift(SW_OUT, [4.4, 4.4, 4.3, 4.3, 4.3, 4, 3, 2, 2]) },
+  SW: { L: shift(SW_OUT, [...rep(-2, 7), -1.2, -1.3]), R: shift(SW_OUT, [...rep(2.2, 7), 2, 2]) },
   NW: { L: shift(NW_OUT, rep(1.9, 8)), R: shift(NW_OUT, rep(4.7, 8)) },
 };
 /** Ways over the crossroads: [from, to, lane, who (c car, b bus, m scooter), how often, points of the lane left out at its end, points in the middle, points left out at the start of the way on]. */
@@ -39,8 +40,8 @@ const WAYS = [
   ['NW', 'SW', 'L', 'c', 1, 1, [[-18.6, -27.5], [-14.8, -20.5], [-14.6, -13], [-18.5, -7], [-26, -0.6]], 0], ['NW', 'SW', 'R', 'm', 2, 1, [[-20.3, -25.6], [-17, -19.8], [-16.7, -14.2], [-19.6, -10], [-27, -3.9]], 0],
   ['NE', 'SW', 'L', 'cb', 3, 0, [[-5.5, -18.5], [-18.1, -7.3]], 0], ['NE', 'SW', 'R', 'm', 4, 0, [[-7.5, -21.5], [-20, -10.8]], 0], ['NE', 'S', 'L', 'cm', 2, 0, [[-1, -22.5], [-7.4, -12.5], [-10.2, 0], [-11, 18]], 0],
   ['NE', 'NW', 'R', 'm', 2, 0, [[0.5, -29.6], [-5, -28.4], [-10.4, -30.4]], 1], ['NE', 'NW', 'L', 'c', 1, 0, [[0, -25.3], [-6.5, -24], [-12, -26.5], [-17.5, -32]], 1],
-  ['SW', 'NE', 'L', 'cb', 3, 0, [[-36, 13], [-20, 2.6], [-3, -8.8]], 0], ['SW', 'NE', 'R', 'm', 4, 0, [[-34, 14.8], [-18.5, 6.2], [-2, -5.5]], 0], ['SW', 'S', 'L', 'c', 1, 1, [[-50, 24], [-40, 26], [-32, 27.3], [-25, 30.3], [-19.5, 35.5], [-15.8, 42.5], [-12.6, 52]], 1],
-  ['SW', 'S', 'R', 'm', 2, 1, [[-50, 25.9], [-40, 27.9], [-32, 29], [-25.8, 32.3], [-21, 37.6], [-17.6, 44], [-15, 53]], 1], ['SW', 'NW', 'L', 'cm', 2, 0, [[-36, 12], [-25, 3.6], [-17, -5], [-12.6, -14.5], [-12.4, -23.5], [-15.8, -30.4]], 1],
+  ['SW', 'NE', 'L', 'cb', 3, 0, [[-32.8, 17.6], [-18.9, 4.5], [-3, -8.8]], 0], ['SW', 'NE', 'R', 'm', 4, 0, [[-30.9, 20], [-17.2, 6.7], [-2, -5.5]], 0], ['SW', 'S', 'L', 'c', 1, 1, [[-49.4, 32.1], [-40.8, 26.9], [-32, 26.8], [-25, 30.1], [-19.5, 35.5], [-15.8, 42.5], [-12.6, 52]], 1],
+  ['SW', 'S', 'R', 'm', 2, 1, [[-47.3, 34.8], [-39, 29.2], [-32, 28.8], [-25.8, 32.2], [-21, 37.6], [-17.6, 44], [-15, 53]], 1], ['SW', 'NW', 'L', 'cm', 2, 0, [[-37, 20.4], [-26, 7.6], [-17.4, -4], [-12.6, -14.5], [-12.4, -23.5], [-15.8, -30.4]], 1],
   ['S', 'NE', 'slip', 'cm', 4],      // to the right through the lane behind the concrete blocks: no light
 ];
 const STEP = 0.5, HW = { c: 0.92, b: 1.25, m: 0.4 };
@@ -87,7 +88,7 @@ export class Sim {
   constructor(list, rnd = Math.random) { this.routes = ROUTES ||= routes(); this.list = list; this.rnd = rnd; this.no = 0; this.reset(); }
   reset() { this.list.forEach((v, i) => { this.park(v); v.wait = i * 0.7 + this.rnd() * 3; }); }
   /** Off the road until it comes back somewhere else. */
-  park(v) { v.route = null; v.s = v.v = v.acc = v.ds = 0; v.ticket = FREE; v.first = new Set(); v.stay = false; v.stuck = v.idle = v.bold = v.still = 0; v.x = 1e10; v.z = 0; v.wait = 1 + this.rnd() * 5; }
+  park(v) { v.route = null; v.s = v.v = v.acc = v.ds = 0; v.ticket = FREE; v.first = new Set(); v.stay = false; v.stuck = v.idle = v.bold = v.still = 0; v.goal = null; v.crash = 0; v.past = ''; v.skipT = 0; v.lost = false; v.x = 1e10; v.z = 0; v.wait = 1 + this.rnd() * 5; }
   /** Comes onto the road on one of the arms: as near to the crossroads as possible (so that there is something to see), but at least SEE metres from the player p. */
   enter(v, p) {
     const open = this.routes.filter(r => {
@@ -95,7 +96,7 @@ export class Sim {
       let n = 0; for (const o of this.list) if (o.route?.from === r.from && (o.route.lane === 'L') === (r.lane === 'L')) { const d = o.s - s; if (d < (o.len + v.len) / 2 + 12 && d > -(o.len + v.len) / 2 - 22) return false; if (o.ticket === FREE && o.route.gate) n++; }
       r.at = s; r.now = r.often / (1 + n * 2) ** 2; return n < 5;      // where few are waiting, more come
     });
-    if (!open.length) { v.wait = 1; return; } let k = this.rnd() * open.reduce((a, r) => a + r.now, 0); const r = open.find(q => (k -= q.now) <= 0) || open[0]; v.route = r; v.s = r.at; const D = DRIVE[v.who]; v.pace = 0.9 + this.rnd() * 0.2; v.v = Math.min(r.max[Math.floor(v.s / STEP)], D.cap * v.pace) * 0.9; v.acc = 0; v.off = v.who === 'm' ? (this.rnd() - 0.5) * 0.4 : (this.rnd() - 0.5) * 0.14; this.pose(v);
+    if (!open.length) { v.wait = 1; return; } let k = this.rnd() * open.reduce((a, r) => a + r.now, 0); const r = open.find(q => (k -= q.now) <= 0) || open[0]; v.route = r; v.s = r.at; const D = DRIVE[v.who]; v.pace = 0.9 + this.rnd() * 0.2; v.v = Math.min(r.max[Math.floor(v.s / STEP)], D.cap * v.pace) * 0.9; v.acc = 0; v.off = v.who === 'm' ? (this.rnd() - 0.5) * 0.4 : (this.rnd() - 0.5) * 0.14; v.base = v.off; this.pose(v);
   }
   /** Out of sight on the other side? */
   gone(v, p) { const r = v.route, f = v.s + v.len / 2; return f >= r.L || (f > (r.gate ?? 205) + 100 && Math.hypot(v.x - p.x, v.z - p.z) > SEE); }
@@ -104,13 +105,14 @@ export class Sim {
     const r = v.route, e = v.len * 0.31, at = (s) => { const f = Math.max(0, Math.min(r.n - 1.001, s / STEP)), i = Math.floor(f), t = f - i; return [r.x[i] + (r.x[i + 1] - r.x[i]) * t, r.z[i] + (r.z[i + 1] - r.z[i]) * t]; }, a = at(v.s + e), b = at(v.s - e), l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
     v.fx = (a[0] - b[0]) / l; v.fz = (a[1] - b[1]) / l; v.x = (a[0] + b[0]) / 2 - v.fz * v.off; v.z = (a[1] + b[1]) / 2 + v.fx * v.off; v.yaw = Math.atan2(-v.fx, -v.fz);
   }
-  /** p: the player { x, z, vx, vz } or null; eye: where he is when nobody has to stop for him (default: the middle of the crossroads). */
+  /** p: the player { x, z, vx, vz } or null, or a list of everything in the way (bodies of crash.js); eye: where he is when nobody has to stop for him (default: the middle of the crossroads). */
   step(dt, t, p = null, eye = p || MID) {
     if (!(dt > 0)) return;
-    for (const v of this.list) { v.ds = 0; if (!v.route) { if ((v.wait -= dt) <= 0) this.enter(v, eye); continue; } this.drive(v, dt, t, p); if (this.gone(v, eye)) this.park(v); else this.pose(v); }
+    for (const v of this.list) { v.ds = 0; if (!v.route) { if ((v.wait -= dt) <= 0) this.enter(v, eye); continue; } this.drive(v, dt, t, p); if (this.gone(v, eye) || (v.lost && (v.still > 90 || Math.hypot(v.x - eye.x, v.z - eye.z) > 35))) this.park(v); else this.pose(v); }
   }
   drive(v, dt, t, p) {
-    const D = DRIVE[v.who], r = v.route, front = v.s + v.len / 2, cap = Math.min(D.cap * v.pace, r.lane === 'slip' ? 8.5 : 99, r.max[Math.min(r.n - 1, Math.floor(Math.max(0, v.s) / STEP))]); let acc = D.a * (1 - (v.v / cap) ** 4), hard = FREE; acc = Math.max(acc, -3);
+    const obs = p ? Array.isArray(p) ? p : [p] : []; if (v.crash > 0) { v.crash -= dt; v.v = v.acc = 0; v.blocked = true; v.still += dt; for (const o of obs) if (o.key && Math.hypot(o.x - v.x, o.z - v.z) < 12) careful(v, o); return; }      // stands for a moment after a crash
+    const D = DRIVE[v.who], r = v.route, front = v.s + v.len / 2, cap = Math.min(D.cap * v.pace, v.goal === null ? 99 : Math.abs(v.goal - v.off) > 0.15 ? 1.2 : 4, r.lane === 'slip' ? 8.5 : 99, r.max[Math.min(r.n - 1, Math.floor(Math.max(0, v.s) / STEP))]); let acc = D.a * (1 - (v.v / cap) ** 4), hard = FREE; acc = Math.max(acc, -3);
     /** Something in the way at `pos` that moves with speed w; gap: distance to keep, least: closer than that never. */
     const mind = (pos, w, gap, T, least) => { const d = Math.max(0.05, pos - front), want = gap + Math.max(0, v.v * T + v.v * (v.v - w) / (2 * Math.sqrt(D.a * BRAKE))); acc = Math.min(acc, D.a * (1 - (v.v / cap) ** 4 - (want / d) ** 2)); hard = Math.min(hard, pos - least); }, hold = (pos) => mind(Math.max(pos, front), 0, 0.25, 0.25, 0), follow = (o, pos) => mind(pos, o.v, D.gap, D.T, 0.45);
     // ---- the light
@@ -134,18 +136,27 @@ export class Sim {
         if (inA ? inB && eo < ev : inB || (o.ticket < v.ticket && !(v.bold > 0 && o.v < 0.5 && this.clear(v, a[0] + v.len + 3)) && !go(eo - ev > v.len / 2 + o.len / 2 + 4 + o.v * 2.4 && v.v > 2))) { const pos = r.L - eo - o.len / 2; if (inA || pos > a[0]) follow(o, pos); else hold(a[0] - BEFORE); }
       }
     }
-    // ---- the player
-    v.blocked = false; if (p) { const d = Math.hypot(p.x - v.x, p.z - v.z); if (d < 34 + v.len / 2) { const s = this.ahead(v, p); if (s !== null) { v.blocked = true; const w = Math.max(0, (p.vx || 0) * v.fx + (p.vz || 0) * v.fz); mind(Math.max(front, s - 0.4), w, 1.2, 0.7, 0.05); } } }
+    // ---- the player and what stands in the way
+    v.blocked = false; let block = null, beside = false, stand = false; if (v.skipT > 0) v.skipT -= dt; for (const o of obs) {
+      const d = Math.hypot(o.x - v.x, o.z - v.z), big = o.hl > 0.5, still = big && Math.hypot(o.vx || 0, o.vz || 0) < 0.5; if (still && d < 110) stand = true; if (still && v.skipT > 0) continue; if (d > 34 + v.len / 2 + (o.hl || 0)) continue; if (v.goal !== null && still) { const e = extent(o, v.x, v.z, v.fx, v.fz), g = v.base - v.off, h = HW[v.who] + 0.3; if (e.a1 > -v.len / 2 - 1.2 && e.a0 < v.len / 2 + 6 && e.l0 - g < h && e.l1 - g > -h) beside = true; }
+      const s = this.ahead(v, o); if (s === null || (o.key && !careful(v, o))) continue; v.blocked = true; if (!block || s < block.s) block = { o, s }; const w = Math.max(0, (o.vx || 0) * v.fx + (o.vz || 0) * v.fz); mind(Math.max(front, s - Math.max(0.4, big ? o.hw + 0.1 : 0)), w, big ? (v.goal === null ? 2.8 : 0.3) : 1.2, 0.7, 0.05);
+    }
     v.stuck = v.blocked && v.v < 0.4 ? v.stuck + dt : 0;
+    if (block && v.stuck > 20 && block.o.hl > 0.5 && Math.hypot(block.o.vx || 0, block.o.vz || 0) < 0.5) { v.skipT = 12; v.stuck = 0; }
+    v.lost = stand && v.still > 55;      // a parked vehicle has brought everything to a stop: step() takes this one off the road
+    // round a parked vehicle, when there is room beside it
+    if ((v.goal === null || Math.abs(v.goal - v.off) < 0.15) && block && v.stuck > 3 && block.o.hl > 0.5 && Math.hypot(block.o.vx || 0, block.o.vz || 0) < 0.5) { const m = around(extent(block.o, v.x, v.z, v.fx, v.fz), HW[v.who], v.base - v.off); if (m !== null && room(v, this.list, m, HW[v.who], v.stuck)) { v.goal = v.base - m; v.past = block.o.key; } }
+    if (v.goal !== null) { if (!beside && !block) v.goal = v.base; v.off += Math.max(-1.1 * dt, Math.min(1.1 * dt, v.goal - v.off)); if (v.goal === v.base && Math.abs(v.off - v.base) < 0.01) { v.off = v.base; v.goal = null; v.past = ''; } }
     // when the player has stood in the way, two of them can end up waiting for each other after all: who has stood in the middle of the crossroads for 6 s then goes, if the other one stands as well
     v.still = v.v < 0.1 ? v.still + dt : 0; v.idle = v.v < 0.05 && v.ticket !== FREE && !v.blocked ? v.idle + dt : 0; if (v.idle > 6) { v.idle = 0; v.bold = 4; } else v.bold = Math.max(0, v.bold - dt);
     acc = Math.max(-7.5, acc); v.acc = acc > v.acc ? Math.min(acc, v.acc + dt * 4) : acc; const was = v.v; v.v = Math.max(0, was + v.acc * dt); let ds = (was + v.v) / 2 * dt; if (front + ds > hard) { ds = Math.max(0, hard - front); v.v = Math.min(v.v, ds / dt); } v.s += ds; v.ds = ds;
   }
   /** Will v get as far as `to` without having to stop for somebody in front of it? */
   clear(v, to) { for (const o of this.list) { if (o === v || !o.route) continue; if (o.route === v.route && o.s > v.s && o.s - o.len / 2 < to + 2) return false; if (o.route !== v.route) for (const m of v.route.with.get(o.route)) { const f = o.s + o.len / 2, b = o.s - o.len / 2; if (m.kind === 'head' ? o.s > v.s && b < to + 2 && b < m.b[1] : m.a[0] < to && b < m.b[1] && (f > m.b[0] || (o.ticket < v.ticket && !(v.bold > 0 && o.v < 0.5))) && v.s + v.len / 2 <= m.a[0] && !(m.kind === 'tail' && v.route.L - (o.route.L - b) > to + 2)) { if (m.kind === 'cross' && f <= m.b[0] && (m.b[0] - f) / Math.max(o.v, 6) > (m.a[1] + v.len - v.s) / Math.max(v.v, 3.5) + 1.2) continue; return false; } } } return true; }
-  /** How far along the path of v the player stands in its way, or null. */
+  /** How far along the path of v something stands in its way, or null. A vehicle (hl, hw: half length and width) is looked at in several spots from its front to its rear. */
   ahead(v, p) {
-    const r = v.route, i0 = Math.max(0, Math.floor(v.s / STEP)), i1 = Math.min(r.n - 1, Math.ceil((v.s + v.len / 2 + 6 + v.v * v.v / 3.6) / STEP)), w = (HW[v.who] + 0.55) ** 2; let best = 1e9, at = 0; for (let i = i0; i <= i1; i++) { const dx = r.x[i] - v.fz * v.off - p.x, dz = r.z[i] + v.fx * v.off - p.z, d = dx * dx + dz * dz; if (d < best) { best = d; at = i; } } return best < w ? at * STEP : null;
+    if (p.hl > 0.5) { let s = null; const n = Math.ceil(p.hl * 2 / 0.9), e = p.hl - Math.min(p.hw, p.hl); for (let i = 0; i <= n; i++) { const k = e * (2 * i / n - 1), q = this.ahead(v, { x: p.x + p.fx * k, z: p.z + p.fz * k, r: p.hw + 0.2 }); if (q !== null && (s === null || q < s)) s = q; } return s; }
+    const r = v.route, i0 = Math.max(0, Math.floor(v.s / STEP)), i1 = Math.min(r.n - 1, Math.ceil((v.s + v.len / 2 + 6 + v.v * v.v / 3.6) / STEP)), w = (HW[v.who] + (p.r || 0.55)) ** 2; let best = 1e9, at = 0; for (let i = i0; i <= i1; i++) { const dx = r.x[i] - v.fz * v.off - p.x, dz = r.z[i] + v.fx * v.off - p.z, d = dx * dx + dz * dz; if (d < best) { best = d; at = i; } } return best < w ? at * STEP : null;
   }
 }
 
@@ -158,18 +169,13 @@ export class JunctionTraffic {
     const all = { sedan: () => carKind('sedan'), suv: () => carKind('suv'), taxi: taxiKind, bus: busKind, motoB: () => motoKind(false, false), motoG: () => motoKind(true, false), motoB2: () => motoKind(false, true), motoG2: () => motoKind(true, true) }, kinds = {}; for (const v of list) kinds[v.kind] ||= all[v.kind]();
     this.vehicles = list; this.sim = new Sim(list); this.on = false; this.honkT = 4; this.root = new Fleet(kinds, list, GLASS); this.root.visible = false; scene.add(this.root);
   }
-  /** Every frame. time: seconds of the wall clock (the lights hang on it); player: the local Player (its place decides whether there is any traffic at all); solid: does he stand on the ground here (not: flying, not yet in a room)? */
-  update(dt, time, player, audio, solid = true) {
+  /** Every frame. time: seconds of the wall clock (the lights hang on it); player: the local Player (its place decides whether there is any traffic at all); solid: does he stand on the ground here (not: flying, not yet in a room)? obs: everything in the way of the vehicles (crash.js). */
+  update(dt, time, player, audio, solid = true, obs = null) {
     const pos = player?.pos; if (!pos) return; const d = Math.hypot(pos.x - MID.x, pos.z - MID.z), was = this.on; this.on = d < (was ? OFF : ON); this.root.visible = this.on; if (!this.on) return;
-    const p = solid && !player.ride && pos.y < 1.5 ? { x: pos.x, z: pos.z, vx: player.vel?.x || 0, vz: player.vel?.z || 0 } : null, S = this.sim;
+    const p = obs || (solid && !player.ride && pos.y < 1.5 ? { x: pos.x, z: pos.z, vx: player.vel?.x || 0, vz: player.vel?.z || 0 } : null), S = this.sim;
     if (!was) { S.reset(); for (let t = 75; t > 0; t -= 0.1) S.step(0.1, time - t, p, pos); }      // when somebody arrives, the street is already busy
     S.step(dt, time, p, pos); this.honkT -= dt;
     for (const v of S.list) { if (!v.route) continue; const a = v.ds / v.r; if (a) for (const w of v.wheels) w.rotation.x -= a; if (v.stuck > 1.5 && this.honkT <= 0 && audio?.honk) { audio.honk(v.who === 'm'); this.honkT = 12 + Math.random() * 10; } }
-    // never walk through a vehicle: the player is pushed out of its body
-    if (p) for (const v of S.list) {
-      if (!v.route) continue; const hw = HW[v.who]; let a = (pos.x - v.x) * v.fx + (pos.z - v.z) * v.fz, l = (pos.z - v.z) * v.fx - (pos.x - v.x) * v.fz; const ea = v.len / 2 + 0.3 - Math.abs(a), el = hw + 0.3 - Math.abs(l); if (ea <= 0 || el <= 0) continue;
-      if (el < ea) l = Math.sign(l || 1) * (hw + 0.3); else a = Math.sign(a || 1) * (v.len / 2 + 0.3); pos.x = v.x + v.fx * a - v.fz * l; pos.z = v.z + v.fz * a + v.fx * l;
-    }
   }
 }
 export { HW, routes as makeRoutes };      // for tests

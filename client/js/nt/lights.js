@@ -2,7 +2,7 @@
 // on the mast), and the little red and green men at the zebra crossings. Posts, arms and stop lines: SIGNALS in plan.js. The faces look against the way the drivers come.
 // What they show hangs on the clock alone, so everybody sees the same; jtraffic.js (vehicles) and police.js (red light) ask the same functions.
 import * as THREE from 'three';
-import { SIGNALS, ZEBRAS, J0, GARDEN_H } from './plan.js';
+import { SIGNALS, ZEBRAS, FORK, J0, GARDEN_H } from './plan.js';
 import { ORIGIN, KX, KY, enToWorld, worldToEN } from '../geo.js';
 import { Mesher, lin } from '../townkit.js';
 import { canvas } from '../landkit.js';
@@ -17,7 +17,7 @@ export const toPlan = (x, z) => { const [e, n] = worldToEN(x, z); return [e - E0
 
 // ------------------------------------------------------------------ the cycle: phase 1 = Phố Tùng Thiện and QL21A, phase 2 = Phố Chùa Thông and Phố Thanh Vị
 export const GREEN = 25, YELLOW = 3, CYCLE = 60;      // seconds; 2 s in which all are red end each half
-const HALF = CYCLE / 2, GROUP = { S: 0, NW: 0, NE: 1, SW: 1 }, now = () => Date.now() / 1000;
+const HALF = CYCLE / 2, GROUP = { S: 0, NW: 0, NE: 1, SW: 1, C1: 0, C2: 0, C3: 1 }, now = () => Date.now() / 1000;
 const since = (id, t) => (((t - GROUP[id] * HALF) % CYCLE) + CYCLE) % CYCLE;
 /** What the drivers of an approach see: c = 'g' green, 'y' yellow, 'r' red; left = seconds until it changes. */
 export function state(id, t = now()) { const s = since(id, t); return s < GREEN ? { c: 'g', left: GREEN - s } : s < GREEN + YELLOW ? { c: 'y', left: GREEN + YELLOW - s } : { c: 'r', left: CYCLE - s }; }
@@ -25,7 +25,7 @@ export function state(id, t = now()) { const s = since(id, t); return s < GREEN 
 export function walk(id, t = now()) { const s = since(id, t), a = HALF, b = HALF + GREEN; return s >= a && s < b - 5 ? { c: 'g', left: b - 5 - s } : s >= b - 5 && s < b ? { c: 'b', left: b - s } : { c: 'r', left: (s < a ? a : a + CYCLE) - s }; }
 
 // ------------------------------------------------------------------ riding through at red (police.js)
-const LINE = SIGNALS.map(({ id, from, stop: [a, b] }) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-e[1], e[0]], k = n[0] * from[0] + n[1] * from[1] < 0 ? -1 : 1; return { id, a, e, l, n: [n[0] * k, n[1] * k] }; });
+const LINE = [...SIGNALS, ...FORK.signals].map(({ id, from, stop: [a, b] }) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-e[1], e[0]], k = n[0] * from[0] + n[1] * from[1] < 0 ? -1 : 1; return { id, a, e, l, n: [n[0] * k, n[1] * k] }; });
 /** The approach whose stop line somebody crossed between the two world positions, in the direction of its drivers, or null. */
 export function crossed(prev, pos) {
   if (Math.hypot(pos.x - prev.x, pos.z - prev.z) > 8) return null;      // a jump, not a ride
@@ -103,10 +103,18 @@ function men(k, W, u, v, d, y, off) {
 /** Steel foot with four bolts on a small concrete block. */
 function foot(K, y, r, s) { K.block('stone', -s, s, -s, s, 0, y + 0.07, { col: '#c4c0b4' }); K.box(-s * 0.72, s * 0.72, -s * 0.72, s * 0.72, y + 0.07, y + 0.09, '#8e9498'); for (const a of [-1, 1]) for (const b of [-1, 1]) K.lathe('plain', a * s * 0.54, b * s * 0.54, y + 0.09, [[0.022, 0], [0.022, 0.035], [0.012, 0.035], [0.012, 0.07], [0, 0.07]], { col: '#6f7579', n: 6, flat: true }); K.lathe('plain', 0, 0, y + 0.09, [[r * 1.22, 0], [r * 1.18, 0.05], [r, 0.07]], { col: '#8e9498', n: 12 }); }
 
-export default function lights(k) {
+/** The crossroads at the hospital, and the fork at Phố Cầu Trì with its stop lines and the zebra crossings that were missing there. */
+const MAIN = { signals: SIGNALS, mid: [-14, 0], men: [['NE', 'NE', [27, -11.15], 1, ...ZEBRAS[0]], ['SW', 'SW', [-61.2, 15.3], 1, ZEBRAS[1][1], ZEBRAS[1][0]], ['S', 'S', [-24.3, 38.9], 1, ZEBRAS[3][1], ZEBRAS[2][0]]] };
+export default function lights(k) { build(k, MAIN); }
+export function fork(k) {
+  const bar = (a, b, w) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l * w / 2, (b[0] - a[0]) / l * w / 2], W = (p, s) => { const q = k.p(p[0] + n[0] * s, p[1] + n[1] * s); return [q[0], 0.043, q[1]]; }; k.S.paint.quad(W(a, 1), W(b, 1), W(b, -1), W(a, -1), null, [0.95, 0.95, 0.92], [0, 1, 0]); };
+  for (const s of FORK.signals) bar(...s.stop, 0.36); for (const [a, b] of FORK.zebras) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; for (let s = 0.25; s < l; s += 1) { const p = [a[0] + d[0] * s, a[1] + d[1] * s]; bar([p[0] - d[1] * 1.5, p[1] + d[0] * 1.5], [p[0] + d[1] * 1.5, p[1] - d[0] * 1.5], 0.5); } }
+  build(k, FORK);
+}
+function build(k, set) {
   const L = [0, 1].map(() => ({ r: new Mesher(), y: new Mesher(), g: new Mesher() })), W = [0, 1].map(() => ({ r: new Mesher(), g: new Mesher() })), num = new Mesher();
 
-  for (const { id, post, arm, from } of SIGNALS) {
+  for (const { id, post, arm, from } of set.signals) {
     const group = GROUP[id], y0 = id === 'SW' ? GARDEN_H : 0.02, len = Math.hypot(arm[0] - post[0], arm[1] - post[1]), l = Math.hypot(...from), d = [from[0] / l, from[1] / l], lit = L[group];
     const A = k.sub(post[0], post[1], (arm[0] - post[0]) / len, (arm[1] - post[1]) / len), H = 6.25, Y = (a) => 5.52 + 0.3 * (a / len);      // height of the arm's middle: it rises a little
     foot(A, y0, 0.13, 0.3); A.lathe('plain', 0, 0, y0 + 0.09, [[0.13, 0], [0.09, H - 0.1], [0.07, H - 0.06], [0, H - 0.03]], { col: STEEL, n: 14 }); A.wall(-0.17, 0.17, -0.17, 0.17, 0, H);
@@ -124,10 +132,10 @@ export default function lights(k) {
   }
 
   // ---- the men at both ends of the crossings: each box looks across the street to those who wait on the other side; where a mast stands, it carries the box
-  const M = Object.fromEntries(SIGNALS.map(s => [s.id, s.post])), POLE = { NE: [27, -11.15], SW: [-61.2, 15.3], S: [-24.3, 38.9] }, ENDS = { NE: ZEBRAS[0], SW: [ZEBRAS[1][1], ZEBRAS[1][0]], S: [ZEBRAS[3][1], ZEBRAS[2][0]] };      // [end at the mast, far end]
-  for (const id of ['NE', 'SW', 'S']) {
-    const [a, b] = ENDS[id], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], G = W[GROUP[id]], q = POLE[id], y0 = id === 'S' ? GARDEN_H : 0.02;
-    men(k, G, M[id][0], M[id][1], [-d[0], -d[1]], 1.98, 0.13);
+  const M = Object.fromEntries(set.signals.map(s => [s.id, s.post]));
+  for (const [id, at, q, pole, a = M[at], b = q] of set.men) {      // a, b: end at the mast, far end
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], G = W[GROUP[id]], y0 = id === 'S' ? GARDEN_H : 0.02;
+    men(k, G, M[at][0], M[at][1], [-d[0], -d[1]], 1.98, 0.13); if (!pole) { men(k, G, q[0], q[1], d, 1.98, 0.13); continue; }
     const K = k.sub(q[0], q[1], d[0], d[1]); foot(K, y0, 0.055, 0.16); K.lathe('plain', 0, 0, y0 + 0.09, [[0.055, 0], [0.048, 2.75], [0.03, 2.8], [0, 2.81]], { col: STEEL, n: 10 }); K.wall(-0.07, 0.07, -0.07, 0.07, 0, 2.8); men(k, G, q[0], q[1], d, 2.1, 0.05);
   }
 
@@ -138,7 +146,7 @@ export default function lights(k) {
   const lampOf = L.map(q => ({ r: mesh(q.r, MAT.r), y: mesh(q.y, MAT.y), g: mesh(q.g, MAT.g) })), manOf = W.map(q => ({ r: mesh(q.r, MAT.r), g: mesh(q.g, MAT.g) }));
   let pen = null; const face = canvas(256, 128, (g) => { pen = g; g.fillStyle = '#0a0b0c'; g.fillRect(0, 0, 256, 128); }), figuresMat = new THREE.MeshBasicMaterial({ map: face, name: 'ntSeconds' }); figuresMat.color.setScalar(1.5); town.own.push(figuresMat); root.add(num.build(figuresMat, { cast: false, receive: false }));
 
-  const mid = k.p(-14, 0), was = ['', ''], man = ['', '']; let shown = '', fade = 1;
+  const mid = k.p(...set.mid), was = ['', ''], man = ['', '']; let shown = '', fade = 1;
   /** About eight times a second (nt/stage.js): p = where the player is. */
   const tick = (p, t = now()) => {
     const d = Math.hypot(p.x - mid[0], p.z - mid[1]), s = [state('S', t), state('NE', t)], w = [walk('S', t), walk('NE', t)];

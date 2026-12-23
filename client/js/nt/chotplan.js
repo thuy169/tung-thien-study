@@ -1,3 +1,5 @@
+import { ORIGIN, KX, KY, enToWorld } from '../geo.js';
+import { J0, FORK } from './plan.js';
 // Where the checkpoints of the traffic police stand (built in chot.js). They are not in the map data: region.js puts them into their cell while it is built.
 // x, z: the kerb (world); d: along the street, n: away from it; truck: is there room for the van beside the table?
 export const CHOTS = [
@@ -9,8 +11,17 @@ export const CHOTS = [
 /** Metres kept free along the street, to either side of the middle. */
 const half = (c) => (c.truck ? 6.4 : 3.5), DEEP = 3.5;
 const area = (c, pad = 0) => [[-half(c) - pad, -0.4 - pad], [half(c) + pad, -0.4 - pad], [half(c) + pad, DEEP + pad], [-half(c) - pad, DEEP + pad]].map(([u, v]) => [c.x + c.d[0] * u + c.n[0] * v, c.z + c.d[1] * u + c.n[1] * v]);
+// the traffic lights of the fork at Phố Cầu Trì (lights.js) come in the same way; they are laid out in the plan J of plan.js
+const E0 = (J0.lon - ORIGIN.lon) * KX, N0 = (J0.lat - ORIGIN.lat) * KY, W0 = enToWorld(E0, N0), WU = enToWorld(E0 + 1, N0), WV = enToWorld(E0, N0 - 1), toW = ([u, v]) => enToWorld(E0 + u, N0 - v), FW = toW(FORK.mid), POSTS = [...FORK.signals.map(s => s.post), ...FORK.men.filter(m => m[3]).map(m => m[2])].map(toW);
+function withFork(key, data, C) {
+  if (Math.floor(FW[0] / C) + ',' + Math.floor(FW[1] / C) !== key) return data; const out = { ...data }, T = (v) => Math.round(v * 10);
+  for (const k of ['tree', 'tr', 'lp']) if (data[k]) out[k] = data[k].filter(([x, z]) => !POSTS.some(p => Math.hypot(x / 10 - p[0], z / 10 - p[1]) < 3));
+  out.clear = [...(data.clear || []), ...POSTS.map(p => [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6]].map(q => [T(p[0] + q[0]), T(p[1] + q[1])]))];
+  out.lm = [...(data.lm || []), ['ntlights2', ...W0, WU[0] - W0[0], WU[1] - W0[1], WV[0] - W0[0], WV[1] - W0[1], []]]; return out;
+}
 /** The data of a map cell with the checkpoints that stand in it: no lamp, pole or tree grows through the parasols. */
 export function withChots(key, data, C) {
+  data = withFork(key, data, C);
   const here = CHOTS.filter(c => Math.floor(c.x / C) + ',' + Math.floor(c.z / C) === key); if (!here.length) return data;
   const T = (p) => p.map(v => Math.round(v * 10)), free = ([x, z]) => here.every(c => { const a = x / 10 - c.x, b = z / 10 - c.z, u = a * c.d[0] + b * c.d[1], v = a * c.n[0] + b * c.n[1]; return Math.abs(u) > half(c) + 0.6 || v < -0.6 || v > DEEP + 0.6; }), out = { ...data };
   for (const k of ['tree', 'tr', 'lp', 'palm']) if (data[k]) out[k] = data[k].filter(free);

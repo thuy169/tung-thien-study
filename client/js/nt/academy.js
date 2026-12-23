@@ -19,7 +19,7 @@ export default function academy(k) {
   WALL2.slice(1).forEach((B, i) => { const A = WALL2[i], m = mid(A, B); fieldWall(k, A, B, [m[0] - 20, m[1] - 26], { ends: [1, i ? 1 : 0] }); });
   plainWall(k, BACK1); plainWall(k, BACK2.slice(0, 3));
   // ---- pavement between the wall and the corner of the crossroads, ground in front of the gate
-  k.ground('pave', [[-89, 66.9], [-97, 66.5], [-105, 76], [-113, 87], [-124, 99], ALONG(164.5, 11), ALONG(164.5, 19.5), [-111, 95.4], [-101.4, 83.4]], 0.028, '#f6f1ea'); k.ground('cement', COURT1, 0.0365, '#dcd7cb');
+  k.ground('pave', [[-84.6, 68.4], [-102, 81.9], [-124, 99], ALONG(164.5, 11), ALONG(164.5, 19.5), [-111, 95.4], [-100.1, 85.1], [-85.3, 71.8]], 0.028, '#f6f1ea'); k.ground('cement', COURT1, 0.0365, '#dcd7cb');
   gate(face(k, GATE1));
   for (const B of BLOCKS1) block(k, B);
   // ---- behind the wall: a belt of trees (every one of them costs: seen from the street they stand one behind the other); two groups of tall royal palms as in the pictures
