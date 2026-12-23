@@ -20,6 +20,9 @@ import { harvest } from './fields.js';
 import { month } from './season.js';
 import { turned, boxOf, meet, clip, along, wrap, noise, triangles, area } from './cuts.js';
 import { loadSettings } from './config.js';
+import { FLATS, H, HTOWER, HOTHERS, SHOPROWS } from './nt/plan.js';
+import { toWorld } from './nt/lights.js';
+import { ROWS } from './nt/shops.js';
 
 // Heights of the flat layers (m). They lie farther apart than in the full cells: at 900 m the depth buffer cannot tell less than about a metre along the line of sight.
 const Y = { field: 0.05, grass: 0.09, yard: 0.12, water: 0.15, pave: 0.18, lane: 0.21, road: 0.24, mark: 0.28 };
@@ -282,13 +285,23 @@ let MARKS = null, asked = null;
 /** The outlines of the hand-made buildings (farmarks.js, a file of its own because low qualities never need it). */
 const marks = () => { asked ||= import('./farmarks.js').then(m => { MARKS = m; }).catch((e) => { console.warn(e); MARKS = { mark: () => null }; }); return MARKS; };
 function stand(k) { for (const e of k) F.quad(e[0], e[1], e[2], e[2], e[3]); }
+/** The houses round the crossroads at the hospital, as long as farmarks.js does not hold them: blocks in their real outline and height with the windows of the small picture (n = storeys of them), so that a tower of 40 m does not spring up out of nothing. */
+const NTFAR = {
+  nthospital(B) { const R = (a, b) => [[a[0], b[0]], [a[1], b[0]], [a[1], b[1]], [a[0], b[1]]].map(p => H.P(...p)); B(R([0, H.A], [0, 24]), 0, 18.2, '#dcdad0', 5); B(R([0, H.A], [24, H.B]), 0, 17.6, '#dcdad0', 5); B(R(HTOWER.a, HTOWER.b), 17.6, 41, '#dcdad0', 6); for (const o of HOTHERS) B(o.pts, o.id === 'shed' ? 2.6 : 0, { A5: 18.9, canteen: 5.8, shed: 4, E1: 9.4 }[o.id], o.col, o.storeys > 1 ? o.storeys : 0, o.roof === 'tiles' ? '#8a4a38' : o.roof === 'blue' ? '#3c78a8' : null); },
+  ntflats(B) { const R = ([a, b, c, d]) => [[a, c], [b, c], [b, d], [a, d]].map(p => FLATS.P(...p)); B(R(FLATS.E), 0, 25.4, '#f0eee6', 6, '#b5563a'); B(R(FLATS.W), 0, 25.4, '#f0eee6', 6, '#b5563a'); B(Array.from({ length: 12 }, (_, i) => FLATS.P(Math.cos(i * Math.PI / 6) * FLATS.r, Math.sin(i * Math.PI / 6) * FLATS.r)), 0, 26.8, '#f0eee6', 6); },
+  ntshops(B) { for (const r of SHOPROWS) { let a = r.id === 'W2' ? 2.4 : 0; for (const h of ROWS[r.id]) { B([[a, 0], [a + h.w, 0], [a + h.w, r.deep], [a, r.deep]].map(p => r.P(...p)), 0, h.g + (h.lv - 1) * h.th + 0.5, h.paint, h.lv - 1, h.roofCol); a += h.w; } } },
+};
+function block(pts, y0, y1, c, n, roof) {
+  const r = turned(pts.map(p => toWorld(...p))), col = mul(lin(c), 0.95); r.forEach((p, i) => { const W = wall(p, r[(i + 1) % r.length]), k = Math.floor(hash(W.x, W.z, 93) * 8); if (n) F.face(W, 0, W.L, y0, y1, mul(col, 0.86), col, k, 1, k + bays(W.L), Math.min(6.98, 1 + n)); else F.face(W, 0, W.L, y0, y1, mul(col, 0.86), col); });
+  const top = roof ? mul(lin(roof), 0.8) : DECK; for (const t of r.length === 4 ? [r] : triangles(r)) F.flat(turned(t), y1, top);
+}
 
 /** Makes one light cell in small steps; returns { town, trees } (meshes). w = { data, rect, id, bare ground?, blocked, mark } */
 export function* make(w) {
   const { data: d, rect } = w; F.n = 0; const t = read(d, rect, w.id), old = t.houses.filter(h => h.vil), rest = t.houses.filter(h => !h.vil); yield;
   for (let i = 0; i < rest.length; i += 150) { plan(t, rest.slice(i, i + 150)); yield; }
   if (!w.noGround) ground(t); yards(t); flats(t); streets(t); yield; fields(t); yield;
-  for (let i = 0; i < rest.length; i++) { house(rest[i]); if (i % 100 === 99) yield; } for (const h of old) oldHouse(h); if (w.mark) stand(w.mark.faces); yield;
+  for (let i = 0; i < rest.length; i++) { house(rest[i]); if (i % 100 === 99) yield; } for (const h of old) oldHouse(h); if (w.mark) stand(w.mark.faces); else for (const l of d.lm || []) NTFAR[l[0]]?.(block); yield;
   const T = yield* plant(t, (d.bare || []).map(r => r.map(m10)), w.blocked); for (const e of w.mark?.trees || []) T.push(e); yield;
   for (const e of T) e[4] = kindOf(e);
   const town = F.mesh(skin().mat); yield; return { town, trees: grove(T) };

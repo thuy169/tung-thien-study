@@ -3,7 +3,7 @@
 // nothing of this is drawn, no material differs from what it was, and its pictures leave the graphics card; only aLit (4 bytes a corner, not read by day) stays with
 // the houses that were seen in the evening until their piece of the map is dropped.
 import * as THREE from 'three';
-import { hash, frontAtlas, FRONT } from './townkit.js';
+import { hash, frontAtlas, FRONT, Mesher } from './townkit.js';
 import { TILE, COLS, ROWS, BAY, WIDE, STRIP, SMALL, wideUV, stripUV } from './housetiles.js';
 
 const N_POOL = 160, N_HALO = 160, POOL_Y = 0.056;      // 0.056: above asphalt, paint and manhole covers (0.032 … 0.046)
@@ -109,7 +109,7 @@ export class Night {
   set(on) {
     const p = this.L.preset, all = [this.dome, this.stars, this.env, this.pools, this.halos]; if (on) { paint(this.dome.geometry, p, this.L.sunDir); const w = this.sum(p); paint(this.env.geometry, p, this.L.sunDir, w.map(v => v * 0.2)); }
     if (on === this.on) return; this.on = on; for (const o of all) o.visible = on; this.eye.x = 1e9;
-    if (!on) { for (const o of all) o.geometry.dispose(); this.pools.dispose(); this.halos.dispose(); this.hdr = null; for (const m of [this.pools.material, this.halos.material]) { m.map?.dispose(); m.map = null; m.needsUpdate = true; } this.map?.dispose(); for (const l of [...this.L.lamps, ...this.L.interior]) { l.spot = null; l.want = undefined; l.intensity = 0; l.position.set(0, 0, 0); } for (const l of this.L.lamps) l.distance = 20; for (const l of this.L.interior) { l.distance = 11; l.color.set(0xf2f5ff); } }      // (lighting.js gives the class rooms their light back right after)
+    if (!on) { for (const t of this.towns()) { const p = this.seen.get(t.root)?.panes; if (p) p.visible = false; } for (const o of all) o.geometry.dispose(); this.pools.dispose(); this.halos.dispose(); this.hdr = null; for (const m of [this.pools.material, this.halos.material]) { m.map?.dispose(); m.map = null; m.needsUpdate = true; } this.map?.dispose(); for (const l of [...this.L.lamps, ...this.L.interior]) { l.spot = null; l.want = undefined; l.intensity = 0; l.position.set(0, 0, 0); } for (const l of this.L.lamps) l.distance = 20; for (const l of this.L.interior) { l.distance = 11; l.color.set(0xf2f5ff); } }      // (lighting.js gives the class rooms their light back right after)
     this.fronts(on);
   }
   /** Light that falls on level ground from the whole evening sky (radiance of white ground). */
@@ -129,14 +129,23 @@ export class Night {
     const front = this.front(); this.fronts(true);
     for (const t of this.towns()) {
       if (!t.root.visible) continue; let q = this.seen.get(t.root); for (const m of t.own) if (m.map && m.isMeshStandardMaterial && !m.emissiveMap && m.name !== 'townPlates') this.sign(m, 0.45);      // boards of the market, the coach station … (the enamel plates with the street names are not lit)
+      if (q && q.parts !== t.parts) { q.panes?.removeFromParent(); q.panes?.geometry.dispose(); q = null; }      // something was added to this piece (Town.buildLate)
       if (!q) {
-        this.seen.set(t.root, q = { lamps: [], shops: [] }); const add = (x, y, z, o) => { const [X, Z] = t.T([x, z]); q.lamps.push(this.lamp({ x: X, y, z: Z, pool: 1, halo: 1, ...o })); };
+        this.seen.set(t.root, q = { lamps: [], shops: [], parts: t.parts }); const add = (x, y, z, o) => { const [X, Z] = t.T([x, z]); q.lamps.push(this.lamp({ x: X, y, z: Z, pool: 1, halo: 1, ...o })); };
         for (const [x, z, a] of t.ctx.lamps) add(x + Math.cos(a) * 1.7, 6.95, z + Math.sin(a) * 1.7, { halo: 1.5 }); for (const [x, y, z, o] of t.ctx.glow || []) add(x, y, z, o);
         for (const [X, Z, a, b] of t.data.gt || []) if (hash(X, Z, 5) < 0.4) { const l = Math.hypot(a, b) || 1, out = (d) => [X / 10 - a / l * d, Z / 10 - b / l * d], p = out(0.36), q = out(1.1); add(p[0], 2.2, p[1], { halo: 0.5, pool: 0 }); add(q[0], 2.6, q[1], { halo: 0, pool: 0.55 }); }      // old village: a bulb under the roof of some yard gates
         t.root.traverse(o => { if (o.isMesh && o.material === front) this.windows(o, q.shops); });
       } else for (const c of t.close || []) if (c.g.visible) c.g.traverse(o => { if (o.isMesh && o.material === front && !o.geometry.attributes.aLit) this.windows(o, []); });
-      out.push(...q.lamps, ...q.shops);
+      if (q.panes === undefined) q.panes = this.panes(t); if (q.panes) q.panes.visible = true; out.push(...q.lamps, ...q.shops);
     }
+  }
+  /** The windows of the houses round the crossroads (litPane() in nt/stage.js), as those of all others: fewer than half are lit, warm or cool, brighter towards the top. One mesh per piece of the map, made in the first evening. */
+  panes(t) {
+    const m = new Mesher(); for (const [x0, z0, x1, z1, y0, y1, nx, nz, key] of t.ctx.panes || []) {
+      const [X, Y, Z] = key || [x0, y0, z0], h = (i) => hash(Math.round(X * 4), Math.round(Y * 4) + i * 57, Math.round(Z * 4)); if (h(1) >= 0.46) continue; const e = h(2) < 0.26 ? 0.2 + 0.2 * h(3) : 0.5 + 0.4 * h(3), w = h(4) < 0.66 ? 0.22 * h(5) : 0.65 + 0.35 * h(5), hi = [1 - 0.2 * w, 0.66 + 0.27 * w, 0.34 + 0.66 * w].map(c => c * e), lo = hi.map(c => c * 0.55);
+      const P = [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]]; for (const i of (z0 - z1) * nx + (x1 - x0) * nz > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) m.vert(P[i], [nx, 0, nz], [0, 0], i < 2 ? lo : hi);
+    }
+    if (!m.p.length) return null; const o = m.build(this.pane ||= new THREE.MeshBasicMaterial({ vertexColors: true, name: 'nightPanes' }), { cast: false, receive: false }); t.root.add(o); o.updateMatrixWorld(true); return o;
   }
   /** g: height of the ground under a lamp, r: how far its disc of light reaches. On a raised floor (terrace, hall up some steps) it ends where the floor ends, or it would hang in the air beyond. */
   lamp(s) { s.g ??= this.ground(s.x, s.y, s.z); const R = s.r = (s.y - s.g) * 2.3; if (s.pool && s.g > 0.25) for (let r = 0.5; r < R; r += 0.5) for (let i = 0; i < 12; i++) if (Math.abs(this.ground(s.x + Math.cos(i * 0.5236) * r, s.g, s.z + Math.sin(i * 0.5236) * r) - s.g) > 0.25) { s.r = r; return s; } return s; }

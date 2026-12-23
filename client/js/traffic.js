@@ -180,6 +180,7 @@ function makeMoto(color, shirt, helmet, passenger) {
   const girl = (color + shirt) % 5 < 2;
   return { g: new THREE.Object3D(), kind: `moto${girl ? 'G' : 'B'}${passenger ? 2 : ''}`, tints: tints(color, shirt, NOEL ? 0xc62828 : helmet, SHIRTS[(SHIRTS.indexOf(shirt) + 3) % SHIRTS.length]), wheels: own(SCOOTER), len: 1.95, r: 0.28 };
 }
+export { makeCar, makeBus, makeMoto, carKind, taxiKind, busKind, motoKind, GLASS, CAR_COLORS, MOTO_COLORS, SHIRTS };      // for the traffic of the crossroads (nt/jtraffic.js)
 
 /** Vehicles a player can buy (garage): the traffic's own models with the player's avatar as the rider. Speeds in m/s (cruise, Shift). */
 import { buildCar, carSeats } from './cars.js';

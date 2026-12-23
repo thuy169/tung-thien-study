@@ -66,7 +66,7 @@ export function placeName(world, region, x, z) {
     for (const l of rg.index.areas || []) if (inArea(l[1], x, z)) return l[0];
   }
   let best = '', bd = 30;
-  if (rg) for (const k of rg.cells.values()) { const c = k.cfg.rect; if (x < c[0] - 15 || x > c[1] + 15 || z < c[2] - 15 || z > c[3] + 15) continue; for (const r of k.roads) { if (!r.n) continue; const d = segDist(r.p, x, z) - r.w / 2; if (d < bd) { bd = d; best = r.n; } } }
+  if (rg) for (const k of rg.cells.values()) { const c = k.cfg.rect; if (x < c[0] - 15 || x > c[1] + 15 || z < c[2] - 15 || z > c[3] + 15) continue; for (const r of k.lines || k.roads) { if (!r.n) continue; const d = segDist(r.p, x, z) - r.w / 2; if (d < bd) { bd = d; best = r.n; } } }
   const village = inArea(DUONG_LAM, x, z) ? 'Làng cổ Đường Lâm' : '';
   if (best) return village ? `${best} · ${village}` : best;
   if (village) return village;

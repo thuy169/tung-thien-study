@@ -8,9 +8,9 @@ export const hash = (a, b = 0, c = 0) => { const s = Math.sin(a * 127.1 + b * 31
 export const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 export const polyArea = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], n = r[(i + 1) % r.length]; a += p[0] * n[1] - n[0] * p[1]; } return a / 2; };
 export const centroid = (r) => r.reduce((s, p) => [s[0] + p[0] / r.length, s[1] + p[1] / r.length], [0, 0]);
-const _c = new THREE.Color();
+const _c = new THREE.Color(), LIN = new Map();      // LIN: colours worked out before (a place asks for the same few some ten thousand times)
 /** '#rrggbb' → linear factors for the vertex colours; [r, g, b] passes through (values above 1 make a skin lighter than it is). */
-export const lin = (hex) => { if (Array.isArray(hex)) return hex; _c.set(hex); return [_c.r, _c.g, _c.b]; };
+export const lin = (hex) => { if (Array.isArray(hex)) return hex; let v = LIN.get(hex); if (!v) { _c.set(hex); LIN.set(hex, v = [_c.r, _c.g, _c.b]); } return [v[0], v[1], v[2]]; };
 
 export class Mesher {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; }

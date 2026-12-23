@@ -1797,7 +1797,7 @@ export class World {
   // ---------------------------------------------------------------- queries
   heightAt(x, z, fromY = 99) { return this.fl.heightAt(x, z, fromY); }
   /** Is there a floor slab overhead (i.e. inside a building)? */
-  indoor(x, y, z) { const h = this.fl.heightAt(x, z, y + 4.6); return h > y + 2.2; }
+  indoor(x, y, z) { const h = this.fl.heightAt(x, z, y + 4.6); return h > y + 2.2 || !!this.inRoom?.(x, y, z); }      // inRoom: the furnished rooms of the map, whose roofs are no floors (region.js)
   findInteractable(pos, forward, seatedIndex) {
     let best = null, bestScore = Infinity;
     const gx = Math.floor(pos.x / 4), gz = Math.floor(pos.z / 4);

@@ -138,9 +138,9 @@ const goodsOf = (trade) => { if (!parsed.has(trade)) parsed.set(trade, (GOODS[tr
 export function stockOf(shop) {
   if (shop.stock) return shop.stock;
   const all = goodsOf(shop.trade), a = Math.round(shop.x), b = Math.round(shop.z), share = 0.5 + hash(a, b, 1) * 0.25, list = [], missing = [];
-  const ranked = all.map((g, i) => ({ g, k: hash(a, b, 10 + i) })).sort((p, q) => p.k - q.k), n = Math.max(Math.min(4, all.length), Math.min(all.length - 1, Math.round(all.length * share)));
+  const sure = (g) => !!shop.must?.includes(g.name), ranked = all.map((g, i) => ({ g, k: sure(g) ? -1 : hash(a, b, 10 + i) })).sort((p, q) => p.k - q.k), n = Math.max(Math.min(4, all.length), Math.min(all.length - 1, Math.round(all.length * share)));
   const has = new Set(ranked.slice(0, n).map(r => r.g)), dear = 0.92 + hash(a, b, 2) * 0.2;
-  all.forEach((g, i) => { if (!has.has(g)) { missing.push(g.name); return; } const step = g.price < 20000 ? 1000 : g.price < 200000 ? 5000 : 10000; list.push({ ...g, price: g.price ? Math.max(step, Math.round(g.price * dear * (0.95 + hash(a, b, 40 + i) * 0.1) / step) * step) : 0, out: list.length > 1 && !g.service && hash(a, b, 70 + i) < 0.12 }); });
+  all.forEach((g, i) => { if (!has.has(g)) { missing.push(g.name); return; } const step = g.price < 20000 ? 1000 : g.price < 200000 ? 5000 : 10000; list.push({ ...g, price: g.price ? Math.max(step, Math.round(g.price * dear * (0.95 + hash(a, b, 40 + i) * 0.1) / step) * step) : 0, out: list.length > 1 && !g.service && !sure(g) && hash(a, b, 70 + i) < 0.12 }); });
   return shop.stock = { list, missing };
 }
 

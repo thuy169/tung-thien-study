@@ -41,7 +41,7 @@ export class Kit {
   p(u, v) { return this.f.p(u, v); }
   dir(du, dv) { const f = this.f; return [du * f.dx + dv * f.nx, du * f.dz + dv * f.nz]; }
   /** A frame of its own: a along (du,dv), b along (-dv,du) or, with flip, the other way. */
-  sub(u, v, du, dv, flip = false) { const [x, z] = this.p(u, v), d = this.dir(du, dv), n = this.dir(-dv, du), k = -d[1] * n[0] + d[0] * n[1] > 0 ? 1 : -1; return new this.constructor(this.ctx, new Frame(x, z, d[0], d[1], flip ? -k : k), this.S); }
+  sub(u, v, du, dv, flip = false) { const [x, z] = this.p(u, v), d = this.dir(du, dv), n = this.dir(-dv, du), k = -d[1] * n[0] + d[0] * n[1] > 0 ? 1 : -1; const c = new this.constructor(this.ctx, new Frame(x, z, d[0], d[1], flip ? -k : k), this.S); c.draw = this.draw; return c; }
   /** Box; solid: a wall you bump into, floor: you can stand on it. */
   box(u0, u1, v0, v1, y0, y1, col, { solid = 0, floor = 0, top, under } = {}) {
     const c = this.p((u0 + u1) / 2, (v0 + v1) / 2), hu = Math.abs(u1 - u0) / 2, hv = Math.abs(v1 - v0) / 2, k = lin(col);
@@ -92,8 +92,8 @@ export class Kit {
     (leaves ? this.S.front : this.ctx.plain).grid(fn, 12, leaves ? 6 : 7, { from: [x, y, z], col: leaves ? (s, t) => c.map(q => q * (0.32 + 0.56 * t)) : c, uv: leaves ? (s, t) => leafUV(wave(s * 4), 0.1 + t * 0.5) : () => [0, 0] });
   }
   /** A shop you can use: places to press E. */
-  shop(trade, spots, y = 0, label) {
-    const T = this.ctx.town, W = spots.map(s => this.p(...s)), shop = { trade, x: W[0][0], z: W[0][1] }; OPEN_SHOPS.add(shop);
+  shop(trade, spots, y = 0, label, must = null) {
+    const T = this.ctx.town, W = spots.map(s => this.p(...s)), shop = { trade, x: W[0][0], z: W[0][1], must }; OPEN_SHOPS.add(shop);      // must: names of goods its boards promise, always there
     for (const w of W) { const it = { type: 'street', shop, pos: new THREE.Vector3(w[0], y, w[1]), label: label || 'Vào cửa hàng: ' + SIGNS[trade][0] }; this.ctx.world.addInteract(it); T.acts.push(it); }
   }
   flag(u, v, y0, H, col = '#d8261c', star = 1) { this.box(u - 0.04, u + 0.04, v - 0.04, v + 0.04, y0, y0 + H, '#c9ccce'); this.box(u + 0.04, u + 1.34, v - 0.015, v + 0.015, y0 + H - 0.95, y0 + H - 0.05, col); if (star) this.box(u + 0.54, u + 0.84, v - 0.03, v + 0.03, y0 + H - 0.65, y0 + H - 0.35, '#ffd21f'); }
@@ -104,7 +104,7 @@ export function words(list) {
   const H = 128, W = 1024, map = canvas(W, H * list.length, (g) => list.forEach(([t, bg, fg, small], i) => {
     g.save(); g.translate(0, i * H); g.beginPath(); g.rect(0, 0, W, H); g.clip(); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, W, H); }
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const put = (s, y, px) => { g.font = `bold ${px}px Arial, sans-serif`; g.fillText(s, W / 2, y, W - 40); };
-    if (small) { put(t, 52, 74); put(small, 106, 28); } else put(t, H / 2 + 4, 92); g.restore();
+    if (small) { put(t, 57, 70); put(small, 108, 27); } else put(t, H / 2 + 6, 90); g.restore();
   }));
-  return { mat: new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.6, alphaTest: 0.4, side: THREE.DoubleSide, name: 'landmarkText' }), uv: (i) => [0.002, 1 - (i + 1) / list.length + 0.002, 0.998, 1 - i / list.length - 0.002] };
+  return { mat: new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.6, alphaTest: 0.4, side: THREE.DoubleSide, name: 'landmarkText' }), uv: (i) => [0.002, 1 - (i + 1) / list.length + 3 / (H * list.length), 0.998, 1 - i / list.length - 3 / (H * list.length)] };      // (a border of three pixels: with a share of the whole picture the marks above À, Ố … were cut off on long lists)
 }

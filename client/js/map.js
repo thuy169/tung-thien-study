@@ -161,7 +161,7 @@ export class CampusMap {
       const cells = [...this.region.cells.values()].filter(c => Math.max(Math.abs(c.cfg.rect[0] + 150), Math.abs(c.cfg.rect[2] + 150)) < 200);
       for (const c of cells) for (const g of c.green) if (GROUND[g.k] && g.r.length > 2) { this.poly(g.r); ctx.fillStyle = GROUND[g.k]; ctx.fill(); }
       ctx.fillStyle = COLORS.water; for (const c of cells) for (const w of c.water) { this.poly(w); ctx.fill(); }
-      for (const c of cells) for (const r of c.roads) { ctx.lineWidth = r.w * s; this.line(r.p); }
+      for (const c of cells) for (const r of c.lines || c.roads) { ctx.lineWidth = r.w * s; this.line(r.p); }
       ctx.fillStyle = '#c9c1b0'; for (const c of cells) for (const h of c.houses) { this.poly(h.r); ctx.fill(); } for (const h of WALKIN) { this.poly(plotOf(h)); ctx.fill(); }
     }
     const order = ['water', 'paving', 'garden', 'pitch', 'court', 'shed', 'building', 'gate'], shapes = this.world.mapShapes.filter(q => q.kind !== 'fence').sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind));
@@ -216,7 +216,7 @@ export class CampusMap {
     }
     if (Math.hypot(cx, cz) < 1100) this.campusBlock();
     ctx.lineCap = ctx.lineJoin = 'round';
-    for (const pass of [0, 1]) for (const c of cells) for (const r of c.roads) { if ((r.k === 'r') !== (pass === 1)) continue; ctx.strokeStyle = r.k === 'r' ? '#ffffff' : '#efe6d2'; ctx.lineWidth = Math.max(1.2, r.w * s); this.line(r.p); }
+    for (const pass of [0, 1]) for (const c of cells) for (const r of c.lines || c.roads) { if ((r.k === 'r') !== (pass === 1)) continue; ctx.strokeStyle = r.k === 'r' ? '#ffffff' : '#efe6d2'; ctx.lineWidth = Math.max(1.2, r.w * s); this.line(r.p); }
     ctx.fillStyle = '#c9b79a'; ctx.strokeStyle = '#a8957a'; ctx.lineWidth = 0.6;
     for (const c of cells) for (const h of c.houses) { this.poly(h.r); ctx.fill(); ctx.stroke(); } if (Math.hypot(cx, cz) < 1100) for (const h of WALKIN) { this.poly(plotOf(h)); ctx.fill(); ctx.stroke(); }
     ctx.fillStyle = '#d98d5f'; for (const c of [...cells, ...(st?.marks ? [st] : [])]) for (const r of c.marks || []) { this.poly(r); ctx.fill(); ctx.stroke(); }
@@ -227,7 +227,7 @@ export class CampusMap {
     if (Math.hypot(cx, cz) < 1100) L.put([['Trường THPT Tùng Thiện', 13, 800]], ...this.toScreen(-20, 20), { fill: '#14532d', at: [[0, 0], ...AROUND] });
     for (const c of cells) for (const l of c.labels) { if (hidden(l) || named.has(plain(l.n))) continue; const [x, y] = this.toScreen(l.p[0], l.p[1]); if (L.put([[l.n, 11.5, 700]], x, y, { fill: l.k === 'castle' ? '#7a2e12' : '#1d3a5f', at: [[0, 0], ...AROUND] })) named.add(plain(l.n)); }
     const seen = new Map();
-    for (const c of cells) for (const r of [...c.roads].sort((a, b) => b.w - a.w)) {
+    for (const c of cells) for (const r of [...c.lines || c.roads].sort((a, b) => b.w - a.w)) {
       if (!r.n || r.k !== 'r' || r.p.length < 2 || (seen.get(r.n) || 0) >= Math.ceil(this.zoom)) continue; if (/^Ngõ|^Nhánh|^Ngách/.test(r.n) && this.zoom < 1.8) continue;
       const k = Math.floor((r.p.length - 1) / 2), a = this.toScreen(...r.p[k]), b = this.toScreen(...r.p[k + 1]); let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
       if (L.along(r.n, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ang, 11.5, '#4a4f57')) seen.set(r.n, (seen.get(r.n) || 0) + 1);

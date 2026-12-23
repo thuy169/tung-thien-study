@@ -51,7 +51,7 @@ export class MiniMap {
         poly(sh.pts); g.fillStyle = sh.kind === 'water' ? C_WATER : sh.kind === 'building' ? '#6b7380' : sh.kind === 'pitch' || sh.kind === 'court' || sh.kind === 'garden' ? '#3a6b47' : sh.kind === 'gate' ? '#e9782b' : '#4a515c'; g.fill();
       }
     }
-    for (const pass of [0, 1, 2]) for (const k of cells) for (const r of k.roads) {
+    for (const pass of [0, 1, 2]) for (const k of cells) for (const r of k.lines || k.roads) {
       const kind = r.k !== 'r' ? 0 : r.w >= 8 ? 2 : 1; if (kind !== pass) continue;
       g.strokeStyle = kind === 2 ? C_MAIN : kind === 1 ? C_ROAD : C_LANE; g.lineWidth = Math.max(r.w, 1.6 / s); line(r.p);
     }

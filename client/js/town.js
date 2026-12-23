@@ -66,7 +66,7 @@ export class Town {
     if (!this.root) return;
     this.root.traverse(o => { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     for (const m of this.own) { m.map?.dispose(); m.dispose(); }
-    this.root.removeFromParent(); this.root = null; this.ready = false; this.close = null;
+    this.root.removeFromParent(); this.root = null; this.ready = false; this.close = null; this.staged = this.late = null; for (const p of this.people || []) p.gone = true; this.people = null;
   }
   /** Is this spot (world coordinates) in the town? */
   has(x, z) { return Math.hypot(x - this.cfg.ox, z - this.cfg.oz) < this.cfg.radius + 260; }
@@ -83,8 +83,8 @@ export class Town {
     const keep = (c) => { if (c) this.colls.push(c); return c; };
     const root = this.root = new THREE.Group(); root.name = 'town-' + this.cfg.id; root.position.set(ox, 0, oz); root.rotation.y = rot; root.updateMatrix(); root.matrixAutoUpdate = false; W.root.add(root);
     const m = (p) => [p[0] / 10, p[1] / 10];
-    this.roads = d.roads.map(r => ({ ...r, p: r.p.map(m) }));
-    this.streets = this.roads.concat((d.nr || []).map(([w, o, ...q]) => ({ k: 'r', w: w / 10, o, p: [m(q), m(q.slice(2))] })));      // with the ends of the neighbours' streets that reach into this piece: no tree or pole may stand on them, and they make junctions too
+    this.lines = d.roads.map(r => ({ ...r, p: r.p.map(m) })); this.roads = this.lines.filter(r => !r.x);      // x: the asphalt of such a street is drawn by a hand-made place (nt/ground.js), here it only counts as a street
+    this.streets = this.lines.concat((d.nr || []).map(([w, o, ...q]) => ({ k: 'r', w: w / 10, o, p: [m(q), m(q.slice(2))] })));      // with the ends of the neighbours' streets that reach into this piece: no tree or pole may stand on them, and they make junctions too
     this.clear = [...(d.clear || []), ...(d.nc || [])].map(q => q.map(m));      // places with lamps and trees of their own (tools/apply-survey.mjs)
     this.med = (d.med || []).map(r => ({ w: r.w, p: r.p.map(m) }));
     this.houses = d.buildings.map(b => ({ ...b, r: b.r.map(m) }));
@@ -121,7 +121,7 @@ export class Town {
     this.buildHouses(ctx);
     if (this.houses.some(h => h.vil) || d.lw) buildVillage(ctx, this.houses.filter(h => h.vil), d);
     this.marks = (d.lm || []).flatMap(l => l[7].map(r => r.map(m)));      // footprints of the hand-made places, for the small map
-    for (const l of d.lm || []) buildLandmark(ctx, l);
+    this.late = (d.lm || []).filter(l => /^nt/.test(l[0]) && this.cfg.lazy); for (const l of d.lm || []) if (!this.late.includes(l)) buildLandmark(ctx, l);      // the big places round the crossroads follow one by one (buildLate), so that no picture has to wait for all of them
     this.buildGreenery(ctx, cit);
 
     put(root, ctx.plain, ctx.SH.plain); put(root, ctx.tiled, ctx.SH.tiled);
@@ -129,6 +129,14 @@ export class Town {
     this.buildInstances(ctx);
     root.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); });
     root.updateMatrixWorld(true);
+  }
+  /** One of the places that are still missing: its meshes, trees and lamps are added to the piece as it stands. */
+  buildLate() {
+    const l = this.late?.shift(), c = this.ctx, root = this.root; if (!l || !root) return false;
+    const from = root.children.length, ctx = { ...c, plain: new Mesher(), tiled: new Mesher(), b: new Builder(), trees: [], lamps: [], bikes: [], glow: [], panes: [] };
+    buildLandmark(ctx, l); growTrees(ctx); put(root, ctx.plain, ctx.SH.plain); put(root, ctx.tiled, ctx.SH.tiled); ctx.b.build(root); this.buildInstances(ctx);
+    c.lamps.push(...ctx.lamps); (c.glow ||= []).push(...ctx.glow); (c.panes ||= []).push(...ctx.panes); this.parts = (this.parts || 0) + 1;      // parts: tells night.js to look at this piece again
+    for (const o of root.children.slice(from)) o.traverse(q => { q.matrixAutoUpdate = false; q.updateMatrix(); }); for (const o of root.children.slice(from)) o.updateMatrixWorld(true); return true;
   }
   insideHouse(x, z) { if (this.data.vic && WALKS.some(q => pointInPoly(x, z, q))) return true; for (const i of this.bGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []) if (pointInPoly(x, z, this.houses[i].r)) return true; return false; }
   /** Is something there already, a house or a surveyed place that the street puts nothing in front of? */

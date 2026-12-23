@@ -47,9 +47,11 @@ import { placeText } from './heritage/facts.js';
 import { RefCam } from './refcam.js';
 import { worldToLonLat, yawToHeading } from './geo.js';
 import { Police } from './police.js';
+import { JunctionTraffic } from './nt/jtraffic.js';
 import { HomeInteriors, openHome, openPed } from './homes.js';
 import { isTouch, touchText, touchPrompt, TouchUI } from './touch.js';
 import { Music } from './music.js';
+import { People } from './nt/people.js';
 import { openPhone, Calls, PHONES } from './phone.js';
 
 const $ = (id) => document.getElementById(id);
@@ -64,7 +66,7 @@ const progress = (p, t) => { $('loadBar').style.width = p + '%'; if (t) $('loadT
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ------------------------------------------------------------------ state
-let traffic = null, teachers = null, voice = null, calls = null, noel = null, homes = null, boats = null, weather = null, police = null, horizon = null, refCam = null, stats = false;
+let people = null, traffic = null, jtraffic = null, teachers = null, voice = null, calls = null, noel = null, homes = null, boats = null, weather = null, police = null, horizon = null, refCam = null, stats = false;
 const asks = new Map(); let askId = 0;
 const S = {
   wall: [],
@@ -101,11 +103,11 @@ async function boot() {
   lighting.setPixelScale(gfx.pixelRatio);
   progress(80, 'Chuẩn bị nhân vật…'); await nextFrame();
   player = new Player(gfx.camera, gfx.canvas, world);
-  traffic = new Traffic(gfx.scene); boats = new Boats(gfx.scene); police = new Police(gfx.scene); bikes = new ParkedBikes(gfx.scene); foodView = new FoodView(gfx.scene); boats.onBump = () => { audio.bounce?.(0.6); };
+  traffic = new Traffic(gfx.scene); jtraffic = new JunctionTraffic(gfx.scene); boats = new Boats(gfx.scene); police = new Police(gfx.scene); bikes = new ParkedBikes(gfx.scene); foodView = new FoodView(gfx.scene); boats.onBump = () => { audio.bounce?.(0.6); };
   player.onLeaveRide = () => { traffic.riding = null; boats.mine = null; friendRide = null; };
   jobs = new Jobs({ world, player, region: town, settings, save: () => saveSettings(settings), addMoney, toast, get audio() { return audio; }, vnd, openInfo });
   player.onTeleport = () => police.stop(); player.touch = isTouch; player.onWet = () => toast('🛟 Hồ sâu lắm! Đã đưa bạn về bến thuyền.');
-  teachers = new Teachers(gfx.scene, world); homes = new HomeInteriors(world, gfx.scene);
+  teachers = new Teachers(gfx.scene, world); homes = new HomeInteriors(world, gfx.scene); people = new People(gfx.scene, town);
   if (NOEL) { progress(86, 'Trang trí Noel…'); await nextFrame(); noel = new Noel({ scene: gfx.scene, world, quality: settings.quality }); document.body.classList.add('noel'); }
   weather = new Weather({ renderer: gfx.renderer, scene: gfx.scene, world, region: town }); applyWeather();
   horizon = new Horizon(gfx.scene, lighting); refCam = new RefCam({ camera: gfx.camera, player, world, town });
@@ -1069,6 +1071,7 @@ function interact() {
     })); updateControlState();
   }
   if (it.type === 'map') openMap();
+  if (it.type === 'place') { audio.click(); it.use(placeCtx(), it); updateControlState(); }      // counters, lifts, beds … of the hand-made buildings (nt/*.js)
   if (it.type === 'info') { audio.click(); openInfo('DI TÍCH – ĐỊA DANH SƠN TÂY', it.title, placeText(it.text)); }
 }
 
@@ -1086,6 +1089,11 @@ function homeCtx() {
       if (h.use.type === 'seat') { player.sit(world.seats[h.use.index]); interact(); } else { currentInteract = h.use; interact(); }
     }, 0),
   });
+}
+/** What the hand-made buildings (nt/*.js) may do with the game: everything a shop may, the family's snacks, the wallet, the settings, moving the player. */
+function placeCtx() {
+  return { ...homeCtx(), ...shopCtx(), world, player, settings, people, vnd, esc, save: () => saveSettings(settings), addMoney, info: openInfo, street: (shop) => openStreetShop(shop, shopCtx()), shop: (id) => openShop(id, shopCtx()),
+    go: (x, y, z, yaw) => { player.teleport(x, y, z, yaw); updateControlState(); player.lock(); }, snack: (items, host) => { const how = giveFood(sanitizeTray(items)); audio.pop(); toast(`🍽️ <b>${esc(host)}</b>: mời bạn. ${how}`, 'ok', 6000); } };
 }
 // ---------------------------------------------------------------- giáo viên: trò chuyện, hỏi bài
 function packQuestions() { try { const r = validatePack(S.localPackText); return r.ok ? r.pack.questions : []; } catch { return []; } }
@@ -1355,7 +1363,7 @@ function loop() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
   world.update(dt, elapsed, S.inRoom ? player : null);
-  traffic?.update(dt, Date.now() / 1000, S.inRoom && !player.airborne ? player : null, audio);
+  traffic?.update(dt, Date.now() / 1000, S.inRoom && !player.airborne ? player : null, audio); jtraffic?.update(dt, Date.now() / 1000, player, audio, S.inRoom && !player.airborne);
   boats.update(dt, Date.now() / 1000 % 1e5, player, S.inRoom ? S.players.values() : [], S.me);
   if (traffic.riding && player.ride && traffic.ridePose()?.atEnd) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
   lighting.update(dt, gfx.camera.position); viewer.copy(gfx.camera.position); pumpParts();
@@ -1368,7 +1376,7 @@ function loop() {
     if ((player.seat >= 0 || player.ground) && player.holdBall >= 0) dropBall();
     updateCharge(dt);
     police.region = town; police.update(dt, player, policeCtx ||= actCtx());
-    teachers?.update(dt, player.pos); homes?.update(dt, player.pos);
+    teachers?.update(dt, player.pos); homes?.update(dt, player.pos); people?.update(dt, player.pos);
     if (voice) {
       const pos = new Map(); for (const p of S.players.values()) if (p.avatar) pos.set(p.id, p.avatar.root.position);
       voice.update(performance.now(), player.pos, pos);

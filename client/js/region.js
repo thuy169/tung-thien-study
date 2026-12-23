@@ -11,12 +11,13 @@ import { NORTH } from './geo.js';
 import { PLACES } from './places.js';
 import { useIndex } from './water.js';
 import { Ring } from './far.js';
+import { runStages, inStage } from './nt/stage.js';
 
 const R_BUILD = 340, R_DROP = 500;
 const EMPTY = { roads: [], buildings: [], green: [], water: [], plaza: [], rivers: [], labels: [] };
 
 export class Region {
-  constructor(world) { this.world = world; this.index = null; this.cells = new Map(); this.tiles = new Map(); this.site = null; this.citCells = new Set(); this.places = []; this.busy = false; this.next = this.hold = 0; this.failed = false; this.far = new Ring(this); }
+  constructor(world) { this.world = world; this.index = null; this.cells = new Map(); this.tiles = new Map(); this.site = null; this.citCells = new Set(); this.places = []; this.busy = false; this.next = this.hold = 0; this.failed = false; this.far = new Ring(this); world.inRoom = (x, y, z) => inStage(this.cells.values(), x, y, z); }
   async init() {
     const r = await fetch('data/region/index.json'); if (!r.ok) throw new Error('Không tải được bản đồ vùng Sơn Tây');
     const ix = await r.json(); this.tileSet = new Set(ix.tiles); this.C = ix.cell;
@@ -55,7 +56,7 @@ export class Region {
   buildSite() { if (this.site.ready || this.site.root) return; this.site.build(); this.site.ready = true; }
   buildCell(w) {
     const C = this.C, s = this.site, data = this.tile(w.cx, w.cz).data[w.k] || EMPTY;
-    const t = new Town(this.world, { id: 'c' + w.k, ox: 0, oz: 0, data, rect: [w.cx * C, (w.cx + 1) * C, w.cz * C, (w.cz + 1) * C], noGround: this.citCells.has(w.k) || LAKE_CELLS.has(w.k), blocked: (x, z) => !!s.citadel && s.citadel.blocked(...s.Tinv(x, z)), inside: this.citCells.has(w.k) ? (x, z) => !!s.citadel && s.citadel.inside(...s.Tinv(x, z)) : null });
+    const t = new Town(this.world, { id: 'c' + w.k, ox: 0, oz: 0, data, lazy: true, rect: [w.cx * C, (w.cx + 1) * C, w.cz * C, (w.cz + 1) * C], noGround: this.citCells.has(w.k) || LAKE_CELLS.has(w.k), blocked: (x, z) => !!s.citadel && s.citadel.blocked(...s.Tinv(x, z)), inside: this.citCells.has(w.k) ? (x, z) => !!s.citadel && s.citadel.inside(...s.Tinv(x, z)) : null });
     t.build(); t.ready = true; t.cx = w.cx; t.cz = w.cz; this.cells.set(w.k, t);
   }
   /** Called every frame: builds at most one cell at a time, the nearest first; in between a little of the light cells farther out (far.js), what the camera sees first. */
@@ -63,10 +64,11 @@ export class Region {
     if (!this.index) return;
     const now = performance.now(), { x, z } = pos, e = camera?.matrixWorld.elements; this.spot = [x, z]; if (now < this.hold) return; if (now < this.next) { this.far.step(x, z); return; } this.next = now + 120;
     for (const t of [...this.cells.values(), this.world.lakeside || {}]) for (const c of t.close || []) { const d = Math.hypot(x - c.x, z - c.z); if (c.g.visible ? d > c.r + 12 : d < c.r) c.g.visible = !c.g.visible; }      // small details only near the player
+    runStages(this.cells.values(), pos);      // furnished rooms of the hand-made buildings: built when somebody comes near
     this.far.tick(x, z, e && [-e[8], -e[10]]); this.show(x, z);
     if (!this.site.ready && this.nearCitadel(x, z, 1150)) { this.buildSite(); this.show(x, z); this.next = now + 250; return; }
     for (const w of this.wanted(x, z, R_BUILD)) {
-      if (this.cells.has(w.k)) continue;
+      if (this.cells.has(w.k)) { if (this.cells.get(w.k).buildLate()) return; continue; }
       const t = this.tile(w.cx, w.cz); if (!t.data) continue;      // still loading: try the next one meanwhile
       this.buildCell(w); this.show(x, z); return;
     }
@@ -104,7 +106,7 @@ export class Region {
     await Promise.all(list.map(w => this.tile(w.cx, w.cz).promise).filter(Boolean));
     if (list.some(w => !this.tile(w.cx, w.cz).data)) throw new Error('Không tải được dữ liệu bản đồ của khu này.');
     if (this.nearCitadel(x, z, 1150)) { this.buildSite(); look(); await new Promise(r => setTimeout(r, 0)); }
-    for (const w of list) { if (this.cells.has(w.k) || !this.tile(w.cx, w.cz).data) continue; this.buildCell(w); look(); await new Promise(r => setTimeout(r, 0)); }
+    for (const w of list) { if (!this.cells.has(w.k)) { if (!this.tile(w.cx, w.cz).data) continue; this.buildCell(w); look(); await new Promise(r => setTimeout(r, 0)); } while (this.cells.get(w.k)?.buildLate()) await new Promise(r => setTimeout(r, 0)); }
     } finally { if (this.hold === hold) this.hold = 0; }      // (another jump may have begun)
     this.next = 0;      // the first picture after the jump already hides what is far and shows what is near
   }

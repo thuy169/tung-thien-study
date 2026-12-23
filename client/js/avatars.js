@@ -499,22 +499,29 @@ export class Avatar {
 
   /** Smooth toward network target (remote players). */
   updateRemote(dt) {
-    const p = this.root.position, x0 = p.x, z0 = p.z;
+    const p = this.root.position, x0 = p.x, y0 = p.y, z0 = p.z;
     if (this.jump || p.distanceTo(this.target) > 40) { p.copy(this.target); this.jump = false; }
     else p.lerp(this.target, 1 - Math.exp(-dt * 12));
     let d = this.targetRy - this.ry; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.ry += d * (1 - Math.exp(-dt * 12));
-    this.root.rotation.y = this.ry;
+    this.root.rotation.y = this.ry; this.slant(dt, x0, y0, z0, this.ry);
     const v = Math.hypot(p.x - x0, p.z - z0) / Math.max(dt, 1e-3);
     this.animate(dt, v);
+  }
+
+  /** On wheels the whole thing tips with the slope of the street (humped bridge); x0, y0, z0 = where it was a moment ago. */
+  slant(dt, x0, y0, z0, yaw) {
+    if (!this.bikeMesh) { if (this.tip || this.tipTo) this.root.rotation.x = this.tip = this.tipTo = 0; return; }
+    const p = this.root.position, f = -(p.x - x0) * Math.sin(yaw) - (p.z - z0) * Math.cos(yaw); if (Math.abs(f) > 0.5 * dt && dt > 0) this.tipTo = Math.max(-0.14, Math.min(0.14, Math.atan2((p.y - y0) * Math.sign(f), Math.abs(f))));
+    this.tip = (this.tip || 0) + ((this.tipTo || 0) - (this.tip || 0)) * Math.min(1, dt * 7); this.root.rotation.order = 'YXZ'; this.root.rotation.x = this.tip;
   }
 
   /** Drive directly from local player state. */
   updateLocal(dt, pos, yaw, moving, seat, air = false) {
     this.sitting = !!seat; this.ground = !!seat?.ground; this.seatY = seat ? seat.seatY : 0; this.air = air;
-    const { x: x0, z: z0 } = this.root.position; this.own = true;
+    const { x: x0, y: y0, z: z0 } = this.root.position; this.own = true;
     this.root.position.copy(pos);
-    this.root.rotation.y = yaw;
+    this.root.rotation.y = yaw; this.slant(dt, x0, y0, z0, yaw);
     const v = moving ? Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-3) : 0;
     this.animate(dt, v);
   }

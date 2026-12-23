@@ -23,7 +23,7 @@ const flat = (M, p, y, uv, col) => { const V = (q) => M.vert([q[0], y, q[1]], [0
 /** Everything a field must not lie on, sorted into squares of 40 m: streets with a verge, houses with their yards, woods, parks, water, squares. */
 function taken(town, box) {
   const list = [], add = (o, house = 0) => { if (o) { o.house = house; list.push(o); } }, any = (r) => { for (const p of triangles(r)) add({ p, box: boxOf(p) }); }, m = (r) => r.map(p => [p[0] / 10, p[1] / 10]);
-  for (const r of town.roads) for (const q of along(r.p, r.w + (r.k !== 'r' ? 1 : r.w >= 5 ? 6 : 2))) add(q);
+  for (const r of town.lines || town.roads) for (const q of along(r.p, r.w + (r.k !== 'r' ? 1 : r.w >= 5 ? 6 : 2))) add(q);
   for (const h of town.houses) add(wrap(h.r, h.vil ? 2 : h.v ? 3 : 4.4), 1);
   for (const g of town.green) if (g.k !== 'f' && g.r.length > 2) any(g.r); for (const r of [...town.plaza, ...(town.data.pave || []).map(m), ...(town.data.bare || []).map(m), ...(town.data.lm || []).flatMap(l => l[7].map(m))]) if (r.length > 2) any(r);
   for (const r of town.water) { any(r); for (const q of along([...r, r[0], r[1]], 7)) add(q); }
