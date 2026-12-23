@@ -88,7 +88,7 @@ export class Sim {
   constructor(list, rnd = Math.random) { this.routes = ROUTES ||= routes(); this.list = list; this.rnd = rnd; this.no = 0; this.reset(); }
   reset() { this.list.forEach((v, i) => { this.park(v); v.wait = i * 0.7 + this.rnd() * 3; }); }
   /** Off the road until it comes back somewhere else. */
-  park(v) { v.route = null; v.s = v.v = v.acc = v.ds = 0; v.ticket = FREE; v.first = new Set(); v.stay = false; v.stuck = v.idle = v.bold = v.still = 0; v.goal = null; v.crash = 0; v.past = ''; v.skipT = 0; v.lost = false; v.x = 1e10; v.z = 0; v.wait = 1 + this.rnd() * 5; }
+  park(v) { v.route = null; v.s = v.v = v.acc = v.ds = 0; v.ticket = FREE; v.first = new Set(); v.stay = false; v.stuck = v.idle = v.bold = v.still = 0; v.goal = null; v.crash = 0; v.past = ''; v.skipT = 0; v.lost = false; v.wild = undefined; v.x = 1e10; v.z = 0; v.wait = 1 + this.rnd() * 5; }
   /** Comes onto the road on one of the arms: as near to the crossroads as possible (so that there is something to see), but at least SEE metres from the player p. */
   enter(v, p) {
     const open = this.routes.filter(r => {
@@ -138,11 +138,11 @@ export class Sim {
     }
     // ---- the player and what stands in the way
     v.blocked = false; let block = null, beside = false, stand = false; if (v.skipT > 0) v.skipT -= dt; for (const o of obs) {
-      const d = Math.hypot(o.x - v.x, o.z - v.z), big = o.hl > 0.5, still = big && Math.hypot(o.vx || 0, o.vz || 0) < 0.5; if (still && d < 110) stand = true; if (still && v.skipT > 0) continue; if (d > 34 + v.len / 2 + (o.hl || 0)) continue; if (v.goal !== null && still) { const e = extent(o, v.x, v.z, v.fx, v.fz), g = v.base - v.off, h = HW[v.who] + 0.3; if (e.a1 > -v.len / 2 - 1.2 && e.a0 < v.len / 2 + 6 && e.l0 - g < h && e.l1 - g > -h) beside = true; }
+      const d = Math.hypot(o.x - v.x, o.z - v.z), big = o.hl > 0.5, still = big && Math.hypot(o.vx || 0, o.vz || 0) < 0.5; if (still && d < 110) stand = true; if (still && v.skipT > 0 && o.who === 'car') continue; if (d > 34 + v.len / 2 + (o.hl || 0)) continue; if (v.goal !== null && still) { const e = extent(o, v.x, v.z, v.fx, v.fz), g = v.base - v.off, h = HW[v.who] + 0.3; if (e.a1 > -v.len / 2 - 1.2 && e.a0 < v.len / 2 + 6 && e.l0 - g < h && e.l1 - g > -h) beside = true; }
       const s = this.ahead(v, o); if (s === null || (o.key && !careful(v, o))) continue; v.blocked = true; if (!block || s < block.s) block = { o, s }; const w = Math.max(0, (o.vx || 0) * v.fx + (o.vz || 0) * v.fz); mind(Math.max(front, s - Math.max(0.4, big ? o.hw + 0.1 : 0)), w, big ? (v.goal === null ? 2.8 : 0.3) : 1.2, 0.7, 0.05);
     }
     v.stuck = v.blocked && v.v < 0.4 ? v.stuck + dt : 0;
-    if (block && v.stuck > 20 && block.o.hl > 0.5 && Math.hypot(block.o.vx || 0, block.o.vz || 0) < 0.5) { v.skipT = 12; v.stuck = 0; }
+    if (block && v.stuck > 20 && block.o.who === 'car' && Math.hypot(block.o.vx || 0, block.o.vz || 0) < 0.5) { v.skipT = 12; v.stuck = 0; }
     v.lost = stand && v.still > 55;      // a parked vehicle has brought everything to a stop: step() takes this one off the road
     // round a parked vehicle, when there is room beside it
     if ((v.goal === null || Math.abs(v.goal - v.off) < 0.15) && block && v.stuck > 3 && block.o.hl > 0.5 && Math.hypot(block.o.vx || 0, block.o.vz || 0) < 0.5) { const m = around(extent(block.o, v.x, v.z, v.fx, v.fz), HW[v.who], v.base - v.off); if (m !== null && room(v, this.list, m, HW[v.who], v.stuck)) { v.goal = v.base - m; v.past = block.o.key; } }

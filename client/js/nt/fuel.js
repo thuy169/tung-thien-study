@@ -12,7 +12,7 @@ const row = ([n, p]) => `${n}  ${p.toLocaleString('vi-VN')} đ`;
 const RED = '#cf6a5c', BRICK = '#b9402f', BLUE = '#1f4fae', CREAM = '#ecdcab';
 const list = (bg, fg, band) => [
   ['CỬA HÀNG XĂNG DẦU', bg, fg], ['XĂNG DẦU PHỐ TÙNG THIỆN', band, '#ffffff', 'Mời bạn dừng xe, tắt máy cạnh trụ bơm'], [row(FUELS[0]), '#ffffff', '#1d2b4a'], [row(FUELS[1]), '#ffffff', '#1d2b4a'], [row(FUELS[2]), '#ffffff', '#1d2b4a'],
-  ['CẤM LỬA', '#ffffff', '#d0201c'], ['TẮT MÁY KHI ĐỔ XĂNG', '#d0201c', '#ffffff'], ['0,00 LÍT      0 ĐỒNG', '#0b1510', '#58f0a0'], ['RON 95-III', bg, '#ffffff'], ['GARA CỨU HỘ · SỬA XE · RỬA XE', BLUE, '#ffffff'], ['BÌNH CHỮA CHÁY', '#d0201c', '#ffffff'], ['KHÔNG DÙNG ĐIỆN THOẠI', '#ffffff', '#d0201c'],
+  ['CẤM LỬA', '#ffffff', '#d0201c'], ['TẮT MÁY KHI ĐỔ XĂNG', '#d0201c', '#ffffff'], ['0,00 LÍT      0 ĐỒNG', '#0b1510', '#58f0a0'], ['RON 95-III', bg, '#ffffff'], ['THAY DẦU · RỬA XE · BƠM LỐP', BLUE, '#ffffff'], ['BÌNH CHỮA CHÁY', '#d0201c', '#ffffff'], ['KHÔNG DÙNG ĐIỆN THOẠI', '#ffffff', '#d0201c'],
 ];
 export const WORDSR = list('#cf6a5c', '#fff3ec', '#c23b2c'), WORDSB = list('#1f4fae', '#ffffff', '#2a62b8');
 
@@ -115,7 +115,6 @@ export function blue(k) {
   K.ground('cement', [[-24.8, -13.25], [13, -13.25], [13, 7], [8, 14.2], [-24.8, 14.2]], 0.0365, '#d6d3ca'); for (const b of [-6.4, 2.8, 5.6]) K.flat(-24.8, 13, b - 0.015, b + 0.015, 0.0385, '#a29e93'); for (const a of [-14, 7]) K.flat(a - 0.015, a + 0.015, -13.2, 7, 0.0385, '#a29e93');
   station(K, { pumps: [-3.9, -1.3, 1.3, 3.9], C: 6.4, over: 1.7, top: [-4.6, 6.2], rear: 4.9, lip: true, col: BLUE, trim: '#4d77c4', band: '#ffffff', post: [[0, 0.2, BLUE], [0.2, 0.55, '#f2f2ee'], [0.55, 1, BLUE]], lamps: [-4.8, 0, 4.8], house: [-6.2, 6.2, 6.7, 13, 3.55], wall: '#ecd9a6', green: [-4.6, 4.6, -13.2, -8.8], board: [-3.4, -11.4], lids: [-4, 4], man: [2.6, 0], girl: true, shirt: 0x2a62b8, cap: 0xe07a2a }, 'xangxanh');
   for (let i = 0; i < 7; i++) { const a = -7.2 + i * 2.4, c = ['#6fb7d8', '#6d3f9a', '#4fae57', '#d8231c', '#e06a9a', '#e8c02a', '#e8862a'][i], H = i === 3 ? 2.6 : 1.5; K.box(a - 0.02, a + 0.02, -4.32, -4.28, 5.65, 5.65 + H, '#c9ccce'); K.box(a + 0.02, a + 0.62 + (i === 3 ? 0.3 : 0), -4.31, -4.29, 5.65 + H - 0.55 - (i === 3 ? 0.15 : 0), 5.65 + H - 0.03, c); if (i === 3) K.box(a + 0.34, a + 0.56, -4.32, -4.28, 5.65 + H - 0.48, 5.65 + H - 0.26, '#ffd21f'); }
-  for (const a of [-9.7, -12.7, -15.7, -18.7, -21.6, -24.5]) K.flat(a - 0.05, a + 0.05, 8.5, 13.7, 0.0385, '#f2f2ee');      // places for vehicles that were towed here (SLOTS in tow.js)
   // the small canopy to the left: two brick-red columns, tyres, compressor, bench, a wall behind
   { const a0 = -24.4, a1 = -15.4, b0 = -2, b1 = 5.6; K.block('plain', a0, a1, b0, b1, 3.55, 4.25, { col: BLUE, topCol: '#7f8a92', sides: 'lrfbt' }); K.flat(a0, a1, b0, b1, 3.54, '#dfe1dc', -1); K.text([a0 + 1.5, b0 - 0.02], [a1 - 1.5, b0 - 0.02], 3.52, 4.27, [0, -1], 9); K.floor([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], 4.25);
     for (const a of [a0 + 1, a1 - 1]) for (const b of [b0 + 0.6, b1 - 0.4]) { K.block('brick', a - 0.24, a + 0.24, b - 0.24, b + 0.24, 0, 3.55, { col: '#ffffff', sides: 'lrfb', solid: 1 }); } for (const b of [0.4, 3.4]) { K.block('lamp', -20.6, -19.2, b - 0.08, b + 0.08, 3.46, 3.52, { col: '#fdf6e2', sides: 'lrfbu' }); K.glow(-19.9, b, 3.4, { halo: 0.7, pool: 0.7 }); }
