@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { VEHICLES } from './traffic.js';
 import { body, local, deckAt, overlap, pushOut } from './bodies.js';
-import { extent } from './heed.js';
 import { Claims } from './claims.js';
 import { SOFT, CLAIM, blow, carCost, npcCost, personCost } from './carcfg.js';
 
@@ -50,7 +49,7 @@ export class Crash {
   after(dt) {
     const { c } = this, p = c.player; for (const [k, t] of this.cool) if ((this.cool.set(k, t - dt), t - dt <= 0)) this.cool.delete(k);
     if (!c.solid()) { this.was = null; return; }
-    if (!p.ride && p.pos.y < 40) { if (this.driving) this.drive(); else this.foot(); } this.stand(); this.parked(); this.queue(dt); this.claims.update(dt); this.fly(dt); this.was = { x: p.pos.x, z: p.pos.z };
+    if (!p.ride && p.pos.y < 40) { if (this.driving) this.drive(); else this.foot(); } this.stand(); this.parked(); this.claims.update(dt); this.fly(dt); this.was = { x: p.pos.x, z: p.pos.z };
   }
   /** The player at the wheel against everything around. */
   drive() {
@@ -94,21 +93,11 @@ export class Crash {
   /** The traffic against the parked vehicles of the player; the player's own vehicle against people on foot. */
   parked() {
     const { c } = this; for (const b of c.park.bodies()) {      // (also those further away than this.list looks)
-      if (!b.own || b.run) continue; for (const v of this.beside(b)) { if (v.npc.skipT > 0 || Math.hypot(v.vx, v.vz) < 0.3) continue; const o = overlap(b, v); if (!o) continue; const s = Math.max(0, v.vx * o.nx + v.vz * o.nz), key = b.key + v.key; v.npc.crash = Math.max(v.npc.crash || 0, 3.5); const k = o.depth + 0.02 + Math.min(0.5, s * 0.05); c.park.shove(b.own, o.nx * k, o.nz * k, (Math.random() - 0.5) * s * 0.012); if (s < SOFT || this.cool.has(key)) continue; this.cool.set(key, 6);
+      if (!b.own) continue; for (const v of this.beside(b)) { if (v.npc.skipT > 0 || Math.hypot(v.vx, v.vz) < 0.3) continue; const o = overlap(b, v); if (!o) continue; const s = Math.max(0, v.vx * o.nx + v.vz * o.nz), key = b.key + v.key; v.npc.crash = Math.max(v.npc.crash || 0, 3.5); const k = o.depth + 0.02 + Math.min(0.5, s * 0.05); c.park.shove(b.own, o.nx * k, o.nz * k, (Math.random() - 0.5) * s * 0.012); if (s < SOFT || this.cool.has(key)) continue; this.cool.set(key, 6);
         c.audio()?.crash?.(s); this.sparks(b.x - o.nx, b.y + 0.7, b.z - o.nz, s); if (Math.hypot(b.x - c.player.pos.x, b.z - c.player.pos.z) < 100) this.hit(v, carCost(b.own, blow(s), this.again()), b.own); }      // (further away nobody could get there in time)
     }
     const p = c.player; if (!this.driving) return; const M = this.mine(), v = Math.hypot(p.vel.x, p.vel.z); if (v < 2.5) return;
     for (const q of c.players()) { const r = q.avatar?.root.position; if (!r || q.riding || q.pass || this.cool.has('p' + q.id) || Math.abs(r.y - p.pos.y) > 1) continue; const o = pushOut(M, r.x, r.z, r.y); if (!o) continue; const a = (p.vel.x * o[0] + p.vel.z * o[1]) / (Math.hypot(...o) || 1); if (a < 2) continue; this.cool.set('p' + q.id, 5); const t = Date.now(), H = (this.hitMen ||= new Map()), l = (H.get(q.id) || []).filter(s => t - s < 36e5), n = personCost(a, l.length); H.set(q.id, [...l, t]); c.send('crash', { to: q.id, k: 0, d: 0, n, v: [p.vel.x, p.vel.z].map(s => Math.round(s * 10) / 10) }); c.audio()?.crash?.(a * 0.6); }
-  }
-  /** The driver who brings a vehicle slows down behind whoever is in front of him and stands as long as he stands (not for ever: two who wait for each other would never get away). */
-  queue(dt) {
-    const { c } = this, p = c.player, W = this.waits ||= new Map(), all = c.park.bodies().filter(b => b.run && b.key.startsWith('own:')); if (!all.length) { W.clear(); c.park.pace.clear(); return; } const me = c.solid() && !p.ride && p.pos.y < 40 ? [this.driving ? this.mine() : { key: 'foot', x: p.pos.x, z: p.pos.z, fx: 1, fz: 0, hl: 0.3, hw: 0.3, vx: 0, vz: 0 }] : [], P = c.park.pace;      // (vp: the speed of the plan, vx / vz: what is left of it while it waits)
-    for (const b of all) {
-      if (!(b.vp > 0.3)) { P.delete(b.key); continue; } const w = W.get(b.key) || { t: 0, free: 0 }; W.set(b.key, w); if (w.free > 0) { w.free -= dt; c.park.delay(b.key, dt * 0.8); P.set(b.key, 0.2); continue; }
-      let k = 1; for (const o of [...me, ...this.beside(b, 17), ...all, ...this.list.filter(q => !q.npc)]) { if (o.key === b.key || b.key.startsWith(o.key + ':') || o.key.startsWith(b.key + ':')) continue; const e = extent(o, b.x, b.z, b.fx, b.fz); if (e.a1 < b.hl - 0.6 || e.a0 > b.hl + 10 || e.l0 > b.hw + 0.25 || e.l1 < -b.hw - 0.25) continue; const v = Math.max(0, o.vx * b.fx + o.vz * b.fz) / Math.max(1, b.vp), gap = e.a0 - b.hl; k = Math.min(k, Math.max(0, Math.min(1, v + (gap - 2.5) / 7))); }
-      w.k = w.k === undefined ? k : w.k + (k - w.k) * Math.min(1, dt * 6); P.set(b.key, w.k); if (w.k > 0.995) { w.t = Math.max(0, w.t - dt); continue; }
-      c.park.delay(b.key, dt * (1 - w.k)); if (w.k < 0.1 && (w.t += dt) > 10) { w.t = 0; w.free = 5; }
-    }
   }
   name(id) { const q = this.c.players().find(o => o.id === id); return String(q?.name || 'một bạn').replace(/[&<>"']/g, ''); }
   /** Another player drove into me (or into my parked vehicle): his page has worked out what happened. */

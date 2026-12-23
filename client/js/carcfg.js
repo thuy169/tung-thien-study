@@ -1,4 +1,4 @@
-// All numbers of crashes and of the driver who brings a vehicle in one place (crash.js, claims.js, carpark.js). Money in đồng, speeds in m/s, times in seconds.
+// All numbers of crashes in one place (crash.js, claims.js). Money in đồng, speeds in m/s, times in seconds.
 import { VEHICLES } from './traffic.js';
 
 /** Slower bumps than this are nothing anybody would pay for. */
@@ -19,8 +19,6 @@ export const CHASE = { out: 2, run: 4.7, give: 26, far: 55, fast: 3.5 };
 /** Whoever has hit the player stands stunned for stand[0] … stand[1] seconds (longer when it was a parked vehicle: its owner may be further away), then he drives off; the claim ends after `last` seconds or `far` metres. player: seconds to catch another player. */
 export const CLAIM = { stand: [4, 9], parked: [8, 14], last: 60, far: 140, player: 90, reach: 1.7 };
 
-/** A driver brings a parked vehicle to its owner along the streets. */
-export const BRING = { fee: 50000, speed: 16 };
 /** So many of the drivers of the traffic are reckless; how often such a one does not see in time what stands in his way: a parked vehicle, a moving one, somebody on foot. The others always do. */
 export const RECKLESS = 0.3;
 export const CARELESS = { car: 0.4, me: 0.7, foot: 0.6 };
