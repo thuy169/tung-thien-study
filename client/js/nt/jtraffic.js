@@ -15,19 +15,19 @@ const line = (i) => LINES[i][3], rep = (x, n) => Array(n).fill(x);
 /** A line moved to the right of its direction, by a different distance (metres) at every point. */
 const shift = (p, o) => p.map(([u, v], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [u - (b[1] - a[1]) / l * o[i], v + (b[0] - a[0]) / l * o[i]]; });
 // The streets go on beyond the plan: the first / last points are those of the map (region data), so that nobody appears or vanishes close to the crossroads.
-const S_IN = [[-1, 262], [0, 240], [0, 200], ...line(1)], S_OUT = [...line(0), [-11, 201], [-11, 221], [-11.3, 262]];
+const S_IN = [[-0.6, 262], [-0.6, 240], [-0.6, 200], ...line(1)], S_OUT = [...line(0), [-10.8, 201], [-10.8, 221], [-10.8, 262]];
 const NE_IN = [[204, -193.5], [196, -185], [186, -174], [175, -165], [158, -151], ...line(6)], NE_OUT = [...line(5), [189, -164], [194, -168], [205, -179.7]];
 const SW_IN = [[-196, 148.3], [-162, 122], ...line(4)], SW_OUT = [...line(3), [-155, 101], [-196, 133.3]];
 const NW_IN = [[-149, -196], [-119, -148], [-104, -129], [-92, -110], [-83, -101], ...line(7)], NW_OUT = [...NW_IN].reverse();
 /** Two lanes each way: L (nearer to the middle) for cars and for everybody who turns left, R for scooters. The painted lines of ground.js lie between them. */
 const LANE = {
-  S: { L: shift(S_IN, [-1.4, -1.4, -1.4, -2, -2.8, -3, -3, -3, -3, -3]), R: shift(S_IN, [1.9, 1.9, 1.9, 0.9, 0.4, 0, 0, 0, 0, 0]) },
+  S: { L: shift(S_IN, [-1.9, -1.9, -1.9, -1.9, -1.9, -1.9, -1.9, -1.9, -2.2, -2.4]), R: shift(S_IN, [2, 2, 2, 2, 2, 2, 1.9, 1.7, 1.1, 0.8]) },
   NE: { L: shift(NE_IN, [...rep(-1.3, 5), -1.7, ...rep(-1.85, 6)]), R: shift(NE_IN, [...rep(1.7, 5), ...rep(1.6, 7)]) },
   SW: { L: shift(SW_IN, [-1.5, -1.5, -2.5, -3.5, -4.2, -4.6, -5, -5, -5]), R: shift(SW_IN, [2, 2, 0.8, -0.6, -1.4, -2, -2.2, -2.3, -2.3]) },
   NW: { L: shift(NW_IN, rep(1.9, 8)), R: shift(NW_IN, rep(4.7, 8)) },
 };
 const OUT = {
-  S: { L: shift(S_OUT, [-3, -3, -3, -2.7, -2.4, -2.2, -1.8, -1.25, -1.25, -1.25]), R: shift(S_OUT, [0, 0, 0, 0, 0, 0.4, 1.5, 2, 2, 2]) },
+  S: { L: shift(S_OUT, [-2.8, -2.6, -2.3, -2, -1.9, -1.9, -1.9, -1.9, -1.9, -1.9]), R: shift(S_OUT, [0.4, 0.8, 1.4, 1.8, 2, 2, 2, 2, 2, 2]) },
   NE: { L: shift(NE_OUT, [-3, -3, -3, -3, -3, -2.8, -2.6, -2.7, -2.7, -2.7]), R: shift(NE_OUT, [0, 0, 0, 0, 0, -0.3, -0.5, -0.6, -0.6, -0.6]) },
   SW: { L: shift(SW_OUT, [1.8, 1.9, 2.1, 2.1, 2.1, 1.8, 0.9, -1.2, -1.3]), R: shift(SW_OUT, [4.4, 4.4, 4.3, 4.3, 4.3, 4, 3, 2, 2]) },
   NW: { L: shift(NW_OUT, rep(1.9, 8)), R: shift(NW_OUT, rep(4.7, 8)) },
@@ -59,7 +59,7 @@ function stopAt(p, [a, b]) {
 }
 function routes() {
   const R = WAYS.map(([from, to, lane, who, often, cut, mid, skip]) => {
-    let pts; if (lane === 'slip') { const o = LANE.S.R, n = NE_OUT.length; pts = [...o.slice(0, 4), [3, 126], [2.8, 100], [2.1, 76], ...SLIP.slice(0, 11), [62.2, -51.4], [73, -62.6], ...shift(NE_OUT, rep(3.4, n)).slice(5, 7), ...shift(NE_OUT, rep(2.4, n)).slice(7)]; }
+    let pts; if (lane === 'slip') { const o = LANE.S.R, n = NE_OUT.length; pts = [...o.slice(0, 4), [1.7, 150], [2.6, 134], [3.7, 118], [3.4, 98], [2.3, 76], ...SLIP.slice(0, 11), [62.2, -51.4], [73, -62.6], ...shift(NE_OUT, rep(3.4, n)).slice(5, 7), ...shift(NE_OUT, rep(2.4, n)).slice(7)]; }
     else pts = [...LANE[from][lane].slice(0, cut ? -cut : undefined), ...mid, ...OUT[to][lane].slice(skip)];
     const p = path(pts), gate = lane === 'slip' ? null : stopAt(p, STOPS[from]) - 0.45; return { ...p, id: from + '-' + to + '-' + lane, from, to, lane, who, often, gate, hw: Math.max(...[...who].map(k => HW[k])), meets: [] };
   });

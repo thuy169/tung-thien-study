@@ -60,7 +60,7 @@ export function litPane(k, A, B, y0, y1, n, key = null) { (k.ctx.panes ||= []).p
 export function act(k, u, v, y, label, use, extra = {}) {
   const w = k.p(u, v), it = { type: 'place', pos: new THREE.Vector3(w[0], y, w[1]), label, use, ...extra }; k.ctx.world.addInteract(it); k.ctx.town.acts.push(it); return it;
 }
-const KINDS = ['ntground', 'ntlights', 'ntshops', 'nthospital', 'ntwards', 'ntflats', 'ntbridge'];
+const KINDS = ['ntground', 'ntlights', 'ntshops', 'nthospital', 'ntwards', 'ntflats', 'ntbridge', 'ntschool'];
 /** A seat at (u, v) looking towards (tu, tv); y = the floor, h = height of the seat above it. Its number is sent to the other players, so it must be the same for everybody: every place counts its own seats (at most 999) in the order in which they are written. */
 export function seat(k, u, v, tu, tv, y, h = 0.46, label = 'Ngồi xuống') {
   if (k.draw) return; const W = k.ctx.world, T = k.ctx.town, N = T.seatNo ||= {}, kind = k.S.kind, n = N[kind] = (N[kind] || 0) + 1, index = 100000 + KINDS.indexOf(kind) * 1000 + n, a = k.p(u, v), b = k.p(tu, tv);

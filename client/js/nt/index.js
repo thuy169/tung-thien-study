@@ -7,5 +7,16 @@ import hospital, { WORDS as W4 } from './hospital.js';
 import wards, { WORDS as W5 } from './wards.js';
 import flats, { WORDS as W6 } from './flats.js';
 import bridge, { WORDS as W7 } from './bridge.js';
+import strip, { strip2, WORDS as W8 } from './strip.js';
+import { red, blue, WORDSR, WORDSB } from './fuel.js';
+import academy, { WORDS as W10 } from './academy.js';
+import depot, { WORDS as W11 } from './depot.js';
+import school, { lane, WORDS as W12, WORDSL } from './school.js';
+import sidegate, { WORDS as W13 } from './sidegate.js';
+import chot, { WORDS as W14 } from './chot.js';
+import { CHOTS } from './chotplan.js';
 
-export const NT = { ntground: [ground, W1], ntlights: [lights, W2], ntshops: [shops, W3], nthospital: [hospital, W4], ntwards: [wards, W5], ntflats: [flats, W6], ntbridge: [bridge, W7] };
+import { FUELR, FUELB } from './plan.js';
+import { GATE1, DEPOT, SCHOOL, SIDE } from './acadplan.js';
+
+export const NT = { ntground: [ground, W1], ntlights: [lights, W2], ntshops: [shops, W3], nthospital: [hospital, W4], ntwards: [wards, W5], ntflats: [flats, W6], ntbridge: [bridge, W7], ntstrip: [strip, W8], ntfuelr: [red, WORDSR, { at: FUELR.at, r: 75 }], ntfuelb: [blue, WORDSB, { at: FUELB.at, r: 80 }], ntacad: [academy, W10, { at: GATE1.at, r: 85 }], ntdepot: [depot, W11, { at: DEPOT.at, r: 80 }], ntstrip2: [strip2, []], ntschool: [school, W12, { at: SCHOOL.P(-2, 14), r: 75 }], ntlane: [lane, WORDSL], ntgate2: [sidegate, W13, { at: SIDE.at, r: 60 }], ...Object.fromEntries(CHOTS.map(c => [c.kind, [chot, W14, { at: [0, 1], r: 60 }]])) };

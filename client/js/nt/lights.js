@@ -2,7 +2,7 @@
 // on the mast), and the little red and green men at the zebra crossings. Posts, arms and stop lines: SIGNALS in plan.js. The faces look against the way the drivers come.
 // What they show hangs on the clock alone, so everybody sees the same; jtraffic.js (vehicles) and police.js (red light) ask the same functions.
 import * as THREE from 'three';
-import { SIGNALS, ZEBRAS, J0 } from './plan.js';
+import { SIGNALS, ZEBRAS, J0, GARDEN_H } from './plan.js';
 import { ORIGIN, KX, KY, enToWorld, worldToEN } from '../geo.js';
 import { Mesher, lin } from '../townkit.js';
 import { canvas } from '../landkit.js';
@@ -107,7 +107,7 @@ export default function lights(k) {
   const L = [0, 1].map(() => ({ r: new Mesher(), y: new Mesher(), g: new Mesher() })), W = [0, 1].map(() => ({ r: new Mesher(), g: new Mesher() })), num = new Mesher();
 
   for (const { id, post, arm, from } of SIGNALS) {
-    const group = GROUP[id], y0 = id === 'SW' ? 0.17 : 0.02, len = Math.hypot(arm[0] - post[0], arm[1] - post[1]), l = Math.hypot(...from), d = [from[0] / l, from[1] / l], lit = L[group];
+    const group = GROUP[id], y0 = id === 'SW' ? GARDEN_H : 0.02, len = Math.hypot(arm[0] - post[0], arm[1] - post[1]), l = Math.hypot(...from), d = [from[0] / l, from[1] / l], lit = L[group];
     const A = k.sub(post[0], post[1], (arm[0] - post[0]) / len, (arm[1] - post[1]) / len), H = 6.25, Y = (a) => 5.52 + 0.3 * (a / len);      // height of the arm's middle: it rises a little
     foot(A, y0, 0.13, 0.3); A.lathe('plain', 0, 0, y0 + 0.09, [[0.13, 0], [0.09, H - 0.1], [0.07, H - 0.06], [0, H - 0.03]], { col: STEEL, n: 14 }); A.wall(-0.17, 0.17, -0.17, 0.17, 0, H);
     A.box(-0.07, 0.07, 0.105, 0.128, y0 + 0.55, y0 + 0.92, '#8f959a', { under: 1 }); A.box(0.035, 0.05, 0.126, 0.136, y0 + 0.7, y0 + 0.76, '#4b4f53', { under: 1 });      // little door for the cables
@@ -126,7 +126,7 @@ export default function lights(k) {
   // ---- the men at both ends of the crossings: each box looks across the street to those who wait on the other side; where a mast stands, it carries the box
   const M = Object.fromEntries(SIGNALS.map(s => [s.id, s.post])), POLE = { NE: [27, -11.15], SW: [-61.2, 15.3], S: [-24.3, 38.9] }, ENDS = { NE: ZEBRAS[0], SW: [ZEBRAS[1][1], ZEBRAS[1][0]], S: [ZEBRAS[3][1], ZEBRAS[2][0]] };      // [end at the mast, far end]
   for (const id of ['NE', 'SW', 'S']) {
-    const [a, b] = ENDS[id], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], G = W[GROUP[id]], q = POLE[id], y0 = id === 'S' ? 0.17 : 0.02;
+    const [a, b] = ENDS[id], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], G = W[GROUP[id]], q = POLE[id], y0 = id === 'S' ? GARDEN_H : 0.02;
     men(k, G, M[id][0], M[id][1], [-d[0], -d[1]], 1.98, 0.13);
     const K = k.sub(q[0], q[1], d[0], d[1]); foot(K, y0, 0.055, 0.16); K.lathe('plain', 0, 0, y0 + 0.09, [[0.055, 0], [0.048, 2.75], [0.03, 2.8], [0, 2.81]], { col: STEEL, n: 10 }); K.wall(-0.07, 0.07, -0.07, 0.07, 0, 2.8); men(k, G, q[0], q[1], d, 2.1, 0.05);
   }
