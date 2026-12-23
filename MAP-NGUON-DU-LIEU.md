@@ -198,6 +198,8 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Cổng chính Học viện Biên phòng | Tọa độ của một ảnh người dùng lệch khoảng 100 m so với Street View và ảnh vệ tinh | Vị trí theo Street View, lùi về phía tây nam |
 | Tên trường ở phố Sơn Lộc | Biển mới năm học 2026–2027: "Trường THCS Tùng Thiện – Phân hiệu Trung Sơn Trầm" | Tên cũ "Trường THCS Trung Sơn Trầm" theo yêu cầu |
 | Xe điện | Vài mẫu xe trong game ngoài đời chạy điện | Mọi xe có động cơ đều dùng xăng theo yêu cầu |
+| Phố Thanh Vị đoạn vào ngã tư | Ngoài đời đường lượn quanh góc vườn hoa và vỉa hè | Đường thẳng theo yêu cầu, vườn hoa thu lại khoảng 10 m ở mép này |
+| Ngã ba Chùa Thông – Cầu Trì | Chưa rõ ngoài đời có đèn giao thông | Có đèn ba hướng theo yêu cầu |
 | Lòng đường ở ngã tư Viện 105 | Bản đồ vẽ các đường lệch ảnh vệ tinh 4–6 m và có dải phân cách giữa ngã tư | Ảnh vệ tinh |
 
 ## 7. Trang đã đọc để lấy thông tin

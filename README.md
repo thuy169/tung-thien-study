@@ -32,6 +32,10 @@ tung-thien-study/
 │  ├─ js/citadel.js, village.js, landmarks.js, heritage/   Thành cổ, làng Đường Lâm, đình, chùa, nhà thờ, bến xe, chợ
 │  ├─ js/nt/                Ngã tư Viện 105: mặt đường, đèn và xe, cửa hàng vào được, bệnh viện, chung cư cho thuê, cầu cong, dải phân cách, hai cây xăng, tường và cổng Học viện, trường Trung Sơn Trầm (số đo ở plan.js, acadplan.js), bốn chốt CSGT (vị trí ở chotplan.js)
 │  ├─ js/fuelcfg.js, fuel.js  Xăng: mọi con số (giá, bình, mức cảnh báo) ở fuelcfg.js; đồng hồ, bơm, gọi cứu hộ ở fuel.js
+│  ├─ js/carcfg.js           Va chạm, sửa xe, xe cứu hộ: mọi con số (mức hỏng, giá, tốc độ)
+│  ├─ js/crash.js, bodies.js, heed.js  Xe đâm tường, đâm nhau, đâm người, đứng lên xe; xe tự chạy nhìn đường và vòng qua xe đỗ
+│  ├─ js/carpark.js, tow.js, roadnet.js  Xe đỗ đâu nằm đó, gara, xe cứu hộ và tài xế chạy theo mạng đường data/roads.json (tạo lại bằng tools/bake-roads.mjs khi đổi đường)
+│  ├─ js/daytime.js          Ngày đêm: 24 phút = 1 ngày (16 phút sáng, 8 phút tối), ai cũng thấy cùng một giờ
 │  ├─ js/water.js, fields.js, trees.js, weather.js, season.js, haze.js, horizon.js   Sông hồ, ruộng, cây, thời tiết, đường chân trời
 │  ├─ js/places.js, arrival.js, minimap.js   Điểm dịch chuyển, chỗ đứng khi tới nơi, bản đồ nhỏ
 │  ├─ js/refcam.js           Phím F9: phủ ảnh chụp thật lên khung hình để so
@@ -39,7 +43,7 @@ tung-thien-study/
 │  ├─ js/buildings.js        Bộ dựng dãy nhà 4 tầng (hành lang, phòng, cầu thang, mái, lam)
 │  ├─ js/kit.js              Gộp hình học, instancing, va chạm OBB, sàn nhiều tầng/cầu thang
 │  ├─ js/map.js              Bản đồ tổng mặt bằng (phím M) + dịch chuyển nhanh
-│  ├─ js/lighting.js         Bầu trời, nắng, tia nắng, bụi, 3 preset ánh sáng
+│  ├─ js/lighting.js         Bầu trời, nắng, tia nắng, bụi; ngày đêm tự luân phiên theo js/daytime.js (24 phút = 1 ngày)
 │  ├─ js/graphics.js         Renderer + preset Thấp/Trung bình/Cao/Rất cao
 │  ├─ js/player.js           Di chuyển, va chạm, ngồi ghế, góc nhìn 1/3
 │  ├─ js/avatars.js          Nhân vật hình nhân xanh bóng, bảng tên, biểu cảm
@@ -86,6 +90,12 @@ Nếu chỉ sửa một khu: tạo lại vào thư mục khác rồi chạy `nod
 - Mọi xe trừ xe đạp dùng xăng. Dưới 20 % hiện cảnh báo, dưới 5 % đồng hồ nhấp nháy, hết xăng thì xe trôi rồi dừng.
 - Đỗ cạnh trụ bơm ở cây xăng, bấm **E** để đổ đầy hoặc đổ theo số tiền. Hết xăng giữa đường thì gọi cứu hộ (50.000 đ, không đủ tiền thì miễn phí).
 - Mức xăng của từng xe lưu cùng tài khoản. Xe có từ trước bắt đầu với bình đầy.
+
+## Hỏng xe, cứu hộ, đền tiền
+- Tông tường, tông xe khác là xe hỏng: 30 km/h khoảng 6 %, 60 km/h khoảng 25 %, 85 km/h khoảng 50 %. Trên 50 % xe không chạy được, phải dừng rồi bấm **E** gọi xe cứu hộ. Xe cứu hộ chạy thật tới nơi, móc xe rồi kéo theo đường về gara cạnh cây xăng xanh; có thể ngồi cùng.
+- Ai đâm người ấy đền: bạn đâm xe khác hay người khác thì trừ ví, xe tự chạy đâm vào bạn hoặc vào xe đang đỗ của bạn thì họ đền.
+- Xe đỗ đâu nằm đó, tải lại trang vẫn còn. Ở xa thì mở **Gara (X)** gọi tài xế lái tới. Mức hỏng và chỗ đỗ lưu cùng tài khoản.
+- Nhảy lên đứng được trên nắp ca-pô, nóc xe, kể cả xe đang chạy.
 
 ## Chạy thử
 
