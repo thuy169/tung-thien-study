@@ -81,7 +81,7 @@ export class World {
       stair: std({ ...tx(conc), color: 0xe0d9cd, roughness: 0.7, name: 'stair' }),
       wood: std({ ...tx(wood), roughness: 1, name: 'wood' }),
       woodDark: std({ ...tx(woodDark), roughness: 1, name: 'woodDark' }),
-      path: std({ ...tx(render), color: 0xd9ccb6, roughness: 0.95, name: 'path' }),
+      path: std({ ...tx(render), color: 0xd9ccb6, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, name: 'path' }),      // (lawn, paving, yard, paths and courts lie millimetres apart: the offsets keep them in this order from any distance)
       brickRed: std({ color: 0x8d4a3a, roughness: 0.8, name: 'brickRed' }),
       white2: std({ ...tx(render), color: 0xf7f7f4, roughness: 0.8, side: THREE.DoubleSide, name: 'violet2' }),
       shedRoof: std({ map: ribs, color: 0x8fcdf0, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide, name: 'shedRoof' }),
@@ -99,8 +99,8 @@ export class World {
       blueRoof: std({ map: ribs, color: 0x6f9ff2, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide, name: 'blueRoof' }),
       green: std({ color: 0x3f7d3a, roughness: 0.85, name: 'green' }),
       lightBlue: std({ color: 0x9cc7e6, roughness: 0.8, side: THREE.DoubleSide, name: 'lightBlue' }),
-      grass: std({ ...tx(T.grassTexture()), roughness: 1, name: 'grass' }),
-      pavers: std({ ...tx(T.circlePaverTexture()), roughness: 0.95, name: 'pavers' }),
+      grass: std({ ...tx(T.grassTexture()), roughness: 1, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6, name: 'grass' }),
+      pavers: std({ ...tx(T.circlePaverTexture()), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, name: 'pavers' }),
       brick: std({ ...tx(T.brickPaverTexture()), roughness: 1, name: 'brick' }),
       brickWall: std({ ...tx(T.brickWallTexture()), roughness: 1, name: 'brickWall' }),
       drain: std({ map: T.drainTexture(), roughness: 0.95, name: 'drain' }),
@@ -1077,7 +1077,7 @@ export class World {
     for (const z of [-1.75, 9.2]) for (const x of [6, 12]) for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(ox + x * ppm, oz + (z + i * 0.35) * ppm); g.lineTo(ox + x * ppm, oz + (z + i * 0.35 + 0.15) * ppm); g.stroke(); }
     for (const x of [-0.35, 18.2]) for (const z of [0, 9]) { g.beginPath(); g.moveTo(ox + x * ppm, oz + z * ppm); g.lineTo(ox + (x + 0.15) * ppm, oz + z * ppm); g.stroke(); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const court = new THREE.Mesh(new THREE.PlaneGeometry(22, 12), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
+    const court = new THREE.Mesh(new THREE.PlaneGeometry(22, 12), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     court.rotation.x = -Math.PI / 2; court.position.set(cx, 0.045, cz); court.receiveShadow = true;
     this.root.add(court);
     // posts + net
@@ -1142,7 +1142,7 @@ export class World {
   }
   pitch() {
     const M = this.M, b = this.b, { L, W, track } = PITCH, cx = 0, cz = 0;
-    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: T.pitchTexture(W, L, track), roughness: 0.95 }));
+    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: T.pitchTexture(W, L, track), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     pitch.rotation.set(-Math.PI / 2, 0, Math.PI / 2); pitch.position.set(cx, 0.045, cz); pitch.receiveShadow = true;
     this.root.add(pitch);
     // goals
@@ -1170,7 +1170,7 @@ export class World {
   }
   outdoorCourt() {
     const M = this.M, b = this.b, COURT = { cx: 0, cz: 0 };
-    const court = new THREE.Mesh(new THREE.PlaneGeometry(28, 15), new THREE.MeshStandardMaterial({ map: T.courtTexture(28, 15), roughness: 0.7 }));
+    const court = new THREE.Mesh(new THREE.PlaneGeometry(28, 15), new THREE.MeshStandardMaterial({ map: T.courtTexture(28, 15), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
     court.rotation.x = -Math.PI / 2; court.position.set(COURT.cx, 0.05, COURT.cz); court.receiveShadow = true;
     this.root.add(court);
     b.box(M.concrete, 31, 0.04, 17.4, COURT.cx, 0.02, COURT.cz, { tile: 2 });

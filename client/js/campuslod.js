@@ -18,7 +18,7 @@ const PW = 64, PH = 8, GLOW = 1.5;      // places in the palette; the brightest 
 
 /** Materials that share a texture, or whose textures are the same pattern in another tone. The first one lends its textures; k = room for tints lighter than it. */
 const FAMILIES = {
-  plaster: { of: ['ext', 'white', 'violet', 'violet2', 'wall', 'ceil', 'roof', 'path'], k: 1.25, roughness: 0.85 },
+  plaster: { of: ['ext', 'white', 'violet', 'violet2', 'wall', 'ceil', 'roof'], k: 1.25, roughness: 0.85 },
   concrete: { of: ['concrete', 'stair'], k: 1, roughness: 0.9 },
   wood: { of: ['wood', 'woodDark', 'brown'], k: 1 },
   ribs: { of: ['roofMetal', 'blueRoof', 'shedRoof'], k: 1, metalness: 0.25 },
@@ -27,7 +27,7 @@ const FAMILIES = {
 };
 const FAMILY = new Map(Object.entries(FAMILIES).flatMap(([name, f]) => f.of.map(m => [m, name])));
 /** Parts of the buildings themselves: always drawn, even when a room asks for them (a few triangles each, but a draw per room group). */
-const WIDE = new Set(['plaster', 'concrete', 'ribs', 'tiles', 'road', 'stone', 'brickWall', 'brick', 'pavers', 'grass', 'drain', 'tube', 'lamp', 'label', 'solar', 'glass']);
+const WIDE = new Set(['plaster', 'concrete', 'ribs', 'tiles', 'road', 'stone', 'brickWall', 'brick', 'pavers', 'path', 'grass', 'drain', 'tube', 'lamp', 'label', 'solar', 'glass']);
 /** The heavy ones of what is always drawn: a mesh per building, so that the view and above all the shadow pass can leave the far buildings out. */
 const SPLIT = new Set(['plain', 'plaster']);
 /** What casts a sun shadow (tiles: they close the joints of the slabs; lit: the walls between the street shops). Flat things on the ground or on a wall do not, nor does anything in a room. */
@@ -35,7 +35,7 @@ const SHADE = new Set(['plain', 'lit', 'plaster', 'concrete', 'tiles', 'wood', '
 /** Prototypes that cast none outdoors either: the 128 seats of the stand. */
 const CALM = new Set(['hallChair']);
 /** Drawn after everything that stands on it: hidden ground costs no light and shadow then. */
-const GROUND = new Set(['road', 'brick', 'pavers', 'grass', 'drain']);
+const GROUND = new Set(['road', 'brick', 'pavers', 'path', 'grass', 'drain']);
 /** Small equipment on benches: goes with the low things of its storey although a stand reaches higher. */
 const SMALL = new Set(['chemSet', 'physSet', 'bioSet', 'microscope']);
 
