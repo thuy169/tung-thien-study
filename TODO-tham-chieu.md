@@ -8,7 +8,7 @@ Mức ưu tiên: **1** = người Sơn Tây nhìn là biết ngay nếu sai; **2
 
 ## 1. Trường THPT Tùng Thiện, cơ sở mới – `reference/truong-tung-thien/`
 
-Trên Google Maps chỗ này vẫn là bãi đất trống và trên mạng không có ảnh nào của trường đã xây xong. Toàn bộ khuôn viên đang theo bản vẽ mặt bằng của trường và ranh giới khu đất.
+Trên ảnh vệ tinh mới nhất chỗ này đang làm đất và trên mạng không có ảnh nào của trường đã xây xong. Toàn bộ khuôn viên đang theo bản vẽ mặt bằng của trường và ranh giới khu đất.
 
 | Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |
 |---|---|---|---|
@@ -18,6 +18,10 @@ Trên Google Maps chỗ này vẫn là bãi đất trống và trên mạng khô
 | 1 | Toàn cảnh từ trên cao (ảnh flycam hoặc phối cảnh) | Trên cao nhìn xuống, thấy cả khu đất | Chưa có |
 | 2 | Khối 2 (thư viện), Khối 4 (hiệu bộ, hội trường), Khối 6 (nhà ăn, nhà đa năng), nhà xe | Mỗi khối một ảnh mặt trước, một ảnh góc | Theo bản vẽ |
 | 2 | Một lớp học và một phòng thí nghiệm bên trong | Đứng cuối lớp nhìn lên bảng | Kiểu lớp học Việt Nam thường gặp |
+| 1 | Biển dự án có phối cảnh trường mới, chụp rõ | Ven ĐT 416, ngay phía nam đầu Ngõ 183 | Chưa so được hết với bản vẽ đang dùng |
+| 2 | Ngôi trường ba tầng hình chữ U ở phía bắc Ngõ 183: tên, cổng, mặt trước | Ven ĐT 416, trước cổng | Khối trắng ba tầng, mái xám xanh, không ghi tên |
+| 2 | Bờ hồ phía bên kia trường và mặt hồ (mùa nào có bèo) | Từ bờ kè của trường nhìn sang | Bờ theo vệ tinh, cây đoán, bèo như trong ảnh vệ tinh |
+| 2 | Nhà trong Ngõ 183 và các ngõ quanh trường | Đi dọc ngõ, chụp hai bên | Vị trí và màu mái theo vệ tinh, mặt tiền đoán |
 | 3 | Vườn bậc thang, hồ, bến thuyền, trạm bơm – bể nước | Tại chỗ | Theo bản vẽ |
 
 ## 2. Thành cổ Sơn Tây – `reference/thanh-co/`
@@ -79,6 +83,15 @@ Trên Google Maps chỗ này vẫn là bãi đất trống và trên mạng khô
 |---|---|---|---|
 | 2 | Chợ Nghệ: bên trong nhà lồng, phía sau | Trong chợ | Các dãy sạp xếp theo hàng, mặt tiền phía tây theo ảnh |
 | 3 | Bến xe Sơn Tây và bến xe buýt Xuân Khanh: bên trong nhà chờ | Trong nhà chờ | Theo ảnh ngoài phố |
+
+## 7b. Sông, hồ, ruộng, buổi tối – `reference/pho/`
+
+| Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |
+|---|---|---|---|
+| 2 | Hồ Đồng Mô: bờ hồ và đập | 21,0802 ; 105,4550 và 21,0810 ; 105,4696 | Mặt nước theo bản đồ; cây, cỏ sậy đoán; đập phẳng |
+| 2 | Bờ sông Hồng, đê, bãi bồi | Trên đê nhìn ra sông | Bãi cát và mép bùn đoán, đê chưa có độ dốc |
+| 2 | Phố Quang Trung, nhà thờ Sơn Tây, cầu Cửa Tiền vào buổi tối | Đứng như ảnh ban ngày | Cửa sổ sáng, đèn đường, đèn chiếu đoán |
+| 3 | Ruộng, ao, cây ven đường từng mùa | Bất kỳ | Theo lịch mùa vụ chung |
 
 ## 8. Phố chưa đi xem từng nhà
 

@@ -8,10 +8,11 @@ Quy tắc khi dựng: **ảnh thực tế → OpenStreetMap → đề bài**. Ng
 
 | Lớp | Nguồn | Tệp trong dự án |
 |---|---|---|
-| Đường, nhà, hồ ao, sông, ruộng, công viên, tên gọi | © OpenStreetMap contributors, giấy phép ODbL. Tải bằng Overpass ngày 22/12/2026: 27.153 đối tượng | `tools/fetch-osm.js` → `client/data/region/` |
+| Đường, nhà, hồ ao, sông, ruộng, công viên, tên gọi | © OpenStreetMap contributors, giấy phép ODbL. Tải bằng Overpass ngày 22/12/2026: 27.153 đối tượng, cộng 302 đối tượng mặt nước ở phía nam vĩ độ 21,0934 (có hồ Đồng Mô, quan hệ 16094562, 13 đảo) | `tools/fetch-osm.js` → `client/data/region/` |
 | Ranh giới phường, xã | OpenStreetMap | `client/data/wards.json` |
 | Độ cao mặt đất và dáng núi phía xa | Bộ dữ liệu công khai "Terrain Tiles" trên AWS, dựng từ SRTM | `tools/fetch-dem.mjs` → `client/data/relief.json` |
 | Từng ngôi nhà trên các phố đã đi xem | Xem Street View rồi ghi lại từng nhà: số tầng, màu, mái, cửa, biển | `tools/survey/pho-*.mjs`, `tools/survey/dt416-son-loc.mjs` |
+| Khu 600 × 600 m quanh trường mới: 630 nhà, 38 ngõ, sân, vườn, hồ, cây, tường | Đo bằng mắt trên ảnh vệ tinh và Street View (tháng 5/2026), chỉ lấy con số | `tools/school-vicinity.json`, `client/js/schoollake.js`, `client/js/schoolshops.js` |
 | Công trình dựng riêng | Mặt bằng từ OpenStreetMap, phần trên theo ảnh | `client/js/heritage/`, `client/js/citadel.js`, `client/js/landmarks.js` |
 | Khuôn viên trường mới | Bản vẽ tổng mặt bằng của trường và ranh giới khu đất 34.594,8 m² | `client/js/world.js`, các tệp `campus*.js` |
 
@@ -101,7 +102,22 @@ Vị trí, chiều dài, chiều rộng và hướng lấy từ bản vẽ tổn
 | Quang Trung | 209 m cuối, giáp thành cổ | 680 m đầu chưa xem |
 | Lê Lợi | 296 m cuối, từ gần nhà thờ tới vườn hoa | 1.095 m đầu chưa xem |
 
-Ngoài các đoạn này, nhà lấy theo OpenStreetMap. Chỗ OpenStreetMap không vẽ nhà mà hai bên đường là khu dân cư thì `tools/fill-houses.mjs` điền nhà ống kiểu thường gặp (mặt tiền 3,5–5 m, số tầng 2: 15 %, 3: 35 %, 4: 30 %, từ 5: 20 %). Khu quân sự để trống, chỉ có tường và cây.
+Ngoài các đoạn này, nhà lấy theo OpenStreetMap. Chỗ OpenStreetMap không vẽ nhà mà hai bên đường là khu dân cư thì `tools/fill-houses.mjs` điền nhà ống kiểu thường gặp (mặt tiền 3,5–5 m, số tầng 2: 15 %, 3: 35 %, 4: 30 %, từ 5: 20 %; trên đường ở các xã và bên kia sông nhà thấp hơn, 1 tầng: 28 %, 2: 44 %, 3: 23 %, 4: 5 %). Khu quân sự để trống, chỉ có tường và cây.
+
+Hồ Đồng Mô: mặt nước, đảo và đập lấy theo OpenStreetMap. Cây ven hồ, cỏ sậy và bãi cỏ quanh sân golf là phỏng đoán; đập vẽ phẳng. Đường và nhà ở phía nam vĩ độ 21,0934 chưa có dữ liệu.
+
+## 4b. Khu quanh trường mới
+
+OpenStreetMap ở đây thiếu nhiều nhà và lệch tới 9 m, nên trong ô 600 × 600 m quanh trường game dùng số đo từ ảnh vệ tinh, đối chiếu với Street View:
+
+- **ĐT 416:** mặt đường nhựa rộng khoảng 6–6,5 m, tim đường lệch tối đa 1,7 m so với OpenStreetMap, không có vỉa hè, không có vạch kẻ. Vỉa hè trước cổng trường và ba vạch sang đường là của game.
+- **Ngõ 183:** đường bê tông rộng khoảng 3,6 m ở cạnh trường, vào trong hẹp còn 2,3 m.
+- **Hồ cạnh trường:** đường bờ theo ảnh vệ tinh. Phần phía tây bắc phủ bèo như trong ảnh; bèo thay đổi theo mùa. Đường bờ của OpenStreetMap (way 1584781571) chạy ngang qua đường và nhà nên không dùng.
+- **Đối diện cổng trường:** vườn chuối và cây, không có nhà mặt đường.
+- **Trường ba tầng hình chữ U ở phía bắc Ngõ 183:** một trường khác, chưa đọc được tên, dựng khối đơn giản. Phía bắc nữa là Trường Tiểu học Trung Sơn Trầm.
+- **Đất quân sự** ở phía tây và quanh bờ hồ bên kia: chỉ có cây, không vẽ nhà.
+- Số tầng suy từ bóng nhà trên ảnh vệ tinh và từ Street View; nhà khuất trong ngõ có thể lệch một tầng. Loại cây là đoán theo bề rộng tán lá.
+- Các cửa hàng và nhà vào được đặt vào nhà có thật; ngành hàng của một số tiệm là của game.
 
 ## 5. Nhà trong làng cổ Đường Lâm
 
@@ -144,7 +160,9 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Thành cổ, cạnh thành | Khoảng 400 m hoặc chu vi khoảng 1.307 m | OpenStreetMap |
 | Các phố quanh thành | OpenStreetMap lệch so với ảnh vệ tinh tới 2 m, bề rộng khác thực tế | Phan Chu Trinh rộng 9 m, Phó Đức Chính và Nguyễn Thái Học 9,5 m, Phạm Ngũ Lão 10 m, Quang Trung 8 m, Lê Lợi 9 m; dời tim đường tối đa 2 m |
 | Sân trước nhà hát | Bản đồ nông hơn ảnh khoảng 8 m | Bản đồ, để không lấn đường |
-| Đường cạnh trường | Trong game rộng 12 m và thẳng; thực tế là Ngõ 183 phố Trung Sơn Trầm (way 737077145), rộng khoảng 4–5 m và cong | Mới sửa tên, chưa sửa hình |
+| Đường cạnh trường | Đề bài và bản cũ: hai đường 12 m. Ảnh: ĐT 416 rộng khoảng 6–6,5 m, Ngõ 183 (way 737077145) rộng khoảng 3,6 m và cong | Ảnh |
+| Hồ cạnh trường | OpenStreetMap (nhận dạng tự động từ vệ tinh) khác hẳn ảnh | Ảnh |
+| Vị trí trường mới | Biển dự án "Xây dựng trường THPT Tùng Thiện" trên Street View đứng ở phía nam Ngõ 183, đúng khu đất trong game | Giữ nguyên |
 | Bệnh viện, doanh trại | Có trên bản đồ | Không ghi tên, chỉ có tường và cây |
 
 ## 7. Trang đã đọc để lấy thông tin
