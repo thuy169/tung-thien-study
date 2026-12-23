@@ -170,6 +170,7 @@ function cleanData(d) {
   o.money = Number.isFinite(m) ? Math.max(-1e9, Math.min(Number.MAX_SAFE_INTEGER, Math.round(m))) : 100000;
   for (const k of ['look', 'gifts', 'phone']) if (d?.[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) o[k] = d[k];
   if (d?.goods && typeof d.goods === 'object' && !Array.isArray(d.goods)) o.goods = Object.fromEntries(Object.entries(d.goods).filter(([k, n]) => k.length < 60 && Number.isInteger(n) && n > 0 && n < 1e6).slice(0, 700));
+  if (d?.fuel && typeof d.fuel === 'object' && !Array.isArray(d.fuel)) o.fuel = Object.fromEntries(Object.entries(d.fuel).filter(([k, n]) => /^[a-z0-9]{1,12}$/i.test(k) && Number.isFinite(n) && n >= 0 && n <= 1000).slice(0, 120));      // litres left in each vehicle
   if (Array.isArray(d?.owned)) o.owned = [...new Set(d.owned.filter(x => typeof x === 'string' && x.length < 40))].slice(0, 200);
   if (JSON.stringify(o).length > 40000) throw Object.assign(new Error('too big'), { status: 413 });
   return o;
@@ -203,7 +204,7 @@ async function accountApi(m, ip) {
       return [200, { user, token, data: rec.data }];
     });
   }
-  if (op !== 'load' && op !== 'save' && op !== 'logout') return [400, 'Yêu cầu không hợp lệ.'];
+  if (op !== 'load' && op !== 'save' && op !== 'fuel' && op !== 'logout') return [400, 'Yêu cầu không hợp lệ.'];
   return accLock(user, async () => {
     const rec = await accGet(user), t = sha(m.token || '');
     if (!rec || !rec.tokens.includes(t)) return [401, 'Phiên đăng nhập đã hết, hãy đăng nhập lại.'];
@@ -211,7 +212,8 @@ async function accountApi(m, ip) {
     if (op === 'logout') { rec.tokens = rec.tokens.filter(x => x !== t); await accWrite(user, rec); return [200, {}]; }
     if (over('save' + user, 40, 60000)) return [429, 'Lưu quá nhanh, đợi một chút nhé.'];
     hit('save' + user, 60000);
-    rec.data = cleanData(m.data); rec.saved = Date.now();
+    if (op === 'fuel') rec.data = cleanData({ ...rec.data, fuel: m.fuel });      // only the petrol: the rest stays as whichever device left it
+    else rec.data = cleanData(m.data); rec.saved = Date.now();
     await accWrite(user, rec);
     return [200, { saved: rec.saved }];
   });
