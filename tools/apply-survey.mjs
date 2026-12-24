@@ -82,7 +82,7 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
       const q = r.p.map(p => back(p[0] / 10, p[1] / 10)), own = r.n === V.name && r.k === 'r' && q.every(a => Math.abs(a[1]) < 6);
       if (own && V.width) r.w = V.width;
       if (!V.shift) continue;
-      if (own) { const p = []; r.p.forEach((a, i) => { if (i) { const s0 = q[i - 1][0], s1 = q[i][0]; for (const s of sh.map(x => x[0]).filter(s => s > Math.min(s0, s1) + 1 && s < Math.max(s0, s1) - 1).sort((x, y) => (x - y) * Math.sign(s1 - s0))) p.push(P(s, off(s)).map(T)); } p.push(off(q[i][0]) ? P(q[i][0], q[i][1] + off(q[i][0])).map(T) : a); }); r.p = p; }
+      if (own) { const p = []; r.p.forEach((a, i) => { if (i) { const s0 = q[i - 1][0], s1 = q[i][0]; for (const s of sh.map(x => x[0]).filter(s => s > Math.min(s0, s1) + 1 && s < Math.max(s0, s1) - 1).sort((x, y) => (x - y) * Math.sign(s1 - s0))) p.push(P(s, off(s)).map(T)); } p.push(off(q[i][0]) ? P(q[i][0], off(q[i][0])).map(T) : a); }); r.p = p; }      // (absolute, so that a second run on the same data does not move it again)
       else r.p = r.p.map((a, i) => Math.abs(q[i][1]) < 0.4 && q[i][0] > 0.5 && q[i][0] < V.len - 0.5 && off(q[i][0]) ? P(q[i][0], off(q[i][0])).map(T) : a);
     }
   }
