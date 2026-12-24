@@ -6,7 +6,7 @@ import { hash, lin } from '../townkit.js';
 import { FLATS, FUNITS } from './plan.js';
 import { stage, act, litPane } from './stage.js';
 import { PAL, on, face, side, lid, wall, pane, pol, arc, annulus, belt, arcWall, arcText, drape, plant, shape, tube } from './flat-kit.js';
-import { home, layout, styleOf, BALCONY, CEIL } from './flat-home.js';
+import { home, layout, styleOf, BALCONY, CEIL, DOOR } from './flat-home.js';
 import { Doors } from './flat-rent.js';
 import { rooms } from './flat-rooms.js';
 import { yard } from './flat-yard.js';
@@ -26,7 +26,7 @@ const FREE = [[-148.3, WEST], [110.6, 186]], STRIP = 21, WINS = [[24, 42], [-42,
 export default function build(k) {
   let K = k.sub(FLATS.at[0], FLATS.at[1], FLATS.d[0], FLATS.d[1]); { const p = K.p(0, 1), q = k.p(...FLATS.P(0, 1)); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.1) K = k.sub(FLATS.at[0], FLATS.at[1], FLATS.d[0], FLATS.d[1], true); }
   const units = flatsOf(K); core(K); stairs(K); wings(K, units); for (const u of units) front(u); fins(K); roofs(K);
-  const doors = { of: null }; for (const u of units) { const T = K.ctx.town, n = T.acts.length; stage(u.R, [0, u.Wd, 0, u.D + BALCONY, u.Y, u.Y + CEIL], (R) => home(R, u), { r: 9, up: 0.8, down: 0.6 }); u.stage = T.staged[T.staged.length - 1]; u.acts = T.acts.slice(n); u.it = act(u.R, (0.95 + 2.05) / 2, -0.35, u.Y, `Căn ${u.no} – xem và thuê`, (ctx) => doors.of.open(ctx, u)); }
+  const doors = { of: null }; for (const u of units) { const T = K.ctx.town, n = T.acts.length; stage(u.R, [0, u.Wd, 0, u.D + BALCONY, u.Y, u.Y + CEIL], (R) => home(R, u), { r: 9, up: 0.8, down: 0.6 }); u.stage = T.staged[T.staged.length - 1]; const q = layout(u.D, u.X1); u.more = act(u.R, DOOR[1] + 0.8, -0.35, u.Y, `Căn ${u.no}`, (ctx) => doors.of.open(ctx, u)); u.balc = act(u.R, (q.leafX + q.slide[1]) / 2, u.D - 0.12, u.Y, 'Cửa ban công', (ctx) => doors.of.press(ctx, u, 'slide')); u.acts = T.acts.slice(n); u.it = act(u.R, (0.95 + 2.05) / 2, -0.35, u.Y, `Căn ${u.no} – xem và thuê`, (ctx) => doors.of.press(ctx, u)); }
   rooms(K, units, doors); yard(K); doors.of = new Doors(K, units);
 }
 /** The 36 flats, each with a kit of its own: x along the front from the wall beside its door, z from the corridor to the balcony. */
