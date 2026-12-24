@@ -53,6 +53,7 @@ import { worldToLonLat, yawToHeading } from './geo.js';
 import { Police } from './police.js';
 import { JunctionTraffic } from './nt/jtraffic.js';
 import { useSettings, myHome } from './nt/flat-rent.js';
+import { runLifts, onLift, liftCall } from './nt/lift.js';
 import { PLACES } from './places.js';
 import { HomeInteriors, openHome, openPed } from './homes.js';
 import { isTouch, touchText, touchPrompt, TouchUI } from './touch.js';
@@ -303,7 +304,7 @@ function bindNet(n) {
     toast(`${esc(p.name)} đã rời phòng`); refresh();
   });
   n.on('cars', ({ id, l }) => { if (id !== S.me) park.hear(id, l); });
-  n.on('crash', (m) => crash.hear(m));
+  n.on('crash', (m) => crash.hear(m)); n.on('lift', (m) => liftCall(m.l, m.f)); onLift((l, f) => net?.send('lift', { l, f }));
   n.on('crashed', (m) => crash.paid(m));
   n.on('paid', (m) => crash.claims.paid(m));
   n.on('caught', (m) => crash.claims.caught(m));
@@ -1388,7 +1389,7 @@ function loop() {
 
   if (S.inRoom) {
     if (friendRide && (!player.ride || !driverPose(friendRide.id))) getOutOfFriend('🚏 Bạn ấy đã xuống xe nên bạn cũng xuống.');
-    crash.before(); fuel.update(dt); player.update(dt); crash.after(dt); jobs?.update(dt);
+    crash.before(); fuel.update(dt); runLifts(dt, player, audio); player.update(dt); crash.after(dt); jobs?.update(dt);
     if (player.jolt > 0) { const k = player.jolt * 0.09; gfx.camera.position.x += (Math.random() - 0.5) * k; gfx.camera.position.y += (Math.random() - 0.5) * k; gfx.camera.position.z += (Math.random() - 0.5) * k; player.jolt = Math.max(0, player.jolt - dt * 3); }
     (miniMap ||= new MiniMap({ world, player, clock: () => `${clockIcon(lighting.hour)} ${clockText(lighting.hour)}`, lowFuel: () => !!fuel.id && fuel.share(fuel.id) < 0.2, region: () => town, police: () => police, jobs: () => jobs, bikes: () => (bikes?.list || []).map(b => ({ x: b.x, z: b.z, mine: false })), cars: () => park.dots(), claims: () => crash.claims.dots(), others: () => [...S.players.values()].filter(q => q.id !== S.me && q.avatar).map(q => ({ x: q.avatar.root.position.x, z: q.avatar.root.position.z, color: q.color })) })).update(dt);
     if ((player.seat >= 0 || player.ground) && player.holdBall >= 0) dropBall();
