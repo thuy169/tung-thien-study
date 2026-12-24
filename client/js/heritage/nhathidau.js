@@ -1,7 +1,7 @@
 // Inside the sports hall on the cultural square (vanhoa.js): four badminton courts, two and two, and a stand of five rows along each side wall. There is no picture of the inside; it is
 // made as the user asked for it. Frame of the hall: a = to the right, b = into the house, (0, 0) = left corner of the front. Courts after the rules: 13.40 × 6.10 m, net 1.55 m at the posts.
 import { circle } from './kit.js';
-import { stage, seat } from '../nt/stage.js';
+import { stage, seat, act } from '../nt/stage.js';
 
 /** Words for the inside; vanhoa.js puts them behind its own (at = number of the first one). */
 export const HALLWORDS = [['NHÀ THI ĐẤU THỂ THAO SƠN TÂY', '#1c4f9c', '#ffffff'], ['KHÁN ĐÀI A', '#b3261e', '#ffe45c'], ['KHÁN ĐÀI B', '#1f5fb0', '#ffffff'], ['LỐI RA', '#0e7c4a', '#ffffff'], ['SÂN 1', '#14532d', '#ffffff'], ['SÂN 2', '#14532d', '#ffffff'], ['SÂN 3', '#14532d', '#ffffff'], ['SÂN 4', '#14532d', '#ffffff'], ['KHỎE ĐỂ HỌC TẬP · VUI ĐỂ THI ĐẤU', '#b3261e', '#ffe45c']];
@@ -38,7 +38,8 @@ function doors(K, c3, FY) {
 }
 /** One court: green mat, white lines, posts, net, the umpire's chair on the side of the stand. */
 function court(K, a, b, FY, i, at) {
-  const out = a < M ? -1 : 1, W = 3.05, H = 6.7, ca = a + out * 4, y1 = FY + 1.45; K.wall(a - W - 0.04, a + W + 0.04, b - 0.05, b + 0.05, FY, FY + 1.6); K.wall(ca - 0.36, ca + 0.36, b - 0.36, b + 0.36, FY, FY + 2.1); if (!K.draw) return;
+  const out = a < M ? -1 : 1, W = 3.05, H = 6.7, ca = a + out * 4, y1 = FY + 1.45; K.wall(a - W - 0.04, a + W + 0.04, b - 0.05, b + 0.05, FY, FY + 1.6); K.wall(ca - 0.36, ca + 0.36, b - 0.36, b + 0.36, FY, FY + 2.1);
+  if (!K.draw) { const [x, z] = K.p(a, b), [p, q] = K.p(a, b + 1), c = { i, x, z, bx: p - x, bz: q - z, y: FY }; for (const s of [-1, 1]) act(K, a, b + s * 2.4, FY, 'Chơi cầu lông – sân ' + (i + 1), (ctx) => ctx.badminton.open(c)); return; }      // (../badminton.js; the length of the court runs along b)
   const R = K.m('room'), box = (a0, a1, b0, b1, y0, y, col, sides = 'lrfbt') => K.block('room', a0, a1, b0, b1, y0, y, { col, sides });
   box(a - 4.05, a + 4.05, b - 7.85, b + 7.85, FY, FY + 0.015, '#2d7d50'); K.flat(a - W, a + W, b - H, b + H, FY + 0.022, '#25905a', 1, R);
   const line = (a0, a1, b0, b1) => K.flat(a + a0, a + a1, b + b0, b + b1, FY + 0.032, '#ffffff', 1, R), t = 0.05;      // (5 cm instead of 4: thinner ones break up at a distance)
