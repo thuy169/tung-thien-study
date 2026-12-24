@@ -1,6 +1,7 @@
 // Where the vehicles of the players stand: a vehicle stays where its owner got off, until he gets on again or calls it (main.js, summonVehicle: then it is there at once).
+// Only one vehicle of a player is out at a time: whoever calls another one has the first put away (only()).
 // settings.cars = { [id]: { s: state, … } }, kept like petrol and wallet (this device, account);
-//   s 'p' parked at x, z, a (yaw), y · 'g' bought, never placed yet · 'u' in use, x, z, a = last known place
+//   s 'p' parked at x, z, a (yaw), y · 'g' put away (or bought and never placed yet) · 'u' in use, x, z, a = last known place
 import { VEHICLES, VEHICLE_BY_CODE, makeVehicle } from './traffic.js';
 import { body, local, shapeOf } from './bodies.js';
 
@@ -21,8 +22,10 @@ export class CarPark {
 
   // ---------------------------------------------------------------- getting on and off
   where(id) { const p = this.c.player, r = this.rec(id), k = [p.pos.x, p.pos.z, p.yaw].map(cm); if (r.x !== k[0] || r.z !== k[1] || r.a !== k[2]) { [r.x, r.z, r.a] = k; r.y = cm(p.pos.y); this.dirty ||= performance.now(); } }
+  /** Puts away every vehicle of mine except this one ('' = all, when he calls a bicycle). */
+  only(id) { let n = 0; for (const k of Object.keys(this.all)) if (k !== id && this.rec(k).s !== 'g') { this.all[k] = { s: 'g' }; n++; } if (this.inUse && this.inUse !== id) this.inUse = ''; if (n) this.touch(true); return n; }
   /** The owner gets on: from now on the vehicle moves with him. */
-  take(id) { const r = this.rec(id), at = r.s === 'p' ? { x: r.x, y: r.y || 0, z: r.z, yaw: r.a } : null, p = this.c.player; if (!at) Object.assign(r, { x: cm(p.pos.x), z: cm(p.pos.z), a: cm(p.yaw), y: cm(p.pos.y) }); r.s = 'u'; this.inUse = id; this.touch(true); return at; }
+  take(id) { const r = this.rec(id), at = r.s === 'p' ? { x: r.x, y: r.y || 0, z: r.z, yaw: r.a } : null, p = this.c.player; if (!at) Object.assign(r, { x: cm(p.pos.x), z: cm(p.pos.z), a: cm(p.yaw), y: cm(p.pos.y) }); r.s = 'u'; this.only(id); this.inUse = id; this.touch(true); return at; }
   /** The owner gets off here: here it stays. */
   leave(id, pos, yaw) { const r = this.rec(id); Object.assign(r, { s: 'p', x: cm(pos.x), z: cm(pos.z), y: cm(pos.y || 0), a: Math.round(yaw * 1000) / 1000 }); this.inUse = ''; this.touch(true); this.tell(); return r; }
   /** It is no longer his (the police took it away). */
@@ -41,6 +44,7 @@ export class CarPark {
     const { c } = this, me = c.player.pos, tick = ++this.scan, seen = (x, z) => Math.hypot(x - me.x, z - me.z) < SEE;
     if (this.inUse && (!c.player.bike || c.player.vehicle !== this.inUse)) this.inUse = c.player.bike && VEHICLES[c.player.vehicle] ? c.player.vehicle : ''; if (this.inUse && tick % 60 === 0) this.where(this.inUse);
     const one = (key, id, { x, y = 0, z, a: yaw }, mine) => { if (!num(x) || !seen(x, z)) return; const m = this.model(key, id, tick); this.put(m, { x, z, yaw }, y, VEHICLES[id].car ? 0 : 0.1); m.pose = { x, y, z, yaw, id, mine }; };      // (0.1: a motorbike leans on its stand)
+    const out = c.owned().filter(id => this.all[id]?.s === 'p'); if (out.length + (this.inUse ? 1 : 0) > 1) { const d = (id) => Math.hypot(this.all[id].x - me.x, this.all[id].z - me.z); this.only(this.inUse || out.reduce((a, b) => (d(b) < d(a) ? b : a))); }      // (several stood around until 24 December 2026: the nearest stays)
     for (const id of c.owned()) { if (!this.all[id]) continue; const r = this.rec(id); if (r.s === 'u' && id !== this.inUse) { r.s = 'p'; this.rec(id); this.touch(); } if (r.s === 'p') one('own:' + id, id, r, true); }
     for (const [pid, l] of this.others) for (const r of l) one('o' + pid + ':' + r.id, r.id, r, false);
     for (const [k, m] of this.models) if (m.on !== tick) { c.scene.remove(m.g); this.models.delete(k); }
@@ -54,10 +58,10 @@ export class CarPark {
   dots() { const out = []; for (const id of this.c.owned()) { const r = this.all[id]; if (r?.s === 'p') out.push({ x: r.x, z: r.z, mine: true });  } for (const l of this.others.values()) for (const r of l) out.push({ x: r.x, z: r.z, mine: false }); return out; }
 
   // ---------------------------------------------------------------- the others
-  /** What the others have to know: every vehicle of mine that stands somewhere: [code, x, z, yaw, 0, y]. */
-  tell(force = false) { const l = []; for (const id of this.c.owned()) { const r = this.all[id]; if (!r || l.length >= 60) continue; if (r.s === 'p') l.push([VEHICLES[id].code, r.x, r.z, r.a, 0, r.y || 0]); } const s = JSON.stringify(l); if (s !== this.last || force) { this.last = s; this.c.send('cars', { l }); } }
+  /** What the others have to know: the vehicle of mine that stands somewhere: [[code, x, z, yaw, 0, y]] or []. */
+  tell(force = false) { const l = []; for (const id of this.c.owned()) { const r = this.all[id]; if (!r || l.length) continue; if (r.s === 'p') l.push([VEHICLES[id].code, r.x, r.z, r.a, 0, r.y || 0]); } const s = JSON.stringify(l); if (s !== this.last || force) { this.last = s; this.c.send('cars', { l }); } }
   hear(pid, l) {
-    const list = []; for (const q of Array.isArray(l) ? l.slice(0, 60) : []) { const id = VEHICLE_BY_CODE[q?.[0]]; if (id && !q[6] && q.slice(1, 6).every(v => num(v))) list.push({ id, x: q[1], z: q[2], a: q[3], y: q[5] }); }
+    const list = []; for (const q of Array.isArray(l) ? l.slice(0, 1) : []) { const id = VEHICLE_BY_CODE[q?.[0]]; if (id && !q[6] && q.slice(1, 6).every(v => num(v))) list.push({ id, x: q[1], z: q[2], a: q[3], y: q[5] }); }
     if (list.length) this.others.set(pid, list); else this.others.delete(pid);
   }
   gone(pid) { this.others.delete(pid); }
@@ -65,6 +69,6 @@ export class CarPark {
 
   // ---------------------------------------------------------------- the list of vehicles (X)
   /** One line about where a vehicle is. */
-  status(id) { const r = this.rec(id), p = this.c.player.pos; return r.s === 'u' ? 'bạn đang đi' : r.s === 'g' ? 'chưa lấy xe' : `đỗ cách ${metres(Math.hypot(r.x - p.x, r.z - p.z))}`; }
+  status(id) { const r = this.rec(id), p = this.c.player.pos; return r.s === 'u' ? 'bạn đang đi' : r.s === 'g' ? 'đang cất' : `đỗ cách ${metres(Math.hypot(r.x - p.x, r.z - p.z))}`; }
   button(id) { return this.rec(id).s === 'u' ? '' : `<button class="btn small" data-veh="${id}">📣 Gọi xe</button>`; }
 }
