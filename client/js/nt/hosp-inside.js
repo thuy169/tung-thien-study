@@ -3,11 +3,11 @@
 import { H, HY, HCORR, HSTAIRS, HLIFTS, HROOMS } from './plan.js';
 import { lin } from '../townkit.js';
 import { stage, act, seat } from './stage.js';
-import { modal, show } from '../rooms.js';
+import { lifts as cabins } from './lift.js';
 import { INNER, range, rect, both, board, plate, cross, disc } from './hosp-kit.js';
 import { CEIL, CCDOOR } from './hosp-shell.js';
 
-const [C0, C1] = HCORR.b, A0 = 0.3, A1 = H.A - 0.3, W = 0.08, HALL = [33, 53], LOBBY = [34, 52], BACK = 19.4, REAR = 23.7, S0 = 16.2, S1 = 20.6;      // W: half a wall; S0 … S1: the flights of the stairs
+const [C0, C1] = HCORR.b, A0 = 0.3, A1 = H.A - 0.3, W = 0.08, HALL = [33, 53], LOBBY = [34, 52], BACK = 19.4, SHAFT = 19.56, HALFD = 0.9, REAR = 23.7, S0 = 16.2, S1 = 20.6;      // W: half a wall; S0 … S1: the flights of the stairs
 const DOORH = 2.35, FLOOR = '#dfe4e0', JOINT = '#c2cac5';
 const wide = (r) => ['cc', 'xq'].includes(r[0]) || ['mo', 'giuong', 'hoisuc'].includes(r[5]) ? 1.8 : 1.4, mid = (r) => (r[2] + r[3]) / 2;
 /** Openings of the corridor on one side of a storey, from left to right: { a0, a1, r: the room or null, open: no wall at all }. */
@@ -26,8 +26,9 @@ const box = (r) => [r[2], r[3], ...(r[4] === 'f' ? [0.3, C0] : [C1, REAR]), HY[r
 // ------------------------------------------------------------------ always there
 function floors(K) {
   for (let s = 0; s < 4; s++) {
-    const y = HY[s], m = K.m('room'), rects = s ? [[7.7, 78.3, 0.3, REAR], [A0, 7.7, 0.3, S0], [78.3, A1, 0.3, S0]] : [[A0, A1, 0.3, REAR]]; for (const [a, b, c, d] of rects) { K.floor(rect(a, b, c, d), y); K.flat(a, b, c, d, y - 0.012, FLOOR, 1, m); }
-    const c = CEIL(s), up = s < 3; for (const [a, b, p, q] of up ? [[7.7, 78.3, 0.3, REAR], [A0, 7.7, 0.3, S0], [78.3, A1, 0.3, S0]] : [[A0, A1, 0.3, REAR]]) K.flat(a, b, p, q, c, '#f3f4f0', -1, m); if (s) K.flat(35, 51, -0.5, 0.3, c, '#f3f4f0', -1, m);
+    const y = HY[s], m = K.m('room'), M = [[7.7, LOBBY[0], 0.3, REAR], [...LOBBY, 0.3, SHAFT], [LOBBY[1], 78.3, 0.3, REAR]], rects = s ? [...M, [A0, 7.7, 0.3, S0], [78.3, A1, 0.3, S0]] : [[A0, LOBBY[0], 0.3, REAR], [...LOBBY, 0.3, SHAFT], [LOBBY[1], A1, 0.3, REAR]];      // (the shafts of the lifts stay open)
+    for (const [a, b, c, d] of rects) { K.floor(rect(a, b, c, d), y); K.flat(a, b, c, d, y - 0.012, FLOOR, 1, m); }
+    const c = CEIL(s), up = s < 3; for (const [a, b, p, q] of up ? [...M, [A0, 7.7, 0.3, S0], [78.3, A1, 0.3, S0]] : [[A0, A1, 0.3, REAR]]) K.flat(a, b, p, q, c, '#f3f4f0', -1, m); if (s) K.flat(35, 51, -0.5, 0.3, c, '#f3f4f0', -1, m);
     if (up) for (const [a, b] of HSTAIRS) line(K, [a, S0], [b, S0], c, HY[s + 1] - 0.01, [0, 1], '#e3e6e0');      // edge of the slab in the stair well
     const lamp = (a, b, la, lb) => { K.flat(a - la / 2 - 0.05, a + la / 2 + 0.05, b - lb / 2 - 0.05, b + lb / 2 + 0.05, c - 0.012, '#c9cecb', -1, m); K.flat(a - la / 2, a + la / 2, b - lb / 2, b + lb / 2, c - 0.024, '#fbfdf8', -1, K.m('lamp')); };
     for (const r of HROOMS) if (r[1] === s) { const w = r[3] - r[2], n = Math.max(1, Math.round(w / 3.4)), [b0, b1] = r[4] === 'f' ? [0.3, C0] : [C1, REAR]; for (let i = 0; i < n; i++) for (const t of [0.27, 0.73]) lamp(r[2] + w * (i + 0.5) / n, b0 + (b1 - b0) * t, 1.2, 0.3); }
@@ -73,18 +74,12 @@ function stairs(K, [a0, a1, , b1]) {
 }
 
 // ------------------------------------------------------------------ lifts
-const HIDE = new Set(['wc', 'cho']);
+const HIDE = new Set(['wc', 'cho']), MID = HLIFTS.map(l => (l[0] + l[1]) / 2);
 function lifts(K) {
-  for (let s = 0; s < 4; s++) { const [a, b] = s ? LOBBY : HALL; wall(K, [a + (s ? 0 : W), BACK + W], [b - (s ? 0 : W), BACK + W], s); for (const [p, q] of HLIFTS) act(K, (p + q) / 2, BACK - 0.7, HY[s], 'Đi thang máy', (ctx) => choose(K, ctx, s, (p + q) / 2)); }
+  for (let s = 0; s < 4; s++) { const [a, b] = s ? LOBBY : HALL, x = a + (s ? 0 : W); wall(K, [x, BACK + W], [b - (s ? 0 : W), BACK + W], s, MID.map(m => [m - HALFD - x, m + HALFD - x])); }
+  const what = range(4).map(s => [...(s ? [] : ['Sảnh đón tiếp']), ...HROOMS.filter(r => r[1] === s && !HIDE.has(r[5])).map(r => r[6].charAt(0) + r[6].slice(1).toLocaleLowerCase('vi'))].join(' · '));
+  cabins(K, { id: 2, a: MID, b0: BACK, b1: SHAFT, back: MID.map(() => 21.8), half: HALFD, wide: 1.05, h: 2.24, ys: HY.slice(0, 4), names: what, title: 'BỆNH VIỆN 105 · THANG MÁY', call: MID.map(m => [m < 43 ? m + 1.32 : m - 1.32, BACK - 0.7]), sign: [0.235, 2.273, 2.387, BACK - 0.106] });
 }
-/** The panel of the lift: four storeys with what is on them. */
-function choose(K, ctx, here, a) {
-  const el = modal('ntLiftModal', 'BỆNH VIỆN 105 · THANG MÁY', 'Bạn muốn đến tầng mấy?'), body = el.querySelector('.act-body');
-  body.innerHTML = `<div style="display:grid;gap:10px">${range(4).map(i => 3 - i).map(s => `<button class="btn${s === here ? '' : ' primary'}" data-s="${s}"${s === here ? ' disabled' : ''} style="display:flex;gap:14px;align-items:center;text-align:left;white-space:normal;padding:12px 16px"><b style="font-size:26px;min-width:34px;text-align:center">${s + 1}</b><span><b>Tầng ${s + 1}${s === here ? ' · bạn đang ở đây' : ''}</b><br><small>${[...(s ? [] : ['Sảnh đón tiếp']), ...HROOMS.filter(r => r[1] === s && !HIDE.has(r[5])).map(r => r[6].charAt(0) + r[6].slice(1).toLocaleLowerCase('vi'))].join(' · ')}</small></span></button>`).join('')}</div>`;
-  for (const b of body.querySelectorAll('[data-s]')) b.onclick = () => { const s = +b.dataset.s, w = K.p(a, BACK - 1.5); ctx.audio?.click?.(); el.classList.add('hidden'); ctx.onClose?.(); ctx.go(w[0], HY[s], w[1], K.f.yaw(0, -1)); ctx.toast?.(`🛗 Tầng ${s + 1}`, 'ok', 2500); };
-  show(el, ctx);
-}
-
 // ------------------------------------------------------------------ finishes (stages)
 const PAINT = { green: ['#a9d3bf', '#5fa287'], blue: ['#aecde3', '#5c8fb8'], white: ['#dfe8ea', '#9fb4ba'], warm: ['#e8dcc0', '#b89a66'] }, KIND = { capcuu: 'blue', mo: 'green', nhi: 'warm', phuchoi: 'warm', dongy: 'warm', wc: 'white', vienphi: 'blue', xetnghiem: 'blue', xquang: 'blue', truc: 'blue', hoisuc: 'blue', nhathuoc: 'green' };
 /** Tiles on the floor: joints every 60 cm. */
@@ -150,10 +145,9 @@ function lobby(R, s) {
   if (!R.draw) return; const [a0, a1] = s ? LOBBY : HALL, y = HY[s], c = CEIL(s), p = a0 + W, q = a1 - W, P = PAINT.green, F = BACK; tiles(R, p, q, C1 + W, F, y); ceilingLines(R, p, q, C1 + W, F, c);
   if (!s) { tiles(R, p, q, 0.3, C0 - W, y, null, 0.8); ceilingLines(R, p, q, 0.3, C0 - W, c); for (const [x, n] of [[p, 1], [q, -1]]) dado(R, [x, 0.4], [x, C0 + W], y, [n, 0], P); const m = R.m('room'); R.ground('room', range(28).map(i => [43 + Math.cos(i * Math.PI / 14) * 2.1, 6.6 + Math.sin(i * Math.PI / 14) * 2.1]), y + 0.012, '#7fb59f'); R.ground('room', range(28).map(i => [43 + Math.cos(i * Math.PI / 14) * 1.85, 6.6 + Math.sin(i * Math.PI / 14) * 1.85]), y + 0.017, '#e9efe9'); R.flat(42.7, 43.3, 5.4, 7.8, y + 0.022, '#d23a30', 1, m); R.flat(41.8, 42.7, 6.3, 6.9, y + 0.022, '#d23a30', 1, m); R.flat(43.3, 44.2, 6.3, 6.9, y + 0.022, '#d23a30', 1, m); }
   for (const [x, n] of [[p, 1], [q, -1]]) dado(R, [x, C1 - W], [x, F], y, [n, 0], P); const near = HLIFTS.map(l => (l[0] + l[1]) / 2), hw = 0.9; let x = p; for (const m of [...near, null]) { const e = m === null ? q : m - hw - 0.2; dado(R, [x, F], [e, F], y, [0, -1], P); if (m !== null) x = m + hw + 0.2; }
-  for (const m of near) {      // steel doors, frame, call buttons, number of the storey
-    line(R, [m - hw - 0.18, F - 0.014], [m + hw + 0.18, F - 0.014], y, y + 2.55, [0, -1], '#d5cfc2'); for (const [u, v] of [[m - hw - 0.14, m - hw], [m + hw, m + hw + 0.14]]) R.block('plain', u, v, F - 0.07, F, y, y + 2.24, { col: '#9aa3a7', sides: 'lrf' }); R.block('plain', m - hw - 0.14, m + hw + 0.14, F - 0.07, F, y + 2.24, y + 2.42, { col: '#9aa3a7', sides: 'lrftu' });
-    for (const e of both) { R.block('room', e < 0 ? m - hw : m + 0.006, e < 0 ? m - 0.006 : m + hw, F - 0.035, F - 0.02, y + 0.01, y + 2.24, { col: '#b4bdc1', sides: 'flr' }); for (const k of [0.22, 0.45, 0.68]) line(R, [m + e * k - 0.012, F - 0.04], [m + e * k + 0.012, F - 0.04], y + 0.1, y + 2.15, [0, -1], '#98a2a7'); }
-    R.block('plain', m - 0.24, m + 0.24, F - 0.1, F - 0.07, y + 2.27, y + 2.39, { col: '#14191c', sides: 'lrftu' }); for (let i = 0; i < 4; i++) R.block(i === s ? 'lamp' : 'room', m - 0.19 + i * 0.1, m - 0.11 + i * 0.1, F - 0.11, F - 0.1, y + 2.3, y + 2.36, { col: i === s ? '#ff5a3c' : '#4a5256', sides: 'f' });
+  for (const m of near) {      // frame, call buttons, display; doors and cabins: lift.js
+    for (const [u, v, h] of [[m - hw - 0.18, m - hw, 0], [m + hw, m + hw + 0.18, 0], [m - hw, m + hw, 2.24]]) line(R, [u, F - 0.014], [v, F - 0.014], y + h, y + 2.55, [0, -1], '#d5cfc2'); R.flat(m - hw, m + hw, F - 0.06, SHAFT + 0.03, y + 0.008, '#6d757a', 1, R.m('room')); for (const [u, v] of [[m - hw - 0.14, m - hw], [m + hw, m + hw + 0.14]]) R.block('plain', u, v, F - 0.07, F, y, y + 2.24, { col: '#9aa3a7', sides: 'lrf' }); R.block('plain', m - hw - 0.14, m + hw + 0.14, F - 0.07, F, y + 2.24, y + 2.42, { col: '#9aa3a7', sides: 'lrftu' });
+    R.block('plain', m - 0.24, m + 0.24, F - 0.1, F - 0.07, y + 2.27, y + 2.39, { col: '#14191c', sides: 'lrftu' });
     const g = m < 43 ? m + hw + 0.42 : m - hw - 0.42; R.block('plain', g - 0.09, g + 0.09, F - 0.03, F, y + 1, y + 1.36, { col: '#c3cacd', sides: 'lrftu' }); for (const h of [1.12, 1.24]) R.block('lamp', g - 0.03, g + 0.03, F - 0.045, F - 0.03, y + h - 0.03, y + h + 0.03, { col: '#f0b23c', sides: 'lrftu' });
     board(R, 'lift', [m - 0.62, F - 0.05], [m + 0.62, F - 0.05], y + 2.52, y + 2.78, [0, -1], { t: 0.05 });
   }

@@ -3,15 +3,15 @@ import { hash, lin } from '../townkit.js';
 import { FLATS } from './plan.js';
 import { stage, act, seat, staff } from './stage.js';
 import { face, side, lid, wall, on, casing, pol, arc, annulus, digits, soft, puff, disc, shape, plant, sofa, armchair, chair, table, bookcase, books, picture, rug, floorLamp, clock, washer, flooring, bx, lathe, tube, bowl } from './flat-kit.js';
-import { openLift } from './flat-rent.js';
+import { lifts } from './lift.js';
 
 const Y = FLATS.y, R0 = FLATS.r, CORE = 'room', H = 3.06, INK = '#1f4468';
 const ST = { sofa: '#6d8791', pad: '#7f9aa4', pillow: '#d9995a', pillow2: '#f2ead9', wood: '#b98a5c', woodDark: '#5f4531', front: '#f0ece2', frontDark: '#d5cdbd', top: '#e8e4da', ceramic: '#8fb0a4', pot: '#c98a5c', metal: '#aeb4b8' }, WARM = { ...ST, sofa: '#b5735a', pad: '#c78871', pillow: '#f0dfc4', pillow2: '#6d8791' };
 const NAMES = ['Sảnh, lễ tân, tạp hóa, giặt là', 'Căn 201 – 206 · góc đọc sách', 'Căn 301 – 306 · bóng bàn', 'Căn 401 – 406 · phòng tập', 'Căn 501 – 506 · vườn trong nhà', 'Căn 601 – 606 · góc vui chơi', 'Căn 701 – 706 · phòng ngắm cảnh'];
 
 export function rooms(K, units, doors) {
-  const lift = K.p(-4.95, 3.5), yaw = K.f.yaw(0, -1), stops = NAMES.map((n, i) => [i + 1, n, lift[0], Y[i] + 0.02, lift[1], yaw]);
-  for (let i = 0; i < 7; i++) stage(K, [-9.2, 6.8, -9.2, 8, Y[i], Y[i] + H], (R) => { hall(R, i, stops); (i ? [reading, pingpong, gym, garden, kids, view][i - 1] : lobby)(R, Y[i], units, doors); }, { r: i ? 9 : 24, up: 3.4, down: 1.6 });
+  lifts(K, { id: 0, a: [-6.0, -3.9], b0: 4.8, b1: 5, back: [6.24, 6.6], half: 0.55, wide: 0.72, h: 2.25, ys: Y.slice(0, 7), names: NAMES, title: 'CHUNG CƯ THANH VỊ · THANG MÁY', call: [[-4.95, 4.3]], sign: [0.29, 2.46, 2.71, 4.738] });
+  for (let i = 0; i < 7; i++) stage(K, [-9.2, 6.8, -9.2, 8, Y[i], Y[i] + H], (R) => { hall(R, i); (i ? [reading, pingpong, gym, garden, kids, view][i - 1] : lobby)(R, Y[i], units, doors); }, { r: i ? 9 : 24, up: 3.4, down: 1.6 });
   const E = K.sub(6.9, 1.5, 1, 0), flipE = same(E.p(0, 1), K.p(6.9, 2.5)) ? E : K.sub(6.9, 1.5, 1, 0, true), W = K.sub(-2.8, 8, 0, 1), flipW = same(W.p(0, 1), K.p(-1.8, 8)) ? W : K.sub(-2.8, 8, 0, 1, true);
   for (let i = 1; i < 7; i++) { stage(flipE, [0, 31.5, 0, 1.72, Y[i], Y[i] + H], (R) => corridor(R, i, 31.48, [13.2, 16.2, 29.2, 32.2].map(a => a - 6.9), 2.75, 11, [0.25, 1.45], units.filter(u => u.storey === i + 1 && u.east)), { r: 13, up: 1, down: 0.8 }); stage(flipW, [0, 16.8, 0, 1.74, Y[i], Y[i] + H], (R) => corridor(R, i, 16.78, [15, 18].map(b => b - 8), 2.14, 6, [0.3, 1.5], units.filter(u => u.storey === i + 1 && !u.east)), { r: 13, up: 1, down: 0.8 }); }
   stage(flipE, [0, 15.8, 0, 1.72, Y[0], Y[0] + H], (R) => below(R), { r: 13 }); stage(K, [6.9, 14.6, -7.6, 1.3, Y[0], Y[0] + H], (R) => shop(R), { r: 15 }); stage(K, [14.8, 22.6, -7.6, 1.3, Y[0], Y[0] + H], (R) => laundry(R), { r: 12 });
@@ -19,14 +19,14 @@ export function rooms(K, units, doors) {
 const same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05;
 
 // ------------------------------------------------------------------ the round hall: walls, floor, lamps, lifts (the same on every storey)
-function hall(R, i, stops) {
+function hall(R, i) {
   const y = Y[i], h = i ? H : 3.95, C = y + h, col = '#f2eee4', acc = ['#e4d5bd', '#d9e4df', '#dfe3ea', '#e6dcd0', '#dbe6d2', '#f0e0c4', '#e3dbe6'][i], r = R0 - 0.2, skin = CORE;
   // inner face of the round wall with its bays
   const solid = (a, b, y0 = y, y1 = C) => { arc(R, skin, r, a, b, y0, y1, col, 3); if (y0 === y) arc(R, skin, r - 0.014, a, b, y, y + 0.1, '#ffffff', 3); }, lo = i ? y + 0.9 : y + 1, hi = i ? y + 2.5 : 3.3;
   for (const [a, b] of i ? [[-122, -108], [-90, -86], [-68, -64], [-46, -42], [-24, -21], [21, 24], [42, 46]] : [[-122, -108], [-90, -86], [-68, -64], [-46, -33], [33, 46]]) solid(a, b); for (const [a, b] of (i ? [[24, 42]] : []).concat(i ? [[-42, -24]] : [], [[-64, -46], [-86, -68], [-108, -90]])) { solid(a, b, y, lo); solid(a, b, hi, C); annulus(R, skin, r, R0 - 0.13, a, b, lo + 0.002, 1, '#e4dfd3', 3); annulus(R, skin, r, R0 - 0.13, a, b, hi, -1, '#ffffff', 3); }
   if (i) { arc(R, skin, r, -21, 21, y, y + 0.12, '#e4dfd3', 3); annulus(R, skin, r, R0 - 0.13, -21, 21, y + 0.12, 1, '#e4dfd3', 3); for (const b of [0.55, 1.05]) arcRail(R, r - 0.1, -21, 21, y + b); R.near(() => { for (let d = -21; d <= 21; d += 7) { const p = pol(r - 0.1, d); lathe(R, ...p, y, [[0.02, 0], [0.02, 1.07]], '#8f979c', 6); } }); } else arc(R, skin, r, -33, 33, 3.35, C, col, 3);
   // straight walls: towards the first flat, before the stairs, the lifts, the passage
-  const W = { mat: 'room', t: 0.2, out: acc, coll: true, skirtOut: '#ffffff', rim: '#f7f5ef' }; wall(R, [6.7, -6.5], [6.7, 4.5], [-1, 0], y, C, { ...W, holes: [[8.0, 9.72, y, y + 2.55]] }); wall(R, [-0.6, 4.5], [6.7, 4.5], [0, -1], y, C, { ...W, t: 0.12, coll: false }); wall(R, [-8.1, 4.8], [-2.8, 4.8], [0, -1], y, C, W); wall(R, [-2.8, 4.8], [-2.8, 8], [1, 0], y, C, { ...W, out: col }); side(R, 'room', -0.6, 7.4, 8, y, C, -1, col); R.wall(-0.62, -0.5, 7.4, 8, y - 0.2, C); side(R, 'room', -0.6, 4.5, 4.62, y, C, -1, col);
+  const W = { mat: 'room', t: 0.2, out: acc, coll: true, skirtOut: '#ffffff', rim: '#f7f5ef' }; wall(R, [6.7, -6.5], [6.7, 4.5], [-1, 0], y, C, { ...W, holes: [[8.0, 9.72, y, y + 2.55]] }); wall(R, [-0.6, 4.5], [6.7, 4.5], [0, -1], y, C, { ...W, t: 0.12, coll: false }); wall(R, [-8.1, 4.8], [-2.8, 4.8], [0, -1], y, C, { ...W, holes: [2.1, 4.2].map(s => [s - 0.55, s + 0.55, y, y + 2.25]) }); wall(R, [-2.8, 4.8], [-2.8, 8], [1, 0], y, C, { ...W, out: col }); side(R, 'room', -0.6, 7.4, 8, y, C, -1, col); R.wall(-0.62, -0.5, 7.4, 8, y - 0.2, C); side(R, 'room', -0.6, 4.5, 4.62, y, C, -1, col);
   if (i) { face(R, 'room', -2.8, -1.06, 8, y + 2.55, C, -1, col); face(R, 'room', -1.06, -0.6, 8, y, C, -1, col); R.wall(-1.06, -0.5, 8, 8.2, y - 0.2, C); for (const [a, b] of [[-2.8, -2.72], [-1.14, -1.06]]) bx(R, a, b, 7.96, 8.02, y, y + 2.55, ST.wood, 'lrf'); bx(R, -2.8, -1.06, 7.96, 8.02, y + 2.47, y + 2.55, ST.wood, 'fu'); }
   else { face(R, 'room', -2.8, -0.6, 8, y, C, -1, col); R.wall(-2.9, -0.5, 8, 8.2, y - 0.2, C); const T = R.turn(-1.7, 7.99, 0); casing(T.sub(-0.5, 0, 1, 0), 0, 1, y, y + 2.15, 0.01, '#7d868b'); bx(T, -0.5, 0.5, -0.02, 0, y, y + 2.15, '#a9b3b5', 'f'); bx(T, 0.34, 0.44, -0.06, -0.02, y + 1, y + 1.04, '#50575c'); R.text([-2.35, 7.965], [-1.05, 7.965], y + 2.3, y + 2.4625, [0, -1], 17); }
   // floor: tiles in the straight parts, rings in the round one
@@ -34,10 +34,9 @@ function hall(R, i, stops) {
   for (let q = 0; q < 24; q++) spoke(R, q * 15, 2.14, 3.88, y + 0.02); for (let q = -96; q < 34; q += 8) { spoke(R, q, 4.14, 6.18, y + 0.02); spoke(R, q + 4, 6.44, 9.05, y + 0.02); }
   // ceiling: a ring with hidden light, small round lamps
   lathe(R, 0, -1.2, C - 0.16, [[3.3, 0], [3.3, 0.16]], '#ffffff', 40); annulus1(R, 0, -1.2, 2.5, 3.3, C - 0.16, '#fbfaf6'); lathe(R, 0, -1.2, C - 0.13, [[2.5, 0], [2.5, 0.13]], '#ffe9c4', 40, 'lamp'); for (const [a, b] of [[-6, 1.2], [-5.4, -4.6], [5, -4.4], [4.4, 2.9], [-1.7, 3], [-1.7, 6.2], [-4.9, 3.4], [0, -7.2], [2.6, -6.8], [-2.8, -6.8]]) { lathe(R, a, b, C - 0.035, [[0.15, 0], [0.17, 0.035]], '#ffffff', 14); lathe(R, a, b, C - 0.037, [[0, 0], [0.14, 0]], '#fff4dc', 14, 'lamp'); }
-  // two lifts with steel doors, buttons, the storey above them
-  for (const a of [-6.0, -3.9]) { const T = R.turn(a, 4.8, 0); casing(T.sub(-0.55, 0, 1, 0), 0, 1.1, y, y + 2.25, 0.02, '#9aa2a6', 0.12); for (const [p, q] of [[-0.55, -0.006], [0.006, 0.55]]) { bx(T, p, q, -0.012, 0.0, y, y + 2.25, '#c2c9cc', 'f'); for (let j = 0; j < 4; j++) face(T, 'room', p + 0.06 + j * 0.115, p + 0.1 + j * 0.115, -0.016, y + 0.1, y + 2.15, -1, '#d3d9db'); } bx(T, -0.006, 0.006, -0.014, 0, y, y + 2.25, '#5a6266', 'f'); bx(T, -0.3, 0.3, -0.06, 0, y + 2.45, y + 2.72, '#1d2126', 'lrftu'); digits(T, [0, -0.066], [0, -1], y + 2.585, 0.2, String(i + 1), 1); face(R, 'room', a - 0.55, a + 0.55, 4.45, y + 0.02, y + 0.02, -1, '#888'); }
+  // the frames of the two lifts, their displays and the call button; doors and cabins: lift.js
+  for (const a of [-6.0, -3.9]) { const T = R.turn(a, 4.8, 0); casing(T.sub(-0.55, 0, 1, 0), 0, 1.1, y, y + 2.25, 0.02, '#9aa2a6', 0.12); bx(T, -0.3, 0.3, -0.06, 0, y + 2.45, y + 2.72, '#1d2126', 'lrftu'); lid(R, 'room', a - 0.55, a + 0.55, 4.76, 5.03, y + 0.003, 1, '#6d757a'); }
   { const T = R.turn(-4.95, 4.8, 0); bx(T, -0.08, 0.08, -0.025, 0, y + 0.95, y + 1.35, '#c2c9cc', 'lrftu'); for (const [z, c] of [[1.24, '#ffd27a'], [1.07, '#e9edf0']]) disc(T, 0, -0.03, y + z, 0.032, c, { n: 12, mat: 'lamp' }); R.text([-5.9, 4.78], [-4.0, 4.78], y + 2.78 + (i ? 0 : 0.1), y + 3.0175 + (i ? 0 : 0.1), [0, -1], 12); }
-  act(R, -4.95, 4.3, y, 'Gọi thang máy', (ctx) => openLift(ctx, stops, i + 1));
   // signs: stairs, storey number in the passage
   bx(R, -0.68, -0.6, 4.7, 5.9, y + 2.62, y + 2.84, '#2c7d3a', 'lfbtu'); R.text([-0.69, 4.72], [-0.69, 5.88], y + 2.655, y + 2.8, [-1, 0], 13); { const c = [-2.78, 6.4]; disc(R.turn(-2.795, 6.4, 1), 0, -0.004, y + 1.75, 0.42, INK, { n: 28 }); digits(R, c, [1, 0], y + 1.75, 0.52, String(i + 1), 1); }
   picture(R.turn(-7.35, 4.8, 0), 0, y + 1.6, 0.5, 0.7, 40 + i, '#8a5f40'); plant(R, -7.4, 4.25, y, 1.5, i % 2, '#f0ece2', i); R.wall(-7.65, -7.1, 3.95, 4.5, y, y + 1);
