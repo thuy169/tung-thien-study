@@ -1,12 +1,13 @@
-// Trung tâm Văn hóa – Thể thao Sơn Tây (phố Phan Chu Trinh): the theatre with its portico of three tall arches, the children's house on the left,
+// Trung tâm Văn hóa – Thể thao Sơn Tây (phố Phan Chu Trinh): the theatre with its portico of three tall arches, a house with three arches on the left,
 // the sports hall on the right and the paved square before them. Footprints: OpenStreetMap; heights and openings: measured in street pictures.
 // u: right, v: into the plot, (0, 0) = middle of the edge of the portico roof. Most walls are built in a frame of their own: a along the wall, b into the house.
 import { C, arch, circle } from './kit.js';
 import { TILE_M } from './art.js';
 import { hash, lin } from '../townkit.js';
+import { hall, doorHoles, HALLWORDS } from './nhathidau.js';
 
 /** Words on boards: [text, background or null, colour]. The single letters stand in the fields of the pediment. */
-export const WORDS = [['TRUNG TÂM VĂN HÓA THỂ THAO', null, '#6b6a66'], ['NHÀ THI ĐẤU THỂ THAO SƠN TÂY', null, '#8fa3b0'], ['NHÀ THIẾU NHI', null, '#a8946a'], ...['S', 'Ơ', 'N', 'T', 'Â', 'Y'].map(t => [t, null, '#dfa777'])];
+export const WORDS = [['TRUNG TÂM VĂN HÓA THỂ THAO', null, '#6b6a66'], ['NHÀ THI ĐẤU THỂ THAO SƠN TÂY', null, '#8fa3b0'], ['', null, '#a8946a'], ...['S', 'Ơ', 'N', 'T', 'Â', 'Y'].map(t => [t, null, '#dfa777']), ...HALLWORDS];      // (2: free; the numbers of the others stay)
 
 const CREAM = [1.5, 1.26, 0.9], CREAM2 = [1.42, 1.16, 0.76], TRIM = [1.32, 1.29, 1.2], WHITE = [1.42, 1.41, 1.36], SOFFIT = [1.9, 1.72, 1.36], SHADE = '#e0d2ab', GLASS = '#3b4644', RED = '#c3241c', GOLD = '#e8b63a', GRANITE = '#94433a', GRANITE2 = '#b26558', INNER = '#7c3a32', INNER2 = '#94503f', DOOR = '#46302a', SPANDREL = '#e9e7e0';
 const rect = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]], sq = (s0, s1, y0, y1) => [[s0, y0], [s1, y0], [s1, y1], [s0, y1]], lerp = (a, b, t) => a + (b - a) * t;
@@ -94,7 +95,7 @@ function bentText(k, id, ca, cy, r0, r1, w0, w1, b, n, seg = 26) {
 
 export default function build(K) {
   K.info(18.6, -5.5, 1.3, 'Đọc về Trung tâm Văn hóa – Thể thao', 'Trung tâm Văn hóa – Thể thao Sơn Tây', 'vanhoa');
-  square(K); portico(K); lobby(K); wings(K); upper(K); childrensHouse(K); sportsHall(K); K.near(() => furniture(K));
+  square(K); portico(K); lobby(K); wings(K); upper(K); archHouse(K); sportsHall(K); K.near(() => furniture(K));
 }
 
 // ------------------------------------------------------------------ the theatre
@@ -229,8 +230,8 @@ function upper(K) {
   }
 }
 
-// ------------------------------------------------------------------ left: the children's house
-function childrensHouse(K) {
+// ------------------------------------------------------------------ left: the house with three arches (no name on it: the user says the old one was wrong)
+function archHouse(K) {
   const F = K.sub(-58.3, 3.8, 0.988, 0.154), L = 20.1, D = 34.7, H = 14.6, BAND = 10.75, PL = 1.2, GF = 0.1, LY = 4.8, MY = 3.6, PB = 5.7, B = 7.7, m = L / 2, W = [1.5, 1.23, 0.84], bays = [4.8, m, 15.3], R = 1.68, pil = [0.95, 2.35, 7.45, 12.65, 17.75, 19.15], IN = '#d9c79b', TREAD = '#bdbab2', RISER = '#8b8983';      // PL: top of the plinth, GF: ground floor, MY, LY: middle and side landings, PB…B: strip along the back wall with the landings
   // front: three round arches down to the ground (the stair comes out of the middle one), three half-round windows above
   F.panel('plaster', [0, 0], [L, 0], FRONT, sq(0, L, 0, H), { t: 0.5, col: W, back: IN, holes: [...bays.map(c => arch(c - R, c + R, GF, 6.4, 'round', 16)), ...bays.map(c => arch(c - 1.75, c + 1.75, 11.2, 11.95, 'round', 16))] });
@@ -264,7 +265,7 @@ function childrensHouse(K) {
   // a teal bird painted high on that wall
   shape(S, [[13.4, 13.7], [14.3, 12.6], [15.1, 12.35], [15.9, 12.75], [16.9, 13.6], [16.6, 12.6], [16.1, 11.9], [15.5, 11.5], [14.7, 11.55], [13.9, 12.1]], -0.02, '#6fb5a0'); shape(S, [[14.9, 12.1], [15.6, 12.45], [16.1, 12.3], [15.6, 12.1], [15.4, 11.75]], -0.035, '#e6efe6');
   // top: low curved gable in the middle, balusters at the corners and along the side, flat green-grey roof
-  F.panel('plaster', [0, -0.1], [1, -0.1], FRONT, [[2.9, H + 0.3], [17.2, H + 0.3], [17.2, H + 1.55], ...Array.from({ length: 13 }, (_, i) => { const t = 1 - i / 12, x = 2 * t - 1; return [lerp(2.9, 17.2, t), H + 1.55 + 0.95 * (1 - x * x)]; }).slice(1, -1), [2.9, H + 1.55]], { t: 0.35, col: [1.2, 1.08, 0.8] }); F.sweep('plaster', Array.from({ length: 13 }, (_, i) => { const x = i / 6 - 1; return [lerp(2.75, 17.35, i / 12), 0.08, H + 1.53 + 0.95 * (1 - x * x)]; }), 0.55, 0.12, { col: '#c9c4b2' }); F.text([5.4, -0.12], [14.7, -0.12], H + 0.65, H + 1.8, FRONT, 2);
+  F.panel('plaster', [0, -0.1], [1, -0.1], FRONT, [[2.9, H + 0.3], [17.2, H + 0.3], [17.2, H + 1.55], ...Array.from({ length: 13 }, (_, i) => { const t = 1 - i / 12, x = 2 * t - 1; return [lerp(2.9, 17.2, t), H + 1.55 + 0.95 * (1 - x * x)]; }).slice(1, -1), [2.9, H + 1.55]], { t: 0.35, col: [1.2, 1.08, 0.8] }); F.sweep('plaster', Array.from({ length: 13 }, (_, i) => { const x = i / 6 - 1; return [lerp(2.75, 17.35, i / 12), 0.08, H + 1.53 + 0.95 * (1 - x * x)]; }), 0.55, 0.12, { col: '#c9c4b2' });
   parapet(F, [[17.5, 0.12], [L - 0.12, 0.12], [L - 0.12, D - 0.12]], H + 0.35, { every: 3.6, post: 0.2, h: 0.8 }); parapet(F, [[0.12, 9], [0.12, 0.12], [2.6, 0.12]], H + 0.35, { every: 3.6, post: 0.2, h: 0.8 }); F.ground('cement', corner, H + 0.36, [0.42, 0.52, 0.44]); F.floor(corner, H + 0.36);
   // the open ground floor behind the arches: dark glazing at the back, doors above it at the side landings, a big plain picture over the middle landing
   const CE = 9.9, IX = L - 0.45; F.ground('stone', rect(0.4, IX, 0.02, B), GF, '#b0aba0'); F.floor(rect(0, L, 0, B), GF); F.flat(0.4, IX, 0.4, B, CE, '#c4b998', -1, F.m('plaster'), [0, 0, 5, 2]); const bw = F.sub(0, B, 1, 0); bw.sheet(bw.m('plaster'), [0.4, 0], [IX, 0], GF, CE, FRONT, [0, 0, 5, 2.4], IN); F.sheet(F.m('plaster'), [0.42, 0.4], [0.42, B], GF, CE, [1, 0], [0, 0, 1.8, 2.4], IN); F.wall(0, L, B, B + 0.3, 0, CE);
@@ -306,9 +307,9 @@ function sportsHall(K) {
   // front: the middle field with three arches over three deep doorways
   R.panel('plaster', [0, 0], [L, 0], FRONT, sq(0, L, 0, H), { t: 0.4, col: PALE, back: '#e2dac4', holes: c3.flatMap(c => [sq(c - 1.5, c + 1.5, FY, DT), arch(c - 1.5, c + 1.5, G, 6.85, 'round', 14)]) });
   for (const c of c3) { archRing(R, c, 1.5, 6.7, 6.85, 0.2, 0.05, { seg: 14, col: TRIM }); R.rail([c - 1.5, 0.18], [c + 1.5, 0.18], G + 0.02, 0.7, { col: WHITE, postCol: '#e8c58e', posts: false, every: 1.5, mat: 'plaster', solid: 0, t: 0.24 }); R.block('plaster', c - 1.62, c + 1.62, -0.06, 0, G - 0.12, G + 0.02, { col: TRIM, sides: 'lrftu' }); }
-  { const b = 1.9, w = R.sub(0, b, 1, 0), I = [1.1, 1.05, 0.92], CE = 8.8; R.ground('stone', rect(G0, G1, 0.1, b), FY, '#bdb8ac'); R.floor(rect(G0, G1, -0.2, b), FY); w.sheet(w.m('plaster'), [G0, 0], [G1, 0], FY, CE, FRONT, [0, 0, 3.5, 2.1], I); R.block('plaster', G0, G1, 0.35, b, DT, G, { col: I, sides: 'tu' }); R.flat(G0, G1, 0.35, b, CE, '#b9b29f', -1, R.m('plaster'), [0, 0, 3.5, 0.7]); R.wall(G0, G1, b, b + 0.3, 0, 10);
+  { const b = 1.9, w = R.sub(0, b, 1, 0), I = [1.1, 1.05, 0.92], CE = 8.8; R.ground('stone', rect(G0, G1, 0.1, b), FY, '#bdb8ac'); R.floor(rect(G0, G1, -0.2, b), FY); R.panel('plaster', [G0, b], [G1, b], FRONT, sq(0, G1 - G0, FY, CE), { holes: doorHoles(c3, G0, FY), t: 0.3, col: I, both: false }); R.block('plaster', G0, G1, 0.35, b, DT, G, { col: I, sides: 'tu' }); R.flat(G0, G1, 0.35, b, CE, '#b9b29f', -1, R.m('plaster'), [0, 0, 3.5, 0.7]); hall(R, c3, FY, 9);      // behind the open doors: nhathidau.js
     for (const c of [G0 + 0.02, m - 2.4, m - 2.05, m + 2.05, m + 2.4, G1 - 0.02]) { const s = c < m - 3 || (c > m - 2.2 && c < m) || (c > m + 2.2 && c < m + 3) ? 1 : -1; for (const [y0, y1] of [[FY, DT], [G, CE]]) R.sheet(R.m('plaster'), [c, 0.38], [c, b], y0, y1, [s, 0], [0, 0, 0.7, 1.1], '#ebe4d0'); } for (const c of [G0, m - 2.2, m + 2.2, G1]) R.wall(c - 0.7, c + 0.7, 0, b, 0, 10);
-    for (const c of c3) { w.block('plain', c - 1.42, c + 0.62, -0.08, 0, FY, 3.25, { col: '#eef0ec', sides: 'lrftu' }); glazing(w, c - 1.34, c + 0.54, FY + 0.05, 3.18, -0.09, { cols: 4, rows: 3, col: '#5b6b6f', bar: '#eef0ec', w: 0.09, frame: 0.08 }); pane(w, c - 1.1, c + 0.4, 6, 7.75, { cols: 2, rows: 2, col: '#56625f' }); }
+    for (const c of c3) { pane(w, c - 1.1, c + 0.4, 6, 7.75, { cols: 2, rows: 2, col: '#56625f' }); }
     R.stairs(G0 + 0.4, G1 - 0.4, -0.2, FY, { rise: 0.16, run: 0.34, col: '#aaa79f', cheek: 0.3, cheekCol: '#d8cdb0' }); }
   // orange piers, mouldings, sunken fields with big picture boards
   const pier = (k, a0, a1, y0 = 0, p = 0.28) => { k.block('plaster', a0, a1, -p, 0.02, y0, H, { col: OR, sides: 'lrf' }); k.block('plaster', a0 - 0.08, a1 + 0.08, -p - 0.08, 0.02, y0, 1.35, { col: [1.28, 0.92, 0.54], sides: 'lrft' }); };

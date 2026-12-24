@@ -42,7 +42,7 @@ const FACTS = {
     'Tượng đài đứng giữa một bồn nước tròn trong vườn hoa, nhìn ra chỗ phố Lê Lợi gặp phố Phó Đức Chính. Lăng và đền thờ Ngô Quyền ở Đường Lâm, cách đây hơn 4 km.',
   ],
   vanhoa: [
-    'Ba tòa nhà cùng quay ra quảng trường lát đá ở phố Phan Chu Trinh, ngay phía ngoài hào thành cổ: nhà hát của Trung tâm Văn hóa – Thể thao ở giữa, Nhà Thiếu nhi ở bên trái và Nhà thi đấu thể thao ở bên phải.',
+    'Ba tòa nhà cùng quay ra quảng trường lát đá ở phố Phan Chu Trinh, ngay phía ngoài hào thành cổ: nhà hát của Trung tâm Văn hóa – Thể thao ở giữa, một tòa nhà ba cửa vòm ở bên trái và Nhà thi đấu thể thao ở bên phải. Nhà thi đấu mở cửa: bên trong có 4 sân cầu lông và 2 khán đài.',
     'Mặt tiền nhà hát có hàng cột lớn đỡ mái, ba cửa vòm và thềm đá đỏ. Game dựng theo ảnh chụp ngoài phố; phần bên trong chưa có ảnh nên chỉ làm đơn giản.',
   ],
   ubnd: [
