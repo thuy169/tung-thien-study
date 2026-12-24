@@ -82,6 +82,20 @@ export class Mesher {
   }
 }
 
+/** A big mesh in squares of 90 m, so that what lies behind the viewer, or outside the shadow map, is not drawn; the thin rest stays together. */
+export function tiles(m, size = 90, most = 24000, least = 2400) {
+  const { p, n, u, c } = m, N = p.length / 3; if (N <= most) return [m]; const M = new Map();
+  for (let i = 0; i < N; i += 3) {
+    const a = i * 3, k = Math.floor((p[a] + p[a + 3] + p[a + 6]) / 3 / size) * 4099 + Math.floor((p[a + 2] + p[a + 5] + p[a + 8]) / 3 / size); let q = M.get(k); if (!q) M.set(k, q = new Mesher());
+    for (let j = a; j < a + 9; j++) { q.p.push(p[j]); q.n.push(n[j]); q.c.push(c[j]); } for (let j = i * 2; j < i * 2 + 6; j++) q.u.push(u[j]);
+  }
+  const big = [], few = []; for (const q of M.values()) (q.p.length / 3 < least ? few : big).push(q); if (few.length) { const r = few.shift(); for (const q of few) for (const k of ['p', 'n', 'u', 'c']) for (const v of q[k]) r[k].push(v); big.push(r); }
+  return big.length < 2 ? [m] : big;
+}
+/** The same material for things drawn many times at once (InstancedMesh): whenever one material goes from single meshes to these and back, three.js looks for its program again, in every picture. All its values are those of the first. */
+const MANY = new WeakMap(); export const many = (m) => { let t = MANY.get(m); if (!t) { t = Object.create(m, { id: { value: new THREE.Material().id }, version: { get: () => m.version, set: (v) => { m.version = v; } } }); MANY.set(m, t); } return t; };
+export const MANYSHADE = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });      // their shadows (only for materials without holes)
+
 // ------------------------------------------------------------------ canvas textures
 export function canvasTex(w, h, draw, { repeat = false, srgb = true } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);

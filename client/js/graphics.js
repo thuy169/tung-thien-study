@@ -6,6 +6,23 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
+// three's light formula works out the whole gloss of every lamp for every point of the picture, also of lamps that are off or out of reach, and reads the shadow map seventeen times
+// where the sun cannot reach at all. Here it stops as soon as nothing can come of it: the same numbers, far less work for the graphics card (8 lamps outdoors by day: 8 formulas a point for nothing).
+{
+  const C = THREE.ShaderChunk, put = (k, a, b) => { if (C[k].includes(a)) C[k] = C[k].replaceAll(a, b); else console.warn('graphics.js: not found in', k); };
+  put('lights_pars_begin', 'light.color = pointLight.color;\n\t\tlight.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );', 'if ( pointLight.color == vec3( 0.0 ) || ( pointLight.distance > 0.0 && lightDistance >= pointLight.distance ) ) light.color = vec3( 0.0 );\n\t\telse light.color = pointLight.color * getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );');
+  // (-0.4: light creeps round leaves and seedlings, nature.js and crops.js: up to 0.72 d + 0.28 = 0)
+  const s = 'directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )';
+  put('lights_fragment_begin', `directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( ${s} : 1.0;`, `if ( receiveShadow && directionalLightShadow.shadowIntensity > 0.0 && dot( geometryNormal, directLight.direction ) > -0.4 ) directLight.color *= getShadow( ${s};`);
+  put('lights_fragment_begin', '\n\t\tRE_Direct( directLight,', '\n\t\tif ( directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
+  put('shadowmap_pars_fragment', 'texture2D( depths, uv )', 'textureLod( depths, uv, 0.0 )');      // (the map has no smaller levels; asked for in this way it is really not read where the branch round it is not taken)
+}
+
+/** Solid things are drawn before the ground they hide, and of the layers on the ground the topmost first (they are told apart by their polygon offset): so the graphics card does not colour points that are painted
+ *  over right after. Within each step the order is that of three.js; the picture is the same, because every point still shows what is nearest. */
+const LATE = { townFar: 20, townGround: 30, townField: 30 }, stage = (m) => m.drawStage ??= m.polygonOffset ? 12 + m.polygonOffsetFactor : LATE[m.name] ?? (m.alphaTest > 0 ? 1 : 0);
+const inOrder = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material === b.material ? 0 : stage(a.material) - stage(b.material) || a.material.id - b.material.id) || a.z - b.z || a.id - b.id;
+
 export const QUALITY = {
   low: { label: 'Thấp', pixelRatio: 0.75, post: false, bloom: false, ao: false, shadowEvery: 3 },
   medium: { label: 'Trung bình', pixelRatio: 1, post: false, bloom: false, ao: false, shadowEvery: 2 },
@@ -23,7 +40,8 @@ export class Graphics {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = false;      // count a whole frame (all passes) for F3
-    this.scene = new THREE.Scene();
+    this.renderer.setOpaqueSort(inOrder); this.renderer.debug.checkShaderErrors = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]debug\b/.test(location.search);      // (asking for errors makes the browser wait for the graphics card at every new material)
+    this.scene = new THREE.Scene(); this.scene.matrixAutoUpdate = false;      // it never moves; if it "moved" in every picture, three.js would work out the place of everything in it anew each time (the same for world.root: region.js)
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 1200);
     this.composer = null;
     this.quality = 'high'; this.frame = 0; this.stat = { calls: 0, tris: 0 }; this.sum = [0, 0, 0];
@@ -64,7 +82,11 @@ export class Graphics {
   }
 
   /** Programs for everything in the scene, ready before it is seen (also for the picture that the effects are laid over). */
-  compile() { const r = this.renderer, t = this.composer ? this.composer.renderTarget1 : null, was = r.getRenderTarget(); r.setRenderTarget(t); r.compile(this.scene, this.camera); r.setRenderTarget(was); }
+  compile() {
+    const r = this.renderer, t = this.composer ? this.composer.renderTarget1 : null, was = r.getRenderTarget(), seen = new Map(), list = [];      // one thing of each kind is enough: hundreds of meshes share a material, and to look up its program takes as long every time
+    this.scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const c = o.geometry?.attributes.color, k = [o.isInstancedMesh, !!o.instanceColor, o.isSkinnedMesh, c && c.itemSize, !!o.geometry?.attributes.tangent, !!o.geometry?.morphAttributes?.position].join(); for (const m of [].concat(o.material)) { let s = seen.get(m); if (!s) seen.set(m, s = new Set()); if (!s.has(k)) { s.add(k); list.push(o); } } });
+    r.setRenderTarget(t); r.compile({ traverse: (f) => list.forEach(f), traverseVisible() {} }, this.camera, this.scene); r.setRenderTarget(was);
+  }
 
   render() {
     const r = this.renderer, every = QUALITY[this.quality].shadowEvery || 1, s = this.sum; r.info.reset();

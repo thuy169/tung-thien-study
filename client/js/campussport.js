@@ -42,7 +42,7 @@ export function goalNet(W, x, z, s, hw, h) {
 /** Volleyball net across x, from z - hw to z + hw: dark meshes of 10 cm, white bands, and the two rods over the side lines (hz). */
 export function volleyNet(W, x, z, hw, hz, top) {
   const M = W.M, b = W.b, H = 1, g = new THREE.PlaneGeometry(hw * 2, H), a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * hw * 2 / 0.4, a.getY(i) * H / 0.4);
-  const net = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: M.net.map, color: 0x23262b, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.9, name: 'netDark' })); net.rotation.y = Math.PI / 2; net.position.set(x, top - H / 2, z); W.root.add(net);
+  const net = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: M.net.map, color: 0x23262b, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.9, name: 'netDark' })); net.rotation.y = Math.PI / 2; net.position.set(x, top - H / 2, z); W.root.add(net);
   b.box(M.white, 0.03, 0.07, hw * 2, x, top - 0.035, z, { tile: 1 }); b.box(M.white, 0.02, 0.04, hw * 2, x, top - H, z, { tile: 1 });
   for (const s of [-1, 1]) { b.box(M.white, 0.025, H, 0.05, x, top - H / 2, z + s * hz, { tile: 1 }); for (let i = 0; i < 9; i++) b.box(i % 2 ? M.white : M.red, 0.016, 0.2, 0.016, x, top - H + 0.1 + i * 0.2, z + s * (hz + 0.03), { tile: 0 }); }
 }

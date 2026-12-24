@@ -12,19 +12,25 @@ import { PLACES } from './places.js';
 import { useIndex } from './water.js';
 import { Ring } from './far.js';
 import { runStages, inStage } from './nt/stage.js';
+import { Dike } from './dike.js';
 import { withChots } from './nt/chotplan.js';
 
 const R_BUILD = 340, R_DROP = 500;
 const EMPTY = { roads: [], buildings: [], green: [], water: [], plaza: [], rivers: [], labels: [] };
 
+/** Everything in a finished cell that throws a shadow, with its box in the world (small things that come and go by themselves, housebits.js Near, are left alone). */
+function castersOf(root) {
+  const out = [], look = (o) => { if (o.make) return; if (o.isMesh && o.castShadow) { let b; if (o.isInstancedMesh) { if (!o.boundingBox) o.computeBoundingBox(); b = o.boundingBox; } else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b = o.geometry.boundingBox; } out.push({ o, box: b.clone().applyMatrix4(o.matrixWorld).expandByScalar(8) }); } for (const c of o.children) look(c); }; look(root); return out;
+}
+
 export class Region {
-  constructor(world) { this.world = world; this.index = null; this.cells = new Map(); this.tiles = new Map(); this.site = null; this.citCells = new Set(); this.places = []; this.busy = false; this.next = this.hold = 0; this.failed = false; this.far = new Ring(this); world.inRoom = (x, y, z) => inStage(this.cells.values(), x, y, z); }
+  constructor(world) { this.world = world; this.index = null; this.cells = new Map(); this.tiles = new Map(); this.site = null; this.citCells = new Set(); this.places = []; this.busy = false; this.job = null; this.next = this.hold = 0; this.failed = false; this.far = new Ring(this); world.inRoom = (x, y, z) => inStage(this.cells.values(), x, y, z); world.root.matrixAutoUpdate = false; }
   async init() {
-    const r = await fetch('data/region/index.json'); if (!r.ok) throw new Error('Không tải được bản đồ vùng Sơn Tây');
+    const dike = this.dike = new Dike(this.world), raised = dike.load(); const r = await fetch('data/region/index.json'); if (!r.ok) throw new Error('Không tải được bản đồ vùng Sơn Tây');
     const ix = await r.json(); this.tileSet = new Set(ix.tiles); this.C = ix.cell;
     this.site = new Town(this.world, { id: 'sontay', name: 'Sơn Tây', ox: ix.citadel.x, oz: ix.citadel.z, rot: NORTH, radius: 470, citadel: true, ring: ix.citadel.ring || [], patch: (moat) => this.patch(moat) });
     this.places = [...this.site.places.map(p => ({ ...p, group: 'Thành cổ và trung tâm Sơn Tây' })), ...PLACES];
-    this.index = ix; useIndex(ix); this.wards = [];
+    await raised; this.index = ix; useIndex(ix); this.wards = [];
     fetch('data/wards.json').then(r => r.ok ? r.json() : []).then(w => { this.wards = w; }).catch(() => {});      // names of the wards and communes, only for the small map
     return this;
   }
@@ -55,23 +61,33 @@ export class Region {
   }
   nearCitadel(x, z, R) { const c = this.index.citadel; return Math.hypot(x - c.x, z - c.z) < R; }
   buildSite() { if (this.site.ready || this.site.root) return; this.site.build(); this.site.ready = true; }
-  buildCell(w) {
+  buildCell(w) { const t = this.cellOf(w); t.build(); this.add(t, w); }
+  add(t, w) { t.ready = true; t.cx = w.cx; t.cz = w.cz; this.cells.set(w.k, t); }
+  cellOf(w) {
     const C = this.C, s = this.site, data = withChots(w.k, this.tile(w.cx, w.cz).data[w.k] || EMPTY, C);
-    const t = new Town(this.world, { id: 'c' + w.k, ox: 0, oz: 0, data, lazy: true, rect: [w.cx * C, (w.cx + 1) * C, w.cz * C, (w.cz + 1) * C], noGround: this.citCells.has(w.k) || LAKE_CELLS.has(w.k), blocked: (x, z) => !!s.citadel && s.citadel.blocked(...s.Tinv(x, z)), inside: this.citCells.has(w.k) ? (x, z) => !!s.citadel && s.citadel.inside(...s.Tinv(x, z)) : null });
-    t.build(); t.ready = true; t.cx = w.cx; t.cz = w.cz; this.cells.set(w.k, t);
+    return new Town(this.world, { id: 'c' + w.k, ox: 0, oz: 0, data, lazy: true, rect: [w.cx * C, (w.cx + 1) * C, w.cz * C, (w.cz + 1) * C], noGround: this.citCells.has(w.k) || LAKE_CELLS.has(w.k), blocked: (x, z) => !!s.citadel && s.citadel.blocked(...s.Tinv(x, z)), inside: this.citCells.has(w.k) ? (x, z) => !!s.citadel && s.citadel.inside(...s.Tinv(x, z)) : null });
   }
+  /** Goes on with the piece that is being made (job: a whole cell, or one hand-made place in a cell that stands there already), about ms milliseconds long; it is seen when it is ready, until then its light twin stands there. */
+  work(ms) {
+    const j = this.job, end = performance.now() + ms; let done = false;
+    try { while (!(done = j.late && !j.t.root) && !(done = j.it.next().done) && performance.now() < end); } catch (e) { console.warn('region.js', j.w.k, e); done = true; }      // (what cannot be built stays as far as it has come: the game goes on)
+    if (!j.late && j.t.root) j.t.root.visible = done; if (!done) return; this.job = null; if (j.late || !j.t.root) return; if (j.site) j.t.ready = true; else this.add(j.t, j.w); if (this.spot) this.show(...this.spot);
+  }
+  /** How long in this picture: what is far away has time; what stands right before the player, or lies in a gap of the view, has not. */
+  pace(x, z) { const { w, site } = this.job, c = this.index.citadel, d = site ? Math.hypot(x - c.x, z - c.z) - 400 : this.gap(w, x, z); return d < 100 ? Infinity : d < 230 || !this.far.R || !this.far.has(w.k) ? 9 : 5; }
   /** Called every frame: builds at most one cell at a time, the nearest first; in between a little of the light cells farther out (far.js), what the camera sees first. */
   update(pos, camera) {
     if (!this.index) return;
-    const now = performance.now(), { x, z } = pos, e = camera?.matrixWorld.elements; this.spot = [x, z]; if (now < this.hold) return; if (now < this.next) { this.far.step(x, z); return; } this.next = now + 120;
+    const now = performance.now(), { x, z } = pos, e = camera?.matrixWorld.elements; this.spot = [x, z]; if (now < this.hold) return; if (now < this.next) { if (this.job && !(this.far.gaps && (this.turn = !this.turn))) this.work(this.pace(x, z)); else this.far.step(x, z); return; } this.next = now + 120;
     for (const t of [...this.cells.values(), this.world.lakeside || {}]) for (const c of t.close || []) { const d = Math.hypot(x - c.x, z - c.z); if (c.g.visible ? d > c.r + 12 : d < c.r) c.g.visible = !c.g.visible; }      // small details only near the player
     runStages(this.cells.values(), pos);      // furnished rooms of the hand-made buildings: built when somebody comes near
-    this.far.tick(x, z, e && [-e[8], -e[10]]); this.show(x, z);
-    if (!this.site.ready && this.nearCitadel(x, z, 1150)) { this.buildSite(); this.show(x, z); this.next = now + 250; return; }
+    this.far.tick(x, z, e && [-e[8], -e[10]]); this.show(x, z); this.shade(x, z);
+    if (this.job) { this.work(this.pace(x, z)); return; }
+    if (!this.site.ready && this.nearCitadel(x, z, 1150)) { if (!this.site.root) { this.job = { w: { k: 'site' }, t: this.site, it: this.site.steps(), site: true }; this.work(this.pace(x, z)); } return; }
     for (const w of this.wanted(x, z, R_BUILD)) {
-      if (this.cells.has(w.k)) { if (this.cells.get(w.k).buildLate()) return; continue; }
-      const t = this.tile(w.cx, w.cz); if (!t.data) continue;      // still loading: try the next one meanwhile
-      this.buildCell(w); this.show(x, z); return;
+      const had = this.cells.get(w.k); if (had) { if (had.root && had.late?.length) this.job = { w, t: had, it: had.place(), late: true }; else if (had.buildLate()) return; else continue; }
+      else { if (!this.tile(w.cx, w.cz).data) continue; const t = this.cellOf(w); this.job = { w, t, it: t.steps() }; }      // (still loading: try the next one meanwhile)
+      this.work(this.pace(x, z)); return;
     }
     this.trim(x, z, 1); this.far.step(x, z);
   }
@@ -81,7 +97,13 @@ export class Region {
   show(x, z) {
     const R = this.far.R, late = (k, d) => d < R && !this.far.has(k); for (const [k, t] of this.cells) if (t.root) { const d = this.gap(t, x, z); t.root.visible = d < R_BUILD + 20 || late(k, d); }
     if (this.site?.root) this.site.root.visible = this.nearCitadel(x, z, 700) || (R > 0 && !!this.far.cit() && late('site', this.far.gapSite(x, z)));
-    this.far.show(x, z);
+    this.far.show(x, z); this.dike?.show(x, z, Math.max(R, R_BUILD + 20));
+  }
+  /** The sun's shadow map covers 32 m round the viewer. three.js asks for spheres only, and those of a whole cell reach into it from everywhere: here their boxes are asked, as campuslod.js does for the school
+   *  (where the sun's box was in the last picture, hence the 8 m more; after a jump everything may throw a shadow until the next look). */
+  shade(x, z) {
+    const sun = this.sun ||= this.world.scene?.children.find(o => o.isDirectionalLight && o.castShadow); if (!sun) return; const F = sun.shadow.getFrustum(), jump = !this.shaded || Math.hypot(x - this.shaded[0], z - this.shaded[1]) > 25; this.shaded = [x, z];
+    for (const t of [this.site, ...this.cells.values()]) { if (!t?.root || !t.root.visible || !(t.tidied || (t === this.site && t.ready))) continue; for (const c of t.casters ||= castersOf(t.root)) c.o.castShadow = jump || F.intersectsBox(c.box); }
   }
   /** Takes out cells that are far from (x, z); after a jump all of them at once, so that districts left behind do not pile up in memory. */
   trim(x, z, n = Infinity) {
@@ -106,10 +128,12 @@ export class Region {
     if (!this.index) await this.init();
     const list = this.wanted(x, z, R), hold = this.hold = performance.now() + 15000, look = () => { if (this.spot) this.show(...this.spot); };      // hold: meanwhile update() would tear down again what is built here, because the player still stands somewhere else; look: what is new is not to be seen from there beside its light twin
     try {
+    if (this.job) this.work(Infinity);
     await Promise.all(list.map(w => this.tile(w.cx, w.cz).promise).filter(Boolean));
     if (list.some(w => !this.tile(w.cx, w.cz).data)) throw new Error('Không tải được dữ liệu bản đồ của khu này.');
+    if (this.job) this.work(Infinity);      // (a file that came later than `hold`: update() has begun a cell meanwhile, it would be there twice)
     if (this.nearCitadel(x, z, 1150)) { this.buildSite(); look(); await new Promise(r => setTimeout(r, 0)); }
-    for (const w of list) { if (!this.cells.has(w.k)) { if (!this.tile(w.cx, w.cz).data) continue; this.buildCell(w); look(); await new Promise(r => setTimeout(r, 0)); } while (this.cells.get(w.k)?.buildLate()) await new Promise(r => setTimeout(r, 0)); }
+    for (const w of list) { if (this.job) this.work(Infinity); if (!this.cells.has(w.k)) { if (!this.tile(w.cx, w.cz).data) continue; this.buildCell(w); look(); await new Promise(r => setTimeout(r, 0)); } while (this.cells.get(w.k)?.buildLate()) await new Promise(r => setTimeout(r, 0)); }
     } finally { if (this.hold === hold) this.hold = 0; }      // (another jump may have begun)
     this.next = 0;      // the first picture after the jump already hides what is far and shows what is near
   }

@@ -179,6 +179,7 @@ export class Night {
   /** Which windows and shops of a mesh are lit. It hangs on where the picture stands (its lower left corner, also when only a piece of it is shown), so all players see the same and no window is lit by halves.
    *  shops: gets the places in front of lit shops, where their light falls on the pavement. */
   windows(o, shops) {
+    const had = o.geometry.userData.shops, from = shops.length; if (had) { shops.push(...had); return; }      // (worked out before: ahead)
     const g = o.geometry, P = g.attributes.position.array, ua = g.attributes.uv, U = ua.array, us = ua.normalized ? 1 / 65535 : 1, na = g.attributes.normal, N = na.array, ni = na.itemSize, n = g.attributes.position.count, step = g.index ? 4 : 3, D = new Uint8Array(n * 4); g.setAttribute('aLit', new THREE.BufferAttribute(D, 4, true));
     let lx = 1e9, ly = 0, lz = 0, s = null, room = null, left = 0;
     for (let i = 0; i + step <= n; i += step) {
@@ -193,6 +194,11 @@ export class Night {
         if (s[1] && y0 < 0.9 && nx * room.n[0] + nz * room.n[1] > 0 && (step === 4 || i % 6 === 0)) { const m = o.matrixWorld.elements, l = Math.hypot(nx, nz) || 1, w = Math.hypot(P[B] - P[a], P[B + 2] - P[a + 2]), X = (P[a] + P[B]) / 2 + nx / l * 2.1, Z = (P[a + 2] + P[B + 2]) / 2 + nz / l * 2.1; shops.push({ x: m[0] * X + m[8] * Z + m[12], z: m[2] * X + m[10] * Z + m[14], y: 2, g: 0, shop: 1, w: w + 3.4, a: Math.atan2(m[0] * nx + m[8] * nz, m[2] * nx + m[10] * nz) }); }
       }
     }
+    o.geometry.userData.shops = shops.slice(from);
+  }
+  /** By day, a little at a time (lighting.js, warm): the picture of the lit windows and which of them are lit, or the first evening would begin with a standstill. */
+  *ahead() {
+    if (!this.map) { this.map = shine(); this.L.renderer.initTexture(this.map); yield; } const front = this.front(); for (const t of this.towns()) { const l = []; if (!t.root) continue; t.root.traverse(o => { if (o.isMesh && o.material === front && !o.geometry.userData.shops) l.push(o); }); for (const o of l) { if (o.parent) this.windows(o, []); yield; } }
   }
   /** Every half second: which lamps are real lights (lights: free lights of lighting.js), which are discs. */
   refresh(f, lights) {

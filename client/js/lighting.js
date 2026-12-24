@@ -21,8 +21,9 @@ export class Lighting {
     this.sunDir = new THREE.Vector3();
     this.time = 0; this.focus = new THREE.Vector3(30, 0, 0); this.refreshT = 0;
 
-    this.sky = new THREE.Group(); this.daySky = new Sky(); this.daySky.scale.setScalar(2000); this.sky.add(this.daySky); scene.add(this.sky);
+    this.sky = new THREE.Group(); this.daySky = new Sky(); this.daySky.scale.setScalar(2000); this.daySky.renderOrder = 1; /* after everything solid, which hides most of it: its formula is dear */ this.sky.add(this.daySky); scene.add(this.sky);
     this.envScene = new THREE.Scene(); this.envSky = new Sky(); this.envSky.scale.setScalar(900); this.envScene.add(this.envSky);
+    { const keep = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3)), new THREE.MeshBasicMaterial({ name: 'PMREM.Background', side: THREE.BackSide, depthWrite: false, depthTest: false })); keep.frustumCulled = false; this.envScene.add(keep); }      // an empty triangle: three.js makes this material anew for every picture that glass and water mirror and throws it away again; as long as one of its kind stays, its program is not compiled each time (every 5 seconds in the evening)
     this.pmrem = new THREE.PMREMGenerator(renderer); this.haze = new Haze(this); this.night = new Night(this); this.region = null;      // region: the town, for its lamps (main.js)
     this.envRT = null;
 
@@ -120,8 +121,10 @@ export class Lighting {
   /** By day: the graphics card gets the materials of the night to prepare in the background, or the picture would stand still for a second or two when the first lamps go on. Nothing of it is seen:
    *  the clock is back before the next picture. compile: makes the materials of everything in the scene (graphics.js). */
   warm(compile, key) {
-    if (this.warmed === key || this.held !== null || !this.preset || this.preset.el < 4 || !this.night.front()) return; this.warmed = key; const was = this.hour;
-    this.held = 18.5; this.flow(true); this.settle(true); this.region?.far?.tick?.(this.focus.x, this.focus.z); compile(); this.held = null; this.whole(); if (Math.abs(this.hour - was) > 1) this.whole();
+    // again when a new kind of lit board has come since; one of each kind stays in the scene, unseen: the program would go with the last place that has such boards
+    const L = this.lettered ||= new Set(); for (const t of this.night.towns()) for (const m of t.own) if (m.map && m.isMeshStandardMaterial && m.name !== 'townPlates' && !L.has(m.name)) { L.add(m.name); const k = m.clone(), g = new THREE.PlaneGeometry(1, 1), o = new THREE.Mesh(g, k); g.setAttribute('color', new THREE.Float32BufferAttribute(12, 3)); this.night.sign(k, 0.1); o.visible = false; this.scene.add(o); this.warmed = null; }
+    if (this.held !== null || !this.preset || this.preset.el < 2.4 || !this.night.front()) return; if (!this.fresh) { this.ahead ||= this.night.ahead(); return; } this.fresh = false; if (this.warmed === key) return; this.warmed = key; const was = this.hour;      // (first the windows, 3 ms of every picture: update)
+    this.held = 18.5; this.flow(true); this.settle(true); this.region?.far?.tick?.(this.focus.x, this.focus.z); compile(); const r = this.renderer, rt = r.getRenderTarget(); r.setRenderTarget(this.envRT); r.compile(this.envScene, this.sun.shadow.camera); r.setRenderTarget(rt); /* the sky that glass mirrors */ this.held = null; this.whole(); if (Math.abs(this.hour - was) > 1) this.whole();
   }
   /** Every frame. */
   turn(dt) {
@@ -253,7 +256,7 @@ export class Lighting {
 
   /** focus = camera / player position. */
   update(dt, focus) {
-    this.time += dt; this.turn(dt);
+    this.time += dt; this.turn(dt); if (this.ahead) { const end = performance.now() + 3; do if (this.ahead.next().done) { this.ahead = null; this.fresh = true; } while (this.ahead && performance.now() < end); }
     this.shaftMat.uniforms.uTime.value = this.time;
     if (focus) {
       this.haze.update(dt, focus); this.night.update(dt, focus, [...this.lamps, ...this.interior]); this.sky.position.set(focus.x, 0, focus.z);      // the sky dome follows the viewer (the town is kilometres from the school)

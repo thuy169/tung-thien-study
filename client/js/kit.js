@@ -296,7 +296,7 @@ export class Floors {
     this._insert({ type: 'mound', cx, cz, r, h, y0 }, cx - r, cx + r, cz - r, cz + r);
   }
   heightAt(x, z, fromY = 99) {
-    let h = 0;
+    let h = this.land ? this.land(x, z) : 0;      // land (dike.js): how high the ground itself lies there; there is nothing under it, so fromY does not matter
     const list = this.grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
     if (!list) return h;
     for (const f of list) {

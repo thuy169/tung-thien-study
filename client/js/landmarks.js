@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Frame } from './kit.js';
 import { Mesher, hash, lin, tileUV, FRONT } from './townkit.js';
 import { IRON, CREAM, WHITE, TILE, PAT, patUV, patterns, Kit, words, canvas } from './landkit.js';
-import { SITES, buildHeritage } from './heritage/index.js';
+import { SITES, heritageSteps } from './heritage/index.js';
 import { Old } from './heritage/kit.js';
 import { skins } from './heritage/art.js';
 
@@ -391,8 +391,9 @@ const BUILD = {
 };
 const floors = new Set();      // floors stay in the world when a cell is taken out, so they are laid once only
 /** Called for every piece of the map that holds one of these places: lm = [kind, x, z, ux, uz, vx, vz, footprints]. */
-export function buildLandmark(ctx, lm) {
-  const [kind, x, z, ux, uz, vx, vz] = lm; if (SITES[kind]) return buildHeritage(ctx, lm);
+export function buildLandmark(ctx, lm) { for (const _ of landmarkSteps(ctx, lm)); }
+export function* landmarkSteps(ctx, lm) {
+  const [kind, x, z, ux, uz, vx, vz] = lm; if (SITES[kind]) { yield* heritageSteps(ctx, lm); return; }
   const def = BUILD[kind]; if (!def) return; const [fn, list] = def, T = words(list), SH = ctx.SH;
   const S = { front: new Mesher(), pat: new Mesher(), text: new Mesher(), pave: new Mesher(), paint: new Mesher(), lawn: new Mesher(), textUV: T.uv, first: !floors.has(kind) }; floors.add(kind);
   const f = new Frame(x, z, ux, uz, -uz * vx + ux * vz > 0 ? 1 : -1); fn(new Kit(ctx, f, S));

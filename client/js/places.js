@@ -10,6 +10,7 @@ const POINTS = [
   { name: 'Chợ Nghệ', lon: 105.505749, lat: 21.137456, heading: 108, camDistance: 30, group: 'Các khu của Sơn Tây' },
   { name: 'Phú Thịnh – Phú Nhi', lon: 105.495127, lat: 21.148653, heading: 45, camDistance: 18, group: 'Các khu của Sơn Tây' },
   { name: 'Lê Lợi – Phù Sa', lon: 105.505447, lat: 21.148420, heading: 358, camDistance: 40, group: 'Các khu của Sơn Tây' },
+  { name: 'Đê sông Hồng – Phú Nhi', lon: 105.498469, lat: 21.153923, heading: 100, camDistance: 40, group: 'Các khu của Sơn Tây' },
   { name: 'Xuân Khanh', lon: 105.448525, lat: 21.109572, heading: 270, camDistance: 40, group: 'Các khu của Sơn Tây' },
   { name: 'Trường Tùng Thiện cũ (Phố Tùng Thiện)', lon: 105.495284, lat: 21.112864, heading: 274, camDistance: 18, group: 'Các khu của Sơn Tây' },
   { name: 'Ngã tư Viện 105 (Tùng Thiện – Chùa Thông)', lon: 105.495229, lat: 21.115921, heading: 27, camDistance: 60, group: 'Các khu của Sơn Tây' },

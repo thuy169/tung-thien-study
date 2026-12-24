@@ -51,6 +51,7 @@ export class Weather {
   }
   /** What falls: '' (nothing), 'snow' or 'rain'. */
   set(fall, quality) {
+    if (fall === this.fall && (!fall || quality === this.made)) return; this.made = quality;      // (main.js asks every second)
     if (this.points) { this.points.removeFromParent(); this.points.geometry.dispose(); this.points = null; }
     this.fall = fall; if (!fall) return;
     const n = COUNT[fall][quality] || 2000, p = new Float32Array(n * 3), sd = new Float32Array(n);

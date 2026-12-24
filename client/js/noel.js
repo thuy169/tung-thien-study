@@ -292,7 +292,7 @@ export class Noel {
       const d = me ? Math.hypot(me.x - x, me.z - z) : 40;
       w.av.root.visible = d < 75; w.pos = w.av.root.position;
       const dir = L.axis === 'z' ? (fwd ? Math.PI : 0) + FRONT.ry : (fwd ? -Math.PI / 2 : Math.PI / 2);
-      w.av.target.set(x, L.y ?? (d < 75 ? this.world.heightAt(x, z, 0.6) : 0.18), z);      // (the kerb is lowered at the gate) w.av.targetRy = dir;
+      w.av.target.set(x, L.y ?? (d < 75 ? this.world.heightAt(x, z, 0.6) : 0.18), z); w.av.targetRy = dir;      // (the kerb is lowered at the gate)
       if (!w.av.hasTarget) { w.av.root.position.copy(w.av.target); w.av.hasTarget = true; }
       if (d > 80) { w.av.root.position.copy(w.av.target); continue; }
       w.say -= dt;

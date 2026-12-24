@@ -5,7 +5,7 @@
 // (hash of the position), so that all players see the same street.
 import * as THREE from 'three';
 import { pointInPoly } from './kit.js';
-import { hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, INSIDE, SIGNS, COMMON_SIGNS, signUV, canvasTex } from './townkit.js';
+import { hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, INSIDE, SIGNS, COMMON_SIGNS, signUV, canvasTex, MANYSHADE } from './townkit.js';
 import { rowRings, unpackRow } from './rows.js';
 import { BAY, WIDE, STRIP, SMALL, HANG, BIT, wideUV, stripUV, paintBits } from './housetiles.js';
 
@@ -69,6 +69,8 @@ class Quads {
 export const F = new Quads(20000), B = new Quads(4000), S = new Quads(600);      // walls and everything solid · things with holes in them · sign boards
 /** Empty collectors: a new cell begins. */
 export const clean = () => { F.n = B.n = S.n = 0; };
+/** Small things made (near) while a cell is only half built (Town.steps): what lies in the collectors is put aside for them. */
+const aside = (make) => { const had = [F, B, S].map(q => q.n && [q.n, q.P.slice(0, q.n * 12), q.N.slice(0, q.n * 16), q.U.slice(0, q.n * 8), q.C.slice(0, q.n * 12)]); clean(); const out = make(); [F, B, S].forEach((q, i) => { const h = had[i]; q.n = 0; if (!h) return; q.P.set(h[1]); q.N.set(h[2]); q.U.set(h[3]); q.C.set(h[4]); q.n = h[0]; }); return out; };
 
 /** A group that is only built when it is switched on (region.js does that by distance) and thrown away when it is switched off. */
 const PICTURES = typeof WebGL2RenderingContext === 'undefined' && typeof WebGLRenderingContext === 'undefined';      // no browser: a test picture is being made, show everything
@@ -381,14 +383,15 @@ function bits(h) {
 /** The motorbikes in front of the shops (ctx.bikes: x, z, direction, paint), one instanced mesh per block. */
 export function parkBikes(town, ctx, geo) {
   const PAINT = ['#b71c1c', '#1a237e', '#212121', '#e0e0e0', '#263238', '#0d47a1', '#5d4037'].map(c => new THREE.Color(c)), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), o = new THREE.Vector3(1, 1, 1), mx = new THREE.Matrix4();
-  blocks(town, ctx.root, ctx.bikes, (t) => t, 100, 80, (l) => { const im = new THREE.InstancedMesh(geo, ctx.SH.bike, l.length); im.userData.sharedGeo = true; l.forEach((t, i) => { im.setMatrixAt(i, mx.compose(v.set(t[0], 0, t[1]), q.setFromEuler(e.set(0, t[2], 0)), o)); im.setColorAt(i, PAINT[Math.floor(t[3] * PAINT.length)]); }); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; im.matrixAutoUpdate = false; return [im]; });
+  blocks(town, ctx.root, ctx.bikes, (t) => t, 100, 80, (l) => { const im = new THREE.InstancedMesh(geo, ctx.SH.bike, l.length); im.userData.sharedGeo = true; l.forEach((t, i) => { im.setMatrixAt(i, mx.compose(v.set(t[0], 0, t[1]), q.setFromEuler(e.set(0, t[2], 0)), o)); im.setColorAt(i, PAINT[Math.floor(t[3] * PAINT.length)]); }); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; im.customDepthMaterial = MANYSHADE; im.matrixAutoUpdate = false; return [im]; });
 }
 
-/** All houses of a cell. */
-export function buildTownHouses(town, ctx) {
+/** All houses of a cell; step by step for Town.steps. */
+export function buildTownHouses(town, ctx) { aside(() => { for (const _ of townHouses(town, ctx)); }); }
+export function* townHouses(town, ctx) {
   const { root, SH } = ctx, wide = town.roads.filter(r => r.k === 'r' && (r.w >= 7 || r.o)), wideStreet = (x, z) => wide.some(r => r.p.some((a, i) => { const b = r.p[i + 1]; if (!b) return false; const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r.w / 2 + 16; }));
-  for (const h of town.houses) if (!h.vil) { h.q = plan(town, h, wideStreet); h.on = 1; }
-  town.houses.forEach((h, hi) => { if (h.q) house(ctx, h, hi); });
-  for (const m of [F.mesh(SH.front), S.mesh(SH.signs, { cast: false }), B.mesh(skins().bits, { cast: false })]) if (m) root.add(m);
-  blocks(town, root, town.houses.filter(h => h.q && !h.q.pub && !h.q.church && !h.q.old && /[23]/.test(h.f)), (h) => h.q.c, 75, 60, (l) => { clean(); for (const h of l) bits(h); return [F.mesh(SH.front), B.mesh(skins().bits, { cast: false })]; });
+  for (const h of town.houses) if (!h.vil) { h.q = plan(town, h, wideStreet); h.on = 1; yield; }
+  const list = []; town.houses.forEach((h, hi) => { if (h.q) list.push([h, hi]); }); for (const [h, hi] of list) { house(ctx, h, hi); yield; }
+  for (const make of [() => F.mesh(SH.front), () => S.mesh(SH.signs, { cast: false }), () => B.mesh(skins().bits, { cast: false })]) { const m = make(); if (m) root.add(m); yield; }
+  blocks(town, root, town.houses.filter(h => h.q && !h.q.pub && !h.q.church && !h.q.old && /[23]/.test(h.f)), (h) => h.q.c, 75, 60, (l) => aside(() => { for (const h of l) bits(h); return [F.mesh(SH.front), B.mesh(skins().bits, { cast: false })]; }));
 }

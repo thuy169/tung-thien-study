@@ -62,7 +62,8 @@ export class Claims {
   /** Body of whoever has to pay, or null when he is not there any more. */
   target(q) {
     if (q.npc) { const v = q.npc; return v.route === null || Math.abs(v.x) > 1e8 ? null : body(v.kind, v.x, v.z, v.yaw, { len: v.len, speed: v.v ?? v.now ?? 0 }); }
-    const o = this.c.players().find(s => s.id === q.pid), r = o?.avatar?.root; if (!r) return null; if (o.riding && o.veh) { const b = this.crash.remote().find(s => s.pid === q.pid); return b ? { ...b, speed: Math.hypot(b.vx, b.vz) } : body(o.veh, r.position.x, r.position.z, r.rotation.y, { y: r.position.y, speed: 99 }); }      // (99: too far away to be looked after by crash.js) return { x: r.position.x, z: r.position.z, y: r.position.y, fx: 1, fz: 0, hl: 0.3, hw: 0.3, top: [[0, 1.6], [1, 1.6]], speed: 0 };
+    const o = this.c.players().find(s => s.id === q.pid), r = o?.avatar?.root; if (!r) return null; if (o.riding && o.veh) { const b = this.crash.remote().find(s => s.pid === q.pid); return b ? { ...b, speed: Math.hypot(b.vx, b.vz) } : body(o.veh, r.position.x, r.position.z, r.rotation.y, { y: r.position.y, speed: 99 }); }      // (99: too far away to be looked after by crash.js)
+    return { x: r.position.x, z: r.position.z, y: r.position.y, fx: 1, fz: 0, hl: 0.3, hw: 0.3, top: [[0, 1.6], [1, 1.6]], speed: 0 };
   }
   /** Whom the player on foot can take hold of just now, or null. */
   near() { const p = this.c.player; if (p.bike || p.ride || p.seat >= 0) return null; let best = null, bd = CLAIM.reach; for (const q of this.list) { const b = q.b; if (!b || b.speed > 3 || Math.abs((b.y || 0) - p.pos.y) > 2 || q.asked > 0) continue; const [a, l] = local(b, p.pos.x, p.pos.z), d = Math.hypot(Math.max(0, Math.abs(a) - b.hl), Math.max(0, Math.abs(l) - b.hw)); if (d < bd) { bd = d; best = q; } } return best; }

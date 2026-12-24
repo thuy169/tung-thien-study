@@ -15,7 +15,7 @@ export class CarPark {
   rec(id) {
     const q = this.all, r = q[id]; if (!r || typeof r !== 'object') return (q[id] = { s: 'g' });
     if ('d' in r || 'rp' in r) { delete r.d; delete r.rp; } if (r.s === 'r') { if (Array.isArray(r.r?.f)) { [r.x, r.z, r.a] = r.r.f; r.y = 0; r.s = 'p'; } else r.s = 'g'; delete r.r; }      // from the days when vehicles got dents and were towed or driven to their owner (until 24 December 2026)
-    if ((r.s === 'p' || r.s === 'u') && ![r.x, r.z, r.a].every(v => num(v))) r.s = 'g'; return r;
+    if ((r.s === 'p' || r.s === 'u') && ![r.x, r.z, r.a].every(v => num(v))) r.s = 'g'; if (r.s === 'p') { const y = this.c.world?.fl?.land?.(r.x, r.z) || 0; if (y > (r.y || 0) + 0.3) r.y = cm(y); } return r;      // (left on the dike before it was raised)
   }
   touch(now = false) { this.dirty ||= performance.now(); if (now) this.flush(); }
   flush() { const p = this.c.player; if (p.bike && VEHICLES[p.vehicle] && this.inUse) this.where(p.vehicle); if (!this.dirty) return; this.dirty = 0; this.c.save(); }

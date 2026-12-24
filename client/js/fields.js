@@ -33,11 +33,12 @@ function taken(town, box) {
   return (b) => { const S = new Set(); for (let x = Math.floor(b[0] / 40); x <= Math.floor(b[2] / 40); x++) for (let z = Math.floor(b[1] / 40); z <= Math.floor(b[3] / 40); z++) for (const o of G.get(x + ',' + z) || []) if (meet(o.box, b)) S.add(o); return [...S]; };
 }
 /** Around a hand-made place: rectangles over everything that has been laid or stands there (paving, walls, posts, roofs), two metres to a square. */
-function built(town, ctx) {
-  const far = 130, c = town.cfg.rect, rc = [c[0] - far, c[1] + far, c[2] - far, c[3] + far], n = Math.round((rc[1] - rc[0]) / 2), B = new Uint8Array(n * n), skip = /Ground|Field|Grass|Water|River|Bank|Weed|Earth|Tree|Lotus/i, mark = (P, I) => {
-    for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; if (Math.min(P[a + 1], P[b + 1], P[c + 1]) > 5) continue; const x0 = Math.min(P[a], P[b], P[c]), x1 = Math.max(P[a], P[b], P[c]), z0 = Math.min(P[a + 2], P[b + 2], P[c + 2]), z1 = Math.max(P[a + 2], P[b + 2], P[c + 2]), thin = x1 - x0 < 4 || z1 - z0 < 4;
-      for (let x = Math.max(0, Math.floor((x0 - 1 - rc[0]) / 2)); x <= Math.min(n - 1, (x1 + 1 - rc[0]) / 2); x++) for (let z = Math.max(0, Math.floor((z0 - 1 - rc[2]) / 2)); z <= Math.min(n - 1, (z1 + 1 - rc[2]) / 2); z++) if (thin || pointInPoly(rc[0] + x * 2 + 1, rc[2] + z * 2 + 1, [[P[a], P[a + 2]], [P[b], P[b + 2]], [P[c], P[c + 2]]])) B[z * n + x] = 1; } };
-  const any = (k) => Uint32Array.from({ length: k }, (_, i) => i); ctx.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !skip.test([].concat(o.material)[0].name)) { const g = o.geometry; mark(g.attributes.position.array, g.index ? g.index.array : any(g.attributes.position.count)); } }); for (const m of [ctx.plain, ctx.tiled]) mark(m.p, any(m.p.length / 3));
+function* built(town, ctx) {
+  const far = 130, c = town.cfg.rect, rc = [c[0] - far, c[1] + far, c[2] - far, c[3] + far], n = Math.round((rc[1] - rc[0]) / 2), B = new Uint8Array(n * n), skip = /Ground|Field|Grass|Water|River|Bank|Weed|Earth|Tree|Lotus/i, mark = function* (P, I, count) {
+    /* as pointInPoly for the three corners */ const inside = (x, z, ax, az, bx, bz, cx, cz) => { let q = false; if ((az > z) !== (cz > z) && x < (cx - ax) * (z - az) / (cz - az) + ax) q = !q; if ((bz > z) !== (az > z) && x < (ax - bx) * (z - bz) / (az - bz) + bx) q = !q; if ((cz > z) !== (bz > z) && x < (bx - cx) * (z - cz) / (bz - cz) + cx) q = !q; return q; };
+    for (let i = 0; i < count; i += 3) { if (i % 12000 === 0) yield; const a = (I ? I[i] : i) * 3, b = (I ? I[i + 1] : i + 1) * 3, c = (I ? I[i + 2] : i + 2) * 3; if (Math.min(P[a + 1], P[b + 1], P[c + 1]) > 5) continue; const x0 = Math.min(P[a], P[b], P[c]), x1 = Math.max(P[a], P[b], P[c]), z0 = Math.min(P[a + 2], P[b + 2], P[c + 2]), z1 = Math.max(P[a + 2], P[b + 2], P[c + 2]), thin = x1 - x0 < 4 || z1 - z0 < 4;
+      for (let x = Math.max(0, Math.floor((x0 - 1 - rc[0]) / 2)); x <= Math.min(n - 1, (x1 + 1 - rc[0]) / 2); x++) for (let z = Math.max(0, Math.floor((z0 - 1 - rc[2]) / 2)); z <= Math.min(n - 1, (z1 + 1 - rc[2]) / 2); z++) if (!B[z * n + x] && (thin || inside(rc[0] + x * 2 + 1, rc[2] + z * 2 + 1, P[a], P[a + 2], P[b], P[b + 2], P[c], P[c + 2]))) B[z * n + x] = 1; } };
+  const list = []; ctx.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !skip.test([].concat(o.material)[0].name)) list.push(o.geometry); }); for (const g of list) yield* mark(g.attributes.position.array, g.index?.array, g.index ? g.index.count : g.attributes.position.count); for (const m of [ctx.plain, ctx.tiled]) yield* mark(m.p, null, m.p.length / 3);
   const out = [], open = new Map(); for (let z = 0; z <= n; z++) { const now = new Map(); if (z < n) for (let x = 0; x < n; x++) if (B[z * n + x]) { let e = x; while (e < n && B[z * n + e]) e++; now.set(x + ',' + e, z); x = e; } for (const [k, z0] of open) { if (now.has(k)) now.set(k, z0); else { const [a, b] = k.split(',').map(v => rc[0] + v * 2); const p = [[a, rc[2] + z0 * 2], [b, rc[2] + z0 * 2], [b, rc[2] + z * 2], [a, rc[2] + z * 2]]; out.push({ p, box: boxOf(p), site: true }); } } open.clear(); for (const [k, v] of now) open.set(k, v); } return out;
 }
 const SITES = new Map();
@@ -47,12 +48,12 @@ function rims(pieces) {
   return out;
 }
 /** Fields of one map cell; called when houses, streets, water and the hand-made places are there. */
-export function buildFields(town, ctx) {
+export function* fieldSteps(town, ctx) {
   const rc = town.cfg.rect, G = ctx.world.carpet; if (!rc) return;
-  if (town.data.lm && !SITES.has(town.cfg.id)) { const rects = built(town, ctx), box = boxOf(rects.flatMap(o => o.p)); if (rects.length) { SITES.set(town.cfg.id, { rects, box }); if (G) for (const l of [...G.lots]) if (l.root.parent && meet(l.box, box)) { G.lots.delete(l); for (const m of l.meshes) { m.removeFromParent(); m.geometry.dispose(); } lay(l.town, l.ctx); } } }      // the place reaches into neighbours that were there first: their fields are laid again
-  lay(town, ctx);
+  if (town.data.lm && !SITES.has(town.cfg.id)) { const rects = yield* built(town, ctx), box = boxOf(rects.flatMap(o => o.p)); if (rects.length) { SITES.set(town.cfg.id, { rects, box }); if (G) for (const l of [...G.lots]) if (l.root.parent && meet(l.box, box)) { G.lots.delete(l); for (const m of l.meshes) { m.removeFromParent(); m.geometry.dispose(); } yield* lay(l.town, l.ctx); } } }      // the place reaches into neighbours that were there first: their fields are laid again
+  yield; yield* lay(town, ctx);
 }
-function lay(town, ctx) {
+function* lay(town, ctx) {
   const rc = town.cfg.rect, F = town.green.filter(g => g.k === 'f' && g.r.length > 2).map(g => ({ r: turned(g.r), box: boxOf(g.r) })); if (!F.length) return;
   const S = harvest(), near = taken(town, [rc[0], rc[2], rc[1], rc[3]]), meshes = [], main = new Mesher(), greens = new Mesher(), P = new Mesher(), wat = new Mesher(), lots = [], id = hash(rc[0], rc[2], 3) * 997, H = (i, j, k) => hash(i, j + id, k);
   // the plots run along the streets of the cell
@@ -67,7 +68,7 @@ function lay(town, ctx) {
   };
   const U = (i) => i * 31 + (H(i, 0, 1) - 0.5) * 9, V = (i, j) => j * 23 + (H(Math.floor(i / 2), j, 2) - 0.5) * 8, wide = (i) => (((i % 4) + 4) % 4 ? 0.4 : 1.7), i0 = Math.floor(kb[0] / 31) - 1, i1 = Math.ceil(kb[2] / 31) + 1, j0 = Math.floor(kb[1] / 23) - 1, j1 = Math.ceil(kb[3] / 23) + 1, first = S.h ? S.h : 0.013;
   for (let i = i0; i <= i1; i++) {
-    const u0 = U(i) + wide(i), u1 = U(i + 1) - wide(i + 1);
+    yield; const u0 = U(i) + wide(i), u1 = U(i + 1) - wide(i + 1);
     for (let j = j0; j <= j1; j++) {
       const v0 = V(i, j) + (j % 3 ? 0.4 : 0.75), v1 = V(i, j + 1) - ((j + 1) % 3 ? 0.4 : 0.75), Q = turned([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]), left = cut(Q); if (!left) continue;
       const mid = at((u0 + u1) / 2, (v0 + v1) / 2), low = floodLand(mid[0], mid[1]), k = H(Math.floor(i / 2), Math.floor(j / 2), 5) * 0.6 + H(i, j, 6) * 0.4, veg = S.greens * (left.holes > 1 ? 1.5 : 1), warm = month() < 7 || month() > 10; let kind = low ? (warm ? (k < 0.45 ? 'maize' : k < 0.72 ? 'greens' : null) : k < 0.3 ? 'greens' : null) : k < 0.2 + veg * 0.55 && k > 0.2 - veg * 0.55 ? 'greens' : k > 0.62 - S.maize * 0.6 && k < 0.62 + S.maize * 0.6 ? 'maize' : S.main; if (!kind) continue; if (kind === 'wet' && H(Math.floor(i / 2), Math.floor(j / 2), 15) * 0.7 + H(i, j, 16) * 0.3 < S.bare) kind = 'bare';
@@ -86,7 +87,7 @@ function lay(town, ctx) {
     if (wide(i) > 1) { const l = U(i), v0 = V(i, j0), v1 = V(i, j1 + 1); for (let v = v0; v < v1; v += 40) { const left = cut(turned([at(l - 0.55, v), at(l + 0.55, v), at(l + 0.55, Math.min(v1, v + 40)), at(l - 0.55, Math.min(v1, v + 40))])); if (left) for (const p of left.pieces) flat(wat, p, 0.02, (q) => [q[0] / 8, q[1] / 8], HUE.ditch); } }
   }
   const put = (M, mat, cast) => { if (!M.p.length) return; const m = M.build(mat, { cast }); m.name = mat.name; ctx.root.add(m); m.updateMatrixWorld(true); meshes.push(m); };
-  put(main, fieldMaterial(S.main), false); put(greens, fieldMaterial('greens'), false); put(P, plantMaterial(), true); put(wat, S.bare ? shallow(ctx.SH.water) : ctx.SH.water, false);
+  yield; put(main, fieldMaterial(S.main), false); yield; put(greens, fieldMaterial('greens'), false); put(P, plantMaterial(), true); put(wat, S.bare ? shallow(ctx.SH.water) : ctx.SH.water, false);
   if (lots.length) { const W = ctx.world; if (!W.carpet) { W.carpet = new Carpet(); W.root.add(W.carpet); } W.carpet.lots.add({ town, ctx, meshes, root: ctx.root, lots, box: [rc[0], rc[2], rc[1], rc[3]] }); W.carpet.stale = true; }
 }
 
