@@ -93,9 +93,9 @@ function bentText(k, id, ca, cy, r0, r1, w0, w1, b, n, seg = 26) {
   for (let i = 0; i < seg; i++) { const s = i / seg, t = (i + 1) / seg, a = lerp(w0, w1, s), z = lerp(w0, w1, t), U = (q) => lerp(u0, u1, lerp(e, 1 - e, q)); m.quad(P(r0, a), P(r0, z), P(r1, z), P(r1, a), [U(s), v0, U(t), v1], c, [d[0], 0, d[1]]); }
 }
 
-export default function build(K) {
+export default function* build(K) {      // (step by step: Town.steps)
   K.info(18.6, -5.5, 1.3, 'Đọc về Trung tâm Văn hóa – Thể thao', 'Trung tâm Văn hóa – Thể thao Sơn Tây', 'vanhoa');
-  square(K); portico(K); lobby(K); wings(K); upper(K); archHouse(K); sportsHall(K); K.near(() => furniture(K));
+  for (const part of [square, portico, lobby, wings, upper, archHouse, sportsHall]) { part(K); yield; } K.near(() => furniture(K));
 }
 
 // ------------------------------------------------------------------ the theatre
@@ -345,7 +345,7 @@ function square(K) {
   // beds: stone kerb, lawn, a clipped hedge along the back and the ends
   for (const [a, b, p, q] of BEDS) {
     for (const r of [rect(a, b, p, p + 0.18), rect(a, b, q - 0.18, q), rect(a, a + 0.18, p + 0.18, q - 0.18), rect(b - 0.18, b, p + 0.18, q - 0.18)]) K.block('stone', r[0][0], r[1][0], r[0][1], r[2][1], 0, 0.2, { col: '#c9c6bc' }); K.ground('lawn', rect(a + 0.15, b - 0.15, p + 0.15, q - 0.15), 0.15, [1, 1.05, 0.8]); K.floor(rect(a, b, p, q), 0.17);
-    const hedge = (P, w, h) => K.sweep('lawn', P.map(([u, v]) => [u, v, 0.12]), w, h, { col: [0.78, 1.02, 0.4] }); hedge([[a + 0.5, q - 0.85], [b - 0.5, q - 0.85]], 0.6, 0.42); for (const u of [a + 0.55, b - 0.55]) hedge([[u, q - 1.15], [u, p + 2.6]], 0.5, 0.3); K.block('stone', a, b, q - 0.42, q - 0.02, 0, 0.5, { col: '#b9b5aa' });      // a low hedge and a stone ledge behind it K.wall(a, b, q - 1.1, q, 0, 0.8);
+    const hedge = (P, w, h) => K.sweep('lawn', P.map(([u, v]) => [u, v, 0.12]), w, h, { col: [0.78, 1.02, 0.4] }); hedge([[a + 0.5, q - 0.85], [b - 0.5, q - 0.85]], 0.6, 0.42); for (const u of [a + 0.55, b - 0.55]) hedge([[u, q - 1.15], [u, p + 2.6]], 0.5, 0.3); K.block('stone', a, b, q - 0.42, q - 0.02, 0, 0.5, { col: '#b9b5aa' }); K.wall(a, b, q - 1.1, q, 0, 0.8);      // a low hedge and a stone ledge behind it
   }
   // trees along the pavement, each in a round stone ring
   for (const [u, z, kind] of [[-57.5, 0.95, 'sau'], [-52, 0.9, 'sau'], [-31, 0.85, 'xacu'], [-20.8, 0.95, 'sau'], [28.7, 0.95, 'sau'], [50, 0.85, 'xacu'], [66.5, 0.9, 'sau']]) {

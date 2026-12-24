@@ -2,7 +2,7 @@
 // positions read off satellite pictures); how they look: photographs, only looked at (see MAP-NGUON-DU-LIEU.md). One file per place.
 import * as THREE from 'three';
 import { Frame } from '../kit.js';
-import { Mesher } from '../townkit.js';
+import { Mesher, tiles } from '../townkit.js';
 import { words, patterns } from '../landkit.js';
 import { skins } from './art.js';
 import { Old, FLAT } from './kit.js';
@@ -35,12 +35,12 @@ const floors = new Set();      // floors stay in the world when a cell is taken 
 const OVER = new Map(), skinOf = (M, name) => { const n = name.replace(/\+/g, ''), k = name.length - n.length; if (!k) return M[n]; if (!OVER.has(name)) { const m = M[n].clone(); m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -3 - 2 * k; m.name = name; OVER.set(name, m); } return OVER.get(name); };
 
 /** lm = [kind, x, z, ux, uz, vx, vz, footprints] as in the map data. */
-export function buildHeritage(ctx, [kind, x, z, ux, uz, vx, vz, marks]) {
+export function* heritageSteps(ctx, [kind, x, z, ux, uz, vx, vz, marks]) {
   const [fn, list, spot] = SITES[kind], T = list?.length ? words(list) : null, SH = ctx.SH, M = { ...skins(), plain: SH.plain, tiled: SH.tiled, lane: SH.brick, pave: SH.paver, lawn: SH.lawn, water: SH.water, cement: SH.yard, asphalt: SH.asphalt };
   const S = { front: new Mesher(), pat: new Mesher(), text: new Mesher(), pave: new Mesher(), paint: new Mesher(), skin: {}, near: {}, close: false, textUV: T ? T.uv : () => [0, 0, 1, 1], textMat: T?.mat, kind, first: !floors.has(kind) }; floors.add(kind);
-  fn(new Old(ctx, new Frame(x, z, ux, uz, -uz * vx + ux * vz > 0 ? 1 : -1), S));
-  const put = (root, L) => { for (const [name, m] of Object.entries(L)) if (m.p.length) { const o = m.build(skinOf(M, name), { cast: !FLAT.has(name.replace(/\+/g, '')) && name !== 'glass' && name !== 'lamp' }); o.name = name; if (name === 'glass') o.renderOrder = 3; root.add(o); } };
-  put(ctx.root, S.skin); const close = new THREE.Group(); close.name = 'close-' + kind; put(close, S.near);
+  const it = fn(new Old(ctx, new Frame(x, z, ux, uz, -uz * vx + ux * vz > 0 ? 1 : -1), S)); if (it?.next) yield* it; yield;      // (the biggest places are built in steps of their own)
+  const put = (root, L) => { for (const [name, m] of Object.entries(L)) for (const q of m.p.length ? tiles(m) : []) { const o = q.build(skinOf(M, name), { cast: !FLAT.has(name.replace(/\+/g, '')) && name !== 'glass' && name !== 'lamp' }); o.name = name; if (q !== m) o.userData.tile = true; if (name === 'glass') o.renderOrder = 3; root.add(o); } };
+  put(ctx.root, S.skin); yield; const close = new THREE.Group(); close.name = 'close-' + kind; put(close, S.near);
   const all = (marks || []).flat(), mid = all.length ? all.reduce((a, p) => [a[0] + p[0] / 10 / all.length, a[1] + p[1] / 10 / all.length], [0, 0]) : [x, z], far = all.reduce((a, p) => Math.max(a, Math.hypot(p[0] / 10 - mid[0], p[1] / 10 - mid[1])), 0);
   if (close.children.length) { ctx.root.add(close); const [cx, cz] = spot ? new Frame(x, z, ux, uz, -uz * vx + ux * vz > 0 ? 1 : -1).p(...spot.at) : mid; (ctx.town.close ||= []).push({ g: close, x: cx, z: cz, r: spot ? spot.r : NEAR + far }); }      // spot: { at: [u, v], r } where the small things of a wide site are, and from how far they are drawn
   for (const [m, mat, opt] of [[S.front, SH.front], [S.pat, patterns()], [S.text, T?.mat, { cast: false }], [S.pave, SH.paver, { cast: false }], [S.paint, SH.paint, { cast: false }]]) if (m.p.length && mat) ctx.root.add(m.build(mat, opt));

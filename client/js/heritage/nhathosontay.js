@@ -70,9 +70,9 @@ function figure(K, u, v, y, s, col) {
   }
 }
 
-export default function build(K) {
+export default function* build(K) {      // (step by step: Town.steps)
   K.glow(0, -11, 10, { flood: [280, 38] });
-  yard(K); front(K); for (const s of [-1, 1]) tower(K, s); body(K); inside(K); K.near(() => { furniture(K); highAltar(K); });
+  yard(K); yield; front(K); yield; for (const s of [-1, 1]) { tower(K, s); yield; } body(K); yield; inside(K); yield; K.near(() => { furniture(K); highAltar(K); });
   K.info(3.9, -1.7, 1.2, 'Đọc về nhà thờ Sơn Tây', 'Nhà thờ Sơn Tây', 'nhathosontay');
 }
 

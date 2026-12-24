@@ -13,10 +13,10 @@ export const WORDS = [['HĐND – UBND PHƯỜNG SƠN TÂY', '#c01f1a', '#ffd93a
 const WALL = '#ecdca8', DEEP = '#dfc588', TRIM = '#f3efe2', OCHRE = '#cda56a', EAVE = '#efece2', TILE = '#a84f38', RIDGE = '#8d4433', CAP = '#7d3a2c', STAIN = '#a29c8b', PINK = '#cf9a8a', BARK = '#7b6d5c', WET = '#cfc7ae';
 const both = [-1, 1], range = (n) => Array.from({ length: n }, (_, i) => i), rect = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]], box = (s0, s1, y0, y1) => [[s0, y0], [s1, y0], [s1, y1], [s0, y1]];
 
-export default function build(K) {
+export default function* build(K) {      // (step by step: Town.steps)
   K.info(-3.9, -0.9, 1.2, 'Đọc về trụ sở UBND phường', 'Trụ sở UBND phường Sơn Tây', 'ubnd');
   const L = new Mesher(); K.S.leaf = L;      // leaves of hedges and shrubs: cards of the leaf sheet all town trees share
-  ground(K); fences(K); gateA(K); portal(K); mainHouse(K); longHouse(K); behind(K); yardB(K); gabledHouse(K); shedHouse(K); gallery(K); plants(K);
+  for (const part of [ground, fences, gateA, portal, mainHouse, longHouse, behind, yardB, gabledHouse, shedHouse, gallery, plants]) { part(K); yield; }
   if (L.p.length) { const o = L.build(K.ctx.SH.tree, { cast: false }); o.name = 'ubnd-leaves'; K.ctx.root.add(o); }
 }
 
