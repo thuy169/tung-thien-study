@@ -13,7 +13,7 @@ export const PLOT = [[-42.8, -68.6], [102.2, -68.0], [105.4, -62.2], [76.0, 60.2
 const PLAN_CELL = [[-42.8, -68.6], [102.2, -68.0], [106.5, -67.2], [109.5, -63.4], [79.9, 63.3], [76.8, 73.6], [70.2, 77.7], [-28.3, 70.2], [-62.3, 66.4], [-87.1, 58.1], [-106.3, 45.4], [-120.0, 31.0], [-139.3, 4.5], [-139.1, -2.4], [-65.0, -57.7], [-51.3, -65.2]];
 const FONT = '"Segoe UI", Arial', plain = (s) => s.toLowerCase().replace(/\s*[(–].*$/, '').trim();
 /** Names that do not belong on a school map: private lodgings, and army premises (kept blank on purpose); filling stations under a company's name (the two with pumps have pins of their own). */
-const hidden = (l) => ['hotel', 'motel', 'attraction', 'information', 'fuel'].includes(l.k) || /quân y|hậu cần|nhà của|nha nghi/i.test(l.n);
+const hidden = (l) => ['hotel', 'motel', 'attraction', 'information', 'fuel'].includes(l.k) || /quân y|hậu cần|nhà của|nha nghi|nhà thiếu nhi/i.test(l.n);
 
 /** Keeps words from lying on top of each other: a label is drawn only where its box is still free. */
 class Labels {
