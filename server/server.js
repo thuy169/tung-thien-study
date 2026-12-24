@@ -340,9 +340,9 @@ function broadcast(room, msg, exceptId = null) {
   for (const p of room.players.values()) if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(data);
 }
 function playerInfo(p) { return { id: p.id, name: p.name, color: p.color, state: p.state, look: p.look || null, mic: !!p.mic, cars: p.cars || [] }; }
-/** The vehicles of a player that stand somewhere: [[code, x, z, yaw, 0, y], …]. */
+/** The vehicles of a player that stand somewhere: [[code, x, z, yaw, 0, y]]; only one is out at a time. */
 function cleanCars(l) {
-  return (Array.isArray(l) ? l.slice(0, 60) : []).filter(q => Array.isArray(q) && Number.isInteger(q[0]) && q[0] > 3 && q[0] < 200 && q.length === 6 && q.every(v => Number.isFinite(v) && Math.abs(v) <= FAR));
+  return (Array.isArray(l) ? l.slice(0, 1) : []).filter(q => Array.isArray(q) && Number.isInteger(q[0]) && q[0] > 3 && q[0] < 200 && q.length === 6 && q.every(v => Number.isFinite(v) && Math.abs(v) <= FAR));
 }
 function packInfo(room) {
   if (!room.pack) return null;
