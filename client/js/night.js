@@ -133,7 +133,7 @@ export class Night {
    *  finished picture, where three times the light is not three times the number. */
   discs() {
     const L = this.L, p = L.preset, hdr = L.quality === 'high' || L.quality === 'ultra', A = this.sum(p), h = new THREE.Color(p.hemiSky), s = new THREE.Color(p.sunColor), up = L.sun.position.clone().sub(L.sunTarget.position).normalize().y;
-    const amb = [h.r, h.g, h.b].map((v, i) => A[i] * p.envI + (v * p.hemiI + [s.r, s.g, s.b][i] * p.sunI * up) / Math.PI); if (this.hdr === hdr && Math.abs(amb[1] / this.amb - 1) < 0.08) return; const first = this.hdr === null; this.hdr = hdr; this.amb = amb[1]; const k = LAMP.map((v, i) => p.pool * v / Math.PI / amb[i]), f = hdr ? (v) => v : (v) => Math.min(1, (1 + v) ** 0.6 - 1), top = k.map(v => f(v));
+    const amb = [h.r, h.g, h.b].map((v, i) => A[i] * p.envI + (v * p.hemiI + [s.r, s.g, s.b][i] * p.sunI * up) / Math.PI); if (this.hdr === hdr && Math.abs(amb[1] / this.amb - 1) < 0.08) return; const first = this.hdr === null; this.hdr = hdr; this.amb = amb[1]; this.tone = amb; const k = LAMP.map((v, i) => p.pool * v / Math.PI / amb[i]), f = hdr ? (v) => v : (v) => Math.min(1, (1 + v) ** 0.6 - 1), top = k.map(v => f(v));
     for (const m of [this.pools.material, this.halos.material]) m.map?.dispose();
     const P = this.pools.material, H = this.halos.material; P.map = disc(64, (r) => k.map((v, i) => f(v * under(r)) / top[i]), !hdr); this.top = top.map(v => hdr ? v : dec(v)); if (first) P.needsUpdate = true;
     H.map = disc(64, (r) => { const c = 1 - soft(0.10, 0.17, r), g = 0.40 * Math.max(0, 1 - r) ** 2.6; return [c + g, c * 0.93 + g * 0.72, c * 0.8 + g * 0.42]; }, !hdr); if (first) H.needsUpdate = true; this.level(p);

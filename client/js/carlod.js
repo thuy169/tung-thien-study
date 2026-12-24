@@ -57,9 +57,23 @@ export const SKIN = new THREE.MeshStandardMaterial({ ...OPT, name: 'vehicle' });
 export const MANY = SKIN.clone();      // the same for instances: whenever one material goes from single meshes to instances and back, three.js looks for its program again
 export const SKIN2 = new THREE.MeshStandardMaterial({ ...OPT, name: 'vehicle2', side: THREE.DoubleSide });      // for shells one can look into
 export const SHELL = new THREE.MeshStandardMaterial({ ...OPT, name: 'vehicleShell', shadowSide: THREE.DoubleSide });      // a hollow body still shades its inside
+// Lamps at night (headlights.js): what is driven has twins of these materials, whose white and red lamps shine as LAMPS_ON says; indicators and the blue light stay as they are. The programs are the same from the start, only that one number differs.
+export const LAMPS_ON = { value: 0 }; const OFF = { value: 0 }, TWINS = new Map(), LIT = (on) => (sh) => {
+  sh.uniforms.lampOn = on; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float lampOn;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ if ( lampOn > 0.0 && ( ${LAMPS.map(u => `abs( vEmissiveMapUv.x - ${u.toFixed(5)} ) < 0.01`).join(' || ')} ) ) totalEmissiveRadiance += vColor.rgb * lampOn * ( min( vColor.r, vColor.b ) > 0.15 ? 1.0 : ( vColor.g < 0.05 && vColor.r > 0.1 ? 1.6 : 0.0 ) );`);
+};
+for (const m of [SKIN, MANY, SKIN2, SHELL]) { const t = m.clone(); t.name = m.name + 'Lit'; TWINS.set(m, t); for (const [q, on] of [[m, OFF], [t, LAMPS_ON]]) { q.onBeforeCompile = LIT(on); q.customProgramCacheKey = () => 'vehicleLamps'; } }
+const spots = new WeakMap();
+/** Where the lamps of a near shape are: { head: [[x, y, z], …], tail: [[x, y, z], …] }, one on each side, or one in the middle when it is narrow. */
+export function lampsOf(g) {
+  let S = spots.get(g); if (S) return S; spots.set(g, S = { head: [], tail: [] }); const P = g.attributes.position, U = g.attributes.uv, K = g.attributes.color, all = { head: [], tail: [] }; if (!U || !K) return S;
+  for (let i = 0; i < P.count; i++) { if (!LAMPS.some(u => Math.abs(U.getX(i) - u) < 0.01)) continue; const r = K.getX(i), q = K.getY(i), b = K.getZ(i), z = P.getZ(i); if (Math.min(r, b) > 0.15 ? z < 0 : false) all.head.push([P.getX(i), P.getY(i), z]); else if (q < 0.05 && r > 0.1 && z > 0) all.tail.push([P.getX(i), P.getY(i), z]); }
+  for (const k in all) { const l = all[k], wide = l.some(p => Math.abs(p[0]) > 0.2); for (const part of wide ? [l.filter(p => p[0] < -0.05), l.filter(p => p[0] > 0.05)] : [l]) if (part.length) { const n = part.length, m = part.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n, k === 'head' ? Math.min(s[2], p[2]) : Math.max(s[2], p[2])], [0, 0, 0]); if (!wide) m[0] = 0; S[k].push(m); } } return S;
+}
 /** The same for the traffic: one shape in many colours. Tint 1 = paint, 2 = shirt, 3 = helmet, 4 = the passenger's shirt. */
 const FLEET = new THREE.MeshStandardMaterial({ ...OPT, name: 'fleet' });
 FLEET.onBeforeCompile = (sh) => {
+  LIT(LAMPS_ON)(sh);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 iTint1;\nattribute vec3 iTint2;\nattribute vec3 iTint3;\nattribute vec3 iTint4;')
     .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.xyz *= uv.y < 0.5 ? vec3( 1.0 ) : uv.y < 1.5 ? iTint1 : uv.y < 2.5 ? iTint2 : uv.y < 3.5 ? iTint3 : iTint4;');
 };
@@ -284,6 +298,11 @@ export class Rig extends THREE.Object3D {
     const b = this.body = new THREE.InstancedMesh(mid, skin, 1); b.setMatrixAt(0, MX.identity()); b.count = 0; b.castShadow = b.receiveShadow = true; mid.computeBoundingSphere(); b.boundingSphere = mid.boundingSphere.clone(); shade(b, () => [this.lv ? 1 : 0, 1]); this.add(b);
     this.addEventListener('removed', () => { w?.dispose(); b.dispose(); });
   }
+  get isRig() { return true; }
+  /** Somebody drives it: from now on its lamps shine at night (a parked one is always another Rig). */
+  lamps() { if (this.lit) return; this.lit = true; for (const o of [...this.inner, this.body]) o.material = TWINS.get(o.material) || o.material; }
+  /** Its lamps as lampsOf() gives them. */
+  get spots() { return (this.at ||= this.inner.map(o => lampsOf(o.geometry)).find(s => s.head.length) || { head: [], tail: [] }); }
   /** The wheels' matrices, when one of them has turned. */
   turn() { const a = this.rims?.instanceMatrix, P = this.places; if (P.every(w => w.was === w.rotation.x)) return; P.forEach((w, i) => { w.was = w.rotation.x; spin(a.array, i * 16, w, P[0], 0, 0, 0, 1); }); a.needsUpdate = true; }
   update(camera) {
