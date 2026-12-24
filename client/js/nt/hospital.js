@@ -8,7 +8,7 @@ import { houses } from './hosp-houses.js';
 import { grounds } from './hosp-grounds.js';
 export { WORDS };
 
-export default function build(k) {
+export default function* build(k) {      // (step by step: Town.steps)
   const K = k.sub(...H.at, ...H.d);      // a = along the front, b = into the building
-  shell(K); inside(K); houses(k); grounds(k);
+  shell(K); yield; inside(K); yield; houses(k); yield; grounds(k);
 }

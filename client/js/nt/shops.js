@@ -66,12 +66,12 @@ const PAVEMENT = {
   suaxe(O) { for (let i = 0; i < 4; i++) round(O, 0.62, -0.62, 0.02 + i * 0.11, [[0.2, 0], [0.29, 0.02], [0.29, 0.085], [0.2, 0.105], [0.2, 0]], '#212326', 14); O.wall(0.36, 0.88, -0.88, -0.36, 0, 1); },
 };
 
-export default function shops(k) {
+export default function* shops(k) {      // (a house a step: Town.steps)
   for (const row of SHOPROWS) {
     const base = k.sub(row.at[0], row.at[1], row.d[0], row.d[1]), right = base.p(0, 1), want = k.p(...row.P(0, 1)), same = Math.hypot(right[0] - want[0], right[1] - want[1]) < 0.01, B = same ? base : k.sub(row.at[0], row.at[1], row.d[0], row.d[1], true);      // B: a along the fronts, b towards the street
     const st = STREET[row.id], list = ROWS[row.id], kerb = (a) => { const l = st.kerb; for (let i = 1; i < l.length; i++) if (a <= l[i][0]) return l[i - 1][1] + (l[i][1] - l[i - 1][1]) * (a - l[i - 1][0]) / (l[i][0] - l[i - 1][0]); return l.at(-1)[1]; }, tops = list.map(h => h.g + (h.lv - 1) * h.th), deep = row.deep; let a = st.from;
-    list.forEach((h, i) => {
-      const seed = 100 * (['W1', 'W2', 'N'].indexOf(row.id) + 1) + i * 7 + 3, F = h.F ?? 0.17, kit = () => B.sub(a, 0, 1, 0, true), no = numberAt(st.numbers[i]);      // kit: a from the left corner of this house, d into it
+    for (const [i, h] of list.entries()) {
+      yield; const seed = 100 * (['W1', 'W2', 'N'].indexOf(row.id) + 1) + i * 7 + 3, F = h.F ?? 0.17, kit = () => B.sub(a, 0, 1, 0, true), no = numberAt(st.numbers[i]);      // kit: a from the left corner of this house, d into it
       const o = { ...h, F, deep, seed, no, wall: WALLS[h.k], left: i ? tops[i - 1] : 0, right: i < list.length - 1 ? tops[i + 1] : 0 }, H = kit(), { C } = house(H, o), R = kit();
       stage(R, [0, h.w, 0, h.I, F, C], (Q) => ROOMS[h.k]({ R: Q, w: h.w, I: h.I, F, C, seed, id: h.k }), { r: 21 });
       // the pavement: things of the trade, pots, motorbikes near the kerb
@@ -81,7 +81,7 @@ export default function shops(k) {
         const bikes = BIKES[row.id].filter(b => b[0] >= a && b[0] < a + h.w); for (const [x, turn] of bikes) { const c = Math.cos(turn), s = Math.sin(turn), d = -(kerb(x) - 0.2 - (0.98 * Math.abs(s) + 0.3 * Math.abs(c))), V = turned(O, x - a, d, c, s); motorbike(V, 0, 0, 0.02, x * 3.1, { mat: 'plain' }); V.wall(-0.95, 0.98, -0.27, 0.27, 0, 1.15); }
       }));
       a += h.w;
-    });
+    }
   }
 }
 /** Parked motorbikes: [place along the row, turn against the row in radians]. */

@@ -23,11 +23,11 @@ const Y = FLATS.y, R0 = FLATS.r, TOP = Y[7], REAR = 3.42, EAST = -0.86, WEST = 4
 /** Where the round wall is free: [from, to] in degrees; 0 looks to the street. */
 const FREE = [[-148.3, WEST], [110.6, 186]], STRIP = 21, WINS = [[24, 42], [-42, -24], [-64, -46], [-86, -68], [-108, -90], [142, 154]];
 
-export default function build(k) {
+export default function* build(k) {      // (step by step: Town.steps)
   let K = k.sub(FLATS.at[0], FLATS.at[1], FLATS.d[0], FLATS.d[1]); { const p = K.p(0, 1), q = k.p(...FLATS.P(0, 1)); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.1) K = k.sub(FLATS.at[0], FLATS.at[1], FLATS.d[0], FLATS.d[1], true); }
-  const units = flatsOf(K); core(K); stairs(K); wings(K, units); for (const u of units) front(u); fins(K); roofs(K);
-  const doors = { of: null }; for (const u of units) { const T = K.ctx.town, n = T.acts.length; stage(u.R, [0, u.Wd, 0, u.D + BALCONY, u.Y, u.Y + CEIL], (R) => home(R, u), { r: 9, up: 0.8, down: 0.6 }); u.stage = T.staged[T.staged.length - 1]; const q = layout(u.D, u.X1); u.more = act(u.R, DOOR[1] + 0.8, -0.35, u.Y, `Căn ${u.no}`, (ctx) => doors.of.open(ctx, u)); u.balc = act(u.R, (q.leafX + q.slide[1]) / 2, u.D - 0.12, u.Y, 'Cửa ban công', (ctx) => doors.of.press(ctx, u, 'slide')); u.acts = T.acts.slice(n); u.it = act(u.R, (0.95 + 2.05) / 2, -0.35, u.Y, `Căn ${u.no} – xem và thuê`, (ctx) => doors.of.press(ctx, u)); }
-  rooms(K, units, doors); yard(K); doors.of = new Doors(K, units);
+  const units = flatsOf(K); core(K); yield; stairs(K); yield; wings(K, units); yield; for (const u of units) { front(u); yield; } fins(K); roofs(K);
+  const doors = { of: null }; for (const u of units) { yield; const T = K.ctx.town, n = T.acts.length; stage(u.R, [0, u.Wd, 0, u.D + BALCONY, u.Y, u.Y + CEIL], (R) => home(R, u), { r: 9, up: 0.8, down: 0.6 }); u.stage = T.staged[T.staged.length - 1]; const q = layout(u.D, u.X1); u.more = act(u.R, DOOR[1] + 0.8, -0.35, u.Y, `Căn ${u.no}`, (ctx) => doors.of.open(ctx, u)); u.balc = act(u.R, (q.leafX + q.slide[1]) / 2, u.D - 0.12, u.Y, 'Cửa ban công', (ctx) => doors.of.press(ctx, u, 'slide')); u.acts = T.acts.slice(n); u.it = act(u.R, (0.95 + 2.05) / 2, -0.35, u.Y, `Căn ${u.no} – xem và thuê`, (ctx) => doors.of.press(ctx, u)); }
+  yield; rooms(K, units, doors); yield; yard(K); doors.of = new Doors(K, units);
 }
 /** The 36 flats, each with a kit of its own: x along the front from the wall beside its door, z from the corridor to the balcony. */
 function flatsOf(K) {
