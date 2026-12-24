@@ -30,7 +30,7 @@ tung-thien-study/
 │  ├─ js/region.js, town.js  Nạp từng ô bản đồ Sơn Tây quanh người chơi và dựng đường, vỉa hè, nhà, cây
 │  ├─ js/housebits.js, housetiles.js, streetbits.js   Nhà ống, mặt tiền, vỉa hè, cột điện
 │  ├─ js/citadel.js, village.js, landmarks.js, heritage/   Thành cổ, làng Đường Lâm, đình, chùa, nhà thờ, bến xe, chợ
-│  ├─ js/nt/                Ngã tư Viện 105: mặt đường, đèn và xe, cửa hàng vào được, bệnh viện, chung cư cho thuê, cầu cong, dải phân cách, hai cây xăng, tường và cổng Học viện, trường Trung Sơn Trầm (số đo ở plan.js, acadplan.js), bốn chốt CSGT (vị trí ở chotplan.js)
+│  ├─ js/nt/                Ngã tư Viện 105: mặt đường, đèn và xe, cửa hàng vào được, bệnh viện, chung cư cho thuê, cầu cong, dải phân cách, hai cây xăng, tường và cổng Học viện, trường Trung Sơn Trầm (số đo ở plan.js, acadplan.js), bốn chốt CSGT và ba công an đi tuần (vị trí ở chotplan.js)
 │  ├─ js/fuelcfg.js, fuel.js  Xăng: mọi con số (giá, bình, mức cảnh báo) ở fuelcfg.js; đồng hồ, bơm, gọi cứu hộ ở fuel.js
 │  ├─ js/carcfg.js           Va chạm, đền tiền: mọi con số (giá, thời gian đuổi, tỉ lệ tài xế ẩu)
 │  ├─ js/crash.js, bodies.js, heed.js  Xe đâm nhau, đâm người, đứng lên xe (claims.js: bắt được mới phải đền); xe tự chạy nhìn đường và vòng qua xe đỗ

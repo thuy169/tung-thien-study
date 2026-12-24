@@ -34,6 +34,6 @@ Lưu ý:
 - **Nhà trên phố:** tất cả nhà đều mở cửa, đi vào được. Trong nhà có chủ nhà để nói chuyện (E), hỏi bài, dùng máy tính hoặc chơi nhạc cụ tùy nhà.
 - **Quà của ông già Noel:** trả lời đúng câu hỏi mới được quà. Quà dùng được trong game (đội mũ, quàng khăn, ăn bánh, đi nhanh hơn). Nhấn **G** để mở túi quà. Đây là quà trong game, không phải quà gửi về nhà.
 - **Bến thuyền:** ở bờ hồ. Đến gần thuyền nhấn **E** để lên, **W/S** tới/lùi, **A/D** bẻ lái, **E** để lên bờ. Mỗi thuyền ngồi được 2 người.
-- **Công an giao thông:** đạp xe ngược chiều hoặc đi bộ giữa lòng đường sẽ bị thổi còi nhắc. Vẫn đi sai thì bị đuổi theo, phải trả lời đúng một câu về luật giao thông mới được đi tiếp. Sang đường thì đi ở vạch kẻ. Câu hỏi nằm ở đầu tệp `client/js/police.js`, thầy cô nên xem lại cho khớp luật hiện hành.
+- **Công an giao thông:** ngoài bốn chốt chỉ có ba công an đứng ở Phố Chùa Thông, Phố Tùng Thiện và cổng chính Học viện Biên phòng; đi sai luật trong khoảng 200 m quanh họ hoặc quanh chốt mới bị thổi còi. Đạp xe ngược chiều hoặc đi bộ giữa lòng đường sẽ bị thổi còi nhắc. Vẫn đi sai thì bị đuổi theo, phải trả lời đúng một câu về luật giao thông mới được đi tiếp. Sang đường thì đi ở vạch kẻ. Câu hỏi nằm ở đầu tệp `client/js/police.js`, thầy cô nên xem lại cho khớp luật hiện hành.
 - **Dấu trên tuyết:** chân, bánh xe đạp, quả bóng và bóng tuyết đều để lại dấu. Các sân thể thao được quét tuyết để thấy rõ vạch kẻ.
 - **Máy yếu:** vào Cài đặt, chọn chất lượng Thấp.
