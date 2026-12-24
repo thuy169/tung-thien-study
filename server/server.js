@@ -523,6 +523,38 @@ setInterval(() => {
 
 const FAR = 20000;   // metres from the school: the map ends well inside this
 
+// ---------------------------------------------------------------- Badminton (client/js/badminton.js)
+// player.bd = { c: court 0–3, k: 'wait' | 'solo' | 'duel', to, side, s: points [side 0, side 1] (one array for both), again }. Side 0, the one who waited, is the referee: only his page sends the points.
+const bdSay = (p, k, d = {}) => send(p.ws, { t: 'bd', k, ...d });
+function bdEnd(room, player, why) { const b = player.bd; if (!b) return; player.bd = null; const foe = b.to && room.players.get(b.to); if (foe?.bd?.to === player.id) { foe.bd = null; bdSay(foe, 'end', { why }); } }
+function bdMessage(room, player, m) {
+  const k = String(m.k || ''), b = player.bd, foe = b?.to ? room.players.get(b.to) : null, now = Date.now(), nums = (l, n, max) => Array.isArray(l) && l.length === n && l.every(v => Number.isFinite(v) && Math.abs(v) <= max);
+  if (['ask', 'wait', 'solo', 'join'].includes(k)) {
+    if (now - (player.bdAt || 0) > 5000) { player.bdAt = now; player.bdN = 0; } if (++player.bdN > 20) return;
+    if (k === 'ask') return bdSay(player, 'courts', { l: [...room.players.values()].filter(p => p.bd && p.id !== player.id).map(p => [p.bd.c, p.id, p.bd.k]) });
+    const c = Number(m.c); if (!Number.isInteger(c) || c < 0 || c > 3 || b?.k === 'duel') return; if (b) bdEnd(room, player, 'quit');
+    const here = [...room.players.values()].filter(p => p.bd?.c === c), near = (p) => Math.hypot(p.state.p[0] - player.state.p[0], p.state.p[2] - player.state.p[2]) < 60;
+    if (k !== 'join') {
+      if (here.length) return bdSay(player, 'no', { why: here[0].bd.k === 'wait' ? 'Đã có bạn chờ ở sân này. Bấm lại để vào đấu cùng nhé.' : 'Sân này đang có trận, bạn ra sân khác nhé.' });
+      player.bd = { c, k }; bdSay(player, 'ok', { c, w: k }); if (k === 'wait' && now - (player.bdCall || 0) > 15000) { player.bdCall = now; for (const p of room.players.values()) if (p !== player && near(p)) bdSay(p, 'waiting', { id: player.id, c }); } return;
+    }
+    const to = here.find(p => p.id === Number(m.to) && p.bd.k === 'wait'); if (!to || to === player || to.ws.readyState !== 1 || !near(to)) return bdSay(player, 'no', { why: 'Bạn ấy không còn chờ ở sân này nữa.' });
+    const s = [0, 0]; to.bd = { c, k: 'duel', to: player.id, side: 0, s }; player.bd = { c, k: 'duel', to: to.id, side: 1, s }; bdSay(to, 'start', { c, foe: player.id, side: 0, first: 1 }); bdSay(player, 'start', { c, foe: to.id, side: 1, first: 1 }); return;
+  }
+  if (k === 'quit') return bdEnd(room, player, 'quit');
+  if (!foe || b.k !== 'duel') return; const { s } = b, sum = s[0] + s[1], over = Math.max(...s) >= 11, r = Number(m.r), n = Number(m.n);
+  if (k === 'on') { if (now - (b.on || 0) > 900) { b.on = now; bdSay(foe, 'on'); } return; }
+  if (k === 'again') { if (!over) return; b.again = true; if (!foe.bd?.again) return bdSay(foe, 'again'); const first = s[0] > s[1] ? 0 : 1; s[0] = s[1] = 0; b.again = foe.bd.again = false; bdSay(player, 'start', { c: b.c, foe: foe.id, side: b.side, first }); bdSay(foe, 'start', { c: b.c, foe: player.id, side: 1 - b.side, first }); return; }
+  if (over) return;
+  if (k === 'hit') {      // a stroke: where the shuttle was and how fast it goes; both pages let it fly by themselves
+    if (r !== sum || !Number.isInteger(n) || n < 1 || n > 2000 || !nums(m.p, 3, 9) || m.p[1] < 0 || !nums(m.v, 3, 80) || !['drop', 'clear', 'lift', 'drive', 'smash', 'short', 'mid', 'long'].includes(m.s) || now - (b.hit || 0) < 150) return; b.hit = now; return bdSay(foe, 'hit', { r, n, p: m.p, v: m.v, s: m.s });
+  }
+  if (k === 'down') { if (r === sum && Number.isInteger(n) && now - (b.down || 0) > 300) { b.down = now; bdSay(foe, 'down', { r, n }); } return; }
+  if (k === 'pt') {      // one point more for one of them, nothing else
+    const w = Number(m.w); if (b.side !== 0 || (w !== 0 && w !== 1) || !nums(m.s, 2, 11) || m.s[w] !== s[w] + 1 || m.s[1 - w] !== s[1 - w] || !['in', 'out', 'net', 'serve'].includes(m.why) || now - (b.pt || 0) < 700) return; b.pt = now; s[w]++; bdSay(foe, 'pt', { s: [...s], w, why: m.why });
+  }
+}
+
 // ---------------------------------------------------------------- WebSocket protocol
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2 * 1024 * 1024 });
 // ws re-emits the HTTP server's errors (e.g. port busy); they are handled by serverReady below.
@@ -722,6 +754,7 @@ wss.on('connection', (ws) => {
         const id = Number(m.to), o = player.owes?.get(id), to = room.players.get(id), n = Number(m.n); if (!o || !to || !Number.isSafeInteger(n) || n < 0) return; player.owes.delete(id); send(to.ws, { t: 'paid', from: player.id, n: Math.min(n, o.n) });
         break;
       }
+      case 'bd': bdMessage(room, player, m); break;      // badminton in the sports hall
       case 'mic': {
         const on = !!m.on; if (player.mic === on) return; player.mic = on;
         broadcast(room, { t: 'mic', id: player.id, on }, player.id);
@@ -795,7 +828,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     clearInterval(refill);
     if (!player || !room) return;
-    room.players.delete(player.id);
+    bdEnd(room, player, 'lost'); room.players.delete(player.id);
     broadcast(room, { t: 'leave', id: player.id });
     if (room.players.size === 0) {
       // the shared world stays (notes & board kept); the study session resets
