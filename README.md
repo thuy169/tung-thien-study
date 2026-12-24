@@ -96,7 +96,7 @@ Nếu chỉ sửa một khu: tạo lại vào thư mục khác rồi chạy `nod
 - Bạn đâm xe tự chạy: tài xế xuống xe chạy bộ đuổi theo. Đứng lại hoặc đi chậm là bị bắt và phải đền, chạy xa khoảng 55 m là thoát.
 - Xe tự chạy đâm bạn, hoặc đâm xe bạn đang đỗ: xe đó đứng lại vài giây rồi chạy mất. Xuống xe, chạy lại chỗ có dấu **!** nhấn **E** để bắt đền. Khoảng một phần tư tài xế chạy ẩu, dễ đâm vào người chơi.
 - Người chơi đâm nhau cũng theo luật này: người bị đâm có 90 giây để xuống xe đuổi kịp.
-- Xe đỗ đâu nằm đó, tải lại trang vẫn còn. Mở **Xe của bạn (X)** bấm **Gọi xe** là xe hiện ra ngay chỗ bạn đứng. Chỗ đỗ lưu cùng tài khoản.
+- Xe đỗ đâu nằm đó, tải lại trang vẫn còn. Mở **Xe của bạn (X)** bấm **Gọi xe** là xe hiện ra ngay chỗ bạn đứng. Mỗi người chỉ có một xe ngoài đường: gọi xe khác thì xe cũ tự cất đi. Chỗ đỗ lưu cùng tài khoản.
 - Nhảy lên đứng được trên nắp ca-pô, nóc xe, kể cả xe đang chạy.
 
 ## Chạy thử
