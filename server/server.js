@@ -590,6 +590,12 @@ wss.on('connection', (ws) => {
         broadcast(room, { t: 'snow', id: player.id, p, v }, player.id);
         break;
       }
+      case 'lift': {
+        // a button of a lift: the cabin moves in everybody's game; at most ~5 a second per player
+        const l = Number(m.l), f = Number(m.f), now = Date.now(); if (!Number.isInteger(l) || !Number.isInteger(f) || l < 0 || l > 7 || f < 0 || f > 12 || now - (player.liftAt || 0) < 200) return;
+        player.liftAt = now; broadcast(room, { t: 'lift', l, f }, player.id);
+        break;
+      }
       case 'music': {
         // a note played on a music-room instrument: everyone else hears it (positional on their side)
         const k = String(m.k || ''), n = Number(m.n), v = Number(m.v);
