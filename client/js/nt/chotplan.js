@@ -8,9 +8,17 @@ export const CHOTS = [
   { kind: 'ntchot3', name: 'Chốt CSGT đầu cầu cong', x: 169.5, z: -1836.2, d: [-0.240, -0.971], n: [0.971, -0.240], truck: 0 },
   { kind: 'ntchot4', name: 'Chốt CSGT ngoài Thành cổ', x: -656.0, z: -3472.9, d: [-1, -0.019], n: [0.019, -1], truck: 1 },
 ];
+/** The only three officers on patrol, each with a motorbike at the kerb (police.js): at = in the plan J of plan.js, look = where they look (east, south). */
+export const PATROL = [
+  { name: 'Phố Chùa Thông', at: [696.1, -1061.5], look: [0.548, -0.836] },      // before the lights of the fork at Phố Cầu Trì
+  { name: 'Phố Tùng Thiện', at: [7.5, 80], look: [0, -1] },                      // between the hospital and the red petrol station
+  { name: 'Cổng chính Học viện Biên phòng', at: [-266.2, 216.8], look: [-0.0872, -0.9962] },
+];
 /** Metres kept free along the street, to either side of the middle. */
 const half = (c) => (c.truck ? 6.4 : 3.5), DEEP = 3.5;
 const area = (c, pad = 0) => [[-half(c) - pad, -0.4 - pad], [half(c) + pad, -0.4 - pad], [half(c) + pad, DEEP + pad], [-half(c) - pad, DEEP + pad]].map(([u, v]) => [c.x + c.d[0] * u + c.n[0] * v, c.z + c.d[1] * u + c.n[1] * v]);
+/** The officers on patrol in the world: [x, z, yaw]. */
+export const patrolPosts = () => PATROL.map(({ at, look }) => { const a = toW(at), b = toW([at[0] + look[0], at[1] + look[1]]); return [a[0], a[1], Math.atan2(a[0] - b[0], a[1] - b[1])]; });
 // the traffic lights of the fork at Phố Cầu Trì (lights.js) come in the same way; they are laid out in the plan J of plan.js
 const E0 = (J0.lon - ORIGIN.lon) * KX, N0 = (J0.lat - ORIGIN.lat) * KY, W0 = enToWorld(E0, N0), WU = enToWorld(E0 + 1, N0), WV = enToWorld(E0, N0 - 1), toW = ([u, v]) => enToWorld(E0 + u, N0 - v), FW = toW(FORK.mid), POSTS = [...FORK.signals.map(s => s.post), ...FORK.men.filter(m => m[3]).map(m => m[2])].map(toW);
 function withFork(key, data, C) {
