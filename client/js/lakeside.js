@@ -5,6 +5,8 @@ import { Mesher, hash, canvasTex } from './townkit.js';
 import { noise } from './cuts.js';
 import { reeds } from './reeds.js';
 import { LAKE, BANK, SHORE, WEED, HOLE } from './schoollake.js';
+import { groundMaterial } from './nature.js';
+import { tone, PLAINLAND } from './openland.js';
 
 const LEVEL = -0.55, GROUND = [-300, 300, -300, 600];
 /** Map cells (of 300 m) whose ground is the sheet built here. */
@@ -25,8 +27,10 @@ export function buildLakeside(world) {
   const { M, root } = world, group = new THREE.Group(); group.name = 'lakeside'; root.add(group);
   const put = (mesher, mat, name) => { const m = mesher.build(mat, { cast: false }); m.name = name; m.receiveShadow = true; group.add(m); return m; };
   // ---- the ground of the town round plot and lake
-  const [x0, x1, z0, z1] = GROUND, land = new Mesher(); land.poly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0, [1, 1, 1], 5, [HOLE]);
-  const earth = M.grass.clone(); earth.name = 'townGround'; earth.color.setRGB(0.86, 0.92, 0.7); put(land, earth, 'schoolGround');
+  const [x0, x1, z0, z1] = GROUND, land = new Mesher(), S = 10, near = [Math.floor(Math.min(...HOLE.map(p => p[0])) / S) * S - S, Math.ceil(Math.max(...HOLE.map(p => p[0])) / S) * S + S, Math.floor(Math.min(...HOLE.map(p => p[1])) / S) * S - S, Math.ceil(Math.max(...HOLE.map(p => p[1])) / S) * S + S];      // the same ground as in the map cells: tinted every 10 m, round the hole in one tint
+  const bare = { cfg: {}, data: {} }, tint = (x, z) => { const k = Math.min(1, Math.max(near[0] - x, x - near[1], near[2] - z, z - near[3], 0) / 40), c = tone(bare, x, z); return c.map((v, i) => PLAINLAND[i] + (v - PLAINLAND[i]) * k); }, C = new Map(), at = (x, z) => { const k = x * 1000 + z; if (!C.has(k)) C.set(k, tint(x, z)); return C.get(k); };
+  land.poly([[near[0], near[2]], [near[1], near[2]], [near[1], near[3]], [near[0], near[3]]], 0, PLAINLAND, 7, [HOLE]); for (let x = x0; x < x1; x += S) for (let z = z0; z < z1; z += S) if (x < near[0] || x >= near[1] || z < near[2] || z >= near[3]) for (const [a, b] of [[0, 0], [0, S], [S, S], [0, 0], [S, S], [S, 0]]) land.vert([x + a, 0, z + b], [0, 1, 0], [(x + a) / 7, (z + b) / 7], at(x + a, z + b));
+  put(land, groundMaterial(), 'schoolGround');
   // ---- water and duckweed
   const water = new Mesher(); water.poly(LAKE, LEVEL, [1, 1, 1], 900); put(water, world.lakeWater, 'water');
   const n = WEED.length, edge = []; for (let k = 1; k < 24; k++) { const a = WEED[n - 1], b = WEED[0], t = k / 24, L = len(a, b), o = (noise(k * 0.7, 3, 5) - 0.5) * 7 + (noise(k * 2.3, 8, 5) - 0.5) * 2.5; edge.push([a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / L * o, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * o]); }

@@ -5,10 +5,11 @@ import { onLake } from './schoollake.js';
 import * as THREE from 'three';
 import { pointInPoly } from './kit.js';
 import { hash } from './townkit.js';
-import { treeGeometry, treeMaterial, crossedLight, STREET_KINDS } from './nature.js';
+import { treeGeometry, treeMaterial, crossedLight, STREET_KINDS, LOW_KINDS } from './nature.js';
 import { smaller, pictureTexture, leafSheet } from './leaves.js';
 
-const NEAR = 30, MID = 92, SLACK = 1.12;      // SLACK: a tree changes back only when it is so much farther, so that nothing flickers on the border
+const NEAR = 25, MID = 92, SLACK = 1.12;      // SLACK: a tree changes back only when it is so much farther, so that nothing flickers on the border
+const LOW = 58;                               // bushes and the like: one version, up to here
 const CAST = 46;                              // trees beyond this never reach the sun's shadow map (64 m wide, lighting.js)
 
 // ------------------------------------------------------------------ pictures of far trees
@@ -16,7 +17,7 @@ const TILE = 128, COLS = 8, ROWS = 4, PIC = new Map(); let SHEET = null, FAR = n
 const S2L = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), L2S = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055);
 /** The tree as it looks from the side, without sun: painted from its own triangles, twice as large and then halved, so that the edge is soft. → { u, v, w (half width), h, y } */
 function picture(kind) {
-  if (PIC.has(kind)) return PIC.get(kind);
+  if (PIC.has(kind)) return PIC.get(kind); if (PIC.size === COLS * ROWS) return PIC.values().next().value;      // (the sheet has room for 32 kinds)
   if (!SHEET) SHEET = new Uint8Array(TILE * COLS * TILE * ROWS * 4).map((_, i) => [70, 92, 48, 0][i & 3]);
   const n = PIC.size, col = n % COLS, row = Math.floor(n / COLS), g = treeGeometry(kind), P = g.attributes.position.array, U = g.attributes.uv.array, C = g.attributes.color.array, N = g.attributes.normal.array, I = g.index.array, T = leafSheet().mipmaps[2], W = TILE * 2, B = g.boundingBox, H = B.max.y - Math.min(0, B.min.y), R = Math.max(-B.min.x, B.max.x, -B.min.z, B.max.z), size = Math.max(R * 2, H) * 1.03, k = W / size;
   const Z = new Float32Array(W * W).fill(-1e9), D = new Float32Array(W * W * 4);
@@ -69,22 +70,22 @@ class Grove extends THREE.Object3D {
       if (!all && Math.hypot(x - l.cx, z - l.cz) - l.r > MID * SLACK) { if (l.near) { l.L.fill(2); l.near = false; this.far(l); } continue; }
       let other = !l.near; l.near = true;
       for (let i = 0; i < l.n; i++) {
-        const was = l.L[i], d = all ? 60 : Math.hypot(x - l.M[i * 16 + 12], z - l.M[i * 16 + 14]), v = d < NEAR * (was === 0 ? SLACK : 1) ? 0 : d < MID * (was < 2 ? SLACK : 1) ? 1 : 2; if ((was === 2) !== (v === 2)) other = true; l.L[i] = v;
-        if (v < 2) { const key = l.kind[i] + v; let p = this.pools.get(key); if (!p) this.pools.set(key, p = { kind: l.kind[i], v, first: [], rest: [], mesh: null }); (d < CAST ? p.first : p.rest).push(l, i); }
+        const was = l.L[i], d = all ? 60 : Math.hypot(x - l.M[i * 16 + 12], z - l.M[i * 16 + 14]), v = LOW_KINDS.has(l.kind[i]) ? d < LOW * (was === 0 ? SLACK : 1) || all ? 0 : 2 : d < NEAR * (was === 0 ? SLACK : 1) ? 0 : d < MID * (was < 2 ? SLACK : 1) ? 1 : 2; if ((was === 2) !== (v === 2)) other = true; l.L[i] = v;
+        if (v < 2) { const kd = v && l.kind[i] === 'co2' ? 'co' : l.kind[i], key = kd + v; let p = this.pools.get(key); if (!p) this.pools.set(key, p = { kind: kd, v, first: [], rest: [], mesh: null }); (d < CAST ? p.first : p.rest).push(l, i, d); }
       }
       if (other) this.far(l);
     }
-    for (const p of this.pools.values()) this.fill(p);
+    for (const p of this.pools.values()) { for (const k of ['first', 'rest']) if (p[k].length > 3 && !all) { const L = p[k], o = []; for (let i = 0; i < L.length; i += 3) o.push([L[i], L[i + 1], L[i + 2]]); o.sort((a, b) => a[2] - b[2]); L.length = 0; for (const e of o) L.push(...e); } this.fill(p); }      // the nearest first: they hide the others
   }
   fill(p) {
-    const n = (p.first.length + p.rest.length) / 2; let m = p.mesh; if (!n) { if (m) m.visible = false; return; }
+    const n = (p.first.length + p.rest.length) / 3; let m = p.mesh; if (!n) { if (m) m.visible = false; return; }
     if (!m || m.instanceMatrix.count < n) {
-      if (m) { m.removeFromParent(); m.dispose(); } const cap = Math.ceil(n * 1.4 + 6), g = treeGeometry(p.kind, p.v === 0); m = p.mesh = new THREE.InstancedMesh(g, treeMaterial(), cap); m.name = 'tree-' + p.kind + (p.v ? '-plain' : ''); m.userData.sharedGeo = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
+      if (m) { m.removeFromParent(); m.dispose(); } const cap = Math.ceil(n * 1.4 + 6), g = treeGeometry(p.kind, p.v === 0); m = p.mesh = new THREE.InstancedMesh(g, treeMaterial(), cap); m.name = 'tree-' + p.kind + (p.v ? '-plain' : ''); m.userData.sharedGeo = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !LOW_KINDS.has(p.kind); m.matrixAutoUpdate = false;
       let count = 0; m.onBeforeShadow = () => { count = m.count; m.count = m.userData.cast; g.setDrawRange(0, g.userData.cast); }; m.onAfterShadow = () => { m.count = count; g.setDrawRange(0, Infinity); };      // the shadow is thrown by part of the leaves, and only by trees it can come from
       this.add(m);
     }
-    let k = 0; const M = m.instanceMatrix.array, C = m.instanceColor.array; for (const L of [p.first, p.rest]) for (let j = 0; j < L.length; j += 2, k++) { const l = L[j], i = L[j + 1]; for (let q = 0; q < 16; q++) M[k * 16 + q] = l.M[i * 16 + q]; for (let q = 0; q < 3; q++) C[k * 3 + q] = l.C[i * 3 + q]; }
-    m.count = n; m.userData.cast = p.first.length / 2; m.visible = true; m.boundingSphere = null; for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+    let k = 0; const M = m.instanceMatrix.array, C = m.instanceColor.array; for (const L of [p.first, p.rest]) for (let j = 0; j < L.length; j += 3, k++) { const l = L[j], i = L[j + 1]; for (let q = 0; q < 16; q++) M[k * 16 + q] = l.M[i * 16 + q]; for (let q = 0; q < 3; q++) C[k * 3 + q] = l.C[i * 3 + q]; }
+    m.count = n; m.userData.cast = p.first.length / 3; m.visible = true; m.boundingSphere = null; for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
   }
   /** The far mesh of a cell leaves out the trees that are drawn better. */
   far(l) { const I = l.far.geometry.index, a = I.array; let k = 0; for (let i = 0; i < l.n; i++) if (l.L[i] === 2) for (let s = 0; s < 3; s++) { const b = i * 12 + s * 4; a[k++] = b; a[k++] = b + 1; a[k++] = b + 2; a[k++] = b; a[k++] = b + 2; a[k++] = b + 3; } l.far.geometry.setDrawRange(0, k); l.far.visible = k > 0; I.needsUpdate = true; }
@@ -92,12 +93,16 @@ class Grove extends THREE.Object3D {
 /** For whoever sets a player down somewhere before the next picture is drawn. */
 export const lookTrees = (world, x, z) => world.grove?.look(x, z);
 
+/** The kinds of tree nobody has met yet get their shapes and their picture one by one: together they would take a noticeable moment. */
+export function* readyTrees(ctx) { for (const k of new Set(ctx.trees.map(kindOf))) if (!PIC.has(k)) { treeGeometry(k); treeGeometry(k, false); picture(k); yield; } }
+/** Which kind a tree is; without a word about it: along one stretch of street stand trees of one kind. */
+const kindOf = (t) => { const x = Math.floor(t[0] / 70), z = Math.floor(t[1] / 70); return t[4] || (t[3] === 2 ? 'lim' : hash(x, z, 9) < 0.16 ? 'muong' : STREET_KINDS[Math.floor(hash(x, z, 8) * STREET_KINDS.length)]); };
 /** Take over all trees that the parts of a map cell have asked for: ctx.trees = [x, z, size, 1 | 2 (dark), kind, height of the foot (then nobody can bump into it)]. */
 export function growTrees(ctx) {
   const wet = ctx.town.water, lake = !!ctx.town.cfg.rect, T = ctx.trees.filter(t => !wet.some(r => pointInPoly(t[0], t[1], r)) && !(lake && onLake(t[0], t[1]))), n = T.length; ctx.planted = T; ctx.trees = []; if (!n) return;      // no tree stands in the water, nor on the bridge above it
   const root = ctx.root, W = ctx.world, M = new Float32Array(n * 16), C = new Float32Array(n * 3), kind = [], mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), list = []; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   T.forEach((t, i) => {
-    const [x, z] = t, block = hash(Math.floor(x / 70), Math.floor(z / 70), 8), k = t[4] || (t[3] === 2 ? 'lim' : hash(Math.floor(x / 70), Math.floor(z / 70), 9) < 0.16 ? 'muong' : STREET_KINDS[Math.floor(block * STREET_KINDS.length)]);      // along one stretch of street stand trees of one kind
+    const [x, z] = t, k = kindOf(t);
     const a = t[2] * (0.94 + hash(x, z, 6) * 0.12), b = a * (0.95 + hash(z, x) * 0.16), yaw = hash(x, z) * 6.28, g = 0.82 + hash(x, z, 7) * 0.3, col = [g * (0.92 + hash(z, 3) * 0.18), g, g * 0.94];
     mx.compose(v.set(x, t[5] || 0, z), q.setFromEuler(e.set(0, yaw, 0)), s.set(a, b, a)).premultiply(root.matrix); M.set(mx.elements, i * 16); C.set(col, i * 3); kind.push(k); list.push({ kind: k, x, y: t[5] || 0, z, a, b, yaw, r: col[0], g: col[1], bl: col[2] }); const X = mx.elements[12], Z = mx.elements[14]; x0 = Math.min(x0, X); x1 = Math.max(x1, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z);
     if (!t[5]) ctx.coll.post(x, z, 0.3, 3);

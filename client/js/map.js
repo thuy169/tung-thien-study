@@ -129,7 +129,7 @@ export class CampusMap {
     for (const b of this.bar.children) if (b.dataset.mode) b.style.outline = b.dataset.mode === this.mode ? '2px solid #ffd54a' : '';
     const card = this.canvas.closest('.modal-card'), title = card?.querySelector('h2'), eyebrow = card?.querySelector('.eyebrow');
     if (title) title.textContent = shown === 'campus' ? 'Bản đồ Trường THPT Tùng Thiện' : shown === 'near' ? 'Bản đồ phố xá quanh bạn' : 'Bản đồ toàn vùng Sơn Tây';
-    if (eyebrow) eyebrow.textContent = shown === 'campus' ? 'TỔNG MẶT BẰNG' : 'DỮ LIỆU © OPENSTREETMAP CONTRIBUTORS';
+    if (eyebrow) eyebrow.textContent = shown === 'campus' ? 'TỔNG MẶT BẰNG' : 'DỮ LIỆU © OPENSTREETMAP CONTRIBUTORS · NHÀ: GOOGLE OPEN BUILDINGS';
     const { ctx, canvas } = this, L = this.L = new Labels(ctx, canvas.width, canvas.height);
     L.block(canvas.width - 32, 44, 34, 46); L.block(90, canvas.height - 28, 100, 34);      // north arrow and the notes in the corner
     if (shown === 'campus') this.drawCampus(players, me); else if (shown === 'near') this.drawNear(players, me, mine); else this.drawAll(players, me);

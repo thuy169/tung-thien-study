@@ -13,16 +13,17 @@ const tex = (c, repeat = true) => { const t = new THREE.CanvasTexture(c); t.colo
 function noise(n, seed) { const g = Float32Array.from({ length: n * n }, (_, i) => hash(i, seed, 5)), s = (t) => t * t * (3 - 2 * t); return (u, v) => { const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), a = s(x - i), b = s(y - j), G = (p, q) => g[((q % n) + n) % n * n + ((p % n) + n) % n]; return (G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b; }; }
 function pixels(size, fn) { const c = canvas(size), g = c.getContext('2d'), im = g.createImageData(size, size), d = im.data; for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const o = fn(x / size, y / size, x, y), i = (y * size + x) * 4; d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; d[i + 3] = 255; } g.putImageData(im, 0, 0); return c; }
 
-/** Old town asphalt (6 m): even grey, faint patches and cracks. */
+/** Old town asphalt (6 m): sun-bleached grey-brown (the sky adds the blue), dusty patches, faint cracks. Its mean colour is TAR (linear): whatever else is painted on this picture divides by it. */
+export const TAR = [0.25, 0.223, 0.186];
 export function asphaltMap() {
-  const a = noise(5, 1), b = noise(17, 2), f = noise(128, 3), c = pixels(512, (u, v, x, y) => { const k = 128 + (a(u, v) - 0.5) * 20 + (b(u, v) - 0.5) * 12 + (f(u, v) - 0.5) * 20 + (hash(x, y) - 0.5) * 12; return [k, k, k * 0.985]; }), g = c.getContext('2d');
-  g.strokeStyle = 'rgba(70,70,70,0.16)'; g.lineWidth = 1; for (let i = 0; i < 3; i++) { let x = 60 + hash(i, 1) * 390, y = 60 + hash(i, 2) * 390; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (hash(i, k, 3) - 0.5) * 46; y += (hash(i, k, 4) - 0.35) * 34; g.lineTo(x, y); } g.stroke(); }
-  g.fillStyle = 'rgba(70,70,70,0.12)'; g.fillRect(300, 90, 120, 80); return tex(c);
+  const a = noise(5, 1), b = noise(17, 2), f = noise(128, 3), c = pixels(512, (u, v, x, y) => { const k = 128 + (a(u, v) - 0.5) * 20 + (b(u, v) - 0.5) * 12 + (f(u, v) - 0.5) * 20 + (hash(x, y) - 0.5) * 12; const d = Math.max(0, a(v, u) * 0.6 + b(v, u) * 0.4 - 0.5) * 34; return [k * 1.04 + 2 + d, k * 0.995 + 1 + d * 0.86, k * 0.925 + d * 0.64]; }), g = c.getContext('2d');
+  g.strokeStyle = 'rgba(70,66,60,0.16)'; g.lineWidth = 1; for (let i = 0; i < 3; i++) { let x = 60 + hash(i, 1) * 390, y = 60 + hash(i, 2) * 390; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (hash(i, k, 3) - 0.5) * 46; y += (hash(i, k, 4) - 0.35) * 34; g.lineTo(x, y); } g.stroke(); }
+  g.fillStyle = 'rgba(70,66,60,0.10)'; g.fillRect(300, 90, 120, 80); return tex(c);
 }
-/** Pavement (3 m): cement tiles 37 cm, grey with rows of dull red, dirty joints. */
-export function pavementMap() {
+/** Pavement (3 m): cement tiles 37 cm, dirty joints. Old: a weathered grey, every fourth tile once was red. chequer: the red and white pattern still strong, only where a street really has it (pv 'checker'). */
+export function pavementMap(chequer = false) {
   const a = noise(6, 4), f = noise(64, 5);
-  return tex(pixels(512, (u, v, x, y) => { const N = 8, i = Math.floor(u * N), j = Math.floor(v * N), tu = u * N - i, tv = v * N - j, m = Math.min(tu, 1 - tu, tv, 1 - tv), red = (i + j) % 4 === 0, k = 0.9 + hash(i, j, 6) * 0.1 + (a(u, v) - 0.5) * 0.16 + (f(u, v) - 0.5) * 0.08 + (hash(x, y) - 0.5) * 0.06, base = red ? [168, 118, 100] : [176, 173, 164]; return m < 0.025 ? [112, 108, 98] : base.map(c => c * k * (m < 0.06 ? 0.94 : 1)); }));
+  return tex(pixels(512, (u, v, x, y) => { const N = 8, i = Math.floor(u * N), j = Math.floor(v * N), tu = u * N - i, tv = v * N - j, m = Math.min(tu, 1 - tu, tv, 1 - tv), red = (i + j) % 4 === 0, k = 0.9 + hash(i, j, 6) * 0.1 + (a(u, v) - 0.5) * 0.16 + (f(u, v) - 0.5) * 0.08 + (hash(x, y) - 0.5) * 0.06, base = chequer ? red ? [168, 118, 100] : [176, 173, 164] : red ? [159, 143, 129] : hash(i, j, 8) < 0.3 ? [158, 153, 141] : [167, 162, 150]; return m < 0.025 ? [112, 108, 98] : base.map(c => c * k * (m < 0.06 ? 0.94 : 1)); }));
 }
 /** Cement yard round the houses (4 m): slabs with joints, stains, moss. */
 export function cementMap() {
@@ -43,6 +44,16 @@ export function earthMap() {
   for (let i = 0; i < 90; i++) { g.fillStyle = ['rgba(120,84,44,0.7)', 'rgba(158,122,62,0.65)', 'rgba(92,70,44,0.7)'][i % 3]; g.beginPath(); g.ellipse(hash(i, 39) * 512, hash(i, 40) * 512, 5, 2.4, hash(i, 41) * 3, 0, 7); g.fill(); }
   return tex(c);
 }
+
+/** Open ground (7 m) as it is in the plain: short grass, green and yellowish in patches, bare spots, bits of straw. openland.js gives it its tint from place to place; its mean colour is LAND (linear). */
+export const LAND = [0.141, 0.137, 0.062]; let GROUND = null;
+export function groundMap() {
+  const a = noise(5, 41), b = noise(17, 42), d = noise(43, 44), f = noise(128, 43), clamp = (v) => Math.max(0, Math.min(1, v)), c = pixels(512, (u, v, x, y) => { const s = a(u, v) * 0.45 + b(u, v) * 0.35 + d(u, v) * 0.2, q = clamp((s - 0.34) * 3.1), e = clamp((b(v, u) * 0.6 + d(v, u) * 0.4 - 0.6) * 5) * 0.75, k = 0.8 + (f(u, v) - 0.5) * 0.34 + d(u, v) * 0.2 + (hash(x, y) - 0.5) * 0.2, o = [91 + 36 * q, 105 + 14 * q, 56 + 22 * q]; return [(o[0] + (142 - o[0]) * e) * k, (o[1] + (120 - o[1]) * e) * k, (o[2] + (90 - o[2]) * e) * k]; }), g = c.getContext('2d');
+  for (let i = 0; i < 5200; i++) { const x = hash(i, 45) * 512, y = hash(i, 46) * 512, w = hash(i, 47) * 6.28, l = 3 + hash(i, 48) * 6, q = hash(i, 49); g.strokeStyle = q < 0.4 ? `rgba(58,74,34,${0.25 + q * 0.5})` : q < 0.78 ? `rgba(${120 + q * 40},${132 + q * 24},72,0.42)` : 'rgba(176,160,112,0.42)'; g.lineWidth = 1 + q; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(w) * l, y + Math.sin(w) * l); g.stroke(); }
+  return tex(c);
+}
+/** One material for all the ground outside the school. */
+export function groundMaterial() { return GROUND ||= new THREE.MeshStandardMaterial({ map: groundMap(), vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6, name: 'townGround' }); }
 
 // ------------------------------------------------------------------ trees
 let LEAF = null;
@@ -93,7 +104,7 @@ function card(o, P, d, roll, w, h, box, fn, flip = false) {
 /** A leafy mass: dark leaves inside, lighter ones on its uneven surface, brightest on top. A third of the outer cards and all inner ones come first in the
  *  tree: that part alone throws the shadow. */
 function mass(out, c, r, n, size, sheet, lo, hi, seed, core = 0.74) {
-  const m = FINE ? Math.round(n * 1.5) : Math.max(4, Math.round(n * 0.42)), S = size * (FINE ? 0.86 : 1.36), inner = core ? Math.round(m * 0.3) : 0, A = new Leaves(), B = out.more ||= new Leaves(), H = (i, k) => hash(i, seed, k);
+  const m = FINE ? Math.round(n * 1.3) : Math.max(4, Math.round(n * 0.42)), S = size * (FINE ? 0.86 : 1.36), inner = core ? Math.round(m * 0.3) : 0, A = new Leaves(), B = out.more ||= new Leaves(), H = (i, k) => hash(i, seed, k);
   for (let i = 0; i < inner + m; i++) {
     const deep = i < inner, k = deep ? i : i - inner, y = 1 - 2 * (k + 0.5) / (deep ? inner : m), a = k * 2.39996 + seed * (deep ? 2.3 : 1), w = Math.sqrt(1 - y * y), d = [Math.cos(a) * w, y, Math.sin(a) * w], lump = deep ? 1 : 0.92 + 0.2 * Math.sin(d[0] * 3.3 + seed * 1.3) * Math.cos(d[2] * 2.9 + d[1] * 2.2 + seed), at = (deep ? 0.3 + H(i, 11) * 0.2 : 0.64 + H(i, 12) * 0.3) * lump, P = [0, 1, 2].map(j => c[j] + d[j] * r[j] * at);
     const loose = !deep && i % 5 < 2 ? 1.5 : 0.62, dir = unit([d[0] / r[0] * r[1] + (H(i, 13) - 0.5) * 2 * loose, d[1] + (H(i, 14) - 0.5) * 2 * loose, d[2] / r[2] * r[1] + (H(i, 15) - 0.5) * 2 * loose]), s = S * (deep ? 1.2 : 0.8 + H(i, 16) * 0.42), tone = 0.88 + H(i, 17) * 0.24, hue = (H(i, 18) - 0.5) * 0.12;
@@ -118,20 +129,29 @@ function frond(o, P, a, len, w, up, sag, box, col, fold = 0.25, n = 5) {
 const HEART = [0.055, 0.125, 0.035];      // paint of a solid core: nearly black green
 const G1 = [0.36, 0.45, 0.27], G2 = [0.86, 1, 0.68];
 const around = (n, fn, turn = 0) => { for (let i = 0; i < n; i++) fn(i, i / n * Math.PI * 2 + turn); };
+/** The heart of a crown: a lumpy dark ball. It is drawn before the leaves of its tree, so that the cards on the far side are hidden and cost nothing; it also closes the gaps through which one would see the sky. */
+const heart = (c, r, lo, seed) => { const g = new THREE.SphereGeometry(1, FINE ? 10 : 7, FINE ? 7 : 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = 1 + 0.13 * Math.sin(x * 4.1 + seed) * Math.cos(z * 3.7 + y * 2.9 + seed * 1.7); p.setXYZ(i, x * q, y * q, z * q); } g.computeVertexNormals(); g.scale(...r); g.translate(...c); return paint(g, SHEET.skin, 0.15, (x, y) => lo.map((v, i) => v * [0.3, 0.42, 0.17][i] * (0.22 + Math.max(0, Math.min(1, (y - c[1]) / r[1] * 0.5 + 0.5)) * 1.05))); };
 /** Several masses that make one billowing crown: one in the middle and n lobes round it. */
-function crown(o, y, R, h, n, k, size, sheet, lo, hi, seed, core) { mass(o, [0, y + h * 0.2, 0], [R * 0.76, h * 0.8, R * 0.76], k * 2, size, sheet, lo, hi, seed, core); around(n, (i, a) => { const q = R * (0.5 + hash(i, seed, 2) * 0.12), u = R * (0.46 + hash(i, seed, 3) * 0.1); mass(o, [Math.cos(a) * q, y + (hash(i, seed, 4) - 0.62) * h * 0.62, Math.sin(a) * q], [u, h * (0.44 + hash(i, seed, 5) * 0.1), u], k, size, sheet, lo, hi, seed + 3 + i, core); }, seed); }
+function crown(o, y, R, h, n, k, size, sheet, lo, hi, seed, core = 0) { o.push(heart([0, y + h * 0.1, 0], [R * 0.64, h * 0.47, R * 0.64], lo, seed)); mass(o, [0, y + h * 0.2, 0], [R * 0.76, h * 0.8, R * 0.76], k * 2, size, sheet, lo, hi, seed, core); around(n, (i, a) => { const q = R * (0.5 + hash(i, seed, 2) * 0.12), u = R * (0.46 + hash(i, seed, 3) * 0.1); mass(o, [Math.cos(a) * q, y + (hash(i, seed, 4) - 0.62) * h * 0.62, Math.sin(a) * q], [u, h * (0.44 + hash(i, seed, 5) * 0.1), u], k, size, sheet, lo, hi, seed + 3 + i, core); }, seed); }
+/** Several short palms on one spot: [foot x, z, head x, z, height] each. */
+const cluster = (o, stems, seed) => { const L = new Leaves(); stems.forEach(([x, z, X, Z, H], s) => { o.push(tube([[x, 0, z], [x + (X - x) * 0.1, 0.22, z + (Z - z) * 0.1], [x + (X - x) * 0.55, H * 0.6, z + (Z - z) * 0.55], [X, H, Z]], [0.15, 0.105, 0.085, 0.075], [0.4, 0.36, 0.28], FINE ? 7 : 4, 0, SHEET.skin, 0.15), tube([[X, H - 0.05, Z], [X, H + 0.42, Z]], [0.085, 0.05], [0.34, 0.44, 0.2], FINE ? 6 : 3, 0, SHEET.skin, 0.15)); const m = 15; for (let i = 0; i < m; i++) { const a = i * 2.39996 + s * 1.1 + seed, t = i / m, c = 0.8 + hash(i, s, seed) * 0.36; frond(L, [X + Math.cos(a) * 0.05, H + 0.3 + t * 0.14, Z + Math.sin(a) * 0.05], a, 1.95 - t * 0.35 - s * 0.12, 0.74, 0.42 + t * 1.75, 1.18 - t * 0.1, SHEET.frond, [0.6 * c, 0.82 * c, 0.44 * c], 0.46, 5); } }); o.push(L.build()); };
+/** A clipped bush: a dark ball inside, leaves on its skin. x, z = half widths, y = its middle, h = half height. */
+const ball = (o, x, y, z, h, lo, hi, n, size, seed) => { const g = new THREE.SphereGeometry(1, 8, 6); g.scale(x * 0.66, h * 0.72, z * 0.66); g.translate(0, y, 0); o.push(paint(g, SHEET.skin, 0.15, (X, Y) => lo.map((v, i) => v * [0.26, 0.38, 0.14][i] * (0.55 + Math.max(0, Y - y + h) / h * 0.75)))); mass(o, [0, y, 0], [x * 1.04, h * 1.04, z * 1.04], n, size, SHEET.broad, lo, hi, seed, 0); };
+/** Papery flowers over a leafy mass, pink to crimson. */
+const blossom = (o, c, r, n, size, seed) => { const L = o.more ||= new Leaves(), m = FINE ? n : Math.round(n * 0.55); for (let i = 0; i < m; i++) { const y = 1 - 1.45 * (i + 0.5) / m, a = i * 2.39996 + seed, w = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.cos(a) * w, y, Math.sin(a) * w], at = 0.84 + hash(i, seed) * 0.16, s = size * (FINE ? 1 : 1.4) * (0.75 + hash(i, seed, 2) * 0.5), k = 0.8 + hash(i, seed, 3) * 0.5; card(L, d.map((v, j) => c[j] + v * r[j] * at), unit([d[0], d[1] + 0.3, d[2]]), hash(i, seed, 4) * 6.28, s, s, SHEET.big, () => [[3.3 * k, 0.24 * k, 2.1 * k], unit([d[0], d[1] + 0.4, d[2]])]); } };
 const winter = () => { const m = month(); return m >= 11 || m <= 1; };
 const KINDS = {
   // xà cừ: tall trunk, full round crown
   xacu: (o) => { o.push(limb([0, 0, 0], [0.06, 3.7, 0.02], 0.26, 0.18, ASH, 8)); around(5, (i, a) => o.push(limb([0.05, 2.9 + i * 0.16, 0.02], [Math.cos(a) * 1.7, 5.2 + (i % 2) * 0.4, Math.sin(a) * 1.7], 0.11, 0.04, ASH, 5)), 0.4); crown(o, 5.95, 3.05, 2.2, 6, 16, 1.62, SHEET.broad, G1, G2, 1); },
   sau: (o) => { o.push(limb([0, 0, 0], [0.03, 3.1, 0], 0.22, 0.15, BARK, 8)); around(4, (i, a) => o.push(limb([0.03, 2.5 + i * 0.15, 0], [Math.cos(a) * 1.25, 4.4 + (i % 2) * 0.5, Math.sin(a) * 1.25], 0.1, 0.04, BARK, 5)), 0.5); crown(o, 5, 2.3, 2.45, 4, 19, 1.5, SHEET.broad, [0.28, 0.4, 0.24], [0.7, 0.92, 0.58], 4); },
-  // bàng: flat storeys of branches, large leaves that turn red in winter
-  bang: (o) => {
-    const red = winter(), hi = red ? (t) => t < 0.36 ? [1.75, 0.34, 0.26] : t < 0.62 ? [1.5, 0.72, 0.3] : [0.84, 0.94, 0.5] : [0.96, 1.08, 0.62], lo = red ? [0.6, 0.34, 0.2] : [0.36, 0.48, 0.25]; o.push(limb([0, 0, 0], [0.05, 6.3, 0], 0.2, 0.06, ASH, 8));
+  // bàng: flat storeys of branches, large leaves; green all year (bangdo: the one whose leaves turn red in winter, only where somebody saw it)
+  bangdo: (o) => KINDS.bang(o, winter()),
+  bang: (o, red = false) => {
+    const hi = red ? (t) => t < 0.36 ? [1.75, 0.34, 0.26] : t < 0.62 ? [1.5, 0.72, 0.3] : [0.84, 0.94, 0.5] : [0.96, 1.08, 0.62], lo = red ? [0.6, 0.34, 0.2] : [0.36, 0.48, 0.25]; o.push(limb([0, 0, 0], [0.05, 6.3, 0], 0.2, 0.06, ASH, 8));
     [[2.9, 2.75], [4.4, 2.25], [5.8, 1.5]].forEach(([y, r], j) => { around(5, (i, a) => o.push(limb([0.03, y - 0.42, 0], [Math.cos(a) * r * 0.82, y - 0.12, Math.sin(a) * r * 0.82], 0.065, 0.02, ASH, 4)), j); tier(o, [0, y + 0.1, 0], r * 0.94, 34 - j * 8, 1.12, SHEET.big, lo, hi, 5 + j, 0.05); tier(o, [0, y - 0.02, 0], r * 0.8, 12 - j * 2, 1.1, SHEET.broad, lo.map(v => v * 0.8), red ? [0.9, 0.5, 0.28] : [0.72, 0.86, 0.46], 15 + j, 0.02); });
   },
-  // phượng: forked low, wide feathery umbrella; red flowers in May and June
-  phuong: (o) => { o.push(limb([0, 0, 0], [0.12, 2, 0.05], 0.23, 0.16, ASH, 8)); around(5, (i, a) => o.push(limb([0.12, 1.85, 0.05], [Math.cos(a) * 1.1, 3.3, Math.sin(a) * 1.1], 0.11, 0.07, ASH, 5), limb([Math.cos(a) * 1.1, 3.3, Math.sin(a) * 1.1], [Math.cos(a + 0.2) * 2.5, 4.4, Math.sin(a + 0.2) * 2.5], 0.07, 0.025, ASH, 4))); const lo = [0.42, 0.54, 0.32], hi = [0.98, 1.14, 0.7]; tier(o, [0, 5.15, 0], 2.1, 16, 1.9, SHEET.feather, lo, hi, 8, 0.2); tier(o, [0, 4.75, 0], 3.35, 30, 1.95, SHEET.feather, lo, hi, 9, 0.2); tier(o, [0, 4.3, 0], 3, 16, 1.7, SHEET.feather, [0.3, 0.4, 0.24], [0.6, 0.74, 0.44], 10, 0.14); const m = month(); if (m === 5 || m === 6) tier(o, [0, 5.3, 0], 3.1, 30, 0.95, SHEET.broad, [2.2, 0.16, 0.14], [4.4, 0.3, 0.26], 12, 0.25); },
+  // phượng: forked low, wide feathery umbrella; red flowers from May to July
+  phuong: (o) => { o.push(limb([0, 0, 0], [0.12, 2, 0.05], 0.23, 0.16, ASH, 8)); around(5, (i, a) => o.push(limb([0.12, 1.85, 0.05], [Math.cos(a) * 1.1, 3.3, Math.sin(a) * 1.1], 0.11, 0.07, ASH, 5), limb([Math.cos(a) * 1.1, 3.3, Math.sin(a) * 1.1], [Math.cos(a + 0.2) * 2.5, 4.4, Math.sin(a + 0.2) * 2.5], 0.07, 0.025, ASH, 4))); const lo = [0.42, 0.54, 0.32], hi = [0.98, 1.14, 0.7]; tier(o, [0, 5.15, 0], 2.1, 16, 1.9, SHEET.feather, lo, hi, 8, 0.2); tier(o, [0, 4.75, 0], 3.35, 30, 1.95, SHEET.feather, lo, hi, 9, 0.2); tier(o, [0, 4.3, 0], 3, 16, 1.7, SHEET.feather, [0.3, 0.4, 0.24], [0.6, 0.74, 0.44], 10, 0.14); const m = month(); if (m >= 5 && m <= 7) tier(o, [0, 5.3, 0], 3.1, m === 7 ? 14 : 30, 0.95, SHEET.broad, [2.2, 0.16, 0.14], [4.4, 0.3, 0.26], 12, 0.25); },
   // đa: many stems, hanging roots, a very wide heavy crown
   da: (o) => {
     const B = [0.29, 0.25, 0.21]; o.push(limb([0, 0, 0], [0.1, 3.3, 0], 0.52, 0.36, B, 9)); around(7, (i, a) => { const r = 0.62 + hash(i, 3) * 0.3; o.push(limb([Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a) * 0.34, 3.1, Math.sin(a) * 0.34], 0.17, 0.12, B, 5)); }); around(6, (i, a) => o.push(limb([Math.cos(a) * 0.2, 2.7 + (i % 3) * 0.2, Math.sin(a) * 0.2], [Math.cos(a) * 3, 5.1 + (i % 2) * 0.5, Math.sin(a) * 3], 0.21, 0.06, B, 5)), 0.3);
@@ -158,8 +178,32 @@ const KINDS = {
   nhan: (o) => { o.push(limb([0, 0, 0], [0.12, 1.25, 0.08], 0.2, 0.16, BARK, 8)); around(4, (i, a) => o.push(limb([0.12, 1.1, 0.08], [Math.cos(a) * 1.5, 2.7 + (i % 2) * 0.4, Math.sin(a) * 1.5], 0.11, 0.04, BARK, 5)), 0.7); crown(o, 3.15, 2.7, 1.75, 6, 17, 1.35, SHEET.broad, [0.26, 0.35, 0.18], [0.76, 0.86, 0.46], 31); },
   // vải: lower still, a dark dome with coppery young shoots
   vai: (o) => { o.push(limb([0, 0, 0], [-0.08, 0.85, 0.05], 0.19, 0.16, ASH, 8)); around(5, (i, a) => o.push(limb([-0.08, 0.75, 0.05], [Math.cos(a) * 1.6, 2 + (i % 2) * 0.4, Math.sin(a) * 1.6], 0.1, 0.035, ASH, 5))); crown(o, 2.4, 2.85, 1.5, 6, 17, 1.3, SHEET.broad, [0.2, 0.3, 0.17], [0.6, 0.76, 0.42], 41); mass(o, [0, 2.6, 0], [2.7, 1.55, 2.7], 7, 0.75, SHEET.broad, [0.6, 0.4, 0.26], [1.1, 0.72, 0.42], 52, 0); },
+  // mít: a stout trunk, a dense dark oval crown, a few of the big fruits hanging at the trunk
+  mit: (o) => { o.push(limb([0, 0, 0], [0.05, 2.1, 0.02], 0.19, 0.14, ASH, 8)); around(4, (i, a) => o.push(limb([0.05, 1.7 + i * 0.2, 0.02], [Math.cos(a) * 0.95, 3.4 + (i % 2) * 0.4, Math.sin(a) * 0.95], 0.08, 0.03, ASH, 4)), 0.3); crown(o, 4.1, 2.05, 2.35, 5, 16, 1.25, SHEET.broad, [0.19, 0.29, 0.15], [0.56, 0.74, 0.36], 151); if (FINE) for (const [a, y, s] of [[0.6, 1.5, 1], [2.9, 1.85, 0.8], [4.6, 1.2, 0.65]]) { const g = new THREE.IcosahedronGeometry(0.17 * s, 1); g.scale(0.85, 1.35, 0.85); g.translate(0.03 + Math.cos(a) * 0.28, y, Math.sin(a) * 0.28); o.push(paint(g, SHEET.bark, 0.1, () => [0.42, 0.44, 0.16])); } },
+  // xoài: short trunk, wide even dome of long hanging leaves, the young ones pale and reddish
+  xoai: (o) => { o.push(limb([0, 0, 0], [0.06, 1.7, 0.03], 0.22, 0.17, BARK, 8)); around(5, (i, a) => o.push(limb([0.06, 1.5, 0.03], [Math.cos(a) * 1.45, 3.2 + (i % 2) * 0.4, Math.sin(a) * 1.45], 0.11, 0.035, BARK, 4)), 0.2); crown(o, 3.95, 2.85, 2.05, 6, 16, 1.4, SHEET.blade, [0.2, 0.3, 0.16], [0.62, 0.8, 0.4], 161); mass(o, [0, 4.35, 0], [2.6, 1.95, 2.6], 7, 0.85, SHEET.blade, [0.5, 0.42, 0.22], [1.05, 0.86, 0.44], 163, 0); },
   // muồng: a street tree with a light, open crown of fine feathers
   muong: (o) => { o.push(limb([0, 0, 0], [0.06, 3, 0.04], 0.17, 0.12, ASH, 7)); around(5, (i, a) => o.push(limb([0.06, 2.5 + i * 0.12, 0.04], [Math.cos(a) * 1.6, 4.7 + (i % 2) * 0.5, Math.sin(a) * 1.6], 0.08, 0.025, ASH, 4)), 0.2); const lo = [0.5, 0.6, 0.34], hi = [1.12, 1.24, 0.72]; around(5, (i, a) => mass(o, [Math.cos(a) * 1.35, 4.7 + (i % 2) * 0.5, Math.sin(a) * 1.35], [1.15, 0.85, 1.15], 11, 1.45, SHEET.feather, lo, hi, 21 + i, 0), 0.2); mass(o, [0, 5.6, 0], [1.6, 0.95, 1.6], 18, 1.5, SHEET.feather, lo, hi, 27, 0); },
+  // muồng hoàng yến: the same light crown, yellow bunches hanging from it; full in May to July, a few of them the whole year
+  hoangyen: (o) => {
+    KINDS.muong(o); const m = month(), n = m >= 5 && m <= 7 ? 46 : m === 4 || m === 8 ? 30 : 22, L = o.more; for (let i = 0; i < (FINE ? n : n >> 1); i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.6) / n), r = 0.5 + q * 1.95, y = 5.5 - q * q * 1.35 + (hash(i, 63) - 0.5) * 0.5, w = 0.32 * (FINE ? 1 : 1.5), h = 0.5 + hash(i, 64) * 0.5, k = 0.85 + hash(i, 65) * 0.3; for (const t of FINE ? [0, 1.57] : [0]) card(L, [Math.cos(a) * r, y - h * 0.35, Math.sin(a) * r], [Math.cos(a + t), 0, Math.sin(a + t)], 0, w, h, [SHEET.frond[0], SHEET.frond[1] + 0.25, 0.125, -0.25], () => [[4.1 * k, 2.35 * k, 0.32], unit([Math.cos(a) * 0.5, 0.8, Math.sin(a) * 0.5])]); }
+  },
+  // keo: slender stems in rows beside country roads, a narrow open crown of sickle leaves
+  keo: (o) => { const lean = 0.35; o.push(limb([0, 0, 0], [lean * 0.5, 3.3, 0.1], 0.125, 0.09, ASH, 7), limb([lean * 0.5, 3.3, 0.1], [lean, 7.4, 0.05], 0.09, 0.03, ASH, 5)); around(5, (i, a) => o.push(limb([lean * (0.4 + i * 0.08), 2.7 + i * 0.75, 0.08], [lean * 0.7 + Math.cos(a) * 0.95, 3.7 + i * 0.85, Math.sin(a) * 0.95], 0.045, 0.015, ASH, 4)), 0.6); const lo = [0.36, 0.43, 0.24], hi = [0.84, 0.95, 0.52]; [[3.7, 1.15, 0.9, 11], [5, 1.4, 1.1, 15], [6.4, 1.2, 1.15, 13], [7.6, 0.7, 0.9, 7]].forEach(([y, r, h, n], i) => mass(o, [lean * (0.5 + i * 0.17), y, (i % 2 - 0.5) * 0.4], [r, h, r], n, 1.15, SHEET.blade, lo, hi, 91 + i, i % 2 ? 0 : 0.7)); },
+  // bách tán: a straight stem with storeys of level branches, narrower and narrower towards the top
+  bachtan: (o) => { const L = new Leaves(), H = 8.2, C = [0.42, 0.56, 0.36]; o.push(limb([0, 0, 0], [0, H, 0], 0.15, 0.03, BARK, 7)); for (let j = 0; j < 11; j++) { const t = j / 10, y = 1.7 + t * (H - 1.9), r = 1.95 * (1 - t) ** 0.8 + 0.16, n = t > 0.8 ? 5 : 7; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + j * 0.5, q = (0.8 + hash(i, j, 66) * 0.35) * (0.8 + t * 0.35); frond(L, [0, y, 0], a, r * (0.92 + hash(j, i, 67) * 0.16), 0.52 * (1 - t * 0.35), 0.02, -0.22, SHEET.frond, C.map(v => v * q), 0.1, 4); } } o.push(L.build()); },
+  // cọ / cau lùn of the medians: a cluster of short ringed stems, broad arching feather crowns that spread over each other
+  co: (o) => cluster(o, [[0, 0, 0.12, 0.05, 2.95], [0.34, 0.26, 0.42, 0.3, 2.3], [-0.3, 0.3, -0.48, 0.34, 1.75]], 5), co2: (o) => cluster(o, [[-0.16, 0, -0.36, 0.06, 2.75], [0.2, 0.1, 0.5, 0.2, 2.15]], 9),
+  // cau cảnh: a dense clump of thin yellow-green canes, as in front gardens
+  cauvang: (o) => { const L = new Leaves(); for (let i = 0; i < 6; i++) { const a = i * 2.39996, r = 0.13 * Math.sqrt(i), H = 0.8 + hash(i, 68) * 0.9, b = 0.2 + r, P = [Math.cos(a) * b * 1.5, H, Math.sin(a) * b * 1.5]; o.push(tube([[Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a) * b * 1.1, H * 0.6, Math.sin(a) * b * 1.1], P], [0.045, 0.036, 0.03], [0.5, 0.52, 0.22], FINE ? 5 : 3, 0, SHEET.skin, 0.15)); for (let j = 0; j < 6; j++) { const e = j * 1.05 + a, k = 0.85 + hash(i, j, 69) * 0.3; frond(L, P, e, 1.05 + hash(j, i, 70) * 0.35, 0.5, 1.5, 1.0, SHEET.frond, [1.0 * k, 1.08 * k, 0.5 * k], 0.3, 4); } } o.push(L.build()); },
+  // vạn tuế: a stout foot and a rosette of stiff dark fronds
+  vantue: (o) => { const L = new Leaves(); o.push(tube([[0, 0, 0], [0, 0.2, 0], [0, 0.42, 0]], [0.16, 0.19, 0.12], [0.2, 0.16, 0.12], 7)); for (let i = 0; i < 26; i++) { const a = i * 2.39996, t = i / 26, k = 0.72 + hash(i, 72) * 0.4; frond(L, [Math.cos(a) * 0.05, 0.4 + t * 0.06, Math.sin(a) * 0.05], a, 1.02 - t * 0.2, 0.3, 0.35 + t * 1.7, 0.75 + t * 0.35, SHEET.frond, [0.5 * k, 0.72 * k, 0.4 * k], 0.3, 4); } o.push(L.build()); },
+  // clipped round bush · flowering bush · wild scrub · bougainvillea hanging over a wall 2 m high
+  buitron: (o) => ball(o, 0.5, 0.56, 0.5, 0.5, [0.2, 0.3, 0.13], [0.66, 0.88, 0.42], 46, 0.3, 101), buihoa: (o) => { ball(o, 0.46, 0.44, 0.46, 0.46, [0.24, 0.32, 0.15], [0.78, 0.92, 0.46], 17, 0.4, 111); blossom(o, [0, 0.5, 0], [0.5, 0.46, 0.5], 34, 0.17, 112); },
+  bui: (o) => { mass(o, [0, 0.62, 0], [1.25, 0.85, 1.05], 20, 1.0, SHEET.broad, [0.26, 0.34, 0.17], [0.8, 0.92, 0.46], 121, 0.6); mass(o, [0.75, 0.72, 0.35], [0.75, 0.95, 0.7], 9, 0.95, SHEET.blade, [0.36, 0.42, 0.2], [0.98, 1.02, 0.54], 122, 0); mass(o, [-0.8, 0.45, -0.3], [0.7, 0.6, 0.7], 8, 0.8, SHEET.big, [0.26, 0.36, 0.18], [0.72, 0.86, 0.44], 123, 0); },
+  hoagiay: (o) => { mass(o, [0, 1.75, 0], [1.35, 0.85, 0.62], 24, 0.86, SHEET.broad, [0.24, 0.32, 0.15], [0.78, 0.92, 0.46], 131, 0.6); mass(o, [0.2, 0.95, 0.34], [1.05, 0.62, 0.22], 8, 0.8, SHEET.broad, [0.24, 0.32, 0.15], [0.66, 0.8, 0.4], 132, 0); blossom(o, [0, 1.85, 0.05], [1.42, 0.85, 0.7], 84, 0.27, 133); },
+  // a young tree just planted: thin stem, small crown, held by three wooden poles
+  caynon: (o) => { const W = [0.62, 0.5, 0.34]; o.push(limb([0, 0, 0], [0.03, 2.5, 0], 0.045, 0.03, ASH, 5)); around(3, (i, a) => { o.push(limb([Math.cos(a) * 0.62, 0.001, Math.sin(a) * 0.62], [Math.cos(a) * 0.05, 1.75, Math.sin(a) * 0.05], 0.03, 0.026, W, 4)); const b = a + 2.0944; o.push(limb([Math.cos(a) * 0.42, 0.62, Math.sin(a) * 0.42], [Math.cos(b) * 0.42, 0.63, Math.sin(b) * 0.42], 0.02, 0.02, W, 4)); }, 0.3); around(3, (i, a) => o.push(limb([0.03, 2.2, 0], [Math.cos(a) * 0.4, 2.9, Math.sin(a) * 0.4], 0.02, 0.01, ASH, 3))); mass(o, [0.03, 3, 0], [0.62, 0.68, 0.62], 13, 0.68, SHEET.broad, [0.36, 0.46, 0.24], [0.94, 1.04, 0.54], 141, 0); },
   // đu đủ: one bare scarred stem, star-shaped leaves on long stalks, green fruit below them
   dudu: (o) => {
     const H = 2.9, L = new Leaves(), sk = SHEET.skin; o.push(tube([[0, 0, 0], [0.02, 0.2, 0], [0.08, H * 0.55, 0.03], [0.05, H, 0.05]], [0.12, 0.095, 0.075, 0.05], [0.4, 0.39, 0.3], FINE ? 7 : 4, 0, SHEET.skin, 0.15));
@@ -199,6 +243,8 @@ const KINDS = {
   },
 };
 export const STREET_KINDS = ['sau', 'xacu', 'bang', 'phuong', 'sau', 'xacu'];
+/** What stands beside country roads of which nothing is known; plants that need no plainer version of their own and throw no shadow worth drawing; every name data may use. */
+export const LAND_KINDS = ['keo', 'xacu', 'keo', 'muong', 'sau', 'bang'], LOW_KINDS = new Set(['buitron', 'buihoa', 'vantue', 'bui', 'hoagiay']), isKind = (k) => Object.hasOwn(KINDS, k);
 const built = new Map();
 /** The shape of one tree of a kind; fine = false: the plainer one for the middle distance (about a third of the triangles). userData.cast: how much of it, from the start, is enough for its shadow. */
 export function treeGeometry(kind, fine = true) {

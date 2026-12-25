@@ -8,6 +8,7 @@ import { area, turned, boxOf, meet, clip, without, along, wrap, triangles } from
 import { PLANT, TILE, EARTH, plantMaterial, fieldMaterial, maizeRows, across } from './crops.js';
 import { floodLand, HUE } from './water.js';
 import { month } from './season.js';
+import { plan } from './openland.js';
 
 /** The state of the fields: main crop with its height; the share of plots with vegetables and with maize; of flooded ones how many still wait for the seedlings (0.5 = half of them, 0.25 = every seventh). */
 export function harvest(d = new Date()) {
@@ -23,7 +24,7 @@ const flat = (M, p, y, uv, col) => { const V = (q) => M.vert([q[0], y, q[1]], [0
 /** Everything a field must not lie on, sorted into squares of 40 m: streets with a verge, houses with their yards, woods, parks, water, squares. */
 function taken(town, box) {
   const list = [], add = (o, house = 0) => { if (o) { o.house = house; list.push(o); } }, any = (r) => { for (const p of triangles(r)) add({ p, box: boxOf(p) }); }, m = (r) => r.map(p => [p[0] / 10, p[1] / 10]);
-  for (const r of town.lines || town.roads) for (const q of along(r.p, r.w + (r.k !== 'r' ? 1 : r.w >= 5 ? 6 : 2))) add(q);
+  for (const r of town.streets || town.roads) for (const q of along(r.p, r.w + (r.k !== 'r' ? 1 : r.w >= 5 ? 6 : r.w0 >= 5 ? 4.4 : 2))) add(q); for (const r of town.streets || town.roads) for (let i = 1; i + 1 < r.p.length; i++) { const [a, b, c] = [r.p[i - 1], r.p[i], r.p[i + 1]], ux = b[0] - a[0], uz = b[1] - a[1], vx = c[0] - b[0], vz = c[1] - b[1]; if (Math.abs(ux * vz - uz * vx) < 0.45 * Math.hypot(ux, uz) * Math.hypot(vx, vz)) continue; const h = r.w / 2 + 1, p = turned([[b[0] - h, b[1] - h], [b[0] + h, b[1] - h], [b[0] + h, b[1] + h], [b[0] - h, b[1] + h]]); add({ p, box: boxOf(p) }); }      // (the outer corner of a sharp bend)
   for (const h of town.houses) add(wrap(h.r, h.vil ? 2 : h.v ? 3 : 4.4), 1);
   for (const g of town.green) if (g.k !== 'f' && g.r.length > 2) any(g.r); for (const r of [...town.plaza, ...(town.data.pave || []).map(m), ...(town.data.bare || []).map(m), ...(town.data.lm || []).flatMap(l => l[7].map(m))]) if (r.length > 2) any(r);
   for (const r of town.water) { any(r); for (const q of along([...r, r[0], r[1]], 7)) add(q); }
@@ -54,8 +55,8 @@ export function* fieldSteps(town, ctx) {
   yield; yield* lay(town, ctx);
 }
 function* lay(town, ctx) {
-  const rc = town.cfg.rect, F = town.green.filter(g => g.k === 'f' && g.r.length > 2).map(g => ({ r: turned(g.r), box: boxOf(g.r) })); if (!F.length) return;
-  const S = harvest(), near = taken(town, [rc[0], rc[2], rc[1], rc[3]]), meshes = [], main = new Mesher(), greens = new Mesher(), P = new Mesher(), wat = new Mesher(), lots = [], id = hash(rc[0], rc[2], 3) * 997, H = (i, j, k) => hash(i, j + id, k);
+  const rc = town.cfg.rect, F = town.green.filter(g => g.k === 'f' && g.r.length > 2).map(g => ({ r: turned(g.r), box: boxOf(g.r) })), land = plan(town), us = town.data.us || ''; if (!F.length && !us.includes('f')) return;
+  const K0 = [[rc[0], rc[2]], [rc[1], rc[2]], [rc[1], rc[3]], [rc[0], rc[3]]], S = harvest(), near = taken(town, [rc[0], rc[2], rc[1], rc[3]]), meshes = [], main = new Mesher(), greens = new Mesher(), P = new Mesher(), wat = new Mesher(), lots = [], id = hash(rc[0], rc[2], 3) * 997, H = (i, j, k) => hash(i, j + id, k);
   // the plots run along the streets of the cell
   let sx = 0, sz = 0; for (const r of town.roads) if (r.k === 'r' && r.w >= 3.5) for (let i = 0; i + 1 < r.p.length; i++) { const dx = r.p[i + 1][0] - r.p[i][0], dz = r.p[i + 1][1] - r.p[i][1], L = Math.hypot(dx, dz), a = Math.atan2(dz, dx) * 4; sx += Math.cos(a) * L; sz += Math.sin(a) * L; }
   const turn = Math.hypot(sx, sz) > 60 ? Math.atan2(sz, sx) / 4 : (hash(Math.floor(rc[0] / 900), Math.floor(rc[2] / 900), 4) - 0.5) * 0.9, c = Math.cos(turn), s = Math.sin(turn), at = (u, v) => [u * c - v * s, u * s + v * c], K = [[rc[0], rc[2]], [rc[1], rc[2]], [rc[1], rc[3]], [rc[0], rc[3]]].map(([x, z]) => [x * c + z * s, z * c - x * s]), kb = boxOf(K);
@@ -63,7 +64,8 @@ function* lay(town, ctx) {
   const cut = (q) => {
     const b = boxOf(q); if (!meet(b, [rc[0], rc[2], rc[1], rc[3]])) return null; let pieces = [], whole = false;
     for (const f of F) { if (!meet(b, f.box)) continue; let edge = false; for (let i = 0, j = f.r.length - 1; i < f.r.length && !edge; j = i++) { const A = f.r[j], B = f.r[i]; edge = Math.min(A[0], B[0]) < b[2] && Math.max(A[0], B[0]) > b[0] && Math.min(A[1], B[1]) < b[3] && Math.max(A[1], B[1]) > b[1]; } if (!edge) { if (pointInPoly(q[0][0], q[0][1], f.r)) { pieces = [q]; whole = true; break; } } else { const r = clip(f.r, q); if (r.length > 2) pieces.push(...(Math.abs(area(r)) > area(q) * 0.999 ? [q] : triangles(r))); } }
-    if (!pieces.length) return null; const holes = near(b), houses = holes.filter(o => o.house && o.box[0] + o.box[2] > b[0] * 2 && o.box[0] + o.box[2] < b[2] * 2 && o.box[1] + o.box[3] > b[1] * 2 && o.box[1] + o.box[3] < b[3] * 2).length; if (houses > 3 || holes.filter(o => o.site).length > 9) return null;
+    const m = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2]; if (pieces.length && land?.square(...m) === 'g') return null; if (!pieces.length) { if (!land || !land.open(...(town.inB(...m) ? m : q.find(p => town.inB(p[0], p[1])) || m)) || [m, ...q].filter(p => town.inB(p[0], p[1]) ? land.square(p[0], p[1]) === 'f' : land.square(...m) === 'f').length < 4) return null; const r = clip(K0, q); if (r.length < 3) return null; whole = area(r) > area(q) * 0.999; pieces = [whole ? q : turned(r)]; }      // gardens of a village on mapped farmland; land without a word on the map that is taken for fields (landuse.js)
+    const holes = near(b), houses = holes.filter(o => o.house && o.box[0] + o.box[2] > b[0] * 2 && o.box[0] + o.box[2] < b[2] * 2 && o.box[1] + o.box[3] > b[1] * 2 && o.box[1] + o.box[3] < b[3] * 2).length; if (houses > 3 || holes.filter(o => o.site).length > 9) return null;
     const left = without(pieces, holes, 0.6), A = left.reduce((k, p) => k + area(p), 0), rim = b[0] < rc[0] || b[1] < rc[2] || b[2] > rc[1] || b[3] > rc[3]; return A < (rim ? 2 : 14) ? null : { pieces: left, A, whole: whole && left.length === 1 && left[0] === q, holes: holes.length };
   };
   const U = (i) => i * 31 + (H(i, 0, 1) - 0.5) * 9, V = (i, j) => j * 23 + (H(Math.floor(i / 2), j, 2) - 0.5) * 8, wide = (i) => (((i % 4) + 4) % 4 ? 0.4 : 1.7), i0 = Math.floor(kb[0] / 31) - 1, i1 = Math.ceil(kb[2] / 31) + 1, j0 = Math.floor(kb[1] / 23) - 1, j1 = Math.ceil(kb[3] / 23) + 1, first = S.h ? S.h : 0.013;
