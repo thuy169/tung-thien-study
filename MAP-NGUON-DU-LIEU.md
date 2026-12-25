@@ -8,6 +8,7 @@ Quy tắc khi dựng: **ảnh thực tế → OpenStreetMap → đề bài**. Ng
 
 | Lớp | Nguồn | Tệp trong dự án |
 |---|---|---|
+| Vị trí và cỡ nhà ở nơi OpenStreetMap chưa vẽ (khoảng 90.000 căn) | Google Open Buildings (CC BY 4.0 / ODbL), nhận từ ảnh vệ tinh, lấy từ bộ gộp Google + Microsoft + OSM của VIDA (source.coop) ngày 24/12/2026. Bộ này cho biết **chỗ** có nhà và cỡ nhà; số tầng, màu, cửa, mái là **đoán** (đánh dấu `o: 1`). So với 1.432 căn đã khảo sát bằng Street View: thấy được 95 % | `tools/real-houses.mjs` → `client/data/region/` |
 | Đường, nhà, hồ ao, sông, ruộng, công viên, tên gọi | © OpenStreetMap contributors, giấy phép ODbL. Tải bằng Overpass ngày 22/12/2026: 27.153 đối tượng, cộng 302 đối tượng mặt nước ở phía nam vĩ độ 21,0934 (có hồ Đồng Mô, quan hệ 16094562, 13 đảo) | `tools/fetch-osm.js` → `client/data/region/` |
 | Ranh giới phường, xã | OpenStreetMap | `client/data/wards.json` |
 | Độ cao mặt đất và dáng núi phía xa | Bộ dữ liệu công khai "Terrain Tiles" trên AWS, dựng từ SRTM | `tools/fetch-dem.mjs` → `client/data/relief.json` |
@@ -19,7 +20,7 @@ Quy tắc khi dựng: **ảnh thực tế → OpenStreetMap → đề bài**. Ng
 
 | Cây, ruộng, nước, thời tiết | Ruộng, ao, sông, hàng cây lấy vị trí từ OpenStreetMap; loài cây, mùa lúa, màu nước theo ảnh và hiểu biết chung | `client/js/trees.js`, `fields.js`, `water.js`, `weather.js`, `season.js` |
 
-Các bước tạo dữ liệu: `tools/fetch-osm.js` → `tools/bake-region.mjs` → `tools/clear-roads.mjs` → `tools/apply-survey.mjs` → `tools/fill-houses.mjs`. Game chỉ đọc tệp tĩnh, không gọi Overpass khi đang chơi. Tệp tĩnh trong `client/data/region/` chia ô 300 m; tệp thô chia ô 500 m nằm ở `data/osm/`, dung lượng lớn nên không đưa lên GitHub (chạy lại `fetch-osm.js` là có).
+Các bước tạo dữ liệu: `tools/fetch-osm.js` → `tools/bake-region.mjs` → `tools/clear-roads.mjs` → `tools/apply-survey.mjs` → `tools/fill-houses.mjs` → `tools/fix-roads.mjs` → `tools/dike.mjs`. Game chỉ đọc tệp tĩnh, không gọi Overpass khi đang chơi. Tệp tĩnh trong `client/data/region/` chia ô 300 m; tệp thô chia ô 500 m nằm ở `data/osm/`, dung lượng lớn nên không đưa lên GitHub (chạy lại `fetch-osm.js` là có).
 
 ## 2. Hệ tọa độ
 
@@ -91,6 +92,7 @@ Vị trí đo trên ảnh vệ tinh theo lưới mét, gốc 21,1163 ; 105,49545
 | Trường Tùng Thiện cũ | way 951204774–951204778 | Street View, ảnh cổng | Theo mặt bằng |
 | Bến xe Sơn Tây | way 953227382 | Street View | Theo mặt bằng |
 | Cầu Vĩnh Thịnh | way 1380245978 và các đoạn dẫn | – | Theo bản đồ |
+| Đê sông Hồng, đoạn Phú Thịnh – phố Lê Lợi | way 952842165, 1493369406, 1493369404 (`embankment=yes`, một phần mang tên "Đường Đê") | **Không đo được**: chiều cao, mái, dốc, cọc tiêu tự chọn theo dáng đê thường gặp | Dài 1.707 m, trong đó 1.540 m cao 3,4 m; mặt đường 7,5 m hai làn; mái cỏ rộng tới 7,4 m; sáu dốc cho các phố lên đê |
 
 ### Khuôn viên trường mới: bảng số liệu
 
@@ -132,7 +134,7 @@ Hồ Đồng Mô: mặt nước, đảo và đập lấy theo OpenStreetMap. Câ
 
 OpenStreetMap ở đây thiếu nhiều nhà và lệch tới 9 m, nên trong ô 600 × 600 m quanh trường game dùng số đo từ ảnh vệ tinh, đối chiếu với Street View:
 
-- **ĐT 416:** mặt đường nhựa rộng khoảng 6–6,5 m, tim đường lệch tối đa 1,7 m so với OpenStreetMap, không có vỉa hè, không có vạch kẻ. Vỉa hè trước cổng trường và ba vạch sang đường là của game.
+- **ĐT 416:** mặt đường nhựa rộng khoảng 6–6,5 m, tim đường lệch tối đa 1,7 m so với OpenStreetMap, không có vỉa hè, không có vạch kẻ. Vỉa hè trước cổng trường và ba vạch sang đường là của game. Ngoài ô này bản đồ không ghi bề rộng; game từng lấy 11 m, nay cả tuyến 6,5 m như đoạn đã đo (đoạn ngoài ô **chưa đo riêng**).
 - **Ngõ 183:** đường bê tông rộng khoảng 3,6 m ở cạnh trường, vào trong hẹp còn 2,3 m.
 - **Hồ cạnh trường:** đường bờ theo ảnh vệ tinh. Phần phía tây bắc phủ bèo như trong ảnh; bèo thay đổi theo mùa. Đường bờ của OpenStreetMap (way 1584781571) chạy ngang qua đường và nhà nên không dùng.
 - **Đối diện cổng trường:** vườn chuối và cây, không có nhà mặt đường.
@@ -159,6 +161,8 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Đình Mông Phụ, cổng làng | Bên trong đình, câu đối (để trơn), chữ trên cổng (để trống) |
 | Đền Và | Câu đối, dáng rồng, cửa hai gác, bên trong, nhà sau, tường bao, vị trí từng cây; chưa dựng quả đồi |
 | Nhà thờ Sơn Tây | Hai bên hông, phía sau, tượng trong hốc, họa tiết cửa sổ tròn, bên trong |
+| Lối xe quanh Nhà thờ Sơn Lộc | Vòng quanh nhà thờ theo OpenStreetMap (way 951420406); đoạn qua sân trước ra Ngõ 183 là của game |
+| Đê sông Hồng | Chiều cao, độ dốc, cọc tiêu, bề rộng mặt đường; đoạn phía đông phố Lê Lợi và phía tây ngã ba Phú Thịnh vẫn phẳng |
 | Nhà thờ Sơn Lộc | Phía sau, bên trong, dãy nhà có hành lang bên trái, các chiều cao suy từ tỉ lệ trong ảnh |
 | Sân vận động | Cổng và chữ, mặt sau khán đài A, số bậc, màu ghế, khán đài B, đèn |
 | Nhà hát, Nhà Thiếu nhi, Nhà thi đấu, trụ sở UBND, hai tòa nhà ba tầng, ngân hàng – bưu điện | Mặt sau, mặt bên, bên trong; số tầng của tòa ngân hàng theo ảnh xa |
@@ -179,7 +183,7 @@ OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 | Chỗ | Mâu thuẫn | Game làm theo |
 |---|---|---|
 | Cầu Cửa Tiền | Đề bài: cầu dây văng vòm thép không có thật. Ảnh hiện nay: có | Ảnh: giữ cầu, sửa cho giống |
-| Mặt đất | Đề bài: phố bám địa hình. Dữ liệu độ cao: 90 % vùng thấp hơn 34 m, cao nhất 99 m | Mặt đất vẫn phẳng; dáng núi phía xa và độ cao (F3) theo số liệu thật. Chưa đắp đồi và đê |
+| Mặt đất | Đề bài: phố bám địa hình. Dữ liệu độ cao: 90 % vùng thấp hơn 34 m, cao nhất 99 m | Mặt đất vẫn phẳng; dáng núi phía xa và độ cao (F3) theo số liệu thật. Chưa đắp đồi; đê mới đắp đoạn Phú Thịnh – phố Lê Lợi |
 | Chùa Mía, tam quan | Sách, báo: hai tầng tám mái. Ảnh: tầng dưới có mái trước sau, tầng trên bốn mái nhỏ | Ảnh |
 | Đền Và, hồ bán nguyệt | Đề bài có, ảnh và bản đồ không thấy | Không dựng |
 | Đình Mông Phụ, năm dựng | 1533 hoặc 1684 | Ghi cả hai trong bảng giới thiệu |

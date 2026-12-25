@@ -109,7 +109,7 @@ Học viện là khu quân sự: chỉ dùng ảnh có sẵn công khai chụp t
 | Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |
 |---|---|---|---|
 | 2 | Hồ Đồng Mô: bờ hồ và đập | 21,0802 ; 105,4550 và 21,0810 ; 105,4696 | Mặt nước theo bản đồ; cây, cỏ sậy đoán; đập phẳng |
-| 2 | Bờ sông Hồng, đê, bãi bồi | Trên đê nhìn ra sông | Bãi cát và mép bùn đoán, đê chưa có độ dốc |
+| 2 | Bờ sông Hồng, đê, bãi bồi | Trên đê nhìn ra sông | Bãi cát và mép bùn đoán; đê cao 3,4 m, mái cỏ và dốc lên đê cũng đoán |
 | 2 | Phố Quang Trung, nhà thờ Sơn Tây, cầu Cửa Tiền vào buổi tối | Đứng như ảnh ban ngày | Cửa sổ sáng, đèn đường, đèn chiếu đoán |
 | 3 | Ruộng, ao, cây ven đường từng mùa | Bất kỳ | Theo lịch mùa vụ chung |
 
@@ -123,3 +123,35 @@ Các đoạn dưới đây dùng khối nhà của OpenStreetMap, nơi bản đ�
 - Đường Xuân Khanh, đường tránh Sơn Tây, đường vào Đền Và.
 - Các đường trong xã Đường Lâm ngoài ba làng Mông Phụ, Đông Sàng, Cam Thịnh.
 - Phố Trung Sơn Trầm, các đường không tên.
+
+## Đợt sửa 6A, nhóm a (24/12/2026): chỗ còn phải đoán
+
+Các nhà ghi `1` ở cuối dòng trong `tools/survey/d1-*.mjs` là nhà bị cây, mái che hoặc xe che: có thật ở đúng chỗ đó, nhưng số tầng, cửa hoặc màu là đoán theo phần nhìn thấy và hai nhà bên.
+
+- Phố Cổng Ô (d1-cong-o): nhà xưởng tôn xanh phía tây (mái, chiều sâu), mặt sau hai nhà đang xây ở ngã ba, phía sau hai biệt thự; đoạn quá số 28.
+- Đường Phú Thịnh (d1-phu-thinh): nhà ở mét 22,6–27,9, 69,3–77,4 và 116–125 bên bắc; dãy nhà phía sau mặt phố; cây và cọ từ mét 168 tới 320 theo ảnh vệ tinh.
+- Đường La Thành (d1-la-thanh): xưởng mái tôn bên bắc ở mét 85–99, nhà bốn tầng sau quán ăn góc đường, cây từ mét 0–80 và 215–268. Hàng khối bê tông rào mặt đường là của tháng 1/2026, có thể đã dỡ.
+- Chợ hoa Phú Hà (d1-cho-hoa, d1-cho-hoa-ngo): màu cửa các sạp ở xa (mét 50–78 và từ 159), mép giữa hai sạp trong ngõ ở mét 20–36.
+- La Thành 397: bãi cỏ và bãi xe sau hàng rào cây chỉ là nền trống, chưa có xe và lưới sân; cau vua từ gốc thứ sáu trở đi đặt theo khoảng cách đều.
+
+## Đợt 1, nhóm c: chỗ còn đoán
+
+Các phiếu `tools/survey/d1-*.mjs`. Nhà nhìn rõ trong Street View được ghi đúng như thấy; những thứ dưới đây là **đoán**, cần ảnh chụp tại chỗ:
+
+- **Đường tránh Sơn Tây** (ảnh 9/2024): hai nhà xưởng lớn sau sân bên phải (cách đường hơn 35 m) chỉ có đường bao từ ảnh vệ tinh; bờ xa của ao, độ sâu ao sen.
+- **ĐT413 gần Xuân Khanh** (ảnh 5/2026, đang thi công): chiều sâu các nhà; bên trong khu tường bao ở phía tây; đường sẽ khác khi làm xong nửa phía nam.
+- **QL32 số 135** (ảnh 1/2026): dãy nhà sau cây ở đoạn giữa bên trái, dãy nhà sau xưởng đá, chiều sâu nhà trưng bày ô tô; biển hiệu chỉ ghi ngành hàng.
+- **ĐT416 số 723 tới 743** (ảnh 5/2026): các nhà lùi sau vườn (chỗ đứng theo ảnh vệ tinh, sai tới 3 m), nhà dài mái tôn đỏ quanh số 737 bị hàng rào cây che chân tường.
+- **Phố Cầu Hang** (ảnh 5/2023): nhà thấp sau bãi gỗ bị cây che, chỉ có trên bản đồ và ảnh vệ tinh.
+- **Ngõ Việt Long** (ảnh 5 và 9/2023): biệt thự sau tường trắng bên phải chỉ thấy mái.
+- **Chân cầu Vĩnh Thịnh** (ảnh 9/2024): ngoài đời cầu cao hơn ruộng nhiều mét, trong game cầu nằm ngang mặt đất nên các lán được dựng thấp lại.
+
+Phần đoán chung cho toàn bản đồ (chưa ai nhìn từng chỗ): khoảng 418 km ngõ không tên đặt rộng 3,4 m và 7 km đặt rộng 5 m theo luật chung; 57 km đường mòn đặt là đường đất; vườn, luống rau, bụi cây, sân, lối ra cổng và màu đất ở nơi bản đồ để trống; loài cây trong vườn. Mười lăm tuyến không tên dài nhất lấy bề rộng từ Street View nhưng mỗi tuyến chỉ nhìn một hai chỗ. Đường nội khu gần Đền Và ngoài đời là đường đôi rộng 14–15 m có dải phân cách, trong game vẫn là một nét 9 m.
+
+## Đợt 1 (25/12/2026): những gì còn đoán hoặc còn sai
+
+- Khoảng 92.000 nhà ngoài các phố đã khảo sát đứng đúng chỗ có mái nhà trên đường viền vệ tinh; **số tầng, màu, mái, cửa, biển đều là đoán**.
+- Quán thấp nằm dưới tán cây thường không có trên đường viền vệ tinh, nên còn thiếu. Biết chắc một chỗ: Quốc lộ 32 ở rìa Đường Lâm (21.15497, 105.48181), bên phải, dãy quán trước nhà.
+- Bề rộng 418 km ngõ và đường làng theo quy tắc chung (3,4 m), chưa đo từng ngõ. Vườn, cây, luống rau, ruộng ở đất trống là đoán.
+- Ba điểm trong file PDF (Thanh Vị tường doanh trại, Thanh Vị giữa, Xuân Khanh) có tọa độ lệch 65–105 m so với ảnh. Chỗ khớp ảnh: 21.114147,105.486065 h95; 21.113075,105.47685 h80; 21.110697,105.462722 h252.
+- Đường Xuân Khanh dựng theo ảnh 12/2023 trong file; tới 5/2026 đoạn này đang mở rộng, tường gạch và hàng cây cũ không còn.

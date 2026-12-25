@@ -29,14 +29,18 @@ tung-thien-study/
 │  ├─ js/campus*.js          Chi tiết khuôn viên: cây theo loài, cổng – hàng rào, sảnh chính, sân – vườn, hành lang – lớp học, phòng chức năng, sân thể thao, nhà xe – khán đài
 │  ├─ js/region.js, town.js  Nạp từng ô bản đồ Sơn Tây quanh người chơi và dựng đường, vỉa hè, nhà, cây
 │  ├─ js/housebits.js, housetiles.js, streetbits.js   Nhà ống, mặt tiền, vỉa hè, cột điện
+│  ├─ js/openland.js, landuse.js   Đất trống: màu đất, vườn quanh nhà, luống rau, bụi, sân và lối ra cổng (đoán)
 │  ├─ js/citadel.js, village.js, landmarks.js, heritage/   Thành cổ, làng Đường Lâm, đình, chùa, nhà thờ, bến xe, chợ
 │  ├─ js/nt/                Ngã tư Viện 105: mặt đường, đèn và xe, cửa hàng vào được, bệnh viện, chung cư cho thuê, cầu cong, dải phân cách, hai cây xăng, tường và cổng Học viện, trường Trung Sơn Trầm (số đo ở plan.js, acadplan.js), bốn chốt CSGT và ba công an đi tuần (vị trí ở chotplan.js)
 │  ├─ js/fuelcfg.js, fuel.js  Xăng: mọi con số (giá, bình, mức cảnh báo) ở fuelcfg.js; đồng hồ, bơm, gọi cứu hộ ở fuel.js
 │  ├─ js/carcfg.js           Va chạm, đền tiền: mọi con số (giá, thời gian đuổi, tỉ lệ tài xế ẩu)
-│  ├─ js/crash.js, bodies.js, heed.js  Xe đâm nhau, đâm người, đứng lên xe (claims.js: bắt được mới phải đền); xe tự chạy nhìn đường và vòng qua xe đỗ
+│  ├─ js/crash.js, bodies.js, heed.js, narrow.js  Xe đâm nhau, đâm người, đứng lên xe (claims.js: bắt được mới phải đền); xe tự chạy nhìn đường, vòng qua xe đỗ, nhường nhau ở chỗ hẹp (narrow.js: ĐT416)
+│  ├─ js/badminton.js        Cầu lông ở nhà thi đấu (Trung tâm Văn hóa – Thể thao): đường cầu bay, luật tính điểm, máy chơi ba mức, đấu hai người (người chờ sân là trọng tài, server chỉ kiểm tra và chuyển tin `bd`)
 │  ├─ js/carpark.js          Xe đỗ đâu nằm đó, gọi là xe hiện ra ngay
 │  ├─ js/daytime.js          Ngày đêm: 24 phút = 1 ngày (16 phút sáng, 8 phút tối), ai cũng thấy cùng một giờ
+│  ├─ js/headlights.js       Đèn xe ban đêm: đèn pha, đèn hậu, vệt sáng trên mặt đường (không thêm nguồn sáng nào của three.js; xe đỗ không sáng)
 │  ├─ js/water.js, fields.js, trees.js, weather.js, season.js, haze.js, horizon.js   Sông hồ, ruộng, cây, thời tiết, đường chân trời
+│  ├─ js/dike.js, dikeland.js  Đê sông Hồng: thân đê, đường trên mặt đê, dốc lên đê; dikeland.js cho biết mặt đất cao bao nhiêu
 │  ├─ js/places.js, arrival.js, minimap.js   Điểm dịch chuyển, chỗ đứng khi tới nơi, bản đồ nhỏ
 │  ├─ js/refcam.js           Phím F9: phủ ảnh chụp thật lên khung hình để so
 │  ├─ data/region/           Dữ liệu bản đồ đã xử lý, chia ô (OpenStreetMap, ODbL)
@@ -71,12 +75,75 @@ node tools/bake-region.mjs data/osm client/data/region
 node tools/clear-roads.mjs client/data/region
 node tools/apply-survey.mjs client/data/region
 node tools/fill-houses.mjs data/osm client/data/region
+node tools/fix-roads.mjs client/data/region
+node tools/dike.mjs client/data/region
+node tools/real-houses.mjs data/osm client/data/region <các tệp đường viền nhà>
+node tools/road-looks.mjs client/data/region
+node tools/fit-roads.mjs client/data/region
 ```
+
+`fix-roads`, `dike`, `road-looks` và `fit-roads` chỉ cần thư mục `client/data/region/`, chạy nhiều lần vẫn ra một kết quả. **Cứ thêm phố, nhà hay dãy nhà vào dữ liệu thì chạy lại các bước từ `fix-roads` trở đi**, theo đúng thứ tự:
+
+- `tools/fix-roads.mjs`: ĐT 416 rộng 6,5 m (hai làn) trên cả tuyến; nối hai ngõ quanh Nhà thờ Sơn Lộc.
+- `tools/dike.mjs`: đắp đê sông Hồng từ Phú Thịnh tới phố Lê Lợi, kèm dốc cho từng phố lên đê; ghi mặt cắt vào `client/data/dike.json`. Nhà tự điền và tường rào nằm trong thân đê được bỏ đi, nhà có trên bản đồ thì mái đê thu hẹp để tránh.
+
+- `tools/real-houses.mjs`: bỏ mọi nhà tự điền, đặt nhà vào đúng chỗ có mái nhà trên đường viền Google Open Buildings; số tầng, màu, cửa là đoán.
+- `tools/fit-roads.mjs`: bề rộng đường đo ở một chỗ được dùng cho cả phố; đoạn nào nhà đứng sát hơn thì đường thu lại, nhà đoán còn chạm đường, nước hay nhà khác thì thu nhỏ hoặc bỏ.
 
 Nếu chỉ sửa một khu: tạo lại vào thư mục khác rồi chạy `node tools/keep-rows.mjs <bản cũ> <bản mới> <nơi ghi>` để các dãy nhà ở nơi khác giữ nguyên.
 
 - `tools/survey/*.mjs`: từng ngôi nhà trên các phố đã xem trong Street View, và các công trình dựng riêng.
 - Phím **F3** hiện số khung hình mỗi giây, số lệnh vẽ, tọa độ. Phím **F9** phủ ảnh trong `reference/` lên khung hình để so; cách đặt tên ảnh xem [reference/README.md](reference/README.md).
+
+### Diện mạo đường phố (cây, vỉa hè, vạch, đèn, dải phân cách, rào, đất hai bên)
+
+Danh sách ở `tools/road-looks.json`, ghi vào ô bản đồ bằng `node tools/road-looks.mjs client/data/region` (chạy sau `real-houses.mjs`, trước `fit-roads.mjs`, chạy lại bao nhiêu lần cũng ra một kết quả; mỗi lần chạy nó gỡ hết những gì mình đã ghi rồi ghi lại). Đường nào không có trong danh sách thì `looks()` trong `client/js/streetbits.js` tự chọn: trong nội thị lát gạch xi măng cũ, ngoài nội thị là lề đất (có nhà) hoặc lề cỏ (không nhà), không bó vỉa.
+
+Mỗi dòng là `[chỗ nào, diện mạo]`, dòng sau đè lên dòng trước, từng chữ một. Dòng chỉ có chữ là ghi chú.
+
+| Chỗ nào | Nghĩa |
+|---|---|
+| `"Phố Lê Lợi"` | cả phố |
+| `{ "name": "Phố Cổng Ô", "at": [vĩ độ, kinh độ, bán kính m] }` | chỉ đoạn trong vòng tròn; bỏ `name` thì lấy mọi đường rộng từ `min` mét (mặc định 5) |
+| `{ "name": "…", "area": [[vĩ độ, kinh độ], …] }` | chỉ đoạn trong hình vẽ |
+| `{ "name": "", "via": [[vĩ độ, kinh độ], …] }` | đường **không tên**: lối ngắn nhất qua các điểm này, đoạn thừa ở hai đầu được cắt ra. `"name": ""` đi với `at` hay `area` thì lấy mọi đường không tên trong đó; thêm `"h": hướng` để chỉ lấy đường chạy theo hướng ấy, `"wide": [từ, đến]` để chỉ lấy đường rộng chừng đó trên bản đồ |
+| `"camp"`, `{ "area": [[…], …] }` | đất quân đội: chỉ có cỏ và cây, không ruộng, không vườn |
+| `"fence"`, `{ "k", "h", "c", "line": [[vĩ độ, kinh độ], …] }` | một đoạn rào đứng riêng |
+| `"land"`, `{ "k", "area": [[…], …] }` | một mảnh đất (loại như `ld`) |
+| `"plant"`, `{ "k": loài, "s": cỡ, "y": cao chân, "at": [[…], …] }` | cây lẻ |
+| `"lamp"`, `{ "k": "one" hoặc "two", "h": hướng la bàn của cần đèn, "at": [[…], …] }` | đèn lẻ |
+
+Chữ dùng trong diện mạo. Trong ô bản đồ chúng nằm ở `r.sf` của từng đường. Chữ có dấu ★ nhận một giá trị cho cả hai bên, hoặc `[trái, phải]` nhìn theo chiều đường; trong danh sách viết `chữ@N`, `@E`, `@S`, `@W` để chỉ bên quay về hướng bắc, đông, nam, tây. Đường đôi: mỗi nửa chỉ có bên phải (phía ngoài).
+
+| Chữ | Giá trị | Bỏ trống thì |
+|---|---|---|
+| `pv` ★ vỉa hè | `paver` gạch xi măng cũ xám–đỏ nhạt · `brick` gạch đỏ cũ · `worm` gạch con sâu · `terrazzo` · `stone` đá xám · `concrete` bê tông · `checker` ô đỏ trắng (chỉ nơi có thật) · `asphalt` nhựa tràn ra · `earth` lề đất · `grass` lề cỏ · `none` | như trên |
+| `vw` ★ | bề rộng vỉa hè hay lề, mét | 2,35 · đất 2,6 · cỏ 0,9 |
+| `w` | bề rộng mặt đường, mét (bề rộng cũ giữ ở `w0`) | như bản đồ |
+| `su` mặt đường | `asphalt` nhựa · `concrete` bê tông · `earth` đường đất hai vệt bánh, cỏ ở giữa | bê tông ở ngõ và đường không tên từ 5,5 m trở xuống, còn lại là nhựa |
+| `ln` | tổng số làn vẽ vạch | đường đôi: rộng/3,5; từ 14 m: 4; còn lại 2 |
+| `cl` vạch giữa | `y` vàng đứt · `yy` vàng đôi liền · `ys` vàng liền · `w` trắng đứt · `0` không | `y` từ 8 m, `yy` từ 14 m |
+| `ed` | `1` vạch trắng sát mép | `1` ở đường ngoài nội thị từ 9 m |
+| `sp` | `[[vĩ độ, kinh độ], …]` cụm gờ giảm tốc vàng (7 vạch) | không |
+| `zb`, `za` | `[[vĩ độ, kinh độ], …]` vạch sang đường đúng chỗ; `za: 0` bỏ các vạch tự đặt ở ngã ba, ngã tư | tự đặt |
+| `tr` ★ cây | tên loài, nhiều loài cách nhau dấu phẩy, `0` không trồng | cách 17 m so le, mỗi phố một loài |
+| `td` ★, `ts` ★, `to` | khoảng cách cây, cỡ cây, cây cách mép đường bao nhiêu mét | 9 · 1,15 · 1,15 (lề đất 1,7) |
+| `lp`, `ls` | `one` cột một cần · `two` đèn hai nhánh ở dải phân cách · `pole` cần đèn trên cột điện · `0`; khoảng cách | đường đôi `two`, phố thường `pole`; 34 m |
+| `pw` cột điện | `0` không · `1` thường · `2` nhiều bó cáp · `3` cột cao 11,5 m | `1` |
+| `md` dải phân cách, cách nhau dấu phẩy | cây: `hedge` hàng rào cắt thấp, `round` bụi tròn, `flower` bụi hoa, `cycad` vạn tuế, `palm` cụm cọ · nền: `grass`, `earth`, `stone` · bó vỉa đỏ trắng: `rw` · chỉ khối bê tông đỏ trắng: `block` | `hedge,round,flower` |
+| `fc` ★ rào dọc đường | `camp` tường vàng doanh trại · `brick` gạch trần · `bougain` hoa giấy · `site` tôn công trường · `barrier` khối đỏ trắng · `arrows` khối đỏ trắng có biển mũi tên xanh (cho thêm màu riêng: khối xi măng trơn, khối nào cũng có biển) · `laterite` đá ong thấp · `rail` tường thấp song sắt · `gate` cổng sắt xanh. Tự chừa chỗ có nhà và lối rẽ | không |
+| `fo` ★, `fh` ★, `fk` ★ | rào cách mép đường, cao, màu | sát vỉa hè, cỡ và màu riêng của từng loại |
+| `ld` ★, `lw` ★ | đất sau lề: `veg` luống rau · `rice` ruộng nước · `scrub` bụi rậm · `banana` · `papaya` · `garden` vườn lẫn · `wood` cây rậm · `earth` sân đất · `grass` · hoặc tên một loài cây; sâu bao nhiêu mét. Tự chừa nhà và đường | không · 14 |
+
+Loài cây: `sau` sấu, `xacu` xà cừ, `bang` bàng (xanh quanh năm), `bangdo` bàng đỏ lá mùa đông, `phuong` phượng (hoa đỏ tháng 5–7), `muong` muồng, `hoangyen` muồng hoàng yến (rộ tháng 5–7, quanh năm có vài chùm), `keo`, `bachtan` bách tán, `tung`, `lim`, `da`, `tre`, `nhan`, `vai`, `mit`, `xoai`, `banglang`, `chuoi`, `dudu`, `cau`, `cauvua`, `co` cụm cọ 3 thân, `co2` cụm 2 thân, `cauvang` cau cảnh, `caynon` cây non có cọc chống, `vantue`, `buitron`, `buihoa`, `bui`, `hoagiay`. Thêm loài mới thì nhớ tấm ảnh cây ở xa chỉ chứa 32 loài (đã có 31).
+
+Ngoài `r.sf`, công cụ còn ghi vào từng ô: `fn` rào `[loại, cao, màu, x, z, x, z…]`, `ld` mảnh đất và `lr` đất dọc đường đã cắt nhỏ `[loại, [x, z], …]`, `pl` cây lẻ `[x, z, loài, cỡ, cao chân]`, `us` đất trống, `lt` đèn lẻ `[x, z, góc, loại]` (tọa độ tính bằng phần mười mét).
+
+**Đường không tên** mà danh sách không nói bề rộng thì công cụ tự đặt theo luật chung, rút từ khoảng ba mươi chỗ đã nhìn: ngoài nội thị đường 5,5 m trên bản đồ thành ngõ bê tông 3,4 m, đường 9 và 11 m thành 5 m, đường mòn 3 m xa nhà thành đường đất. Đây là **đoán** cho từng ngõ cụ thể; bề rộng cũ vẫn giữ ở `w0`.
+
+**Đất trống** (nơi bản đồ và khảo sát đều không nói gì): công cụ chia mỗi ô 300 m thành 15 × 15 ô vuông 20 m và ghi một chữ cho mỗi ô vuông vào `us` (`client/js/landuse.js`), tính từ ruộng, rừng, ao đã vẽ, khoảng cách tới nhà gần nhất, độ cao và đất quân đội: `g` vườn quanh nhà làng, `h` vài cây quanh nhà đứng giữa đồng, `f` ruộng, `s` cỏ và bụi, `w` rừng thưa trên đồi, `t` sân vườn trong phố, `l` đất trống trong phố, `y` đất quân đội, `.` đã có thứ khác. `client/js/openland.js` dựng cây, luống rau, sân, lối ra cổng và màu đất theo các chữ đó. Tất cả là **đoán theo vị trí**, mọi người chơi thấy như nhau, và không đặt lên đường, nhà, nước, quảng trường, sân bóng, chỗ đã khảo sát hay khuôn viên trường. Muốn một đoạn đường đúng như ngoài đời thì ghi `ld` cho đường đó: phần đoán tự lùi ra.
+
+Trong phiếu khảo sát (`tools/survey/*.mjs`), rào lấy từ `survey-kit.mjs`: `...fence('camp', 0, 140, 9.2, { gates: [[60, 66]] })` trong `boxes`, hoặc `campWall`, `brickWall`, `flowerWall`, `siteFence`, `barriers`, `lateriteWall`, `ironGate`.
 
 ## Đồng bộ nhiều người chơi
 
