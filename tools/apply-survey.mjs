@@ -8,11 +8,23 @@ import { ORIGIN, NORTH, KX as kx, KY as ky, enToWorld } from '../client/js/geo.j
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), D = process.argv[2], CELL = 300;
 const files = fs.readdirSync(D).filter(f => /^r_.*\.json$/.test(f)), tiles = files.map(f => JSON.parse(fs.readFileSync(D + '/' + f, 'utf8'))), ix = JSON.parse(fs.readFileSync(D + '/index.json', 'utf8'));
-const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t[k]; cells.set(k, c); c.buildings = c.buildings.filter(b => !b.sv); for (const b of c.buildings) delete b.a; for (const n of ['box', 'pave', 'slab', 'clear', 'tree', 'palm', 'zone', 'nt', 'lm', 'pond', 'bare']) delete c[n]; c.roads = c.roads.filter(r => !r.x); for (const r of c.roads) delete r.pv; }
+const cells = new Map(); for (const t of tiles) for (const k in t) { const c = t[k]; cells.set(k, c); if (c.med) c.med = c.med.filter(r => !r.sv); c.buildings = c.buildings.filter(b => !b.sv); for (const b of c.buildings) delete b.a; for (const n of ['box', 'pave', 'slab', 'clear', 'tree', 'palm', 'zone', 'nt', 'lm', 'pond', 'bare']) delete c[n]; c.roads = c.roads.filter(r => !r.x); for (const r of c.roads) delete r.pv; }
 if (ix.water0) ix.water.length = ix.water0;
 const LAT0 = ORIGIN.lat, LON0 = ORIGIN.lon, C = Math.cos(NORTH), S = Math.sin(NORTH), [OX, OZ] = enToWorld(0, 0);
 const T = (v) => Math.round(v * 10), area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
-const G = { o: 4, g: 5, x: 6, d: 7 }, U = { b: 3, w: 1, s: 2, n: 0, o: 10 };
+// letters of a house, [s0, s1, storeys, wall, roof, ground, upper, sign, awning, guessed?, {more}] (client/js/housebits.js draws them; what is new since 2026 is in the second half of each list)
+//   roof    f flat, t tiles, m sheet metal, r red sheet on posts over a flat roof | a tiles whose slope looks at the street, g tiles whose gable does, h hipped tiles, b fibro-cement, c sheet
+//           (slope to the street), k steep sheet (gable to the street), l one slope of sheet rising away from the street
+//   ground  o open shop, g glass shop, x roller shutter, d house door | n bare wall, a folding iron door with X bars, c closed iron gate, v arched doors, w folding wooden doors, h home of one storey, s sheet-metal shed
+//   upper   b balcony doors, w windows, s shutters, n nothing, o office windows | g glass wall, G glass wall under a big arch, c neo-classical, p alu panels, m sheet metal, k bare brick, f old French, q old plaster;
+//           several letters = storey after storey from the second up, the last one goes on
+//   roof, ground and upper may be [letter, colour]: of the roof, of the door or sheet, of the frame, arch, trim or panels
+//   sign    number in SIGNS or its words, or [sign, height | 'full' | 'v' | 'vl', ground, letters, lower edge, from, to]; a list of such lists = several boards
+//   awning  colour, or ['s', colour, depth] striped canopy, ['p', colour, depth] porch of sheet on posts
+//   {more}  ac: 2 air conditioners, tank / solar / hut: 1 or 0, back: metres behind the building line (a yard with wall and gate), side: free metres left and right, fence: 'w' | 'b' | 'r' or [kind, colour, height],
+//           gate: colour (0 none), gateRoof: 1, trees: number or ['cau', …], flank: 'p' painted, 'b' bricks, 'c' blocks
+const G = { o: 4, g: 5, x: 6, d: 7, n: 0, a: 30, c: 31, v: 32, w: 33, h: 34, s: 35 }, U = { b: 3, w: 1, s: 2, n: 0, o: 10, g: 30, c: 31, p: 32, m: 33, k: 34, f: 35, q: 36, G: 37 }, ROOF = 'ftmraghbckl';
+const SIGNS = [...fs.readFileSync(path.join(here, '../client/js/townkit.js'), 'utf8').split('export const SIGNS =')[1].split('export const')[0].matchAll(/\['([^']+)', '#/g)].map(m => m[1]), signNo = (n) => { if (typeof n !== 'string') { if (n >= SIGNS.length) throw new Error('no sign number ' + n); return n; } const i = SIGNS.indexOf(n); if (i < 0) throw new Error('no such sign: ' + n); return i; };
 // the part of a polygon inside one cell (cut at the four borders)
 const clip = (r, x0, x1, z0, z1) => { for (const [i, k, s] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) { const o = []; for (let j = 0; j < r.length; j++) { const a = r[j], b = r[(j + 1) % r.length], da = (a[i] - k) * s, db = (b[i] - k) * s; if (da >= 0) o.push(a); if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } r = o; } return r; };
 // a street that bends: V.line = its middle as [lat, lon]; s = metres along it, e = metres to the side (+ = left of the way it runs)
@@ -97,17 +109,32 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
   }
   // V.nomed: the planted strip in the middle from … to is built by hand
   if (V.nomed) for (const c of cells.values()) if (c.med) c.med = c.med.flatMap(r => { const q = r.p.map(p => back(p[0] / 10, p[1] / 10)); if (!q.every(a => Math.abs(a[1]) < 6)) return [r]; const keep = r.p.filter((_, i) => q[i][0] < V.nomed[0] || q[i][0] > V.nomed[1]); return keep.length > 1 ? [{ ...r, p: keep }] : []; });
+  // V.strips: [[from, to, distance of its middle from the line, width], …] the planted strip of the middle laid where it really is (with nomed for the mapped one); V.widths: { name: metres } the real width of a side lane
+  for (const [s0, s1, e, w] of V.strips || []) { let cur = null, at = null; for (let s = s0, end = false; !end; s += 5) { if (s >= s1 - 0.5) { s = s1; end = true; } const p = P(s, e), k = Math.floor(p[0] / CELL) + ',' + Math.floor(p[1] / CELL), q = p.map(T); if (cur) cur.p.push(q); if (k !== at) { at = k; cur = null; const c = cells.get(k); if (c && !end) (c.med ||= []).push(cur = { w, p: [q], sv: 1 }); } } }
+  for (const [n, w] of Object.entries(V.widths || {})) for (const c of cells.values()) for (const r of c.roads) if (r.n === n) r.w = w;
+  // V.med: [[from, to, distance of its middle from the line, width], …] the planted strip in the middle as it really lies: the mapped one between the first and the last of them goes
+  if (V.med) {
+    const lo = Math.min(...V.med.map(m => m[0])), hi = Math.max(...V.med.map(m => m[1])), gone = (x, z) => { const q = back(x / 10, z / 10); return Math.abs(q[1]) < 9 && q[0] > lo + 0.1 && q[0] < hi - 0.1; };
+    for (const c of cells.values()) if (c.med) c.med = c.med.flatMap(r => { const parts = []; let cur = []; for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10)); for (let k = i === 1 ? 0 : 1; k <= n; k++) { const q = [Math.round(a[0] + (b[0] - a[0]) * k / n), Math.round(a[1] + (b[1] - a[1]) * k / n)]; if (gone(...q)) { if (cur.length > 1) parts.push(cur); cur = []; } else { if (cur.length > 1 && !cur.corner) cur.pop(); cur.push(q); cur.corner = k === n; } } } if (cur.length > 1) parts.push(cur); return parts.map(p => ({ ...r, p: [...p] })); });
+    for (const [s0, s1, e, w] of V.med) { const n = Math.max(1, Math.round((s1 - s0) / 8)); let run = null, at = null; const put = () => { if (run) (at.med ||= []).push({ w, p: run.map(p => p.map(T)) }); }; for (let i = 0; i < n; i++) { const p = P(s0 + (s1 - s0) * i / n, e), q = P(s0 + (s1 - s0) * (i + 1) / n, e), c = cell([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]); if (c !== at) { put(); run = c ? [p] : null; at = c; } run?.push(q); } put(); }
+  }
   const rows = V.rows || [V.west, V.east], drop = V.drop || [];
   if (drop.length) for (const c of cells.values()) c.buildings = c.buildings.filter(b => { const q = b.r.map(p => back(p[0] / 10, p[1] / 10)), s = q.reduce((a, p) => a + p[0], 0) / q.length, e = q.reduce((a, p) => a + p[1], 0) / q.length; return !drop.some(d => s > d[0] && s < d[1] && e > d[2] && e < d[3]); });
-  const look = ([lv, c, t, g, u, sg, aw]) => ({ lv, c, t, g: G[g], u: U[u], s: Array.isArray(sg) ? sg[0] : sg, ...(Array.isArray(sg) ? { b: sg[1], ...(sg[2] ? { bc: sg[2] } : {}) } : {}), ...(aw ? { w: aw } : {}) });
+  const two = (v) => Array.isArray(v) ? v : [v], options = (h) => h.find((v, i) => i > 6 && v && typeof v === 'object' && !Array.isArray(v)), guessed = (h) => h.some((v, i) => i > 6 && v === 1);
+  const look = (h) => {
+    const [lv, c, T, g0, u0, sg, aw] = h, [t, rc] = two(T), [g, gc] = two(g0), [u, uc] = two(u0), o = options(h), all = Array.isArray(sg) ? Array.isArray(sg[0]) ? sg : [sg] : [[sg]], [s, b, bc, fc, ...place] = all[0], big = typeof b === 'string';
+    if (!ROOF.includes(t) || G[g] === undefined || [...u].some(x => U[x] === undefined) || big && !['full', 'v', 'vl'].includes(b)) throw new Error('unknown letter in ' + JSON.stringify(h));
+    return { lv, c, t, g: G[g], u: U[u[0]], s: signNo(s), ...(big ? { bk: b, ...(b === 'full' ? { b: 3.6 } : {}) } : b ? { b } : Array.isArray(sg) ? { b } : {}), ...(bc ? { bc } : {}), ...(Array.isArray(aw) ? aw[0] === 'p' ? { p: aw.slice(1) } : { w: aw[1], ws: aw[2] || 2 } : aw ? { w: aw } : {}),
+      ...(rc ? { rc } : {}), ...(gc ? { gc } : {}), ...(uc ? { uc } : {}), ...(u.length > 1 ? { us: [...u].map(x => U[x]) } : {}), ...(fc ? { fc } : {}), ...(place.length ? { bx: place } : {}), ...(all.length > 1 ? { sg: all.slice(1).map(([n, ...r]) => [signNo(n), ...r]) } : {}), ...(o ? { o } : {}) };
+  };
   // does a house stand on a carriageway? (corners, middles of the walls and centre against every road nearby)
   const onRoad = (r) => { const pts = [...r, ...r.map((p, i) => [(p[0] + r[(i + 1) % 4][0]) / 2, (p[1] + r[(i + 1) % 4][1]) / 2]), [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]];
     for (const c of cells.values()) for (const w of c.roads) for (let i = 1; i < w.p.length; i++) { const a = w.p[i - 1], b = w.p[i], ex = b[0] - a[0], ez = b[1] - a[1], l = ex * ex + ez * ez || 1; for (const p of pts) { const t = Math.max(0, Math.min(1, ((p[0] * 10 - a[0]) * ex + (p[1] * 10 - a[1]) * ez) / l)); if (Math.hypot(p[0] * 10 - a[0] - ex * t, p[1] * 10 - a[1] - ez * t) < w.w * 5) return true; } } return false; };
   let nNew = 0, nKnown = 0; const made = [];
   for (const side of rows) for (const h of side.list) {
-    const o = Math.sign(side.e), [s0, s1, ...rest] = h, f = side.e, b = side.e + o * side.d;
+    const o = Math.sign(side.e), [a0, a1, ...rest] = h, x = options(rest) || {}, s0 = a0 + (x.side || 0), s1 = a1 - (x.side || 0), f = side.e + o * (x.back || 0), b = side.e + o * Math.max(side.d, (x.back || 0) + Math.min(side.d, 6.5));      // back: the house stands behind a yard, side: free of its neighbours
     // side.at: these houses stand along the stretch at that s (corner of a fork)
-    const g = B ? B.at(side.at ?? (s0 + s1) / 2) : undefined; let r = [[s0, f], [s1, f], [s1, b], [s0, b]].map(q => P(...q, g)), code = '2000';
+    const g = B ? B.at(side.at ?? (s0 + s1) / 2) : undefined; let r = [[s0, f], [s1, f], [s1, b], [s0, b]].map(q => P(...q, g)), code = x.side ? '2111' : '2000';
     if (area(r) < 0) { r = [r[1], r[0], r[3], r[2]]; }
     const m = P((s0 + s1) / 2, (f + b) / 2, g), c = cell(m); if (!c) continue;
     const hit = c.buildings.find(x => !x.sv && (inPoly(m[0], m[1], x.r.map(p => [p[0] / 10, p[1] / 10])) || inPoly(x.r[0][0] / 10, x.r[0][1] / 10, r)));
@@ -131,10 +158,11 @@ for (const file of fs.readdirSync(path.join(here, 'survey')).filter(f => f.endsW
   // slabs: stretches of the pavement laid with grey stone; clear: no street lamp, power pole or tree of its own is put there
   for (const [k, l] of [['slab', V.slabs || []], ['clear', V.clear || []]]) for (const [s0, s1, a, b] of l) for (let s = s0; s < s1; s += 20) { const t = Math.min(s1, s + 20); add(P((s + t) / 2, (a + b) / 2), k, [[s, a], [t, a], [t, b], [s, b]].map(q => P(...q).map(T))); }
   let nTree = 0; for (const [e, step, a, b, kind] of V.trees.rows) for (let s = a, i = 0; s <= b; s += step, i++) { const q = s + ((i * 37) % 10 - 5) * 0.25; if (V.trees.gaps.some(g => g[0] === Math.sign(e) && q > g[1] && q < g[2])) continue; const p = P(q, e); add(p, 'tree', [T(p[0]), T(p[1]), +(V.trees.size * (0.88 + ((i * 53) % 10) * 0.03)).toFixed(2), ...(kind ? [kind] : [])]); nTree++; }
+  for (const [s, e, kind, size] of V.plants || []) { const p = P(s, e); add(p, 'tree', [T(p[0]), T(p[1]), size || 1, ...(kind ? [kind] : [])]); nTree++; }      // V.plants: single trees where they really stand, [s, e, kind, size]
   for (const [s, e] of V.palms) { const p = P(s, e); add(p, 'palm', [T(p[0]), T(p[1])]); }
   for (const [z0, z1, a, b] of V.zone) for (let s0 = z0; s0 < z1; s0 += B ? 20 : 1e9) { const s1 = B ? Math.min(z1, s0 + 20) : z1, r = [[s0, a], [s1, a], [s1, b], [s0, b]].map(q => P(...q).map(T)); add(P((s0 + s1) / 2, (a + b) / 2), 'zone', r); }
   for (const c of cells.values()) if (c.roads.some(r => r.n === V.name && r.p.some(p => { const q = back(p[0] / 10, p[1] / 10); return Math.abs(q[1]) < 8 && q[0] > 1 && q[0] < V.len; }))) (c.nt ||= []).push(V.name);
-  console.log(`${V.name}: ${nNew} houses added, ${nKnown} of ${V.known.length} mapped houses described, ${nTree} trees, look guessed for ${rows.flatMap(r => r.list).filter(h => h[9]).length + V.known.filter(h => h[B ? 9 : 8]).length}`);
+  console.log(`${V.name}: ${nNew} houses added, ${nKnown} of ${V.known.length} mapped houses described, ${nTree} trees, look guessed for ${rows.flatMap(r => r.list).filter(h => guessed(h.slice(2))).length + V.known.filter(h => guessed(h.slice(B ? 2 : 1))).length}`);
 }
 // the walk-in shops and homes near the school are built by client/js/world.js: they leave the cells
 const { WALKIN, plotOf } = await import('../client/js/schoolshops.js'); let nWalk = 0;

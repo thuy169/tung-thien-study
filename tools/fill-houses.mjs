@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const { LAKE } = await import(pathToFileURL(path.join(root, 'client', 'js', 'schoollake.js')).href);
 const { rowRings } = await import(pathToFileURL(path.join(root, 'client', 'js', 'rows.js')).href);
-const [RAW, D] = process.argv.slice(2);
+const ENDS = process.argv.includes('--ends'), [RAW, D] = process.argv.slice(2);      // --ends: only the ends of streets for the neighbouring cells (nr, nc); rows, walls and lanes stay as they are (tools/real-houses.mjs puts the houses)
 const files = fs.readdirSync(D).filter(f => /^r_.*\.json$/.test(f)), tiles = files.map(f => JSON.parse(fs.readFileSync(D + '/' + f, 'utf8'))), ix = JSON.parse(fs.readFileSync(D + '/index.json', 'utf8'));
 const m = (p) => [p[0] / 10, p[1] / 10], CELL = 300;
 const inPoly = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
@@ -37,7 +37,7 @@ const pieces = [], HG = new Grid(16), FI = new Grid(40), NO = new Grid(40), RG =
 const segs = (G, p, w, pad, o) => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; G.add(Math.min(a[0], b[0]) - w / 2 - pad, Math.max(a[0], b[0]) + w / 2 + pad, Math.min(a[1], b[1]) - w / 2 - pad, Math.max(a[1], b[1]) + w / 2 + pad, [a, b, w, o]); } };
 const spots = ix.places.map(p => [p.x, p.z, 16]);
 for (const t of tiles) for (const k in t) {
-  const c = t[k]; delete c.fill; delete c.wall; delete c.lw; delete c.gt; delete c.vt; delete c.nr; delete c.nc;
+  const c = t[k]; if (!ENDS) { delete c.fill; delete c.wall; delete c.lw; delete c.gt; delete c.vt; } delete c.nr; delete c.nc;
   for (const r of c.roads) { const p = r.p.map(m), o = { ...r, p }; pieces.push(o); segs(RG, p, r.w, 9, o); }
   for (const b of c.buildings) {
     const r = b.r.map(m); HG.poly(r);      // … and a strip of 2.2 m before each of its fronts stays open, so that its door or shop can be reached (FR; FQ: a little deeper, for the check at the end)
@@ -117,7 +117,7 @@ const tight = (q) => {
 const WARDS = JSON.parse(fs.readFileSync(path.join(root, 'client', 'data', 'wards.json'), 'utf8')).filter(w => /^Phường /.test(w[0])).flatMap(w => w[1]), town = (p) => WARDS.some(r => inPoly(p[0], p[1], r));
 let nH = 0, nRow = 0, nWall = 0, mWall = 0, mVil = 0, nTight = 0;
 const inOld = (x, z) => OLD.some(o => Math.hypot(x - o[0], z - o[1]) < o[2]);      // no invented houses in the lanes of the old village: walls and trees stand there instead (below)
-for (const st of streets) for (const side of st.w < 6 && inOld(...st.p[st.p.length >> 1]) ? [] : st.o ? [1] : [1, 0]) {
+for (const st of ENDS ? [] : streets) for (const side of st.w < 6 && inOld(...st.p[st.p.length >> 1]) ? [] : st.o ? [1] : [1, 0]) {
   const p = side ? st.p : st.p.slice().reverse(), acc = [0]; for (let i = 1; i < p.length; i++) acc.push(acc[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
   const L = acc.at(-1); if (L < 7) continue;
   let hint = 0; const pos = (s) => { s = Math.max(0, Math.min(L, s)); while (hint > 0 && acc[hint] > s) hint--; while (hint < p.length - 2 && acc[hint + 1] < s) hint++; const d = acc[hint + 1] - acc[hint] || 1, t = (s - acc[hint]) / d; return [p[hint][0] + (p[hint + 1][0] - p[hint][0]) * t, p[hint][1] + (p[hint + 1][1] - p[hint][1]) * t]; };
@@ -161,7 +161,7 @@ for (const st of streets) for (const side of st.w < 6 && inOld(...st.p[st.p.leng
 // ---- lanes of the old village
 const built = (x, z) => hitPoly(HG, x, z) || hitPoly(FG, x, z), gates = new Grid(24);
 let nLane = 0, mLane = 0, nGate = 0, nTree = 0;
-for (const st of streets) {
+for (const st of ENDS ? [] : streets) {
   const h = st.p[st.p.length >> 1]; if (st.w >= 6 || !inOld(...h)) continue;
   for (const side of [1, 0]) {
     const p = side ? st.p : st.p.slice().reverse(), acc = [0]; for (let i = 1; i < p.length; i++) acc.push(acc[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
@@ -188,7 +188,7 @@ for (const st of streets) {
 }
 // trees in the yards: areca palms, bananas, longans and jackfruit trees (kinds chosen by chance, only where the map shows neither house nor lane)
 for (const [k, c] of cellOf) {
-  const [cx, cz] = k.split(',').map(Number); if (!c.buildings.some(b => b.v)) continue;
+  const [cx, cz] = k.split(',').map(Number); if (ENDS || !c.buildings.some(b => b.v)) continue;
   for (let i = 0; i < 38; i++) for (let j = 0; j < 38; j++) {
     const x = cx * CELL + (i + 0.15 + hash(i + cx * 40, j + cz * 40) * 0.7) * CELL / 38, z = cz * CELL + (j + 0.15 + hash(j + cz * 40, i - cx * 40) * 0.7) * CELL / 38, a = hash(x, z), b = hash(z, x); if (a > 0.78 || !inOld(x, z)) continue;
     const small = b < 0.42, R = small ? 0.8 : 1.7; if (built(x, z) || hitPoly(NO, x, z) || hitPoly(FI, x, z) || wet(x, z) || toRoad(x, z) < R + 0.4 || gates.at(x, z).some(g => Math.hypot(g[0] - x, g[1] - z) < 2.6)) continue;
