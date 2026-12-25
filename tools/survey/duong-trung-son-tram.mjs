@@ -5,19 +5,21 @@
 // The southern 560 m of the street run through fields (one look only) and are not in this file.
 // Google car, May 2026. Only in pictures of a private contributor from March 2023, so shops may have changed: left s 395-425, 586-656, 695-752, 864-890; right s 480-540, 675-715, 850-881.
 // Left out: one narrow dark shop front on the right near s 664, for which the mapped houses leave no room.
+// Left s 188-210 looked at again (PDF 6A-07, Google car May 2026): the bare block of five storeys stands far back behind a shuttered kiosk and a cream wall; the houses of this file stand about 5 m closer to the street than in reality (the mapped outlines lean with the satellite picture), their order and widths are right.
 // line = the middle between the two carriageways (© OpenStreetMap contributors). The order of the houses is as seen, their places were fitted to the mapped houses: good to about 3 m (the 2023 pictures about 5 m), widths are estimates.
 // est (last figure 1): hidden by trees, look guessed. -1 = shut, a home, or trade not clear.
-import { rails, gate, wall } from '../survey-kit.mjs';
+import { rails, gate, wall, fence } from '../survey-kit.mjs';
 const STELE = (s, e, h) => [[s, e, 0.45, 0.35, 0, 0.4, '#8f9290', 1], [s, e, 0.32, 0.12, 0.4, h, '#6f7472', 1]];
 export default {
   name: 'Đường Trung Sơn Trầm', len: 911, reach: 24.5,
   line: [[21.103109,105.497027],[21.103298,105.496980],[21.103867,105.496839],[21.104700,105.496628],[21.104818,105.496605],[21.105882,105.496339],[21.106172,105.496268],[21.106630,105.496157],[21.107474,105.495937],[21.108287,105.495751],[21.108880,105.495580],[21.109347,105.495494],[21.109831,105.495426],[21.110050,105.495411],[21.110186,105.495392],[21.110330,105.495393],[21.111165,105.495395]],
-  drop: [],
+  drop: [[189, 205, 14, 40]],      // the mapped outline of the bare block and of the first villa: both are set anew below
   zone: [[18, 393, 9.6, 36], [395, 494, 9.6, 36], [586, 752, 9.6, 40], [805, 890, 9.6, 40], [390.8, 495, -40, -9.6], [499, 761, -40, -9.6], [773, 881, -40, -9.6]],
   pave: [[18, 181, 9.6, 12.4], [190, 390, 9.6, 12.4], [396, 492, 9.6, 12.4], [586, 752, 9.6, 14], [806, 890, 9.6, 14], [391, 495, -16, -9.6], [499, 589, -15, -9.6], [593, 670, -15, -9.6], [675, 761, -14.6, -9.6], [773, 881, -15.6, -9.6]],
   rows: [
     // left: truckers' eatery beside an empty lot, then the row between the stone mason and the lane, which the map data does not have
     { e: 13.5, d: 12, list: [[266, 270.8, 1, '#a8452f', 'm', 'x', 'n', [41, 1.6, '#e8d22a'], 0], [430.6, 436.3, 1, '#e6e0cc', 'f', 'x', 'n', -1, 0], [437.6, 441.2, 1, '#8fb4c8', 'f', 'x', 'n', -1, 0], [747.5, 751, 3, '#e6e8ea', 'f', 'g', 'n', -1, 0]] },
+    { e: 20, d: 13, list: [[188.8, 196.4, 5, '#8d867c', 'f', 'n', ['w', '#4aa0c8'], -1, 0, { flank: 'c', tank: 1 }]] }, { e: 12.4, d: 4.6, list: [[190.8, 194.2, 1, '#b8b4aa', ['c', '#8f9498'], ['x', '#5a5e60'], 'n', -1, 0]] }, { e: 24, d: 14, list: [[198, 209.8, 2, '#a8adac', ['g', '#5a6066'], 'd', 'b', -1, 0]] },
     { e: 14, d: 13, list: [
       [335.6, 340.6, 3, '#a88a6a', 'f', 'x', 'n', -1, 0], [340.8, 345, 1, '#4a4a48', 'f', 'g', 'n', -1, 0], [345.2, 349.5, 2, '#e3cf9a', 'f', 'x', 'b', -1, 0], [349.7, 354.6, 3, '#b8282a', 'f', 'g', 'n', [102, 5, '#b8282a'], 0],
       [354.8, 362.4, 3, '#c9b8a8', 'f', 'x', 'b', -1, 0], [362.6, 367, 1, '#a8a090', 'f', 'x', 'n', -1, 0], [367.2, 372.4, 3, '#c2c8c8', 't', 'x', 'b', -1, 0], [372.6, 376.4, 1, '#d8d6d0', 'm', 'x', 'n', -1, 0],
@@ -36,7 +38,7 @@ export default {
     [54.3, 1, 2, '#dcd8cc', 'f', 'o', 'w', [33, 1], 0], [58.7, 1, 2, '#6a86a8', 'f', 'o', 'n', [91, 3.4, '#3a5f9a'], 0], [64.1, 1, 2, '#d8cba8', 'f', 'g', 'b', -1, 0], [68.9, 1, 5, '#3f7ac8', 'f', 'x', 'o', -1, 0], [73.5, 1, 2, '#dcc98a', 'f', 'x', 'w', -1, 0], [74, 1, 1, '#cfc6b0', 'm', 'x', 'n', -1, 0],
     [83, 1, 3, '#eceae4', 'f', 'o', 'b', -1, 0], [89.7, 1, 2, '#d0a24a', 'f', 'o', 'b', [41, 1.8, '#d3402a'], '#e3b82a'], [98, 1, 2, '#b8b4aa', 'f', 'x', 'b', -1, 0], [105.4, 1, 3, '#e0cf92', 't', 'x', 'b', -1, 0], [110.3, 1, 3, '#e6e4dc', 'f', 'g', 'b', -1, 0],
     [125.3, 1, 1, '#cfcabc', 'f', 'x', 'n', -1, 0], [130.9, 1, 2, '#9a9ca0', 'f', 'x', 'b', -1, 0], [135.9, 1, 2, '#a83a32', 'f', 'x', 'w', -1, 0], [140.3, 1, 2, '#dcd2b4', 't', 'o', 'b', [16, 3, '#d8622a'], 0], [145.1, 1, 3, '#b4b8b8', 'f', 'x', 'b', -1, 0], [150.5, 1, 1, '#cfc2a0', 'm', 'o', 'n', [41, 1.4, '#e8cf1c'], 0],
-    [155.9, 1, 1, '#8a6a50', 'm', 'x', 'n', -1, 0], [160.8, 1, 1, '#3f5a52', 'm', 'o', 'n', [41, 1.8, '#d3402a'], 0], [165.7, 1, 2, '#e6e2d8', 'm', 'x', 'n', -1, 0], [173, 1, 1, '#c9c4b8', 'm', 'x', 'n', -1, 0], [191.8, 1, 4, '#8a5a48', 'f', 'x', 'b', -1, 0], [201.8, 1, 2, '#9aa4a8', 't', 'd', 'b', -1, 0], [215.3, 1, 2, '#c9ccc8', 't', 'd', 'b', -1, 0],
+    [155.9, 1, 1, '#8a6a50', 'm', 'x', 'n', -1, 0], [160.8, 1, 1, '#3f5a52', 'm', 'o', 'n', [41, 1.8, '#d3402a'], 0], [165.7, 1, 2, '#e6e2d8', 'm', 'x', 'n', -1, 0], [173, 1, 1, '#c9c4b8', 'm', 'x', 'n', -1, 0], [215.3, 1, 2, '#c9ccc8', 't', 'd', 'b', -1, 0],
     [225, 1, 3, '#d8562a', 'f', 'g', 'n', [59, 3.2, '#c8322c'], 0], [234.9, 1, 1, '#c23a2c', 'm', 'o', 'n', [92, 3, '#c8322c'], 0], [242.5, 1, 4, '#e3cf92', 'f', 'o', 'b', [46, 1.4, '#c8322c'], 0], [247.6, 1, 3, '#c2d0dc', 't', 'x', 'b', -1, 0], [257.6, 1, 1, '#7a6a58', 'm', 'o', 'n', -1, 0], [263, 1, 3, '#9aa09c', 'f', 'o', 'b', [41, 1, '#e3d8b0'], 0, 1],
     [283.2, 1, 3, '#3f8a7a', 'f', 'o', 'b', [36, 2.4, '#2a5f9a'], 0], [298.4, 1, 1, '#e4e2da', 'm', 'x', 'n', -1, 0],
     [398.5, 1, 2, '#b8b4a8', 'f', 'x', 'w', -1, 0, 1], [401.3, 1, 2, '#b8b4a8', 'f', 'x', 'w', -1, 0, 1], [408, 1, 3, '#d8e0e6', 't', 'o', 'b', [59, 2.6, '#c8322c'], 0], [413.1, 1, 2, '#c8283a', 'f', 'g', 'n', [99, 4.2, '#c8283a'], 0], [418.1, 1, 2, '#c8283a', 'f', 'g', 'n', [99, 4.2, '#c8283a'], 0],
@@ -60,8 +62,8 @@ export default {
   boxes: [
     // concrete gateway over the village lane, set back from the street
     [180.4, 16, 0.4, 0.4, 0, 5.2, '#c9c2ae', 1], [187.8, 16, 0.4, 0.4, 0, 5.2, '#c9c2ae', 1], [184.1, 16, 4.3, 0.6, 5.2, 6.1, '#cfc8b4', 0],
-    // the two villas behind white fences: stone posts with a small tiled roof, then a cream gate
-    ...rails(195.8, 200.4, 11.4, { post: '#e4e2da', plinth: '#d8d4c8', bar: '#eeeeea', h: 1.9 }), ...gate(200.7, 205, 11.4, { post: '#8a7a6a', h: 2.9, w: 0.35, leaf: '#b8b4a8', lh: 2.3, open: false }), [202.9, 11.4, 2.7, 0.7, 2.9, 3.15, '#5a5f64', 0], ...rails(205.3, 210, 11.4, { post: '#e4e2da', plinth: '#d8d4c8', bar: '#eeeeea', h: 1.9 }),
+    // cream wall, a piece of white grille, grey lattice gate under a small roof, dark rails over a hedge; then the cream gate of the second villa
+    ...fence('camp', 194.4, 201.2, 11.8, { h: 2.1, col: '#d6ba84' }), ...rails(201.4, 203.6, 11.6, { post: '#c8b48a', plinth: '#c8b48a', bar: '#eeeeea', h: 2, step: 2.2, gap: 0.2 }), ...gate(203.8, 208.4, 11.6, { post: '#8a7a6a', h: 2.9, w: 0.35, leaf: '#b8b4a8', lh: 2.3, open: false }), [206.1, 11.6, 2.8, 0.7, 2.9, 3.15, '#5a5f64', 0], ...rails(208.7, 214, 11.6, { post: '#a89c8a', plinth: '#a89c8a', bar: '#3a3f3c', h: 1.9 }), [211.4, 12.3, 2.6, 0.5, 0, 1.7, '#3f6a34', 0],
     ...gate(214.4, 219.6, 11.4, { post: '#e3d8b8', h: 2.9, w: 0.4, leaf: '#c5c6c0', lh: 2.4, open: false }), [217, 11.4, 2.9, 0.6, 2.9, 3.1, '#5a5f64', 0],
     // little red kiosk and the stone mason's open yard: rows of grey steles, two carved posts, a small stone shrine
     [307.4, 15, 1.2, 1.2, 0, 2.6, '#c8462f', 1], ...[304, 306, 308, 310].flatMap(s => STELE(s, 12.6, 1)), ...[313, 314.6, 316.2, 317.8].flatMap(s => STELE(s, 12.8, 1.2)), ...STELE(312, 13.4, 1.8), [319.6, 12.4, 0.22, 0.22, 0, 3.1, '#9a9c98', 1], [321, 12.4, 0.22, 0.22, 0, 3.1, '#9a9c98', 1],
@@ -78,6 +80,7 @@ export default {
     [762, -21, 0.12, 0.12, 0, 4.9, '#8f9498', 1], [771.4, -21, 0.12, 0.12, 0, 4.9, '#8f9498', 1], [766.7, -21, 4.7, 0.08, 3.9, 4.9, '#cfcabc', 0],
   ],
   fence: [],
-  trees: { size: 1.05, rows: [[10.6, 9, 22, 390], [10.6, 9, 398, 492], [10.6, 9, 588, 750], [10.6, 9, 808, 888], [-10.8, 9, 394, 493], [-10.8, 9, 512, 759], [-10.8, 9, 776, 878]], gaps: [[1, 180, 196], [1, 724, 730], [-1, 587, 596], [-1, 668, 676]] },
+  trees: { size: 1.05, rows: [[10.6, 9, 22, 390], [10.6, 9, 398, 492], [10.6, 9, 588, 750], [10.6, 9, 808, 888], [-10.8, 9, 394, 493], [-10.8, 9, 512, 759], [-10.8, 9, 776, 878]], gaps: [[1, 169, 217], [1, 724, 730], [-1, 587, 596], [-1, 668, 676]] },
+  plants: [[174.3, 11, 'sau', 1.1], [191.2, 10.9, 'sau', 1.3], [203, 10.8, 'sau', 1.15], [212.8, 10.8, 'sau', 1.3]],      // the trees beside the lane, one by one (the row above leaves them out)
   palms: [],
 };
