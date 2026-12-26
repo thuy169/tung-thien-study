@@ -6,7 +6,7 @@ import { act, staff } from './stage.js';
 import { range, rect, both, cross, plate, car, paintOf, ambulance, bench, bin, lamp, inside, strip, kerbs } from './hosp-kit.js';
 
 const TILE = '#a9d0be', TILED = '#8dbca8', JOINT = '#7fae9b', PALE = '#d5e8de';
-export function grounds(k) { const M = k.sub(...H.at, ...H.d); ways(k); gate(k); walls(k); garden(k, M); trees(k); furniture(k, M); }
+export function grounds(k) { const M = k.sub(...H.at, ...H.d); ways(k); gate(k); streetGate(k); walls(k); garden(k, M); trees(k); furniture(k, M); }
 
 // ------------------------------------------------------------------ paved ways
 const ISLAND = [54.6, 26.4], h = (...q) => H.P(...q), S = { P: (a, b) => { const l = Math.hypot(72, 57), x = 72 / l, y = -57 / l; return [78 + x * a - y * b, -64 + y * a + x * b]; } };      // S: frame of the car park
@@ -49,6 +49,21 @@ function gate(k) {
   const C = ['#d8231c', '#f4c430', '#2f6fc0', '#e0559a', '#2f9a55']; for (let i = 0; i < 11; i++) { const x = -7.5 + i * 1.5, y = Math.abs(x) < 1.6 ? 7.5 : yb(x) + th(x) - 0.05, H2 = 1.75; G.block('plain', x - 0.018, x + 0.018, -0.018, 0.018, y, y + H2, { col: '#d9dcde', sides: 'lrfb' }); const N = G.dir(0, 1); for (const s of both) for (const [p, q, r] of [[[0.02, 0], [0.02, -0.62], [0.85, -0.12 - hash(i, 2) * 0.2]], [[0.02, -0.62], [0.55, -0.7], [0.5, -0.2]]]) m.tri(...[p, q, r].map(o => G.X(x + o[0], s * 0.004, y + H2 + o[1])), [0, 0], [1, 0], [0, 1], lin(C[i % 5]), [N[0] * s, 0, N[1] * s]); }
 }
 const m2 = (G) => G.m('plain');
+/** The gate towards Phố Chùa Thông, set back behind an apron: the same hollow roof over tiled pillars, red board; its leaves are shut (you walk in through the gate at the crossroads). Seen from the street only. */
+function streetGate(k) {
+  const G = k.sub(...S.P(11.6, 13.4), 72, -57), R = 11.6, yb = (x) => 5 + 1.2 * (Math.abs(x) / R) ** 1.7, th = (x) => 0.2 + 0.75 * (1 - (Math.abs(x) / R) ** 1.5), dp = 1.7, m = G.m('plain'), n = 16;      // b < 0: the street
+  G.ground('asphalt', [[-11.2, -13.6], [11.2, -13.6], [11.2, 5.4], [-11.2, 5.4]], 0.0332);
+  for (let i = 0; i < n; i++) { const x0 = -R + 2 * R * i / n, x1 = -R + 2 * R * (i + 1) / n, P = (x, s, t) => G.X(x, s * dp, yb(x) + th(x) * t); m.quad(P(x0, -1, 1), P(x1, -1, 1), P(x1, 1, 1), P(x0, 1, 1), null, lin('#86b3a1'), [0, 1, 0]); m.quad(P(x0, -1, 0), P(x1, -1, 0), P(x1, 1, 0), P(x0, 1, 0), null, lin(PALE), [0, -1, 0]); for (const s of both) { const N = G.dir(0, s); m.quad(P(x0, s, 0), P(x1, s, 0), P(x1, s, 1), P(x0, s, 1), null, lin(i % 2 ? '#9fcab7' : '#a6cfbd'), [N[0], 0, N[1]]); } }
+  for (const x of both) { const N = G.dir(x, 0); m.quad(G.X(x * R, -dp, yb(R)), G.X(x * R, dp, yb(R)), G.X(x * R, dp, yb(R) + th(R)), G.X(x * R, -dp, yb(R) + th(R)), null, lin(TILED), [N[0], 0, N[1]]); }
+  for (const s of both) for (const [x, w, d] of [[4.6, 0.75, 0.8], [10.6, 0.55, 0.6]]) { const c = x * s; G.block('plain', c - w, c + w, -d, d, 0, yb(x) + 0.1, { col: TILE, sides: 'lrfb', solid: 1 }); G.block('stone', c - w - 0.05, c + w + 0.05, -d - 0.05, d + 0.05, 0, 0.35, { col: '#8f9a94', sides: 'lrfbt' }); }
+  G.block('plain', -3.85, 3.85, -0.35, 0.35, 3.8, 5.05, { col: PALE, sides: 'fbtu' }); G.block('plain', -3.8, 3.8, -0.42, -0.35, 3.88, 5, { col: '#c01f1a', sides: 'lrftu' }); plate(G, 'red', [-3.5, -0.435], [3.5, -0.435], 4.44, [0, -1], 0.95);
+  for (const s of both) { G.block('plain', Math.min(5.35 * s, 10.05 * s), Math.max(5.35 * s, 10.05 * s), -0.18, 0.18, 3.6, 4.3, { col: PALE, sides: 'fbtu' }); G.block('plaster', Math.min(5.35 * s, 10.05 * s), Math.max(5.35 * s, 10.05 * s), -0.12, 0.12, 0, 0.9, { col: '#ebe9e0', sides: 'fbt' }); G.pat([5.35 * s, 0], [10.05 * s, 0], 0.9, 2.3, [0, -1], PAT.bars, 1.4); }
+  G.pat([-3.85, -0.1], [3.85, -0.1], 0.08, 1.7, [0, -1], PAT.bars, 1.4); G.wall(-R, R, -0.35, 0.35, 0, 3.4); for (let i = 0; i < 9; i++) G.block('plain', -3.7 + i * 0.82, -2.88 + i * 0.82, -2.05, -1.95, 1, 1.12, { col: i % 2 ? '#f4f4f0' : '#cf2a22', sides: 'lrfbtu' }); G.block('plain', -4.05, -3.72, -2.16, -1.84, 0, 1.12, { col: '#d9a520', solid: 1 });
+  const C = ['#d8231c', '#f4c430', '#2f6fc0', '#e0559a', '#2f9a55']; for (let i = 0; i < 11; i++) { const x = -9 + i * 1.8, y = yb(x) + th(x) - 0.04, N = G.dir(0, 1); G.block('plain', x - 0.018, x + 0.018, -0.018, 0.018, y, y + 1.3, { col: '#d9dcde', sides: 'lrfb' }); for (const s of both) m.tri(...[[0.02, 1.3], [0.02, 0.75], [0.7, 1.05]].map(o => G.X(x + o[0], s * 0.004, y + o[1])), [0, 0], [1, 0], [0, 1], lin(C[i % 5]), [N[0] * s, 0, N[1] * s]); }
+  G.glow(0, -0.8, 4.9, { halo: 0.8 });
+  // small glazed booth of a bank let into the wall
+  const B = k.sub(72.4, -51.7, 8, -7); B.block('plaster', -1.45, 1.45, -0.3, 1.7, 0, 2.7, { col: '#d9c07a', solid: 1 }); B.block('plain', -1.1, 1.1, -0.36, -0.3, 0.08, 2.3, { col: '#33464f', sides: 'lrft' }); for (const x of [-1.1, 0, 1.06]) B.block('plain', x, x + 0.05, -0.4, -0.36, 0.05, 2.3, { col: '#c9cfd2', sides: 'lrft' }); B.block('plain', -1.6, 1.6, -0.62, -0.3, 2.32, 2.95, { col: '#1f3f9a' }); plate(B, 'atm', [-1.5, -0.635], [1.5, -0.635], 2.64, [0, -1], 0.5);
+}
 /** Guard's cabin behind the broad pillar of its side: tiled foot, windows all round, flat roof. */
 function cabin(G, s) {
   const [x0, x1] = s > 0 ? [4.1, 5.55] : [-5.55, -4.1], [b0, b1] = [-3.5, -1.2], F = 0.12; G.wall(x0, x1, b0, b1, -0.2, 2.6); G.block('plain', x0, x1, b0, b1, 0, 1, { col: TILE, sides: 'lrfb' }); G.block('plain', x0 - 0.04, x1 + 0.04, b0 - 0.04, b1 + 0.04, 0.98, 1.05, { col: '#eef2ee', sides: 'lrfbtu' }); G.block('plain', x0 - 0.3, x1 + 0.3, b0 - 0.3, b1 + 0.3, 2.45, 2.65, { col: PALE, topCol: TILED, sides: 'lrfbtu' });
@@ -58,11 +73,14 @@ function cabin(G, s) {
 
 // ------------------------------------------------------------------ walls round the grounds
 function walls(k) {
-  const run = (pts, o) => { for (let i = 0; i + 1 < pts.length; i++) piece(k, pts[i], pts[i + 1], o); }, a = GATE.P(1 - 7.1, -0.5), b = GATE.P(1 + 7.2, 0.1); run([a, ...WALLS[0].slice(1)], { spikes: 1 }); run([b, ...WALLS[1].slice(1)], { spikes: 1 }); run(WALLS[2], { col: '#b9b7ae', cap: '#a5a39a', foot: '#8f8d85', step: 4.6, H: 2.3 });
+  const run = (pts, o) => { for (let i = 0; i + 1 < pts.length; i++) piece(k, pts[i], pts[i + 1], o); }, a = GATE.P(1 - 7.1, -0.5), b = GATE.P(1 + 7.2, 0.1); run([a, ...WALLS[0].slice(1, 6)], { spikes: 1 });
+  // along Phố Chùa Thông: yellow with painted panels up to the gate, behind it white under a green cap with picture panels
+  const W0 = WALLS[0], Y = { panels: 1, foot: '#b98f4a' }, V = { panels: 1, col: '#ebe9e0', cap: '#4f9a86', foot: '#d6d3c8', step: 2.75, H: 2.3 }; run([...W0.slice(5, 9), S.P(0.2, 5.5)], Y); run([S.P(0.2, 5.5), S.P(-0.2, 12.8)], Y); run([S.P(23.4, 12.8), S.P(23, 5.5)], V); run([S.P(23, 5.5), ...W0.slice(9)], V); run([b, ...WALLS[1].slice(1)], { spikes: 1 }); run(WALLS[2], { col: '#b9b7ae', cap: '#a5a39a', foot: '#8f8d85', step: 4.6, H: 2.3 });
 }
-function piece(k, P, Q, { col = '#e8c878', cap = '#d9b25e', foot = '#a98f62', step = 3.3, H: T = 2.15, spikes = 0 }) {
+function piece(k, P, Q, { col = '#e8c878', cap = '#d9b25e', foot = '#a98f62', step = 3.3, H: T = 2.15, spikes = 0, panels = 0 }) {
   const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]), G = k.sub(...P, (Q[0] - P[0]) / L, (Q[1] - P[1]) / L), n = Math.max(1, Math.round(L / step)), w = L / n; G.wall(-0.1, L + 0.1, -0.16, 0.16, -0.2, T + 0.8); G.block('plaster', 0, L, -0.09, 0.09, 0.4, T, { col, sides: 'fb' }); G.block('plaster', 0, L, -0.15, 0.15, 0, 0.42, { col: foot, sides: 'fbt' }); G.block('plaster', 0, L, -0.17, 0.17, T, T + 0.13, { col: cap, sides: 'fbtu' });
   for (let i = 0; i <= n; i++) { const a = i * w; G.block('plaster', a - 0.2, a + 0.2, -0.2, 0.2, 0, T + 0.24, { col, sides: 'lrfb' }); G.block('plaster', a - 0.26, a + 0.26, -0.26, 0.26, T + 0.24, T + 0.34, { col: cap, sides: 'lrfbtu' }); if (spikes && i < n) for (const s of both) G.near(() => G.block('plaster', a + 0.45, a + w - 0.45, Math.min(s * 0.09, s * 0.115), Math.max(s * 0.09, s * 0.115), 0.72, T - 0.24, { col: '#f0d794', sides: s < 0 ? 'lrftu' : 'lrbtu' })); }
+  if (panels) for (let i = 0; i < n; i++) { const q = (x0, x1, y0, y1, c, o) => G.sheet(G.m('plain'), [i * w + x0, -o], [i * w + x1, -o], y0, y1, [0, -1], null, c), a0 = 0.34, a1 = w - 0.34; q(a0, a1, 0.72, T - 0.2, '#2f74b8', 0.105); G.near(() => { const t = hash(i, L, 5), M = (a1 - a0) / 2 + a0, C = ['#dfe9e2', '#cfe0ea', '#e6e4d6'], D = ['#5f9a7a', '#7fa3bf', '#b98a5a', '#4f7f9a']; q(a0 + 0.1, M - 0.05, 0.82, T - 0.52, C[Math.floor(t * 3)], 0.112); q(M + 0.05, a1 - 0.1, 0.82, T - 0.52, C[(i + 1) % 3], 0.112); q(a0 + 0.22, M - 0.2, 0.92, T - 0.8, D[i % 4], 0.118); q(M + 0.2, a1 - 0.2, 0.92, T - 0.76, D[(i + 2) % 4], 0.118); q(a0 + 0.3, a1 - 0.3, T - 0.42, T - 0.3, '#eef4f4', 0.112); }); }
   if (spikes) G.pat([0, 0], [L, 0], T + 0.1, T + 0.72, [0, 1], PAT.spikes, 1.3);
 }
 

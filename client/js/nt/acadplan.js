@@ -33,11 +33,11 @@ export const DEPOT = { at: [-866.5, 288.6], a: [-0.9715, -0.237], b: [-0.237, 0.
 const F0 = (at, a, b) => ({ at, a, b, P: (x, y) => [at[0] + a[0] * x + b[0] * y, at[1] + a[1] * x + b[1] * y] });
 export const SIDE = F0([-393.2, 534.7], [0.9726, 0.2326], [0.2326, -0.9726]);
 export const EAT = F0([-404.7, 530.9], [0.9349, 0.355], [0.355, -0.9349]);
-/** Phố Sơn Lộc, the street of the lower secondary school: its middle from the fork on ĐT416 to the west, and its width (two cars side by side). */
-export const LANE = [[-398.2, 542], [-427.7, 528.8], [-485.6, 505.1], [-530.6, 490], [-580.7, 480.6], [-597.5, 474.8], [-631.1, 458.8], [-663.7, 447.5]];
-export const LANEW = 6.2;
-/** Rounded corner in the fork: where the two kerbs would meet, where the curve starts and ends, its centre, radius and angles; back = the far side of the green spot behind it. */
-export const WEDGE = { apex: [-408.9, 540.6], a: [-427.5, 532.3], b: [-427.7, 548.7], c: [-431.2, 540.6], r: 9, t0: -1.151, t1: 1.162, back: [[-433.2, 546.8], [-435, 541], [-432.6, 534.6]] };
+/** Phố Sơn Lộc, the street of the lower secondary school: its middle from the fork on ĐT416 to Phố Thanh Vị as the Street View cameras show it (the same points as tools/survey/pho-son-loc.mjs), and its width: really 3.5 to 4 m, here wide enough for two cars. */
+export const LANE = [[-398.2, 542], [-417.4, 536], [-428.7, 531], [-445, 524.5], [-468, 514.6], [-481.7, 508.6], [-486.2, 506.5], [-500.2, 501.1], [-528.7, 491.7], [-531, 490.9], [-557.9, 485.6], [-577.3, 480.7], [-580.6, 479.9], [-588.4, 476.6], [-597.1, 473.6], [-604.1, 470.4], [-630.6, 457.8], [-663.4, 446.6], [-686.6, 433.6], [-699.8, 420.7], [-700.3, 420], [-737.6, 374.8], [-821.5, 294], [-826, 287.3]];
+export const LANEW = 4.6;
+/** The planted island in the fork: its concrete kerb from Phố Sơn Lộc round to ĐT416, the far side of the bed behind it, and the asphalt between the two streets in front of it. */
+export const WEDGE = { kerb: [[-434, 533.7], [-429.6, 536.2], [-426.7, 539.7], [-425.4, 543.7], [-425.6, 547.3], [-426.2, 551.5], [-427.4, 553.8], [-429.2, 555.8]], back: [[-435.3, 550.9], [-436.8, 540.7]], front: [[-427, 558], [-416.9, 550.1], [-405.9, 545.3], [-399.5, 542.4], [-417.4, 536], [-428.7, 531], [-434, 529.4]], sign: [-426.6, 542.4] };
 export const CORNER = [[-406, 540], [-426, 531.4], [-437, 526.8], [-437, 548], [-428.6, 549.6], [-416, 544.2]];
 /** Trường THCS Trung Sơn Trầm: the middle of its gate; a = to the right (west) when you look at it, b = into the yard. */
 export const SCHOOL = F0([-542.9, 498.2], [-0.983, -0.184], [-0.184, 0.983]);

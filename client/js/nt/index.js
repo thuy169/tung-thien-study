@@ -7,7 +7,9 @@ import hospital, { WORDS as W4 } from './hospital.js';
 import wards, { WORDS as W5 } from './wards.js';
 import flats, { WORDS as W6 } from './flats.js';
 import bridge, { WORDS as W7 } from './bridge.js';
-import strip, { strip2, WORDS as W8 } from './strip.js';
+import { strip2 } from './strip.js';
+import strip, { WORDS as W8 } from './strip-tt.js';
+import ttEast, { WORDS as W15 } from './tt-east.js';
 import { red, blue, WORDSR, WORDSB } from './fuel.js';
 import academy, { WORDS as W10 } from './academy.js';
 import depot, { WORDS as W11 } from './depot.js';
@@ -19,4 +21,4 @@ import { CHOTS } from './chotplan.js';
 import { FUELR, FUELB, FORK } from './plan.js';
 import { GATE1, DEPOT, SCHOOL, SIDE } from './acadplan.js';
 
-export const NT = { ntground: [ground, W1], ntlights: [lights, W2], ntlights2: [fork, W2, { at: FORK.mid, r: 110 }], ntshops: [shops, W3], nthospital: [hospital, W4], ntwards: [wards, W5], ntflats: [flats, W6], ntbridge: [bridge, W7], ntstrip: [strip, W8], ntfuelr: [red, WORDSR, { at: FUELR.at, r: 75 }], ntfuelb: [blue, WORDSB, { at: FUELB.at, r: 80 }], ntacad: [academy, W10, { at: GATE1.at, r: 85 }], ntdepot: [depot, W11, { at: DEPOT.at, r: 80 }], ntstrip2: [strip2, []], ntschool: [school, W12, { at: SCHOOL.P(-2, 14), r: 75 }], ntlane: [lane, WORDSL], ntgate2: [sidegate, W13, { at: SIDE.at, r: 60 }], ...Object.fromEntries(CHOTS.map(c => [c.kind, [chot, W14, { at: [0, 1], r: 60 }]])) };
+export const NT = { ntground: [ground, W1], ntlights: [lights, W2], ntlights2: [fork, W2, { at: FORK.mid, r: 110 }], ntshops: [shops, W3], nthospital: [hospital, W4], ntwards: [wards, W5], ntflats: [flats, W6], ntbridge: [bridge, W7], ntstrip: [strip, W8], ntfuelr: [red, WORDSR, { at: FUELR.at, r: 75 }], ntfuelb: [blue, WORDSB, { at: FUELB.at, r: 80 }], ntacad: [academy, W10, { at: GATE1.at, r: 85 }], ntdepot: [depot, W11, { at: DEPOT.at, r: 80 }], ntstrip2: [strip2, []], ntschool: [school, W12, { at: SCHOOL.P(-2, 14), r: 75 }], ntlane: [lane, WORDSL], nttteast: [ttEast, W15, { at: [420, 24], r: 90 }], ntgate2: [sidegate, W13, { at: SIDE.at, r: 60 }], ...Object.fromEntries(CHOTS.map(c => [c.kind, [chot, W14, { at: [0, 1], r: 60 }]])) };

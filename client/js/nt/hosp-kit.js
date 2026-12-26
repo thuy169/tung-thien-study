@@ -8,7 +8,7 @@ import { seat, litPane } from './stage.js';
 const GREEN = '#0e7c63', RED = '#c4231c', BLUE = '#1c5fb0', INK = '#1f2a30';
 /** key → [text, background, letters]; the names of the rooms are added under their own text. */
 const MORE = {
-  gilt: ['BỆNH VIỆN 105', null, '#e6b750'], red: ['BỆNH VIỆN 105', '#c01f1a', '#ffd93a'], cc: ['CẤP CỨU', RED, '#ffffff'], canteen: ['CĂNG TIN', RED, '#ffe45c'], pill: ['QUẦY THUỐC', GREEN, '#ffffff'], cars: ['NHÀ ĐỂ Ô TÔ', BLUE, '#ffffff'], bikes: ['NHÀ ĐỂ XE MÁY', BLUE, '#ffffff'],
+  gilt: ['BỆNH VIỆN 105', null, '#e6b750'], red: ['BỆNH VIỆN 105', '#c01f1a', '#ffd93a'], cc: ['CẤP CỨU', RED, '#ffffff'], canteen: ['CĂNG TIN', RED, '#ffe45c'], pill: ['QUẦY THUỐC', GREEN, '#ffffff'], cars: ['NHÀ ĐỂ Ô TÔ', BLUE, '#ffffff'], bikes: ['NHÀ ĐỂ XE MÁY', BLUE, '#ffffff'], atm: ['MÁY RÚT TIỀN', '#1f3f9a', '#ffffff'],
   a5: ['NHÀ A5 · KHU ĐIỀU TRỊ', '#7a4a2c', '#ffe9b8'], map: ['SƠ ĐỒ BỆNH VIỆN', BLUE, '#ffffff'], lift: ['THANG MÁY', INK, '#ffffff'], stairs: ['CẦU THANG BỘ', GREEN, '#ffffff'],
   v1: ['TẬN TÂM', '#c01f1a', '#ffe45c'], v3: ['THÂN THIỆN', '#c01f1a', '#ffe45c'],
   w0: ['↑ CẤP CỨU · X-QUANG · SIÊU ÂM', BLUE, '#ffffff'], e0: ['↑ NHÀ THUỐC · KHÁM BỆNH · VIỆN PHÍ', BLUE, '#ffffff'], w1: ['↑ RĂNG HÀM MẶT · MẮT · PHỤC HỒI', BLUE, '#ffffff'], e1s: ['↑ DA LIỄU · TIM MẠCH · TIÊM CHỦNG', BLUE, '#ffffff'],

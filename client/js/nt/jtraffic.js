@@ -5,7 +5,7 @@
 //   – in one lane everyone keeps behind the one in front;
 //   – where two paths cross or join, the one who set out from the stop line first (ticket) goes first, the other one waits before the spot. As tickets are numbered in order, nobody can wait for each other in a circle.
 import * as THREE from 'three';
-import { LINES, SLIP, STOPS, ASPHALT, MEDIANS, BARRIER, STRIP, GARDEN } from './plan.js';
+import { LINES, SLIP, STOPS, ASPHALT, MEDIANS, BARRIER, BARRIER2, STRIP, GARDEN } from './plan.js';
 import { state, toWorld, toPlan } from './lights.js';
 import { Fleet } from '../carlod.js';
 import { careful, extent } from '../heed.js';
@@ -18,7 +18,7 @@ const line = (i) => LINES[i][3], rep = (x, n) => Array(n).fill(x);
 const shift = (p, o) => p.map(([u, v], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [u - (b[1] - a[1]) / l * o[i], v + (b[0] - a[0]) / l * o[i]]; });
 // The streets go on beyond the plan: the first / last points are those of the map (region data), so that nobody appears or vanishes close to the crossroads.
 const S_IN = [[-0.6, 262], [-0.6, 240], [-0.6, 200], ...line(1)], S_OUT = [...line(0), [-10.8, 201], [-10.8, 221], [-10.8, 262]];
-const NE_IN = [[204, -193.5], [196, -185], [186, -174], [175, -165], [158, -151], ...line(6)], NE_OUT = [...line(5), [189, -164], [194, -168], [205, -179.7]];
+const NE_IN = [[203.5, -194], [195.5, -185.5], [185.5, -174.5], [174.5, -165.5], [157.5, -151.5], ...line(6)], NE_OUT = [...line(5), [189.6, -163.2], [194.6, -167.2], [205.6, -178.9]];
 const SW_IN = [[-196, 148.3], [-162, 122], ...line(4)], SW_OUT = [...line(3), [-155, 101], [-196, 133.3]];
 const NW_IN = [[-149, -196], [-119, -148], [-104, -129], [-92, -110], [-83, -101], ...line(7)], NW_OUT = [...NW_IN].reverse();
 /** Two lanes each way: L (nearer to the middle) for cars and for everybody who turns left, R for scooters. The painted lines of ground.js lie between them. */
@@ -83,7 +83,7 @@ function routes() {
 const within = (P, u, v) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > v) !== (P[j][1] > v) && u < (P[j][0] - P[i][0]) * (v - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const close = (L, u, v, d) => { for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], x = L[i][0] - a, y = L[i][1] - b, t = Math.max(0, Math.min(1, ((u - a) * x + (v - b) * y) / (x * x + y * y))); if (Math.hypot(u - a - x * t, v - b - y * t) < d) return true; } return false; };
 /** Is this spot of the plan asphalt without a strip, a block or a kerb? null: beyond the plan, nobody knows. */
-const open = (u, v) => ((v > STRIP.parts[0][0] - 0.5 && Math.abs(u - STRIP.u) < STRIP.half + 0.35) || within(GARDEN, u, v) || close(BARRIER, u, v, 0.55) || MEDIANS.some(([l, w]) => close(l, u, v, w / 2 + 0.3)) ? false : within(ASPHALT, u, v) ? true : null);
+const open = (u, v) => ((v > STRIP.parts[0][0] - 0.5 && Math.abs(u - STRIP.u) < STRIP.half + 0.35) || within(GARDEN, u, v) || close(BARRIER, u, v, 0.55) || close(BARRIER2, u, v, 0.55) || MEDIANS.some(([l, w]) => close(l, u, v, w / 2 + 0.3)) ? false : within(ASPHALT, u, v) ? true : null);
 
 // ------------------------------------------------------------------ driving
 /** cap: usual speed (m/s), a: how fast it gathers speed, gap: distance kept when standing, T: seconds behind the one in front. */

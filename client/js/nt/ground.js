@@ -1,6 +1,6 @@
 // The open crossroads itself: one wide sheet of asphalt with its painted lines, the lane to the right behind its concrete blocks, planted strips, the triangular
 // garden with the round bed, flags and boards, trees and lamps. Plan J of plan.js (u = metres east, v = metres south); the look follows Street View (May 2026), nothing is copied.
-import { ASPHALT, GARDEN, GARDEN_H as GH, GARDEN_IN, BED, BOARD, BARRIER, SLIP, MEDIANS, ZEBRAS, STOPS, KEEPCLEAR, LINES, STRIP, FUELR, FUELB } from './plan.js';
+import { ASPHALT, GARDEN, GARDEN_H as GH, GARDEN_IN, BED, BOARD, BARRIER, BARRIER2, SLIP, MEDIANS, ZEBRAS, STOPS, KEEPCLEAR, LINES, STRIP, FUELR, FUELB } from './plan.js';
 import { lin } from '../townkit.js';
 
 export const WORDS = [
@@ -10,6 +10,15 @@ const WHITE = [0.95, 0.95, 0.92], YELLOW = [0.93, 0.76, 0.3], Y = 0.043;
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], inside = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 /** Points every `step` metres along a line: fn(point, direction, metres from its start). */
 const along = (line, step, fn, first = step / 2) => { let s = 0, next = first; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], L = len(a, b), d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; for (; next <= s + L; next += step) fn([a[0] + d[0] * (next - s), a[1] + d[1] * (next - s)], d, next); s += L; } return s; };
+
+/** A place in a frame made with sub(), as a place of the frame it was made from. */
+const K0 = (K, k, a, b = 0) => k.uv(...K.p(a, b));
+/** Round no-entry sign: red with a white bar, seen from the side a < 0. */
+function disc(K, a, y, r) {
+  const m = K.ctx.plain, N = K.dir(-1, 0), n = [N[0], 0, N[1]], P = (t, q, o) => K.X(a - o, Math.cos(t) * q, y + Math.sin(t) * q), red = lin('#c8231c'), grey = lin('#8f9498'), white = lin('#f6f4ee');
+  for (let i = 0; i < 18; i++) { const t0 = i * Math.PI / 9, t1 = (i + 1) * Math.PI / 9, B = K.dir(1, 0); m.tri(K.X(a, 0, y), P(t0, r, 0), P(t1, r, 0), [0, 0], [1, 0], [0, 1], red, n); m.tri(K.X(a + 0.01, 0, y), P(t1, r, -0.01), P(t0, r, -0.01), [0, 0], [1, 0], [0, 1], grey, [B[0], 0, B[1]]); }
+  m.quad(K.X(a - 0.012, -r * 0.7, y - r * 0.14), K.X(a - 0.012, r * 0.7, y - r * 0.14), K.X(a - 0.012, r * 0.7, y + r * 0.14), K.X(a - 0.012, -r * 0.7, y + r * 0.14), null, white, n);
+}
 
 export default function ground(k) {
   const paint = k.S.paint, W = (p) => { const w = k.p(...p); return [w[0], Y, w[1]]; }, bar = (a, b, w, col = WHITE) => { const L = len(a, b) || 1, n = [-(b[1] - a[1]) / L * w / 2, (b[0] - a[0]) / L * w / 2]; paint.quad(W([a[0] + n[0], a[1] + n[1]]), W([b[0] + n[0], b[1] + n[1]]), W([b[0] - n[0], b[1] - n[1]]), W([a[0] - n[0], a[1] - n[1]]), null, col, [0, 1, 0]); };
@@ -44,9 +53,28 @@ export default function ground(k) {
   { const a = BARRIER[0], K = k.sub(a[0], a[1] + 1.1, 1, 0); K.lathe('plain', 0, 0, 0.02, [[0.42, 0], [0.42, 0.3], [0.3, 0.34], [0.3, 1.5], [0, 1.52]], { col: '#e8b81e', n: 14 }); for (let i = 0; i < 4; i++) K.lathe('plain', 0, 0, 0.42 + i * 0.28, [[0.306, 0], [0.306, 0.13]], { col: '#17181a', n: 14 }); K.wall(-0.4, 0.4, -0.4, 0.4, 0, 1.6); K.box(-0.4, 0.4, 0.31, 0.35, 1.6, 2.4, '#1d5fc0'); { const m = k.ctx.plain, X = (a, y) => K.X(a, 0.362, y), N = K.dir(0, 1), c = lin('#ffffff'), n = [N[0], 0, N[1]]; m.quad(X(-0.26, 1.94), X(0.02, 1.94), X(0.02, 2.06), X(-0.26, 2.06), null, c, n); m.tri(X(0.02, 1.8), X(0.02, 2.2), X(0.3, 2), [0, 0], [1, 0], [0, 1], c, n); } K.box(-0.035, 0.035, -0.035, 0.035, 1.5, 2.4, '#9aa0a4'); }
 
   // ---- planted strips in the arms
-  for (const [line, w] of MEDIANS) for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1], b = line[i], L = len(a, b), K = k.sub(a[0], a[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L), h = w / 2; K.block('stone', -0.02, L + 0.02, -h, h, 0, 0.22, { col: '#cfcabb' }); K.wall(0, L, -h, h, 0, 1.25); for (let s = 0; s < L - 0.3; s += 6) K.hedge(s + (s ? 0 : 0.2), Math.min(L, s + 6) - (s + 6 >= L ? 0.2 : 0), -h + 0.12, h - 0.12, 0.2, 0.86, '#5f8f3c');
-  }
+  // Phố Chùa Thông: kerb painted red and white towards its ends, a low clipped hedge along both sides, big round bushes, clusters of short palms, lamps with two arms, a no-entry sign on each tip
+  MEDIANS.forEach(([line, w], n) => {
+    const h = w / 2, all = line.slice(1).reduce((s, b, i) => s + len(line[i], b), 0), PALM = n ? [6, 21] : [7, 15.6, 27, 35.5, 46.9, 58.7], LAMP = n ? [1.8] : [all - 42, all - 7.3], near = (s, l, d) => l.some(q => Math.abs(q - s) < d); let from = 0;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], L = len(a, b), K = k.sub(a[0], a[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L), m = Math.max(1, Math.round(L / 1.15)); K.wall(0, L, -h, h, 0, 1.25); K.ground('lawn', [[0, -h + 0.16], [L, -h + 0.16], [L, h - 0.16], [0, h - 0.16]], 0.2);
+      for (let j = 0; j < m; j++) { const s0 = L * j / m, s1 = L * (j + 1) / m, end = Math.min(from + s0, all - from - s0) < (n ? 5 : 16), col = end ? (Math.round((from + s0) / 1.15) % 2 ? '#c8322a' : '#f0eee6') : (j * 7) % 5 < 2 ? '#c4bfb0' : '#cfcabb'; for (const [p, q] of [[-h, -h + 0.18], [h - 0.18, h]]) K.block('stone', s0, s1 + 0.01, p, q, 0, 0.24, { col }); }
+      if (i === 1 || i === line.length - 1) for (const [g, at] of [[i === 1, 0], [i === line.length - 1, L - 0.18]]) if (g) K.block('stone', at, at + 0.18, -h, h, 0, 0.24, { col: '#c8322a' });
+      for (let s = 0.25; s < L - 0.3; s += 4.8) for (const g of [-1, 1]) K.hedge(s, Math.min(L - (i === line.length - 1 ? 0.25 : 0), s + 4.8), g < 0 ? -h + 0.2 : h - 0.52, g < 0 ? -h + 0.52 : h - 0.2, 0.2, 0.42, '#5f8f3c');
+      for (let s = Math.ceil((from - 1.4) / 3.4) * 3.4 + 1.4; s < from + L; s += 3.4) if (s >= from && s > 0.9 && s < all - 0.9 && !near(s, PALM, 1.5) && !near(s, LAMP, 1.2)) K.tree(s - from, 0, 1.45 + ((s * 7) % 3) * 0.12, 'buicat', 0.16);
+      for (const s of PALM) if (s >= from && s < from + L) K.tree(s - from, 0, 1.02, 'co', 0.18);
+      for (const s of LAMP) if (s >= from && s < from + L) { const p = k.p(...K0(K, k, s - from)), q = K.dir(1, 0), t = Math.atan2(q[0], -q[1]); k.ctx.lamps.push([p[0], p[1], t, 'foot'], [p[0], p[1], t + Math.PI, 'lens']); }
+      if (!n && i === line.length - 1) { K.tree(L - 1.35, 0.28, 1.35, 'buicat', 0.16); K.tree(L - 4.3, -0.25, 1.5, 'buicat', 0.16); }
+      from += L;
+    }
+    for (const [p, q] of [[line[0], line[1]], [line.at(-1), line.at(-2)]]) { if (p === line[0] && !n) continue; const L = len(p, q), K = k.sub(p[0] + (q[0] - p[0]) / L * 0.55, p[1] + (q[1] - p[1]) / L * 0.55, (q[0] - p[0]) / L, (q[1] - p[1]) / L); for (let i = 0; i < 6; i++) K.box(-0.045, 0.045, -0.045, 0.045, 0.2 + i * 0.56, 0.76 + i * 0.56, i % 2 ? '#c8322a' : '#f0eee6'); disc(K, -0.07, 3.24, 0.42); }
+  });
+  // white blocks with blue boards in the gap between the two strips: every other board shows its arrow to the one side, the rest to the other
+  { const [a, b] = BARRIER2, L = len(a, b), K = k.sub(a[0], a[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L), m = Math.round(L / 0.77), w = L / m; K.wall(0, L, -0.24, 0.24, 0, 1.3);
+    for (let i = 0; i < m; i++) { const s = (i + 0.5) * w; K.box(s - w / 2 + 0.03, s + w / 2 - 0.03, -0.2, 0.2, 0.02, 0.16, '#e2dfd6'); K.box(s - w / 2 + 0.03, s + w / 2 - 0.03, -0.12, 0.12, 0.16, 0.5, '#f1efe8'); K.box(s - 0.35, s + 0.35, -0.02, 0.02, 0.53, 0.84, '#2456a8'); K.box(s - 0.31, s + 0.31, Math.min(0, (i % 2 ? -1 : 1) * 0.026), Math.max(0, (i % 2 ? -1 : 1) * 0.026), 0.57, 0.8, '#27477c');
+      const f = i % 2 ? 1 : -1, c = lin('#ffffff'), N = K.dir(0, f), nn = [N[0], 0, N[1]], X = (x, y) => K.X(s + x, f * 0.03, y); k.ctx.plain.quad(X(0.27, 0.65), X(-0.06, 0.65), X(-0.06, 0.72), X(0.27, 0.72), null, c, nn); k.ctx.plain.tri(X(-0.06, 0.59), X(-0.06, 0.78), X(-0.28, 0.685), [0, 0], [1, 0], [0, 1], c, nn); } }
+  // empty advertising frame right across the street
+  { const a = [83.8, -98], b = [99, -79.7], L = len(a, b), K = k.sub(a[0], a[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L); for (const s of [0, L * 0.52, L]) { K.lathe('plain', s, 0, 0, [[0.2, 0], [0.17, 6.2]], { col: '#aab0ae', n: 10 }); if (s !== L * 0.52) K.wall(s - 0.25, s + 0.25, -0.25, 0.25, 0, 4); } K.box(-0.3, L + 0.3, -0.3, 0.3, 6.15, 6.3, '#7f8890'); K.box(0, L, -0.2, 0.2, 6.3, 7.5, '#5f686e'); K.box(-0.3, L + 0.3, -0.3, 0.3, 7.5, 7.62, '#7f8890'); }
 
   // ---- the garden: kerb, lawn, round bed with its path, flags along the side to the crossroads, boards
   const { at: IN, e: ie, n: no, half: ih, deep: id } = GARDEN_IN, inP = (a, b) => [IN[0] + ie[0] * a - no[0] * b, IN[1] + ie[1] * a - no[1] * b], gate = [inP(-ih, 0), inP(-ih, id), inP(ih, id), inP(ih, 0)], cut = GARDEN.findIndex((p, i) => { const q = GARDEN[(i + 1) % GARDEN.length]; return Math.abs(len(p, IN) + len(IN, q) - len(p, q)) < 0.05; }), EDGE = [...GARDEN.slice(0, cut + 1), ...gate, ...GARDEN.slice(cut + 1)];      // the outline with the opening for the ramp of the path
@@ -69,12 +97,12 @@ export default function ground(k) {
   board(...BOARD, 1.5, 3.9, 0); board([-53.1, 46.2], [-47.4, 41.8], 1.3, 2.5, 2); board([-35, 34.8], [-28.6, 38.4], 1.3, 2.4, 1); board([-24.2, 63], [-23.4, 70], 1.3, 2.4, 3);
 
   // ---- trees on the pavement between the lane to the right and the wall of the hospital, shade trees of the arms
-  for (const [u, v, s, kind] of [[25.6, 11.6, 1.05, 'xacu'], [29.4, 5, 1.2, 'xacu'], [32.8, -2.4, 1.25, 'xacu'], [36.6, -8.6, 1.2, 'sau'], [41, -15.8, 0.95, 'bang'], [46.6, -23.6, 0.8, 'sau'], [52.4, -31.6, 0.85, 'xacu'], [59, -40, 0.85, 'sau'], [66, -48, 0.95, 'xacu'], [13.4, 41, 1, 'xacu'], [11, 49.4, 0.9, 'sau'], [10, 58, 1, 'xacu'], [9.4, 67, 0.95, 'sau'], [9.2, 77, 1.05, 'xacu'], [9.4, 87, 0.95, 'xacu'], [8, 121, 1, 'xacu'], [7.6, 134, 1, 'sau'],
-    [-24.4, 124, 1, 'xacu'], [-84.4, 32.6, 0.8, 'sau'], [-99.2, 45.4, 0.85, 'bang'], [6.4, -42, 0.55, 'bang'], [19, -52.4, 0.6, 'bang'], [31.4, -62.8, 0.6, 'sau'], [48, -76.4, 0.9, 'sau'], [60, -86, 0.9, 'xacu'], [-107.5, 87.6, 0.9, 'xacu'], [-112, 92, 0.9, 'sau']]) k.tree(u, v, s, kind);
+  for (const [u, v, s, kind] of [[25.6, 11.6, 1.05, 'xacu'], [29.4, 5, 1.2, 'xacu'], [32.8, -2.4, 1.25, 'xacu'], [36.6, -8.6, 1.2, 'sau'], [41, -15.8, 0.95, 'bang'], [46.6, -23.6, 0.8, 'sau'], [52.4, -31.6, 0.85, 'xacu'], [59, -40, 0.85, 'sau'], [66, -46.8, 1, 'xacu'], [72.6, -52.2, 1.1, 'sau'], [77, -56.4, 0.95, 'xacu'], [101.8, -76.8, 1.15, 'xacu'], [108.6, -82.6, 1.05, 'sau'], [13.4, 41, 1, 'xacu'], [11, 49.4, 0.9, 'sau'], [10, 58, 1, 'xacu'], [9.4, 67, 0.95, 'sau'], [9.2, 77, 1.05, 'xacu'], [9.4, 87, 0.95, 'xacu'], [8, 121, 1, 'xacu'], [7.6, 134, 1, 'sau'],
+    [-24.4, 124, 1, 'xacu'], [-84.4, 32.6, 0.8, 'sau'], [-99.2, 45.4, 0.85, 'bang'], [6.4, -42, 0.55, 'bang'], [19, -52.4, 0.6, 'bang'], [31.4, -62.8, 0.6, 'sau'], [37.2, -62, 1.5, 'xacu'], [34.8, -61.8, 1.42, 'xacu'], [32.6, -62.8, 1.3, 'sau'], [47.6, -73.4, 1.25, 'xacu'], [55.4, -80.8, 1.2, 'xacu'], [65.2, -84.6, 1.05, 'sau'], [83.4, -98.4, 1.1, 'sau'], [-107.5, 87.6, 0.9, 'xacu'], [-112, 92, 0.9, 'sau']]) k.tree(u, v, s, kind);
 
   // ---- light: tall masts with four lamps at the crossroads, street lamps along the arms
   const mast = (u, v, y = 0) => { k.lathe('plain', u, v, y, [[0.34, 0], [0.34, 0.35], [0.16, 0.4], [0.09, 13.6 - y]], { col: '#c4c8cb', n: 10 }); k.wall(u - 0.3, u + 0.3, v - 0.3, v + 0.3, 0, 4); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { k.box(u + Math.min(0, a) * 1.3 - 0.05, u + Math.max(0, a) * 1.3 + 0.05, v + Math.min(0, b) * 1.3 - 0.05, v + Math.max(0, b) * 1.3 + 0.05, 13.4, 13.5, '#c4c8cb'); k.box(u + a * 1.3 - 0.3, u + a * 1.3 + 0.3, v + b * 1.3 - 0.3, v + b * 1.3 + 0.3, 13.26, 13.4, '#e9ecee'); k.glow(u + a * 1.3, v + b * 1.3, 13.2, { halo: 1.6 }); } };
   mast(-37.8, 35, G0); mast(26.8, 8.2);
   const lamp = (u, v, tu, tv) => { const a = k.p(u, v), b = k.p(tu, tv); k.ctx.lamps.push([a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0])]); };
-  for (const [u, v, tu, tv] of [[-18.2, 143.2, -10, 143.2], [-25, 111.4, -8, 111], [8.6, 104.6, -4, 104.6], [8.6, 62, -4, 62], [-97.4, 44, -90, 53.6], [-73, 21.6, -66, 31], [-120.6, 57, -112, 68], [-92.4, 75.6, -98, 68], [6, -40.4, 14, -31], [38, -68, 46, -58], [68, -91.6, 76, -82], [51.6, -31, 43, -41], [77, -57.4, 69, -67], [-29.4, -29, -22, -36]]) lamp(u, v, tu, tv);
+  for (const [u, v, tu, tv] of [[-18.2, 143.2, -10, 143.2], [-25, 111.4, -8, 111], [8.6, 104.6, -4, 104.6], [8.6, 62, -4, 62], [-97.4, 44, -90, 53.6], [-73, 21.6, -66, 31], [-120.6, 57, -112, 68], [-92.4, 75.6, -98, 68], [6, -40.4, 14, -31], [51.6, -31, 43, -41], [-29.4, -29, -22, -36]]) lamp(u, v, tu, tv);
 }
