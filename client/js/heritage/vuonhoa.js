@@ -6,8 +6,9 @@ import { C, circle } from './kit.js';
 import { canvas } from '../landkit.js';
 import { hash, lin, Mesher } from '../townkit.js';
 import { treeMaterial } from '../nature.js';
+import { steelGate, eatingHouse, netting } from './phodibo.js';
 
-export const WORDS = [['NGÔ QUYỀN', '#d9a93c', '#5c1a10']];
+export const WORDS = [['NGÔ QUYỀN', '#d9a93c', '#5c1a10'], ['PHỐ ĐI BỘ', null, '#c4222c']];
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); }, bump = (x, w) => Math.exp(-(x * x) / (w * w)), TAU = Math.PI * 2;
 /** Soft noise between 0 and 1, the same for all players. */
@@ -191,7 +192,7 @@ function monument(K) {
   K.info(0, -7.0, 1.2, 'Đọc về tượng đài', 'Tượng đài Ngô Quyền', 'vuonhoa');
 }
 
-export default function build(K) { withSkins(K, { glow: K.ctx.M.lamp }, (near) => garden(K, near)); }
+export default function build(K) { withSkins(K, { glow: K.ctx.M.lamp, net: netting() }, (near) => { garden(K, near); steelGate(K.sub(-30.2, -20.8, 0.936, 0.351), 1); eatingHouse(K.sub(-43.9, -7.4, -0.225, 0.974)); }); }
 
 function garden(K, near) {
   monument(K); const { ctx } = K;

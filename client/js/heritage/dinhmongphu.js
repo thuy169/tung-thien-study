@@ -9,7 +9,7 @@ const rect = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]];
 export default function build(K) {
   const M = 2.6, wood = C.lim;      // M: middle of the main hall
   // ---- the yard: worn red-brown brick all over; a path of big dark slabs, 3 m wide, from the gate to the steps
-  K.ground('terra', rect(-10.9, 11.8, 0.2, 22), 0.034, [0.7, 0.86, 0.88]); K.ground('cement', [[-1.5, -1.4], [1.5, -1.4], [1.5, 5], [M + 1.5, 11], [M + 1.5, 21.4], [M - 1.5, 21.4], [M - 1.5, 11], [-1.5, 5]], 0.037, [0.62, 0.36, 0.26]);
+  K.ground('terra', rect(-10.9, 11.8, 0.2, 22), 0.034, [0.7, 0.86, 0.88]); K.ground('cement', [[-1.5, -1.4], [1.5, -1.4], [1.5, 0.2], [-1.5, 0.2]], 0.037, [0.62, 0.36, 0.26]);
   // the village square in front, bricks laid on edge as in the lanes
   K.ground('lane', [[-4796, -3130], [-4781, -3130], [-4783, -3120], [-4778, -3108], [-4772, -3100], [-4773, -3088], [-4782, -3082], [-4788, -3098], [-4793, -3112], [-4797, -3124]].map(p => K.uv(...p)), 0.027);
 

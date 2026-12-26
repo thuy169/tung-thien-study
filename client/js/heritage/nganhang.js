@@ -46,10 +46,10 @@ function metalRoof(K, pts, ridge, y, h, col = METAL) {
 }
 /** Red and white lattice mast on four legs. */
 function mast(K, u, v, H) {
-  const n = 12, w = (y) => lerp(2.2, 0.68, (y / H) ** 0.8), P = (i, y) => { const q = w(y); return [u + [-q, q, q, -q][i % 4], v + [-q, -q, q, q][i % 4], y]; }, bar = (a, b, s, col) => K.sweep('plain', [a, b], s, s, { col, caps: false }); let y = 0.4;
+  const n = Math.round(H / 3.2), z = H / 36, w0 = 2.2 * z ** 0.85, w = (y) => lerp(w0, 0.72, (y / H) ** 0.8), P = (i, y) => { const q = w(y); return [u + [-q, q, q, -q][i % 4], v + [-q, -q, q, q][i % 4], y]; }, bar = (a, b, s, col) => K.sweep('plain', [a, b], s, s, { col, caps: false }); let y = 0.4;
   for (let j = 0; j < n; j++) { const q = 0.4 + (H - 0.4) * (1 - (1 - (j + 1) / n) ** 1.16), col = (j >> 1) % 2 ? '#e4e4e0' : '#9c3a3a'; for (let i = 0; i < 4; i++) { bar(P(i, y), P(i, q), 0.13, col); bar(P(i, q), P(i + 1, q), 0.075, col); bar(P(i, y), P(i + 1, q), 0.055, col); bar(P(i + 1, y), P(i, q), 0.055, col); } y = q; }
-  for (let i = 0; i < 4; i++) { const [a, b] = P(i, 0); K.block('cement', a - 0.4, a + 0.4, b - 0.4, b + 0.4, 0, 0.45, { col: '#d8d6cf' }); } K.wall(u - 2.45, u + 2.45, v - 2.45, v + 2.45, 0, 4);
-  K.near(() => { for (const [h, a, s] of [[19, 4.4, 0.5], [22.5, 2, 0.6], [23.4, 5.2, 0.45], [25.2, 4, 0.6], [26.4, 0.4, 0.42], [28.2, 4.8, 0.6], [29.6, 3, 0.42], [31, 5.4, 0.48], [32.4, 4.2, 0.36]]) { const q = w(h) + 0.35, A = u + Math.cos(a) * q, B = v + Math.sin(a) * q; K.blob('plain', A, B, h, [s, s, s * 0.7], { col: '#e8eaea', n: 7, k: 5 }); } });
+  for (let i = 0; i < 4; i++) { const [a, b] = P(i, 0); K.block('cement', a - 0.4, a + 0.4, b - 0.4, b + 0.4, 0, 0.45, { col: '#d8d6cf' }); } K.wall(u - w0 - 0.25, u + w0 + 0.25, v - w0 - 0.25, v + w0 + 0.25, 0, 4);
+  K.near(() => { for (const [h, a, s] of [[19, 4.4, 0.5], [22.5, 2, 0.6], [23.4, 5.2, 0.45], [25.2, 4, 0.6], [26.4, 0.4, 0.42], [28.2, 4.8, 0.6], [29.6, 3, 0.42], [31, 5.4, 0.48], [32.4, 4.2, 0.36]].map(([a, ...r]) => [a * z, ...r])) { const q = w(h) + 0.35, A = u + Math.cos(a) * q, B = v + Math.sin(a) * q; K.blob('plain', A, B, h, [s, s, s * 0.7], { col: '#e8eaea', n: 7, k: 5 }); } });
   for (const h of [H - 1.6, H - 5.2]) for (let i = 0; i < 6; i++) { const a = i * 1.047, q = w(h) + 0.45, A = u + Math.cos(a) * q, B = v + Math.sin(a) * q; K.box(A - 0.13, A + 0.13, B - 0.09, B + 0.09, h - 0.9, h + 0.9, '#eceeed', { under: 1 }); } K.box(u - 0.03, u + 0.03, v - 0.03, v + 0.03, H, H + 2.6, '#b8bcbd');
 }
 let SAGO = null;
@@ -65,7 +65,7 @@ function blades(K, u0, u1, v0, v1, y, n, seed) { const m = K.m('plain'); for (le
 export default function build(K) { withSkins(K, { glass: glassMat() }, (near) => { ground(K); tower(K, near); telecom(K); yard(K, near); }); }
 
 function ground(K) {
-  const front = [[-17.9, -20.9], [16, -19.6], [56, -17.9], [71.6, -17.4], [78.8, 7], [81, 17.6], [58, 20.2], [53.8, 7], [47, 14], [28.6, 14], [28.6, 22], [17.6, 22], [17.6, 28.5], [-17.9, 28.5]]; paved(K, 'slab', front, 0.0145, [0.42, 0.42, 0.4], { dir: [1, 0.04] });
+  const front = [[-17.9, -20.9], [16, -19.6], [56, -17.9], [71.6, -17.4], [78.8, 7], [81, 17.6], [58, 20.2], [53.8, 7], [47, 14], [37, 14], [37, 26], [17.6, 26], [17.6, 28.5], [-17.9, 28.5]]; paved(K, 'slab', front, 0.0145, [0.42, 0.42, 0.4], { dir: [1, 0.04] });
 }
 
 // ------------------------------------------------------------------ the tower
@@ -133,7 +133,7 @@ function telecom(K) {
 
 // ------------------------------------------------------------------ everything in front and between
 function yard(K, near) {
-  mast(K, 21.4, 4.4, 36);
+  mast(K, 30.5, 20, 60);      // foot from the satellite picture and two views of May 2026, height from the angle to its top
   // guard booth with a blue pyramid roof: blank white towards the street, window and glazed door towards the drive; a low white cabinet wall in front
   { const a = 21.6, b = 24.2, c = -9.6, d = -7.2, H = 2.55; K.block('plaster', a, b, c, d, 0, 1.0, { col: WHITE, sides: 'lrfb' }); K.block('plaster', a, b, c, d, 2.15, H, { col: WHITE, sides: 'lrfb' }); K.block('plaster', a, b, c, c + 0.1, 1, 2.15, { col: WHITE, sides: 'f' }); for (const [p, q] of [[a, c], [b, c], [a, d], [b, d]]) K.block('plaster', p === a ? a : b - 0.16, p === a ? a + 0.16 : b, q === c ? c : d - 0.16, q === c ? c + 0.16 : d, 1, 2.15, { col: WHITE, sides: 'lrfb' }); K.wall(a, b, c, d, 0, H);
     for (const [p, q, e] of [[[b, c], [b, d], 1], [[b, d], [a, d], 1], [[a, d], [a, c], 0.56]]) { const [W, l] = along(K, p, q); sash(W, [0.16, l * e - 0.16, 1.0, 2.15], { bars: 2, top: 0, back: 0.08, sill: true, glass: '#31454f' }); if (e < 1) { W.block('plaster', l * e - 0.16, l * e, 0, 0.1, 1, 2.15, { col: WHITE, sides: 'lf' }); W.block('plain', l * e, l - 0.14, -0.035, 0.1, 0.04, 2.15, { col: '#a9b0b2', sides: 'lrft' }); W.sheet(W.m('glass'), [l * e + 0.12, -0.04], [l - 0.26, -0.04], 0.95, 2.03, [0, -1], null, '#2b3a42'); W.sheet(W.m('plain'), [l * e + 0.12, -0.04], [l - 0.26, -0.04], 0.16, 0.82, [0, -1], null, '#8c9597'); } }

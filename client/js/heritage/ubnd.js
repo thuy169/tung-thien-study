@@ -128,14 +128,14 @@ function lamp(K, u, v, H = 5.1, n = 5) {
 }
 
 // ------------------------------------------------------------------ ground: grey slabs before the fence, yards, beds
-const CORNER = [[-43.4, 5.4], [-45.7, 6.4], [-47.4, 8.6], [-49, 12], [-50.6, 15.6]], PORT = [[-50.9, 16.1], [-54.6, 23]], SIDE = [[-54.8, 23.5], [-61.5, 34.5]];
+const CORNER = [[-43.4, 5.4], [-45.7, 6.4], [-47.4, 8.6], [-49, 12], [-50.6, 15.6]], PORT = [[-50.1, 19.6], [-52, 27.2]], SIDE = [[-52.7, 28.9], [-54.1, 33], [-54.5, 38.6], [-53.3, 41.4], [-50.8, 43.9], [-47, 45.6], [-24.1, 64.6]];      // (Street View, May 2026, and satellite)
 function ground(K) {
-  K.ground('stone', [[-59.1, 4.6], [-39.8, 0.5], [-16.2, -4.3], [8.2, -3.8], [41.2, -3.2], [78.2, -3.5], [123.4, -4.2], [123.5, 0.1], [73, 0.6], [41, 0.8], [7, 0.1], [-17, -0.3], [-29.2, 2.5], ...CORNER, ...PORT, ...SIDE, [-67.4, 34.6]], 0.022, '#c3c2bf');
+  K.ground('stone', [[-59.1, 4.6], [-39.8, 0.5], [-16.2, -4.3], [8.2, -3.8], [41.2, -3.2], [78.2, -3.5], [123.4, -4.2], [123.5, 0.1], [73, 0.6], [41, 0.8], [7, 0.1], [-17, -0.3], [-29.2, 2.5], ...CORNER, ...PORT, ...SIDE, [-24.1, 66.6], [-53, 49], [-61, 41.2], [-67.4, 34.6]], 0.022, '#c3c2bf');
   // yard of the ward offices, the yard behind the second gate, the yard before the long building
-  K.ground('cement', [[-10, -0.2], [7, 0.1], [40.9, 0.8], [40.9, 46], [41.2, 46.2], [38.5, 68.6], [37, 71.7], [35, 72.4], [10.5, 71.9], [-24.1, 65.7], [-53, 48], [-60.5, 40.4], [-61.5, 34.5], ...[...SIDE, ...PORT.slice().reverse()].slice(0, 1), ...PORT.slice().reverse(), ...CORNER.slice().reverse(), [-29.2, 2.5], [-17, -0.3]], 0.024, '#d2cfc6');
+  K.ground('cement', [[-10, -0.2], [7, 0.1], [40.9, 0.8], [40.9, 46], [41.2, 46.2], [38.5, 68.6], [37, 71.7], [35, 72.4], [10.5, 71.9], ...SIDE.slice().reverse(), ...PORT.slice().reverse(), ...CORNER.slice().reverse(), [-29.2, 2.5], [-17, -0.3]], 0.024, '#d2cfc6');
   K.ground('cement', [[40.9, 0.8], [77.6, 0.5], [77.6, 62], [41, 46]], 0.024, '#dad5c9'); K.ground('cement', [[77.6, 0.5], [124, -0.1], [125, 14.4], [117.5, 43], [94.9, 48.8], [77.6, 62]], 0.024, '#c9b9ac');
   // closed walls at the back and between the plots
-  K.fence([[-61.5, 34.5], [-60.4, 40.6], [-53, 48], [-24.1, 64.6], [10.5, 71.9], [35.4, 72.7], [37, 71.6]], 2.1, { mat: 'plaster', col: WALL, cap: 'slab', t: 0.2 });
+  K.fence([[-24.1, 64.6], [10.5, 71.9], [35.4, 72.7], [37, 71.6]], 2.1, { mat: 'plaster', col: WALL, cap: 'slab', t: 0.2 });
   K.fence([[40.9, 1], [40.9, 46]], 2.3, { mat: 'plaster', col: '#efdfae', cap: 'slab', t: 0.2 }); K.fence([[77.7, 0.6], [78.2, 18.2]], 1.9, { mat: 'plaster', col: '#e9e5da', cap: 'slab', t: 0.18 }); K.fence([[76.4, 58.6], [75.4, 64]], 1.9, { mat: 'plaster', col: '#e0dccf', cap: 'slab', t: 0.18 }); K.fence([[86, 58.6], [95, 48.9], [115.3, 43.6]], 1.9, { mat: 'plaster', col: '#cfcabb', cap: 'slab', t: 0.18 });
   // marked places for cars
   for (let i = 0; i < 6; i++) K.ground('plain', rect(16 + i * 2.6, 16.09 + i * 2.6, 9.2 + i * 0.1, 13.4 + i * 0.1), 0.05, '#dcdad2'); for (let i = 0; i < 7; i++) K.ground('plain', rect(41.6, 46, 18.4 + i * 2.7, 18.49 + i * 2.7), 0.05, '#dcdad2');
@@ -172,7 +172,7 @@ function run(K, path, { step = 2.55, ends = [1, 1], ...o } = {}) {
 }
 const PALE = { col: '#cdc2a2', trim: '#dcd6c4', cap: '#9b3f30' };
 function fences(K) {
-  const L = run(K, [...CORNER.slice().reverse(), [-29.2, 2.5], [-17, -0.3], [-10, -0.2], [-7.45, -0.1]], { ends: [1, 0] }), R = run(K, [[3.5, 0], [18, 0.3], [28, 0.5], [40.4, 0.8]], { ends: [0, 1] }); run(K, [[42.2, 0.8], [47.9, 0.8]], { ...PALE, ends: [1, 0] }); run(K, [[57.1, 0.8], [77.4, 0.5]], { ...PALE, ends: [0, 1] }); run(K, SIDE.slice().reverse());
+  const L = run(K, [...CORNER.slice().reverse(), [-29.2, 2.5], [-17, -0.3], [-10, -0.2], [-7.45, -0.1]], { ends: [1, 0] }), R = run(K, [[3.5, 0], [18, 0.3], [28, 0.5], [40.4, 0.8]], { ends: [0, 1] }); run(K, [[42.2, 0.8], [47.9, 0.8]], { ...PALE, ends: [1, 0] }); run(K, [[57.1, 0.8], [77.4, 0.5]], { ...PALE, ends: [0, 1] }); run(K, SIDE.slice().reverse(), { col: '#ece3cb', cap: '#e4dcc8', ends: [0, 1] }); hedge(K, SIDE.slice(0, 6).map(([u, v], i) => [u + [1.2, 1.2, 1.2, 0.8, 0.5, 0.4][i], v - [0, 0, 0.2, 0.9, 1.1, 1.2][i]]).reverse(), 0.8, 1.35, { k: 0.85 }); run(K, [[-50.6, 17.7], CORNER.at(-1)], { col: '#ece3cb', cap: '#e4dcc8', ends: [0, 0] });
   hedge(K, [[-48.7, 13.5], [-48.15, 12.1], [-46.6, 9], [-45.2, 7.25], [-43.2, 6.25], [-29, 3.25], [-16.9, 0.55], [-13.3, 0.55]], 0.85, 1.7, { size: 0.7 }); hedge(K, [[4.2, 1.1], [18, 1.35], [28, 1.55], [40.2, 1.85]], 0.8, 1.35, { k: 0.85 }); hedge(K, [[58.4, 1.9], [77, 1.6]], 0.6, 0.95, { k: 0.8 });
   for (const i of [3, 8, 12, 15, 18]) if (L[i]) droop(K, L[i][0], L[i][1] + 0.25, 2.1); for (const i of [6, 10, 14]) if (R[i]) droop(K, R[i][0], R[i][1] + 0.25, 2.1);
   // rails of the long building on a low stained plinth
@@ -203,7 +203,7 @@ function gateA(K) {
   K.block('plain', -5.99, -5.94, 3.5, 4.4, 0.2, 2.25, { col: '#46568a', sides: 'r' }); K.near(() => { for (const [a, b, c, d] of [[3.42, 3.5, 0.3, 2.33], [4.4, 4.48, 0.3, 2.33], [3.42, 4.48, 2.25, 2.33]]) K.block('plain', -5.95, -5.86, a, b, c, d, { col: '#dcd9cf', sides: 'lrfbtu' }); for (const [c, d] of [[0.45, 1.05], [1.2, 2.1]]) K.block('plain', -5.95, -5.925, 3.62, 4.28, c, d, { col: '#54659c', sides: 'rfbtu' }); K.block('plain', -5.94, -5.88, 4.27, 4.31, 1.08, 1.2, { col: '#c9c9c4', sides: 'lrfbtu' }); }); K.block('plaster', -10.9, -4.75, 1.9, 7.5, 2.95, 3.27, { col: '#f4f2ea' }); K.floor(rect(-10.9, -4.75, 1.9, 7.5), 3.27); K.block('stone', -9.85, -5.85, 2.95, 6.65, 0, 0.3, { col: '#a5a39b', sides: 'lrfb' });
   K.roof4(-10.3, -5.35, 2.5, 6.9, 3.27, 1.45, { ...HIP, type: 'hip', ridge: 0.6, col: '#8f3f33', seg: 6 });
 }
-/** Cream portal to Phố Lê Lợi with a small tiled roof; it stands open. A square pillar with a grey pointed cap on either side, and left of it a big switched-off display in a brown case on two posts, as in the picture from the corner. */
+/** Cream portal to Phố Lê Lợi with a small tiled roof; it stands open. A square pillar with a grey pointed cap on either side, and left of it, behind the fence, a big switched-off display in a gold frame on one round brown column, a gold crown on top. */
 function portal(K) {
   const [G, L] = along(K, PORT[1], PORT[0]), W = L, wall = '#e9dcb6';      // from outside (Lê Lợi) the far end is on the left
   for (const a of [0.55, W - 0.55]) { G.block('plaster', a - 0.5, a + 0.5, -0.5, 0.5, 0, 5.6, { col: wall, solid: 1, sides: 'lrfb' }); G.block('stone', a - 0.56, a + 0.56, -0.56, 0.56, 0, 0.7, { col: '#9c9d9b' }); for (const f of both) G.block('plaster', a - 0.28, a + 0.28, f * 0.5, f * 0.55, 1.1, 4.3, { col: TRIM, sides: f < 0 ? 'lrftu' : 'lrbtu' }); }
@@ -211,9 +211,14 @@ function portal(K) {
   G.block('plaster', 1, W - 1, -0.34, 0.34, 4, 4.35, { col: TRIM }); G.block('wash', 1, W - 1, -0.2, 0.2, 4.35, 5.25, { col: '#a77b62', sides: 'fb' }); G.block('plaster', -0.1, W + 0.1, -0.7, 0.7, 5.25, 5.6, { col: TRIM }); for (const f of both) G.panel('plaster', [1.6, f * 0.22], [W - 1.6, f * 0.22], [0, f], box(0, W - 3.2, 4.48, 5.12), { t: 0.02, col: '#c7a68f', both: false });
   G.roof4(-0.75, W + 0.75, -1.5, 1.5, 5.6, 1.65, { ...HIP, type: 'hip', tg: 1, col: '#b0523a' }); G.floor(rect(0, W, -0.6, 0.6), 5.6);
   for (const a of [-0.75, W + 0.75]) { G.block('plaster', a - 0.62, a + 0.62, 0.7, 1.94, 0, 2.95, { col: '#ece3c8', solid: 1, sides: 'lrfb' }); G.block('stone', a - 0.67, a + 0.67, 0.65, 1.99, 0, 0.5, { col: '#9c9d9b' }); G.block('plaster', a - 0.8, a + 0.8, 0.52, 2.12, 2.95, 3.12, { col: '#b8b4a6' }); G.lathe('stone', a, 1.32, 3.12, [[1.13, 0], [0.12, 0.62], [0, 0.7]], { col: '#8f8d84', n: 4, flat: true, turn: Math.PI / 4 }); G.sheet(G.m('plain'), [a - 0.09, 0.692], [a + 0.09, 0.692], 1.3, 2.4, [0, -1], null, '#57493f'); }
-  const s0 = -6.1, s1 = -0.6, face = -0.98; for (const a of [-5.1, -2.1]) G.block('plaster', a - 0.22, a + 0.22, -0.25, 0.25, 0, 4.3, { col: '#9a7a66', solid: 1, sides: 'lrfb' });
-  G.block('plaster', s0, s1, -0.95, 0.45, 4.3, 9.2, { col: '#a08070', topCol: '#8c6a55', sides: 'lrfbtu' }); G.block('plain', s0 + 0.14, s1 - 0.14, face, -0.95, 4.44, 9.06, { col: '#8b8a86', sides: 'lrftu' });
-  G.near(() => { for (let i = 1; i < 6; i++) { const a = s0 + 0.14 + (s1 - s0 - 0.28) * i / 6; G.sheet(G.m('plain'), [a - 0.012, face - 0.03], [a + 0.012, face - 0.03], 4.44, 9.06, [0, -1], null, '#75746f'); } for (let i = 1; i < 5; i++) { const y = 4.44 + 4.62 * i / 5; G.sheet(G.m('plain'), [s0 + 0.14, face - 0.032], [s1 - 0.14, face - 0.032], y - 0.012, y + 0.012, [0, -1], null, '#75746f'); } });
+  const S = K.sub(-53.3, 41.5, 0.27, -0.963), w = 8.6, y0 = 4.3, y1 = 10.1, gold = '#c9a95e', o = { col: gold, sides: 'lrfbtu' };
+  S.lathe('plain', 4.3, 0.35, 0, [[0.95, 0], [0.95, 0.5], [0.68, 0.5], [0.68, y0]], { col: '#9a5f34', n: 18 }); S.lathe('plain', 4.3, 0.35, y0 - 0.35, [[0.72, 0], [0.72, 0.3]], { col: gold, n: 18 }); S.wall(3.6, 5, -0.35, 1.05, 0, y0);
+  S.block('plain', 0, w, 0, 0.75, y0, y1, o); S.block('plain', 0.2, w - 0.2, -0.03, 0, y0 + 0.28, y1 - 0.28, { col: '#77787a', sides: 'lrftu' });
+  S.near(() => { for (let i = 1; i < 6; i++) { const a = 0.2 + (w - 0.4) * i / 6; S.sheet(S.m('plain'), [a - 0.012, -0.04], [a + 0.012, -0.04], y0 + 0.28, y1 - 0.28, [0, -1], null, '#6b6c6e'); } });
+  // crown: a shallow boat between two feet, a small bar on it, scrolls at both ends of the frame
+  const c = w / 2, B = (pts, col = gold) => S.panel('plain', [0, 0.3], [w, 0.3], [0, -1], pts.map(([a, y]) => [c + a, y1 + y]), { t: 0.12, col, both: true });
+  for (const s of both) { B([[s * 1.5 - 0.3, 0], [s * 1.5 + 0.3, 0], [s * 1.5 + 0.2, 0.4], [s * 1.5 - 0.2, 0.4]]); B([[s * 3.55 - 0.5, 0], [s * 3.55 + 0.5, 0], [s * 3.55 + 0.35, 0.3], [s * 3.55 - 0.1, 0.42]]); }
+  B([[-2, 0.38], [2, 0.38], [2.35, 0.85], [1.3, 0.62], [-1.3, 0.62], [-2.35, 0.85]]); B([[-1.1, 0.75], [1.1, 0.75], [1.1, 1], [0.8, 1], [0.8, 1.15], [-0.8, 1.15], [-0.8, 1], [-1.1, 1]]);
 }
 
 // ------------------------------------------------------------------ the main building (outline 4): 27.5 × 19.7 m, front wing on the left, two-storey gallery at the right end, portico to the west yard
@@ -353,15 +358,15 @@ function plants(K) {
   for (const [u, v, s] of [[5.3, 4, 0.8], [7.3, 3.4, 0.72], [6.6, 5.2, 0.86], [9, 4.3, 0.66]]) K.tree(u, v, s, 'tre');
   K.tree(0.4, 12.2, 1.35, 'sau');
   for (const [u, v, H] of [[8.6, 6, 13.2], [13, 5.2, 13.6], [18, 5.2, 13.3], [23, 5.6, 13.9], [41.7, 1.75, 12.6], [43.9, 2.4, 13], [86.6, 3.6, 12.6], [100.2, 3.7, 13.4]]) palm(K, u, v, H);
-  for (const [u, v, s, k] of [[-24.6, 3.3, 0.95, 'xacu'], [-35.4, 7.4, 1.02, 'sau'], [-19, 3.2, 0.72, 'sau'], [-45.6, 13.4, 0.7, 'sau'], [-53, 36, 1.1, 'xacu'], [-50, 40.5, 1.1, 'sau'], [-38, 36, 1.15, 'xacu'], [-29, 29.5, 0.9, 'sau'], [-31, 45, 1.05, 'sau'], [-12, 65, 1, 'xacu'], [16.4, 6, 0.55, 'sau'], [21, 6.4, 0.6, 'sau'], [28, 6.4, 0.62, 'sau'], [34, 7.6, 0.7, 'xacu'], [10, 40, 1.05, 'xacu'], [36.8, 42.6, 1.25, 'sau'],
+  for (const [u, v, s, k] of [[-24.6, 3.3, 0.95, 'xacu'], [-35.4, 7.4, 1.02, 'sau'], [-19, 3.2, 0.72, 'sau'], [-45.6, 13.4, 0.7, 'sau'], [-48.4, 43.3, 1.75, 'xacu'], [-41.5, 47, 1.1, 'sau'], [-36, 52.5, 1.15, 'xacu'], [-30, 57, 1.1, 'sau'], [-38, 36, 1.15, 'xacu'], [-29, 29.5, 0.9, 'sau'], [-31, 45, 1.05, 'sau'], [-12, 65, 1, 'xacu'], [16.4, 6, 0.55, 'sau'], [21, 6.4, 0.6, 'sau'], [28, 6.4, 0.62, 'sau'], [34, 7.6, 0.7, 'xacu'], [10, 40, 1.05, 'xacu'], [36.8, 42.6, 1.25, 'sau'],
     [44, 6.8, 0.95, 'phuong'], [44.3, 13, 1.05, 'phuong'], [59.3, 3.9, 0.98, 'xacu'], [68.6, 4.6, 0.78, 'sau'], [74.6, 5, 0.9, 'xacu'], [84.4, 3.8, 0.92, 'sau'], [87, 2.6, 0.72, 'xacu'], [104.6, 4.6, 0.95, 'sau'], [108.6, 3.4, 1, 'xacu'], [113, 4.4, 1.05, 'sau'], [97.5, 44.5, 1, 'xacu'], [103, 28, 1, 'sau'], [76.2, 34, 0.7, 'sau']]) K.tree(u, v, s, k);
   // young trees on the pavement, one with a frame of poles
   K.tree(65.2, -1.4, 0.5, 'sau'); K.tree(102, -1.6, 0.62, 'sau'); K.near(() => { for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; K.tube('plain', [[65.2 + Math.cos(a) * 0.62, -1.4 + Math.sin(a) * 0.62, 0], [65.2 + Math.cos(a) * 0.12, -1.4 + Math.sin(a) * 0.12, 1.7]], 0.035, { col: '#a08a66', n: 5, size: () => 1 }); } });
   for (const [u, v, r] of [[-41, 9.4, 0.7], [-43.6, 10.8, 0.8], [-45.4, 15.7, 0.65], [-42.4, 14, 0.6], [12, 3.6, 0.6], [15.5, 3.6, 0.7], [20.5, 3.7, 0.65], [26, 4, 0.7], [30.5, 4.2, 0.65], [35.5, 4.4, 0.7], [-15.6, 4.6, 0.6], [-21.6, 3.6, 0.5], [59.6, 6.4, 0.5], [66.4, 8.2, 0.55], [72.2, 7.6, 0.6], [82, 5.8, 0.55], [107, 6.2, 0.5]]) ball(K, u, v, r);
   hedge(K, [[11, 5.6], [26, 7.4], [36.2, 8.7]], 0.5, 0.6, { y0: 0.1, size: 0.42, k: 0.95 }); hedge(K, [[-42.6, 17.2], [-47, 17.2]], 0.5, 0.6, { y0: 0.1, size: 0.42, k: 0.95 });
   for (const [u, v] of [[-44.2, 9], [-37.4, 6.9], [-23.2, 2.2], [-41, 19.6], [-52, 30.5], [29.8, 3]]) lamp(K, u, v);
-  // small open kiosk with a tiled roof in the west yard, benches, flower pots
-  { const u = -47.6, v = 32; K.block('stone', u - 1.5, u + 1.5, v - 1.5, v + 1.5, 0, 0.16, { col: C.stone, floor: 1 }); for (const a of both) for (const b of both) column(K, u + a * 1.1, v + b * 1.1, 0.16, 2.5, 0.24, '#f1ead6'); K.block('plaster', u - 1.35, u + 1.35, v - 1.35, v + 1.35, 2.5, 2.68, { col: TRIM }); K.roof4(u - 1.75, u + 1.75, v - 1.75, v + 1.75, 2.68, 1, { ...HIP, type: 'hip', tg: 1, ridge: 0, lift: 0.18, out: 0.1, col: '#b0523a', seg: 8, rw: 0.14, rh: 0.12 }); K.floor(rect(u - 1.4, u + 1.4, v - 1.4, v + 1.4), 2.7); }
+  // small guard house with a tiled roof behind the fence, benches, flower pots
+  { const u = -49.6, v = 33.6, r = 1.75, A = [[u - r, v + r], [u - r, v - r], [u + r, v - r], [u + r, v + r]], g = [[1.75, 1.9, 1.05, 2.15, 'glass']]; ring(K, A, 0, 2.65, (i) => (i === 1 ? [[1.75, 0.9, 0.06, 2.1, 'dark', 'bare']] : g), { col: '#efe9d8', frame: TRIM }); K.block('plaster', u - 2.2, u + 2.2, v - 2.2, v + 2.2, 2.65, 2.85, { col: TRIM }); K.roof4(u - 2.3, u + 2.3, v - 2.3, v + 2.3, 2.85, 1.15, { ...HIP, type: 'hip', tg: 1, ridge: 0, col: '#b0523a', seg: 8, rw: 0.14, rh: 0.12 }); K.floor(rect(u - 1.9, u + 1.9, v - 1.9, v + 1.9), 2.87); }
   K.near(() => {
     for (const [u, v] of [[-39.5, 21.5], [-39.5, 28.5], [-4.6, 9.2]]) { K.block('stone', u - 0.75, u + 0.75, v - 0.2, v + 0.2, 0.4, 0.48, { col: '#c9c5b8', solid: 1 }); for (const s of both) K.block('stone', u + s * 0.5 - 0.08, u + s * 0.5 + 0.08, v - 0.17, v + 0.17, 0, 0.4, { col: '#a9a598' }); }
     for (const [u, v] of [[-3.3, 6.8], [-2, 7.2], [8.9, 16], [13, 16.8], [59.2, 6.7], [62.4, 6.6], [92.6, 6.6], [98.8, 6.7], [102.6, 6.8]]) { K.pot(u, v, 0, 0.8, { plant: null, col: WET }); ball(K, u, v, 0.3, { y: 0.38, solid: 0, k: 1.05 }); }

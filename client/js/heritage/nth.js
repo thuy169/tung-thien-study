@@ -3,9 +3,11 @@
 import { circle } from './kit.js';
 import { PAT } from '../landkit.js';
 import { hash, lin } from '../townkit.js';
+import { withSkins } from './vuonhoa.js';
+import { steelGate, pipeTower, netting } from './phodibo.js';
 
 /** Words on boards: [text, background or null, colour]. */
-export const WORDS = [];
+export const WORDS = [['PHỐ ĐI BỘ', null, '#c4222c']];
 
 const YELLOW = '#efd08a', COLUMN = '#f1dca4', BACK = '#e8b96a', PALE = '#ece0bd', CREAM = '#e6dcc0', SIDE = '#e3c27c', FRAME = '#dfe3e2', GLASS = '#27343a', GRIME = '#8d8160', SHUTTER = '#cdbb95', CEIL = lin('#efe3c6').map(x => x * 2);
 const U = 11.5, D = 11, N = 8, STEP = (2 * U - 0.5) / N, PU = Array.from({ length: N + 1 }, (_, i) => -U + 0.25 + i * STEP);      // half the front, depth, bays, middles of the columns
@@ -30,7 +32,12 @@ function cloth(K, u0, u1, v, y0, y1, bands) {
   K.sheet(m, [u0, v - 0.02], [u1, v - 0.02], y0, y1, [0, 1], null, '#8f8b80');
 }
 
+/** The house, the second steel gate of the walking street west of it (May 2026) and the tower of pipes beside the moat (December 2023). */
 export default function build(K) {
+  house(K); K.ground('cement', [[12.2, -5.0], [45.2, -6.2], [47, 20.7], [14.1, 22.9]], 0.0225, '#d6c3a4');      // the wide dusty yard between this house and the square
+  withSkins(K, { net: netting() }, () => { steelGate(K.sub(18.3, -10.7, -0.0675, -0.9975), 0); pipeTower(K.sub(34.3, -19.5, 0.9975, -0.0675)); }); }
+
+function house(K) {
   // ------------------------------------------------------------------ paving, step, ground floor
   K.ground('cement', [[-12.4, -1.5], [12.4, -3.05], [12.4, 0.2], [-12.4, 0.2]], 0.0335, '#d8d3c6'); K.ground('cement', rect(-12.4, -U, 0.2, 13), 0.021, '#cfcabd'); K.ground('cement', rect(-U, 12.4, D, 13), 0.021, '#cfcabd'); K.ground('cement', rect(U, 12.4, 0.2, D), 0.021, '#cfcabd');
   K.block('stone', -U - 0.1, U + 0.1, -0.35, 2, 0, Y, { col: '#b3aea2', sides: 'lrft', floor: 1 });
