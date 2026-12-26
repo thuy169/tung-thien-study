@@ -56,7 +56,7 @@ function storeys(x, z, A, big) {
 // ---- mapped houses that reach onto the asphalt give up that strip
 const lack = (x, z) => { let w = 0, d = null; for (const s of RG.at(x, z)) { if (s[3] !== 'r') continue; const q = near(x, z, s[0], s[1]), l = Math.hypot(x - q[0], z - q[1]), e = s[2] / 2 + 0.25 - l; if (e > w) { w = e; d = l > 0.05 ? [(x - q[0]) / l, (z - q[1]) / l] : null; } } return [w, d]; }; let nCut = 0;
 for (const c of cells.values()) for (const b of c.buildings) {
-  if (b.sv || b.a) continue; const r = b.r.map(m), A = Math.abs(area(r)); let hit = false;
+  if (b.sv || b.a || b.ov) continue; const r = b.r.map(m), A = Math.abs(area(r)); let hit = false;
   for (let t = 0; t < 4; t++) { let any = false; for (let i = 0; i < r.length; i++) { const n = (i + 1) % r.length; for (const k of [0, 0.25, 0.5, 0.75]) { const [w, d] = lack(r[i][0] + (r[n][0] - r[i][0]) * k, r[i][1] + (r[n][1] - r[i][1]) * k); if (w <= 0.03 || !d) continue; any = hit = true; for (const [j, g] of [[i, 1 - k], [n, k]]) if (g > 0.2) { r[j][0] += d[0] * w; r[j][1] += d[1] * w; } } } if (!any) break; }
   if (hit && Math.abs(area(r)) > A * 0.45) { b.r = r.map(p => [Math.round(p[0] * 10), Math.round(p[1] * 10)]); nCut++; }
 }
