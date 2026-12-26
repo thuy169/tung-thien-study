@@ -5,19 +5,23 @@ import { onLake } from './schoollake.js';
 import * as THREE from 'three';
 import { pointInPoly } from './kit.js';
 import { hash } from './townkit.js';
-import { treeGeometry, treeMaterial, crossedLight, STREET_KINDS, LOW_KINDS } from './nature.js';
+import { treeGeometry, treeMaterial, crossedLight, STREET_KINDS, LOW_KINDS, DYE } from './nature.js';
 import { smaller, pictureTexture, leafSheet } from './leaves.js';
 
-const NEAR = 25, MID = 92, SLACK = 1.12;      // SLACK: a tree changes back only when it is so much farther, so that nothing flickers on the border
-const LOW = 58;                               // bushes and the like: one version, up to here
+const NEAR = 25, MID = 70, SLACK = 1.12;      // SLACK: a tree changes back only when it is so much farther, so that nothing flickers on the border
+const LOW = 34;                               // bushes and the like: one version, up to here
+const LONE = 6, LONER = 38;                  // up to so many trees of one kind, all farther than this: not worth a mesh of their own, they are drawn like the far ones
+const FEW = 6, KIN = { vai: 'nhan', xoai: 'nhan', mit: 'nhan', muong: 'xacu', lim: 'xacu', keo: 'xacu', giay: 'xacu', phuong: 'xacu', banglang: 'sau', caynon: 'sau', bang: 'sau' };      // a few trees of one kind, beyond NEAR, borrow the shape of a kind like them, at their own height and width: every kind costs a draw call of its own, and one more for its shadow
+const BOX = new Map(), box = (k) => { if (!BOX.has(k)) { const g = treeGeometry(k, false); g.computeBoundingBox(); const b = g.boundingBox; BOX.set(k, [(b.max.x - b.min.x + b.max.z - b.min.z) / 2, b.max.y]); } return BOX.get(k); };
 const CAST = 46;                              // trees beyond this never reach the sun's shadow map (64 m wide, lighting.js)
 
 // ------------------------------------------------------------------ pictures of far trees
-const TILE = 128, COLS = 8, ROWS = 4, PIC = new Map(); let SHEET = null, FAR = null;
+/** The sheet of these pictures: so many side by side and one above the other (far.js reads it, too). */
+export const COLS = 8, ROWS = 5; const TILE = 128, PIC = new Map(); let SHEET = null, FAR = null;
 const S2L = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), L2S = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055);
 /** The tree as it looks from the side, without sun: painted from its own triangles, twice as large and then halved, so that the edge is soft. → { u, v, w (half width), h, y } */
 function picture(kind) {
-  if (PIC.has(kind)) return PIC.get(kind); if (PIC.size === COLS * ROWS) return PIC.values().next().value;      // (the sheet has room for 32 kinds)
+  if (PIC.has(kind)) return PIC.get(kind); if (PIC.size === COLS * ROWS) return PIC.values().next().value;      // (the sheet has room for 40 kinds)
   if (!SHEET) SHEET = new Uint8Array(TILE * COLS * TILE * ROWS * 4).map((_, i) => [70, 92, 48, 0][i & 3]);
   const n = PIC.size, col = n % COLS, row = Math.floor(n / COLS), g = treeGeometry(kind), P = g.attributes.position.array, U = g.attributes.uv.array, C = g.attributes.color.array, N = g.attributes.normal.array, I = g.index.array, T = leafSheet().mipmaps[2], W = TILE * 2, B = g.boundingBox, H = B.max.y - Math.min(0, B.min.y), R = Math.max(-B.min.x, B.max.x, -B.min.z, B.max.z), size = Math.max(R * 2, H) * 1.03, k = W / size;
   const Z = new Float32Array(W * W).fill(-1e9), D = new Float32Array(W * W * 4);
@@ -75,17 +79,20 @@ class Grove extends THREE.Object3D {
       }
       if (other) this.far(l);
     }
+    if (!all) { const redo = new Set(); for (const p of this.pools.values()) if (p.v && p.first.length + p.rest.length <= LONE * 3) { let near = 1e9; for (const L of [p.first, p.rest]) for (let i = 2; i < L.length; i += 3) near = Math.min(near, L[i]); if (near > LONER) { for (const L of [p.first, p.rest]) { for (let i = 0; i < L.length; i += 3) { L[i].L[L[i + 1]] = 2; redo.add(L[i]); } L.length = 0; } } } for (const l of redo) this.far(l);
+      for (const p of [...this.pools.values()]) { const k = KIN[p.kind]; if (!k || !p.v || !(p.first.length + p.rest.length) || p.first.length + p.rest.length > FEW * 3) continue; let q = this.pools.get(k + 1); if (!q) this.pools.set(k + 1, q = { kind: k, v: 1, first: [], rest: [], mesh: null }); q.first.push(...p.first); q.rest.push(...p.rest); p.first.length = p.rest.length = 0; } }
     for (const p of this.pools.values()) { for (const k of ['first', 'rest']) if (p[k].length > 3 && !all) { const L = p[k], o = []; for (let i = 0; i < L.length; i += 3) o.push([L[i], L[i + 1], L[i + 2]]); o.sort((a, b) => a[2] - b[2]); L.length = 0; for (const e of o) L.push(...e); } this.fill(p); }      // the nearest first: they hide the others
   }
   fill(p) {
     const n = (p.first.length + p.rest.length) / 3; let m = p.mesh; if (!n) { if (m) m.visible = false; return; }
     if (!m || m.instanceMatrix.count < n) {
-      if (m) { m.removeFromParent(); m.dispose(); } const cap = Math.ceil(n * 1.4 + 6), g = treeGeometry(p.kind, p.v === 0); m = p.mesh = new THREE.InstancedMesh(g, treeMaterial(), cap); m.name = 'tree-' + p.kind + (p.v ? '-plain' : ''); m.userData.sharedGeo = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !LOW_KINDS.has(p.kind); m.matrixAutoUpdate = false;
+      if (m) { m.removeFromParent(); m.dispose(); } const cap = Math.ceil(n * 1.4 + 6), g = treeGeometry(p.kind, p.v === 0); m = p.mesh = new THREE.InstancedMesh(g, treeMaterial(), cap); m.name = 'tree-' + p.kind + (p.v ? '-plain' : ''); m.userData.sharedGeo = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.receiveShadow = true; m.castShadow = !LOW_KINDS.has(p.kind); m.matrixAutoUpdate = false;
       let count = 0; m.onBeforeShadow = () => { count = m.count; m.count = m.userData.cast; g.setDrawRange(0, g.userData.cast); }; m.onAfterShadow = () => { m.count = count; g.setDrawRange(0, Infinity); };      // the shadow is thrown by part of the leaves, and only by trees it can come from
       this.add(m);
     }
-    let k = 0; const M = m.instanceMatrix.array, C = m.instanceColor.array; for (const L of [p.first, p.rest]) for (let j = 0; j < L.length; j += 3, k++) { const l = L[j], i = L[j + 1]; for (let q = 0; q < 16; q++) M[k * 16 + q] = l.M[i * 16 + q]; for (let q = 0; q < 3; q++) C[k * 3 + q] = l.C[i * 3 + q]; }
-    m.count = n; m.userData.cast = p.first.length / 3; m.visible = true; m.boundingSphere = null; for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+    let k = 0; const M = m.instanceMatrix.array, C = m.instanceColor.array; for (const L of [p.first, p.rest]) for (let j = 0; j < L.length; j += 3, k++) { const l = L[j], i = L[j + 1]; for (let q = 0; q < 16; q++) M[k * 16 + q] = l.M[i * 16 + q]; if (l.kind[i] !== p.kind && KIN[l.kind[i]] === p.kind) { const A = box(l.kind[i]), B = box(p.kind), w = A[0] / B[0], h = A[1] / B[1]; for (const q of [0, 1, 2, 8, 9, 10]) M[k * 16 + q] *= w; for (const q of [4, 5, 6]) M[k * 16 + q] *= h; } for (let q = 0; q < 3; q++) C[k * 3 + q] = l.C[i * 3 + q]; }
+    m.count = n; m.userData.cast = p.first.length / 3; m.castShadow = !!m.userData.cast && !LOW_KINDS.has(p.kind); m.visible = true; { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); let x = 0, y = 0, z = 0, r = 0; for (let i = 0; i < n; i++) { x += M[i * 16 + 12]; y += M[i * 16 + 13]; z += M[i * 16 + 14]; } x /= n; y /= n; z /= n; const R = g.boundingSphere.radius + g.boundingSphere.center.length(); for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(M[i * 16 + 12] - x, M[i * 16 + 13] - y, M[i * 16 + 14] - z) + R * Math.max(Math.hypot(M[i * 16], M[i * 16 + 1], M[i * 16 + 2]), Math.hypot(M[i * 16 + 4], M[i * 16 + 5], M[i * 16 + 6]))); (m.boundingSphere ||= new THREE.Sphere()).center.set(x, y, z); m.boundingSphere.radius = r; }      // kinds that stand behind the camera are left out
+    for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
   }
   /** The far mesh of a cell leaves out the trees that are drawn better. */
   far(l) { const I = l.far.geometry.index, a = I.array; let k = 0; for (let i = 0; i < l.n; i++) if (l.L[i] === 2) for (let s = 0; s < 3; s++) { const b = i * 12 + s * 4; a[k++] = b; a[k++] = b + 1; a[k++] = b + 2; a[k++] = b; a[k++] = b + 2; a[k++] = b + 3; } l.far.geometry.setDrawRange(0, k); l.far.visible = k > 0; I.needsUpdate = true; }
@@ -96,14 +103,14 @@ export const lookTrees = (world, x, z) => world.grove?.look(x, z);
 /** The kinds of tree nobody has met yet get their shapes and their picture one by one: together they would take a noticeable moment. */
 export function* readyTrees(ctx) { for (const k of new Set(ctx.trees.map(kindOf))) if (!PIC.has(k)) { treeGeometry(k); treeGeometry(k, false); picture(k); yield; } }
 /** Which kind a tree is; without a word about it: along one stretch of street stand trees of one kind. */
-const kindOf = (t) => { const x = Math.floor(t[0] / 70), z = Math.floor(t[1] / 70); return t[4] || (t[3] === 2 ? 'lim' : hash(x, z, 9) < 0.16 ? 'muong' : STREET_KINDS[Math.floor(hash(x, z, 8) * STREET_KINDS.length)]); };
+const kindOf = (t) => { const x = Math.floor(t[0] / 70), z = Math.floor(t[1] / 70); return DYE[t[4]]?.[0] || t[4] || (t[3] === 2 ? 'lim' : hash(x, z, 9) < 0.16 ? 'muong' : STREET_KINDS[Math.floor(hash(x, z, 8) * STREET_KINDS.length)]); };
 /** Take over all trees that the parts of a map cell have asked for: ctx.trees = [x, z, size, 1 | 2 (dark), kind, height of the foot (then nobody can bump into it)]. */
 export function growTrees(ctx) {
   const wet = ctx.town.water, lake = !!ctx.town.cfg.rect, T = ctx.trees.filter(t => !wet.some(r => pointInPoly(t[0], t[1], r)) && !(lake && onLake(t[0], t[1]))), n = T.length; ctx.planted = T; ctx.trees = []; if (!n) return;      // no tree stands in the water, nor on the bridge above it
   const root = ctx.root, W = ctx.world, M = new Float32Array(n * 16), C = new Float32Array(n * 3), kind = [], mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), list = []; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   T.forEach((t, i) => {
     const [x, z] = t, k = kindOf(t);
-    const a = t[2] * (0.94 + hash(x, z, 6) * 0.12), b = a * (0.95 + hash(z, x) * 0.16), yaw = hash(x, z) * 6.28, g = 0.82 + hash(x, z, 7) * 0.3, col = [g * (0.92 + hash(z, 3) * 0.18), g, g * 0.94];
+    const a = t[2] * (0.94 + hash(x, z, 6) * 0.12), b = a * (0.95 + hash(z, x) * 0.16), yaw = hash(x, z) * 6.28, g = 0.82 + hash(x, z, 7) * 0.3, col = [g * (0.92 + hash(z, 3) * 0.18), g, g * 0.94]; if (DYE[t[4]]) DYE[t[4]][1].forEach((v, j) => { col[j] *= v; });
     mx.compose(v.set(x, t[5] || 0, z), q.setFromEuler(e.set(0, yaw, 0)), s.set(a, b, a)).premultiply(root.matrix); M.set(mx.elements, i * 16); C.set(col, i * 3); kind.push(k); list.push({ kind: k, x, y: t[5] || 0, z, a, b, yaw, r: col[0], g: col[1], bl: col[2] }); const X = mx.elements[12], Z = mx.elements[14]; x0 = Math.min(x0, X); x1 = Math.max(x1, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z);
     if (!t[5]) ctx.coll.post(x, z, 0.3, 3);
   });

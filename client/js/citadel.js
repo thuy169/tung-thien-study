@@ -145,8 +145,13 @@ export function buildCitadel(ctx) {
     for (let i = 0; i < line.length - 1; i++) for (const [P, Q] of pieces(line[i], line[i + 1])) {
       const L = dist(P, Q); if (L < 0.2) continue;
       b.span(m.laterite, P, Q, -1.6, 0.06, 0.6, { tile: 1.6 });
-      b.span(m.stone, P, Q, 0.06, 0.78, 0.2, { tile: 1 }); b.span(m.stone, P, Q, 0.78, 0.92, 0.34, { tile: 1 });
-      for (let s = 0; s <= L; s += 2.6) { const [x, z] = lerp2(P, Q, s / L); b.box(m.stone, 0.3, 1.12, 0.3, x, 0.56, z, { ry: Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]) }); }
+      // light grey balustrade, 1.05 m: foot and hand rail, in every bay a lozenge between two uprights, square posts with pyramid caps
+      b.span(m.stone, P, Q, 0.06, 0.3, 0.24, { tile: 1 }); b.span(m.stone, P, Q, 0.88, 1.04, 0.28, { tile: 1 });
+      const n = Math.max(1, Math.round(L / 2.4)), ry = Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]), bay = L / n;
+      for (let i = 0; i <= n; i++) {
+        const [x, z] = lerp2(P, Q, i / n); b.box(m.stone, 0.26, 1.16, 0.26, x, 0.58, z, { ry }); b.geo(m.stone, new THREE.ConeGeometry(0.23, 0.18, 4).rotateY(Math.PI / 4), [x, 1.25, z], [0, ry, 0]);
+        if (i < n) for (const [k, w, h, rz] of [[0.5, 0.42, 0.42, Math.PI / 4], [0.22, 0.12, 0.6, 0], [0.78, 0.12, 0.6, 0]]) { const [px, pz] = lerp2(P, Q, (i + k) / n); if (bay > 1.2 || k === 0.5) b.box(m.stone, w, h, 0.1, px, 0.59, pz, { ry, rz }); }
+      }
       ctx.coll.seg(P, Q, 0.4, -2, 1.3);
     }
   };
@@ -443,10 +448,11 @@ export function buildCitadel(ctx) {
       const P = line[i], Q = line[i + 1], L = dist(P, Q); if (L < 1) continue;
       let nx = -(Q[1] - P[1]) / L, nz = (Q[0] - P[0]) / L; const mid = lerp2(P, Q, 0.5); if ((mid[0] - cen[0]) * nx + (mid[1] - cen[1]) * nz < 0) { nx = -nx; nz = -nz; }
       const quad = [P, Q, [Q[0] + nx * WALK, Q[1] + nz * WALK], [P[0] + nx * WALK, P[1] + nz * WALK]]; if (Math.sign(polyArea(quad)) !== ref) quad.reverse();
-      quad.col = [1, 0.7, 0.58]; res.paved.push(quad);
+      quad.col = [0.82, 0.83, 0.83]; res.paved.push(quad);
       for (let s = 3; s < L; s += 10, k++) {
         const [x, z] = lerp2(P, Q, s / L), to = [3.2, 2.3, 1.5].find(d => !onRoad(x + nx * d, z + nz * d, 0.7)), tx = x + nx * (to || 0), tz = z + nz * (to || 0);
-        if (to && !nearGate([tx, tz], 9)) ctx.trees.push([tx, tz, 1.45 + hash(k, 61) * 0.5, 2, hash(k, 62) < 0.7 ? 'xacu' : 'sau']);
+        const taken = !!ctx.town && [[-774.5, -3884.5, 15], [-743.2, -3469.3, 5], [-756.7, -3470.2, 5]].some(([a, c, r]) => dist([tx, tz], ctx.town.Tinv(a, c)) < r);      // the eating house on Phố Phó Đức Chính, the steel gate and the pipe tower on Phố Nguyễn Thái Học
+        if (to && !taken && !nearGate([tx, tz], 9)) ctx.trees.push([tx, tz, 1.45 + hash(k, 61) * 0.5, 2, hash(k, 62) < 0.7 ? 'xacu' : 'sau']);
         const fx = x + nx * 6.4 + (Q[0] - P[0]) / L * 5, fz = z + nz * 6.4 + (Q[1] - P[1]) / L * 5;
         if (k % 3 === 0 && !nearGate([fx, fz], 7) && !onRoad(fx, fz, 0.4)) {
           rod(m.iron, [fx, 0, fz], [fx, 4.4, fz], 0.04, 6); const ry = Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]);

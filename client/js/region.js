@@ -135,6 +135,7 @@ export class Region {
     if (this.nearCitadel(x, z, 1150)) { this.buildSite(); look(); await new Promise(r => setTimeout(r, 0)); }
     for (const w of list) { if (this.job) this.work(Infinity); if (!this.cells.has(w.k)) { if (!this.tile(w.cx, w.cz).data) continue; this.buildCell(w); look(); await new Promise(r => setTimeout(r, 0)); } while (this.cells.get(w.k)?.buildLate()) await new Promise(r => setTimeout(r, 0)); }
     } finally { if (this.hold === hold) this.hold = 0; }      // (another jump may have begun)
+    await this.built?.();      // (main.js: the programs of what is new here)
     this.next = 0;      // the first picture after the jump already hides what is far and shows what is near
   }
 }

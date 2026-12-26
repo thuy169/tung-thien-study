@@ -82,11 +82,13 @@ export class Graphics {
   }
 
   /** Programs for everything in the scene, ready before it is seen (also for the picture that the effects are laid over). */
-  compile() {
+  compile(later) {
     const r = this.renderer, t = this.composer ? this.composer.renderTarget1 : null, was = r.getRenderTarget(), seen = new Map(), list = [];      // one thing of each kind is enough: hundreds of meshes share a material, and to look up its program takes as long every time
     this.scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const c = o.geometry?.attributes.color, k = [o.isInstancedMesh, !!o.instanceColor, o.isSkinnedMesh, c && c.itemSize, !!o.geometry?.attributes.tangent, !!o.geometry?.morphAttributes?.position].join(); for (const m of [].concat(o.material)) { let s = seen.get(m); if (!s) seen.set(m, s = new Set()); if (!s.has(k)) { s.add(k); list.push(o); } } });
-    r.setRenderTarget(t); r.compile({ traverse: (f) => list.forEach(f), traverseVisible() {} }, this.camera, this.scene); r.setRenderTarget(was);
+    const S = { traverse: (f) => list.forEach(f), traverseVisible() {} }; let done; r.setRenderTarget(t); try { if (later) done = r.compileAsync(S, this.camera, this.scene); else r.compile(S, this.camera, this.scene); } finally { r.setRenderTarget(was); } return done;
   }
+  /** The same without a standstill: the graphics card works while the curtain of a jump is still down (region.js, ensureAround); at most ms long. */
+  compiled(ms = 2500) { return Promise.race([this.compile(true), new Promise(r => setTimeout(r, ms))]).catch(() => {}); }
 
   render() {
     const r = this.renderer, every = QUALITY[this.quality].shadowEvery || 1, s = this.sum; r.info.reset();

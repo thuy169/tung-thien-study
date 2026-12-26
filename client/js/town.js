@@ -14,12 +14,12 @@ import { landmarkSteps } from './landmarks.js';
 import { buildVillage, isOldHouse } from './village.js';
 import { townHouses, rowHouses, blockOutlines, parkBikes, clean } from './housebits.js';
 import { pavements, laneColour, isConcrete, treePit, covers, poles, trafficSigns, medians, gardenWalls, hedgeBox, urban, looks, paveKind, roadside, roadPoint, palmTrees, kindHere, fences, fenceBox, landside, lampShapes, isEarth, rutGrass, fenced, openGrass } from './streetbits.js';
-import { asphaltMap, pavementMap, cementMap, brickLaneMap, earthMap, treeMaterial, treeGeometry, bikeGeometry, STREET_KINDS, groundMaterial } from './nature.js';
+import { asphaltMap, pavementMap, cementMap, brickLaneMap, oldLaneMap, earthMap, treeMaterial, treeGeometry, bikeGeometry, STREET_KINDS, groundMaterial } from './nature.js';
 import { plan, openTrees, tone, PLAINLAND, ROUGH } from './openland.js';
 import { gardens, growTrees, readyTrees, woodKind, crownTree, gardenKind } from './trees.js';
 import { WALKIN, plotOf } from './schoolshops.js';
 import { atGate } from './schoollake.js';
-import { heap, planks } from './heaps.js';
+import { heap, planks, globe } from './heaps.js';
 import { buildWater } from './water.js';
 import { fieldSteps } from './fields.js';
 
@@ -41,7 +41,7 @@ export function shared(M) {
   const ground = groundMaterial(), dull = M.grass.color.clone(); dull.r *= 1.5; dull.g *= 0.96; dull.b *= 1.5;
   const flat = (map, f, name) => std({ map, vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f, name });
   return SHARED = {
-    ground, rough: off(ground, -1, 'townGrass'), lawn: off(M.grass, -1, 'townGrass', { vertexColors: true, color: dull }), yard: flat(cementMap(), -0.5, 'townYard'), earth: flat(earthMap(), -0.3, 'townEarth'), paver: flat(pavementMap(), -2, 'townPavers'), brick: flat(brickLaneMap(), -2.5, 'townBrick'), asphalt: flat(asphaltMap(), -3, 'townAsphalt'),      // sun-bleached grey-brown, as the streets of Sơn Tây look
+    ground, rough: off(ground, -1, 'townGrass'), lawn: off(M.grass, -1, 'townGrass', { vertexColors: true, color: dull }), yard: flat(cementMap(), -0.5, 'townYard'), earth: flat(earthMap(), -0.3, 'townEarth'), paver: flat(pavementMap(), -2, 'townPavers'), brick: flat(brickLaneMap(), -2.5, 'townBrick'), oldBrick: flat(oldLaneMap(), -2.5, 'villageLane'), asphalt: flat(asphaltMap(), -3, 'townAsphalt'),      // sun-bleached grey-brown, as the streets of Sơn Tây look
     water: std({ vertexColors: true, roughness: 0.1, metalness: 0.15, envMapIntensity: 1.3, name: 'townWater', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     paint: std({ color: 0xf2f2ee, roughness: 0.7, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, name: 'townPaint' }),
     plain: std({ vertexColors: true, roughness: 0.9, name: 'townPlain' }), tiled: std({ vertexColors: true, map: roofTileTexture(), roughness: 0.85, side: THREE.DoubleSide, name: 'townRoof' }),
@@ -90,7 +90,7 @@ export class Town {
     this.lines = d.roads.map(r => ({ ...r, p: r.p.map(m) })); this.roads = this.lines.filter(r => !r.x);      // x: the asphalt of such a street is drawn by a hand-made place (nt/ground.js), here it only counts as a street
     this.streets = this.lines.concat((d.nr || []).map(([w, o, ...q]) => ({ k: 'r', w: w / 10, w0: q[4] / 10 || undefined, o, p: [m(q), m(q.slice(2))] })));      // with the ends of the neighbours' streets that reach into this piece: no tree or pole may stand on them, and they make junctions too
     this.clear = [...(d.clear || []), ...(d.nc || [])].map(q => q.map(m));      // places with lamps and trees of their own (tools/apply-survey.mjs)
-    this.med = (d.med || []).map(r => ({ w: r.w, p: r.p.map(m) }));
+    this.med = (d.med || []).map(r => ({ ...r, p: r.p.map(m) }));
     this.houses = d.buildings.map(b => ({ ...b, r: b.r.map(m) }));
     yield; this.blocks = blockOutlines(this.houses); if (this.blocks.length) this.houses = this.houses.filter(h => !this.blocks.includes(h));      // only their yard is drawn
     this.blocks.push(...(d.yard || []).map(r => ({ r: r.map(m) })));
@@ -124,7 +124,7 @@ export class Town {
     yield; this.buildGround(ctx, cit); yield;
     yield* this.buildRoads(ctx); yield;
     yield* townHouses(this, ctx);      // walls, roofs, signs of every house (housebits.js)
-    if (this.houses.some(h => h.vil) || d.lw) { const n = ctx.trees.length; buildVillage(ctx, this.houses.filter(h => h.vil), d); ctx.trees = ctx.trees.filter((t, i) => i < n || t[5] || !this.insideHouse(t[0], t[1])); } yield;      // the trees of the old village were set out before all of its houses were known
+    if (this.houses.some(h => h.vil) || d.lw || d.sw || d.sg) { const n = ctx.trees.length; buildVillage(ctx, this.houses.filter(h => h.vil), d); ctx.trees = ctx.trees.filter((t, i) => i < n || t[5] || !this.insideHouse(t[0], t[1])); } yield;      // the trees of the old village were set out before all of its houses were known
     this.marks = (d.lm || []).flatMap(l => l[7].map(r => r.map(m)));      // footprints of the hand-made places, for the small map
     this.late = (d.lm || []).filter(l => /^nt/.test(l[0]) && this.cfg.lazy); for (const l of d.lm || []) if (!this.late.includes(l)) { yield* landmarkSteps(ctx, l); yield; }      // the big places round the crossroads follow one by one (buildLate), so that no picture has to wait for all of them
     yield* this.buildGreenery(ctx, cit); yield;
@@ -174,7 +174,7 @@ export class Town {
     }
     const yard = new Mesher(), soil = new Mesher(), court = this.court = new Mesher();      // yards of the old village; of all other houses (buildRoads adds the edges of the streets to them)
     const lay = plan(this), guessed = (h) => lay && (h.o || h.g) && !h.a && !h.sv && !h.row && !urban(...centroid(h.r));      // round a village house of which only the outline is known: a narrow apron, the paved yard before it and the path to the gate
-    for (const h of [...this.houses, ...this.blocks]) { if (h.vil) continue; const c = centroid(h.r), o = h.v ? 2.2 : h.rt ? 1.2 : guessed(h) ? 0.75 : 3.4, k = 0.93 + hash(c[0], c[1]) * 0.1; (h.v ? yard : court).poly(h.r.map(p => { const dx = p[0] - c[0], dz = p[1] - c[1], l = Math.hypot(dx, dz) || 1; return [p[0] + dx / l * o * 1.3, p[1] + dz / l * o * 1.3]; }), 0.008, h.v ? [k * 1.02, k * 0.84, k * 0.72] : [k, k, k], 4); }
+    for (const h of [...this.houses, ...this.blocks]) { if (h.vil) continue; const c = centroid(h.r), vv = h.v && !h.a, o = vv ? 2.2 : h.rt ? 1.2 : guessed(h) ? 0.75 : 3.4, k = 0.93 + hash(c[0], c[1]) * 0.1; (vv ? yard : court).poly(h.r.map(p => { const dx = p[0] - c[0], dz = p[1] - c[1], l = Math.hypot(dx, dz) || 1; return [p[0] + dx / l * o * 1.3, p[1] + dz / l * o * 1.3]; }), 0.008, vv ? [k * 1.02, k * 0.84, k * 0.72] : [k, k, k], 4); }
     const grass = new Mesher(), rough = new Mesher(), pav = new Mesher(); for (const [kind, q, w] of lay?.yards || []) { const k = 0.9 + hash(q[0][0], q[0][1], 6) * 0.12, C = kind === 'pav' ? [k * 1.02, k * 0.86, k * 0.78] : [k, k, k * 0.97]; if (kind === 'way') court.ribbon(q, w, 0.0095, C, 4); else if (kind === 'earth') soil.poly(q, 0.009, [k * 1.2, k * 1.1, k], 5); else (kind === 'pav' ? pav : court).poly(q, 0.009, C, kind === 'pav' ? 3 : 4); }
     for (const g of this.green) {
       if (g.r.length < 3 || g.k === 'f') continue;      // fields: fields.js
@@ -193,15 +193,15 @@ export class Town {
   // ---------------------------------------------------------------- streets
   *buildRoads(ctx) {
     const { root, M, b, SH } = ctx; clean();
-    const lane = new Mesher(), kerb = this.pav, asph = new Mesher(), paint = new Mesher();
+    const lane = new Mesher(), vlane = new Mesher(), kerb = this.pav, asph = new Mesher(), paint = new Mesher();
     const names = [...new Set(this.roads.filter(r => r.n && r.k === 'r').map(r => r.n))]; this.streetNames = names;
     const old = this.houses.filter(h => h.v).length > this.houses.length * 0.4;      // a cell of the old village: its lanes are laid with brick
     for (const r of this.roads) if (r.k !== 'r') kerb.ribbon(r.p, r.w, 0.026, [1, 0.98, 0.95], 3); else if (old && r.w >= 5 && !r.sf?.pv) kerb.ribbon(r.p, r.w + 3.4, 0.018, [1, 1, 1], 3);
     for (const r of this.roads) if (old && r.k === 'r' && r.w >= 7 && !r.sf?.pv) kerb.ribbon(r.p, r.w + 0.44, 0.0265, [1.35, 1.35, 1.4], 40);      // the kerb stone: a pale line between pavement and asphalt
     yield; if (!old) pavements(this, ctx, asph); else if (this.roads.some(r => r.sf?.pv)) pavements(this, ctx, asph, this.roads.filter(r => r.sf?.pv)); yield;
     SH.court ||= Object.assign(SH.yard.clone(), { polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5, name: 'townCourt' }); put(root, this.court, old ? SH.yard : SH.court, { cast: false });      // cement lies on top of the grass of the map
-    for (const r of this.roads) if (r.k === 'r') { const mid = r.p[Math.floor(r.p.length / 2)], alley = old && (r.w0 || r.w) <= 5.5, br = alley || this.cfg.inside?.(mid[0], mid[1]); if (alley) lane.ribbon(r.p, r.w * 0.76 + 0.56, 0.028, [0.36, 0.66, 0.62], 2); const c = !br && !old && isConcrete(r); (br ? lane : asph).ribbon(r.p, alley ? r.w * 0.76 : r.w, c ? 0.03 : 0.032, alley ? [0.74, 1.18, 1.36] : c ? laneColour(r) : [1, 1, 1], br ? 2 : 6); if (c && isEarth(r)) rutGrass(asph, r); }      // the walks inside the citadel are laid with brick too
-    for (const r of this.med) if (r.w <= 7) asph.ribbon(r.p, r.w + 0.3, 0.031, [1, 1, 1], 6);      // where the median is open at a junction you drive across asphalt
+    for (const r of this.roads) if (r.k === 'r') { const mid = r.p[Math.floor(r.p.length / 2)], su = r.sf?.su, alley = su ? su === 'brick' : old && (r.w0 || r.w) <= 5.5, br = alley || this.cfg.inside?.(mid[0], mid[1]); if (alley) vlane.ribbon(r.p, r.w * 0.76 + 0.56, 0.028, [0.6, 0.62, 0.56], 2); const c = !br && (!old || su) && isConcrete(r); (alley ? vlane : br ? lane : asph).ribbon(r.p, alley ? r.w * 0.76 : r.w, c ? 0.03 : 0.032, alley ? [1, 1, 1] : c ? laneColour(r) : [1, 1, 1], br ? 2 : 6); if (c && isEarth(r)) rutGrass(asph, r); }      // the walks inside the citadel are laid with brick too
+    for (const r of this.med) if (r.w <= 7 || r.x) asph.ribbon(r.p, r.w + 0.3, 0.031, [1, 1, 1], 6);      // where the median is open at a junction you drive across asphalt
     // Is this spot (on a street running along ux, uz) inside a junction? Another street counts when it comes in at an angle, or when it
     // is the opposite carriageway closing in; one that simply carries straight on under another name does not.
     const junction = (x, z, ux, uz, self, minW = 8, pad = 0) => {
@@ -258,7 +258,7 @@ export class Town {
     }
     this.zebras = zebras;
     yield; if (!old) covers(this, paint); yield;
-    put(root, this.pav, ctx.SH.paver, { cast: false }); put(root, lane, ctx.SH.brick, { cast: false }); put(root, paint, ctx.SH.paint, { cast: false });
+    put(root, this.pav, ctx.SH.paver, { cast: false }); put(root, lane, ctx.SH.brick, { cast: false }); put(root, vlane, ctx.SH.oldBrick, { cast: false }); put(root, paint, ctx.SH.paint, { cast: false });
     // street-name plates on posts, trees and lamps along the streets (roadside)
     const plates = new Mesher(), done = new Map(), own = new Set(this.data.nt || []);
     for (const r of this.roads) {
@@ -281,9 +281,9 @@ export class Town {
     // as on the spot: a planted strip (kerb, clipped hedge, a small palm now and then) down the middle of the trunk roads,
     // open at every junction (this.med: the strips between two one-way carriageways); concrete power poles with their wires along one side of the ordinary streets
     const extra = new Mesher();
-    const crossing = (x, z, self, pad) => {
+    const crossing = (x, z, self, pad, minW = 5) => {      // minW: lanes narrower than that do not count (looks: mo)
       for (const o of this.streets) {
-        if (o === self || o.k !== 'r' || o.o || (o.w0 || o.w) < 5 || (o.n && o.n === self.n) || !this.nearBox(o, x, z, pad)) continue;
+        if (o === self || o.k !== 'r' || o.o || (o.w0 || o.w) < minW || (o.n && o.n === self.n) || !this.nearBox(o, x, z, pad)) continue;
         for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], c = o.p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < o.w / 2 + pad) return true; }
       }
       return false;
@@ -295,11 +295,11 @@ export class Town {
       for (let j = 0; j < n; j++) for (const sd of [-1, 1]) { const s = (2 * j + 1) * h, o = r.w / 2 + 0.35, x = a[0] + dx * s - dz * o * sd, z = a[1] + dz * s + dx * o * sd; if (!this.inB(x, z) || this.onRoad(x, z, 0.1) || crossing(x, z, r, 3)) continue; extra.box(x, z, dx, dz, h + 0.02, 0.16, 0, 0.62, [0.62, 0.62, 0.59]); extra.box(x, z, dx, dz, h + 0.02, 0.05, 0.95, 1.05, [0.45, 0.5, 0.55]); extra.box(x, z, dx, dz, 0.05, 0.05, 0.6, 1.05, [0.45, 0.5, 0.55]); ctx.coll.box(x, z, h, 0.2, dx, dz, 0, 1.4); }
     }
     yield;      // streets surveyed by eye (tools/survey): walls, gates, canopies as boxes; their own trees
-    for (const [x, z, dx, dz, hu, hv, y0, y1, col, solid] of this.data.box || []) { const c = lin(col); if (solid > 10) { fenceBox(ctx, x / 10, z / 10, dx, dz, hu, y1, col, solid); continue; } if (solid === 2) heap(extra, x / 10, z / 10, dx, dz, hu, hv, y1, c); else if (solid === 3) planks(extra, x / 10, z / 10, dx, dz, hu, hv, y1, c); else if (y0 <= 1 && y1 < 3 && c[1] > c[0] * 1.6 && c[1] > c[2] * 3) { if (hu <= 1.3 && hv <= 1 && y1 - y0 < 1.5) ctx.trees.push([x / 10, z / 10, Math.max(0.5, (hu + hv) / 1.1, (y1 - y0) / 1.1) * (0.92 + hash(x, z, 5) * 0.2), 1, hash(x, z, 4) < 0.28 ? 'buihoa' : 'buitron', y0 || 0.01]); else hedgeBox(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); } else extra.box(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); if (y0 > 2) extra.quad(...[[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([u, v]) => [x / 10 + dx * u - dz * v, y0, z / 10 + dz * u + dx * v]), null, c.map(v => v * 0.6), [0, -1, 0]); if (solid) ctx.coll.box(x / 10, z / 10, hu, Math.max(hv, 0.12), dx, dz, y0, y1); }
+    for (const [x, z, dx, dz, hu, hv, y0, y1, col, solid] of this.data.box || []) { const c = lin(col); if (solid > 10) { fenceBox(ctx, x / 10, z / 10, dx, dz, hu, y1, col, solid); continue; } if (solid === 4) { globe(extra, x / 10, z / 10, hu, y0, y1, c); (ctx.glow ||= []).push([x / 10, (y0 + y1) / 2, z / 10, { halo: 0.8, pool: 0.3 }]); continue; } if (solid === 2) heap(extra, x / 10, z / 10, dx, dz, hu, hv, y1, c); else if (solid === 3) planks(extra, x / 10, z / 10, dx, dz, hu, hv, y1, c); else if (y0 <= 1 && y1 < 3 && c[1] > c[0] * 1.6 && c[1] > c[2] * 3) { if (hu <= 1.3 && hv <= 1 && y1 - y0 < 1.5) ctx.trees.push([x / 10, z / 10, Math.max(0.5, (hu + hv) / 1.1, (y1 - y0) / 1.1) * (0.92 + hash(x, z, 5) * 0.2), 1, hash(x, z, 4) < 0.28 ? 'buihoa' : 'buitron', y0 || 0.01]); else hedgeBox(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); } else extra.box(x / 10, z / 10, dx, dz, hu, hv, y0, y1, c); if (y0 > 2) extra.quad(...[[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([u, v]) => [x / 10 + dx * u - dz * v, y0, z / 10 + dz * u + dx * v]), null, c.map(v => v * 0.6), [0, -1, 0]); if (solid) ctx.coll.box(x / 10, z / 10, hu, Math.max(hv, 0.12), dx, dz, y0, y1); }
     for (const [x, z, k, kind] of this.data.tree || []) if (!this.onRoad(x / 10, z / 10, 0.4) && !this.insideHouse(x / 10, z / 10)) { ctx.trees.push([x / 10, z / 10, k, 1, kind || kindHere(this, x / 10, z / 10)]); let best = 14, d = null; for (const r of this.roads) if (r.k === 'r' && (r.w >= 7 || r.pv) && !['earth', 'grass', 'asphalt', 0, 'none'].includes(paveKind(r, this))) for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], c = r.p[i + 1], ux = c[0] - a[0], uz = c[1] - a[1], l = Math.hypot(ux, uz) || 1, t = Math.max(0, Math.min(l, ((x / 10 - a[0]) * ux + (z / 10 - a[1]) * uz) / l)), e = Math.hypot(x / 10 - a[0] - ux / l * t, z / 10 - a[1] - uz / l * t) - r.w / 2; if (e < best) { best = e; d = [ux / l, uz / l]; } } if (d) treePit(asph, x / 10, z / 10, ...d); }
     ctx.trees.push(...palmTrees(this.data.palm)); yield; fences(this, ctx); landside(this, ctx);
     for (const [x, z, kind, k, y] of this.data.pl || []) ctx.trees.push([x / 10, z / 10, k || 1, 1, kind, y || 0]);      // single plants by hand (tools/road-looks.json)
-    for (const [x, z, a, kind] of this.data.lt || []) { ctx.lamps.push([x / 10, z / 10, a, kind || 'one']); if (kind === 'two') ctx.lamps.push([x / 10, z / 10, a + Math.PI, 'lens']); }
+    for (const [x, z, a, kind] of this.data.lt || []) { ctx.lamps.push([x / 10, z / 10, a, kind || 'one']); if (kind === 'two' || kind === 'foot') ctx.lamps.push([x / 10, z / 10, a + Math.PI, 'lens']); }
     yield; put(root, extra, ctx.SH.plain); yield; put(root, asph, ctx.SH.asphalt, { cast: false });
     if (plates.p.length) { const pm = new THREE.MeshStandardMaterial({ map: streetAtlas(names), roughness: 0.5, vertexColors: true, name: 'townPlates' }); this.own.push(pm); root.add(plates.build(pm, { cast: false })); }
   }
@@ -367,7 +367,7 @@ export class Town {
     for (const t of T) if (!t[5]) ctx.coll.post(t[0], t[1], 0.3, 3);
     // street lamps: [x, z, direction of the arm, kind] by their shapes, the pane under the head (glows at night with the campus lamps)
     const L = ctx.lamps, rot = (t) => q.setFromEuler(e.set(0, -t[2], 0));
-    for (const k of ['one', 'two', 'pole']) inst(G[k], many(SH.plain), L.filter(t => (t[3] || 'one') === k), (t, mx) => mx.compose(v.set(t[0], 0, t[1]), rot(t), s.set(1, 1, 1)));
+    for (const k of ['one', 'two', 'foot', 'pole']) inst(G[k], many(SH.plain), L.filter(t => (t[3] || 'one') === k), (t, mx) => mx.compose(v.set(t[0], 0, t[1]), rot(t), s.set(1, 1, 1)));
     inst(G.lens, many(M.lamp), L, (t, mx) => mx.compose(v.set(t[0], 0, t[1]), rot(t), s.set(1, 1, 1)), false);
     for (const t of L) if (t[3] !== 'pole' && t[3] !== 'lens') ctx.coll.post(t[0], t[1], 0.12, 3);
   }

@@ -75,7 +75,7 @@ function brush(g) {
 const CAN = (() => {
   const T = new Array(COLS * ROWS).fill(null), mark = ([a, b, c, d], v) => { for (let x = Math.floor(a * COLS + 1e-4); x < c * COLS - 1e-4; x++) T[Math.floor((1 - (b + d) / 2) * ROWS) * COLS + x] = v; }, HOME = [0.46, 1, 0, 0], DOOR = [0.55, 1, 0, 0], OPEN = [0.82, 1, 1, 0];
   for (const k of ['glass', 'balconyDoor', 'small', 'aircon', 'office', 'flowers']) T[FRONT[k]] = HOME; T[FRONT.door] = T[FRONT.entrance] = DOOR;
-  for (const k of ['shopOpen', 'shopGlass', 'eatery', 'garage', 'clothes', 'salon', 'clinic', 'desk', 'bakery', 'gadgets']) T[FRONT[k]] = OPEN; for (const k of ['flowers', 'laundry', 'cafe']) T[BAY[k]] = OPEN;
+  for (const k of ['shopOpen', 'shopGlass', 'eatery', 'garage', 'clothes', 'salon', 'clinic', 'desk', 'bakery', 'gadgets', 'market']) T[FRONT[k]] = OPEN; for (const k of ['flowers', 'laundry', 'cafe']) T[BAY[k]] = OPEN;
   for (const [k, i] of Object.entries(WIDE)) mark(wideUV(i), k === 'vitrine' || k === 'half' ? OPEN : k === 'cage' ? [0.5, 1, 0.3, 0] : /home|panel/.test(k) ? DOOR : HOME);
   mark(stripUV(STRIP.windows, 0, 14), [0.3, 0.85, 0, 0]); for (const [k, r] of Object.entries(SMALL)) if (/^hang/.test(k)) mark(r, [0.85, 0, 0, 1]); return T;
 })();

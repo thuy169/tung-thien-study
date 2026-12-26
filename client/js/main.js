@@ -104,7 +104,7 @@ async function boot() {
   };
   world.onBounce = (b) => { if (b.pos.distanceTo(player.pos) < 25) audio.bounce(0.7); };
   progress(65, 'Bầu trời, nắng chiều và bóng đổ…'); await nextFrame();
-  lighting = new Lighting(gfx.renderer, gfx.scene, world); lighting.region = town;
+  lighting = new Lighting(gfx.renderer, gfx.scene, world); lighting.region = town; town.built = () => gfx.compiled();
   gfx.setQuality(settings.quality);
   lighting.setQuality(settings.quality);
   setVehicleQuality(settings.quality);

@@ -7,13 +7,13 @@ import * as THREE from 'three';
 import { pointInPoly } from './kit.js';
 import { hash, lerp2, polyArea, centroid, lin, SIGNS } from './townkit.js';
 import { Town } from './town.js';
-import { buildTownHouses, rowHouses, blockOutlines, wall, roofShape, yardTrees } from './housebits.js';
+import { NG, buildTownHouses, rowHouses, blockOutlines, wall, roofShape, yardTrees } from './housebits.js';
 import { STRIP } from './housetiles.js';
 import { isOldHouse } from './village.js';
 import { isConcrete, isEarth, looks, streetTrees, palmTrees, kindHere, lands, landTrees, urban } from './streetbits.js';
-import { STREET_KINDS, LOW_KINDS, TAR, LAND } from './nature.js';
+import { STREET_KINDS, LOW_KINDS, DYE, TAR, LAND } from './nature.js';
 import { plan as landPlan, openTrees, tone, PLAINLAND, ROUGH } from './openland.js';
-import { gardens, woodKind, gardenKind, crownTree, farOne } from './trees.js';
+import { gardens, woodKind, gardenKind, crownTree, farOne, COLS, ROWS as LINES } from './trees.js';
 import { onLake } from './schoollake.js';
 import { LAKE_CELLS } from './lakeside.js';
 import { HUE, waterMap, floodLand } from './water.js';
@@ -35,7 +35,7 @@ const pal = (t) => t.split(' ').flatMap(e => { const [c, n = 1] = e.split('*'), 
 // as in housebits.js and village.js
 const ROOFS = pal('a4472f 8f3b28 b5563a 7c4a3a 9c5a40').map(c => mul(c, 0.66)), SHEET = pal('2f5f96*4 3c78a8*2 2f6f57*3 8e3a2c*4 a5513a*2 8b9196*3 b4b8ba*2'), DECK = mul(lin('#a39f94'), 0.94), TERRA = mul(lin('#9a5a48'), 0.92), RAW = [[0.37, 0.205, 0.145], [0.32, 0.303, 0.262]], CHURCH = mul(lin('#8f3b28'), 0.66);
 const TILES = ['#705040', '#5f463b', '#805c4a', '#694b3d', '#8a6048', '#96644a', '#7a5444'].map(c => mul(lin(c), 0.66)), WASH = ['#d3c3a0', '#c9bfa8', '#cfa968', '#cfc6b4', '#c4b083', '#b9b2a0'].map(c => mul(lin(c), 0.84)), OLDSHEET = ['#7f8a88', '#5d7f86', '#8d8378'].map(lin);
-const BAY = 4.4, FLOOR = 3.3, WHITE_U = 0.5, WATER_U = 5.5, PLAIN_V = 7.5;      // width of a window bay and height of a storey in the small picture; the spots of it without any windows
+const HOLLOW = mul(lin('#5a554d'), 0.4), BAY = 4.4, FLOOR = 3.3, WHITE_U = 0.5, WATER_U = 5.5, PLAIN_V = 7.5;      // width of a window bay and height of a storey in the small picture; the spots of it without any windows
 
 // ------------------------------------------------------------------ geometry
 /** Collects four-cornered faces (a triangle when c is d). One set of buffers serves every light cell, only one is made at a time. */
@@ -105,13 +105,15 @@ function skin() {
 }
 
 // ------------------------------------------------------------------ houses
-const bays = (L) => Math.max(1, Math.round(L / BAY)), storey = (s, y) => Math.min(6.98, 1 + (y - s.ys[1]) / FLOOR * (s.lv > 6 ? 5.7 / (s.lv - 0.8) : 1));
+const bays = (L) => Math.max(1, Math.round(L / BAY)), storey = (s, y) => Math.min(6.98, 1 + (y - s.ys[1]) / (s.fl || FLOOR) * (s.lv > 6 ? 5.7 / (s.lv - 0.8) : 1));
 /** The street side (f = 2) or the side with the door (3) up to the height top: ground floor, board of the shop, storeys with windows. */
 function front(s, W, f, top) {
-  const L = W.L, n = bays(L), k = Math.floor(hash(W.x, W.z, 91) * 8), y1 = s.ys[1], col = s.col, foot = mul(col, 0.74), shop = f === 2 && s.sells && L > (s.a ? 1.8 : 2.6); let y = y1;
+  const L = W.L, n = bays(L), k = Math.floor(hash(W.x, W.z, 91) * 8), y1 = s.ys[1], col = s.col, foot = mul(col, 0.74), own = s.a && s.clad || col, shop = f === 2 && s.sells && L > (s.a ? 1.8 : 2.6) && !(s.a?.bk === 'top' && !s.a.sg); let y = y1;
   if (shop) { const c = lin(s.a?.bc || SIGNS[s.si][1]), big = s.a?.b || s.big, h = big || (s.a ? 0.8 : 0.68 + s.K(63) * 0.3); y = y1 - 0.62; F.face(W, 0, L, 0, y, s.clad || col, s.clad || col, k % 4, 0, k % 4 + n, 0.92); const b = mix(c, [0.62, 0.58, 0.5], 0.24), e = Math.min(top, y + h); F.face(W, 0, L, y, e, b, b); y = e; }
-  else F.face(W, 0, L, 0, Math.min(y, top), foot, col, 4 + k % 4, 0, 4 + k % 4 + n, 0.98);
+  else if (f === 2 && s.a && s.ground === NG.empty) F.face(W, 0, L, 0, Math.min(y, top), mul(HOLLOW, 0.8), HOLLOW);
+  else F.face(W, 0, L, 0, Math.min(y, top), own === col ? foot : mul(own, 0.74), own, 4 + k % 4, 0, 4 + k % 4 + n, 0.98);
   if (top > y + 0.3) F.face(W, 0, L, y, top, col, mul(col, 0.94), k, storey(s, y), k + n, storey(s, top));
+  if (f === 2) for (const [y, H, c0, u0 = 0, u1 = 1] of s.a?.o?.ad || []) if (H > 1.2) { const c = lin(c0), V = { ...W, x: W.x + W.nx * 0.45, z: W.z + W.nz * 0.45 }; F.face(V, L * u0, L * u1, y, y + H, c, c); }
 }
 /** A bare side or back wall: raw brick, blocks or old paint, darker at the foot and where the rain runs down; win: with small windows. */
 function plain(s, W, a, b, y0, y1, win) { const c = RAW[s.skin - STRIP.brick] || s.side, c0 = mul(c, y0 < 0.1 ? 0.82 : 1.04), c1 = mul(c, s.par ? 0.94 : 1.1); if (!win) return F.face(W, a, b, y0, y1, c0, c1); const v = (y) => 8 + (y < s.ys[1] ? y / s.ys[1] : storey(s, y)), k = Math.floor(hash(W.x, W.z, 92) * 8); F.face(W, a, b, y0, y1, c0, c1, k, v(y0), k + bays(b - a), v(y1)); }
@@ -129,8 +131,8 @@ function pitched(r, H, rh, ov, c, gable, i0) {
 }
 /** A roof with a shape of its own (housebits.js, roofShape). */
 function shaped(h, s) {
-  const { up, wall: ends } = roofShape(h, s), c = s.roof === 'tile' ? s.rc ? mul(s.rc, 0.7) : pick(ROOFS, s.k2) : s.rc || s.sheet; for (const [a, b, e, d = e] of up) if ((b[0] - a[0]) * (e[2] - a[2]) - (b[2] - a[2]) * (e[0] - a[0]) < 0) F.quad(a, b, e, d, c); else if (d === e) F.quad(b, a, e, e, c); else F.quad(b, a, d, e, c);
-  for (const [a, b, e, i, d = e] of ends) F.quad(a, b, e, d, mul(i ? s.side : s.col, 0.9));
+  const { up, wall: ends } = roofShape(h, s), c = s.roof === 'tile' ? s.rc ? mul(s.rc, 0.7) : pick(ROOFS, s.k2) : s.rc || s.sheet, gab = s.gab?.[0] && lin(s.gab[0]); for (const [a, b, e, d = e] of up) if ((b[0] - a[0]) * (e[2] - a[2]) - (b[2] - a[2]) * (e[0] - a[0]) < 0) F.quad(a, b, e, d, c); else if (d === e) F.quad(b, a, e, e, c); else F.quad(b, a, d, e, c);
+  for (const [a, b, e, i, d = e] of ends) F.quad(a, b, e, d, mul(i ? s.side : gab || s.col, 0.9));
 }
 const heightAt = (s, t) => { for (const [e, y] of s.prof) if (t < e) return y; return s.top; };
 /** Any house of the town, planned by housebits.js (h.q). */
@@ -156,7 +158,7 @@ function house(h) {
   for (let i = 0; i < n; i++) {
     const W = wall(r[i], r[(i + 1) % n]), f = +h.f[i] || 0; if (W.L < 0.8) continue;
     if (s.pub || s.church) { if (f === 0 || s.church) { const c = mul(s.col, 0.86); F.face(W, 0, W.L, 0, top, mul(c, 0.8), c); } else F.face(W, 0, W.L, 0, top, mul(s.col, 0.86), s.col, 2, 1, 2 + bays(W.L), Math.min(6.98, 1 + top / (s.ys[1] > 4 ? 3.45 : FLOOR))); }
-    else if (f >= 2 && !s.old) front(s, W, f, top); else plain(s, W, 0, W.L, 0, top, f === 1 && s.K(80 + i) < 0.7);
+    else if (f >= 2 && !s.old) front(s, W, f, top); else plain(s, W, 0, W.L, 0, top, s.fw >= 0 ? s.fw > 0 : f === 1 && s.K(80 + i) < 0.7);
   }
   if (s.church) return church(r, H, s.col); if (s.roof !== 'flat') return roof();
   if (n === 4) F.flat(turned(r), top, deck); else for (const t of triangles(r)) F.flat(t, top, deck);
@@ -174,10 +176,10 @@ function church(r, H, col) {
 }
 /** A house of the old village (village.js): bare walls of laterite, brick or limewash under old tiles. Plans with inner corners become the rectangle round them. */
 function oldHouse(h) {
-  const c = centroid(h.r), k = (i) => hash(c[0], c[1], i), g = 0.86 + k(3) * 0.22, A = Math.abs(polyArea(h.r)), small = A < 28, col = k(2) < 0.36 ? mul(LATERITE, g) : k(2) < 0.68 ? mul(OLDBRICK, g) : WASH[Math.floor(k(4) * WASH.length)], H = (small ? 2.1 : 2.5) + k(5) * 0.3, tile = small && k(15) < 0.25 ? OLDSHEET[Math.floor(k(16) * OLDSHEET.length)] : TILES[Math.floor(k(7) ** 1.3 * TILES.length)];
+  const c = centroid(h.r), k = (i) => hash(c[0], c[1], i), g = 0.86 + k(3) * 0.22, A = Math.abs(polyArea(h.r)), small = A < 28, col = h.ov ? h.ov.s === 'ong' ? mul(LATERITE, g) : h.ov.s === 'gach' ? mul(OLDBRICK, g) : mul(lin(h.ov.c || '#cfc6b4'), 0.84) : k(2) < 0.36 ? mul(LATERITE, g) : k(2) < 0.68 ? mul(OLDBRICK, g) : WASH[Math.floor(k(4) * WASH.length)], v = h.ov, H = v?.h || (small ? 2.1 : 2.5) + k(5) * 0.3, tile = v?.t ? mul(lin(v.t), v.m ? 1 : 0.66) : v ? v.m ? OLDSHEET[0] : TILES[Math.floor(k(7) ** 1.3 * TILES.length)] : small && k(15) < 0.25 ? OLDSHEET[Math.floor(k(16) * OLDSHEET.length)] : TILES[Math.floor(k(7) ** 1.3 * TILES.length)];
   let r = h.r; if (r.length !== 4) { r = wrap(r)?.p; if (!r) return; const q = Math.sqrt(A / (area(r) || 1)), m = centroid(r); if (q < 0.97) r = r.map(p => lerp2(m, p, Math.max(0.6, q))); } if (polyArea(r) < 0) r = [r[3], r[2], r[1], r[0]];
   const W = Math.min(Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]), Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1])); for (let i = 0; i < 4; i++) { const w = wall(r[i], r[(i + 1) % 4]); F.face(w, 0, w.L, 0, H, mul(col, 0.8), col); }
-  pitched(r, H, Math.min(3.1, W / 2 * (0.62 + k(6) * 0.12)), 0.45, tile, () => col, -1);
+  pitched(r, H, Math.min(3.1, W / 2 * (h.ov?.slope || 0.62 + k(6) * 0.12)), 0.45, tile, () => col, -1);
 }
 
 // ------------------------------------------------------------------ the map cell
@@ -222,9 +224,9 @@ function streets(t) {
     if (r.k !== 'r') { F.ribbon(r.p, r.w, Y.pave, PAVE); continue; } const c = isConcrete(r), alley = old && (r.w0 || r.w) <= 5.5; if (r.w >= 5 && !r.nv) { const l = looks(t, r), k = l.pv[1]; if (k !== 'grass' && k !== 'none' && k !== 0) F.ribbon(r.p, r.w + (old ? 3.4 : r.w >= 7 ? l.vw[1] * 2 : 3.6), Y.pave, k === 'earth' ? DUST : k === 'asphalt' ? ASPHALT : r.w >= 7 && k !== 'concrete' ? PAVE : CEMENT); }
     F.ribbon(r.p, alley ? r.w * 0.76 + 0.56 : r.w, c || alley ? Y.lane : Y.road, alley ? BRICK : c ? isEarth(r) ? BARE : CONCRETE : ASPHALT);
   }
-  for (const r of d.med || []) F.ribbon(r.p.map(m10), Math.min(r.w, 6), Y.mark, BUND);
+  for (const r of d.med || []) F.ribbon(r.p.map(m10), Math.min(r.w, 6), Y.mark, r.x ? ASPHALT : BUND);
   for (const r of t.spans) for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue; const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L; for (const s of [-1, 1]) { const o = (r.w / 2 + 0.35) * s; F.box((a[0] + b[0]) / 2 - dz * o, (a[1] + b[1]) / 2 + dx * o, dx, dz, L / 2, 0.14, 0, 0.95, [0.5, 0.5, 0.48]); } }
-  for (const [x, z, dx, dz, hu, hv, y0, y1, col] of d.box || []) if (y1 > 1.1 && (hu > 1 || y1 > 3) && y0 < 6) F.box(x / 10, z / 10, dx, dz, hu, hv, y0, y1, lin(col));      // walls, gates and canopies of the surveyed streets
+  for (const [x, z, dx, dz, hu, hv, y0, y1, col, solid] of d.box || []) if (y1 > 1.1 && solid !== 22 && solid !== 23 && (hu > 1 || y1 > 3) && y0 < 6) F.box(x / 10, z / 10, dx, dz, hu, hv, y0, y1, lin(col));      // walls, gates and canopies of the surveyed streets (22, 23: wire net and creeper, one looks through them)
 }
 /** What a field must not lie on, as taken() in fields.js lists it, only the boxes: how many of them touch a plot decides there about its vegetables, how many houses stand in it whether it is laid at all. */
 function crowd(t) {
@@ -251,7 +253,7 @@ function fields(t) {
 // ------------------------------------------------------------------ trees
 const PIC = new Map(), LOTS = new WeakSet(), MET = new Set(); let LEAF = null;
 /** Half the width and the height of each kind of tree at size 1, as trees.js makes them. */
-const SIZE = { sau: [3.9, 7.8], xacu: [4.5, 8.9], bang: [3.4, 6.9], phuong: [4.2, 8.4], muong: [3.6, 7.3], lim: [5.4, 10.8], da: [5.8, 11.6], tre: [3.8, 7.7], nhan: [3.6, 7.1], vai: [3.5, 7], mit: [3.4, 6.8], xoai: [3.7, 7.3], keo: [4.4, 8.8], hoangyen: [3.6, 7.3], bangdo: [3.4, 6.9], bachtan: [4.2, 8.4], co: [2.5, 5], co2: [2.4, 4.8] };
+const SIZE = { sau: [3.9, 7.8], xacu: [4.5, 8.9], bang: [3.4, 6.9], phuong: [4.2, 8.4], muong: [3.6, 7.3], lim: [5.4, 10.8], da: [5.8, 11.6], tre: [3.8, 7.7], nhan: [3.6, 7.1], vai: [3.5, 7], mit: [3.4, 6.8], xoai: [3.7, 7.3], keo: [4.4, 8.8], hoangyen: [3.6, 7.3], bangdo: [3.4, 6.9], bachtan: [4.2, 8.4], co: [2.3, 4.6], co2: [2.3, 4.6], giay: [2.4, 4.8] };
 /** Which kinds the full cells have planted so far. */
 function met(world) { for (const l of world.grove?.lots || []) if (!LOTS.has(l)) { LOTS.add(l); for (const k of l.kind) MET.add(k); } }
 /** Where the picture of a kind of tree is and how large it is. To paint a new one takes trees.js about a tenth of a second, which nobody shall notice in the middle of a walk: a kind
@@ -274,13 +276,13 @@ function* plant(t, bare, blocked) {
   for (const g of t.green) { if (g.k !== 'w' && g.k !== 'g' && g.k !== 'o') continue; const [x0, z0, x1, z1] = boxOf(g.r), step = g.s || (g.k === 'o' ? 7 : g.k === 'w' ? 11 : 20); for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) { const px = x + hash(x, z) * step, pz = z + hash(z, x) * step; if (pointInPoly(px, pz, g.r) && !t.insideHouse(px, pz) && !t.onRoad(px, pz, 1.5) && !blocked(px, pz) && !bare.some(r => pointInPoly(px, pz, r))) T.push(g.k === 'o' ? [px, pz, 0.75 + hash(px, pz, 3) * 0.4, 1, g.t || gardenKind(px, pz)] : [px, pz, 0.9 + hash(px, pz, 3) * 0.7, 1, woodKind(px, pz)]); if (++n % 400 === 0) yield; } }
   yield; const ctx = { trees: T }; if (d.us) { for (const e of openTrees(t, blocked)) if (!LOW_KINDS.has(e[4])) T.push(e); yield; } else if (!d.vic) gardens(t, ctx, (x, z) => blocked(x, z) || bare.some(r => pointInPoly(x, z, r)) || t.water.some(r => pointInPoly(x, z, r))); const wet = t.water.map(r => ({ r, b: boxOf(r) })); return T.filter(e => !onLake(e[0], e[1]) && !wet.some(w => e[0] >= w.b[0] && e[0] <= w.b[2] && e[1] >= w.b[1] && e[1] <= w.b[3] && pointInPoly(e[0], e[1], w.r)));
 }
-const kindOf = (t) => { const x = Math.floor(t[0] / 70), z = Math.floor(t[1] / 70); return t[4] || (t[3] === 2 ? 'lim' : hash(x, z, 9) < 0.16 ? 'muong' : STREET_KINDS[Math.floor(hash(x, z, 8) * STREET_KINDS.length)]); };      // as in trees.js
+const kindOf = (t) => { const x = Math.floor(t[0] / 70), z = Math.floor(t[1] / 70); return DYE[t[4]]?.[0] || t[4] || (t[3] === 2 ? 'lim' : hash(x, z, 9) < 0.16 ? 'muong' : STREET_KINDS[Math.floor(hash(x, z, 8) * STREET_KINDS.length)]); };      // as in trees.js
 /** Two crossed pictures per tree, in the size, colour and direction in which trees.js draws the same tree far away (it takes three). */
 function grove(T) {
   const Q = new Map(); T = T.filter(t => { const k = t[4]; if (!Q.has(k)) Q.set(k, picture(k)); return Q.get(k); }); const n = T.length; if (!n) return null; const P = new Float32Array(n * 24), N = new Int8Array(n * 32), U = new Uint16Array(n * 16), C = new Uint8Array(n * 24), I = n > 8191 ? new Uint32Array(n * 12) : new Uint16Array(n * 12); let v = 0, k = 0;
   T.forEach((t, i) => {
-    const [x, z] = t, q = Q.get(t[4]), y0 = t[5] || 0, a = t[2] * (0.94 + hash(x, z, 6) * 0.12), b = a * (0.95 + hash(z, x) * 0.16), yaw = hash(x, z) * 6.28, g = 0.82 + hash(x, z, 7) * 0.3, r = Math.min(255, g * (0.92 + hash(z, 3) * 0.18) * 190), gg = Math.min(255, g * 190), bl = Math.min(255, g * 0.94 * 190);
-    for (let s = 0; s < 2; s++) { const e = yaw + s * Math.PI / 2, ux = Math.cos(e), uz = -Math.sin(e), flip = (s + i) % 2 ? -1 : 1, w = q.w * a, o = v; for (const [X, Yy] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { P[v * 3] = x + ux * w * X; P[v * 3 + 1] = y0 + q.h * b * Yy; P[v * 3 + 2] = z + uz * w * X; const l = Math.hypot(0.75, 0.25 + Yy * 0.6); N[v * 4] = ux * X * 0.75 / l * 127; N[v * 4 + 1] = (0.25 + Yy * 0.6) / l * 127; N[v * 4 + 2] = uz * X * 0.75 / l * 127; U[v * 2] = (q.u + (X * flip * 0.5 + 0.5) / 8) * 65535; U[v * 2 + 1] = Math.min(1, q.v + Yy / 4) * 65535; C[v * 3] = r; C[v * 3 + 1] = gg; C[v * 3 + 2] = bl; v++; } I[k++] = o; I[k++] = o + 1; I[k++] = o + 2; I[k++] = o; I[k++] = o + 2; I[k++] = o + 3; }
+    const [x, z] = t, q = Q.get(t[4]), y0 = t[5] || 0, a = t[2] * (0.94 + hash(x, z, 6) * 0.12), b = a * (0.95 + hash(z, x) * 0.16), yaw = hash(x, z) * 6.28, g = 0.82 + hash(x, z, 7) * 0.3, dye = t[6] || [1, 1, 1], r = Math.min(255, g * (0.92 + hash(z, 3) * 0.18) * 190 * dye[0]), gg = Math.min(255, g * 190 * dye[1]), bl = Math.min(255, g * 0.94 * 190 * dye[2]);
+    for (let s = 0; s < 2; s++) { const e = yaw + s * Math.PI / 2, ux = Math.cos(e), uz = -Math.sin(e), flip = (s + i) % 2 ? -1 : 1, w = q.w * a, o = v; for (const [X, Yy] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { P[v * 3] = x + ux * w * X; P[v * 3 + 1] = y0 + q.h * b * Yy; P[v * 3 + 2] = z + uz * w * X; const l = Math.hypot(0.75, 0.25 + Yy * 0.6); N[v * 4] = ux * X * 0.75 / l * 127; N[v * 4 + 1] = (0.25 + Yy * 0.6) / l * 127; N[v * 4 + 2] = uz * X * 0.75 / l * 127; U[v * 2] = (q.u + (X * flip * 0.5 + 0.5) / COLS) * 65535; U[v * 2 + 1] = Math.min(1, q.v + Yy / LINES) * 65535; C[v * 3] = r; C[v * 3 + 1] = gg; C[v * 3 + 2] = bl; v++; } I[k++] = o; I[k++] = o + 1; I[k++] = o + 2; I[k++] = o; I[k++] = o + 2; I[k++] = o + 3; }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); return still(g, LEAF);      // (three numbers per colour, as in trees.js: with four, three would change the program of the shared material from mesh to mesh)
 }
@@ -308,7 +310,7 @@ export function* make(w) {
   if (!w.noGround) ground(t); yards(t); flats(t); streets(t); yield; fields(t); yield;
   for (let i = 0; i < rest.length; i++) { house(rest[i]); if (i % 100 === 99) yield; } for (const h of old) oldHouse(h); if (w.mark) stand(w.mark.faces); else for (const l of d.lm || []) NTFAR[l[0]]?.(block); yield;
   const T = yield* plant(t, (d.bare || []).map(r => r.map(m10)), w.blocked); for (const e of w.mark?.trees || []) T.push(e); yield;
-  for (const e of T) e[4] = kindOf(e);
+  for (const e of T) { e[6] = DYE[e[4]]?.[1]; e[4] = kindOf(e); }
   const town = F.mesh(skin().mat); yield; return { town, trees: grove(T) };
 }
 

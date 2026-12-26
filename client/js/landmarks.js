@@ -9,6 +9,7 @@ import { IRON, CREAM, WHITE, TILE, PAT, patUV, patterns, Kit, words, canvas } fr
 import { SITES, heritageSteps } from './heritage/index.js';
 import { Old } from './heritage/kit.js';
 import { skins } from './heritage/art.js';
+import { streetFront } from './nt/oldschool-front.js';
 
 // ------------------------------------------------------------------ school wing: classrooms behind an open gallery on every storey, stairs you can climb
 /** Frame: a along the front, b = depth (0 = edge of the gallery). stairs: where each 3.6 m wide stair bay starts. */
@@ -47,30 +48,9 @@ function wing(k, L, D, n, { col, trim, rail = 'iron', railCol = '#8fb4d6', stair
 
 // ------------------------------------------------------------------ the old Tùng Thiện school (u = metres south along Phố Tùng Thiện, v = metres west of its middle)
 function oldSchool(K) {
-  const S = K.S, Y = '#ecd28c', P = '#f3ead0', STONE = '#b9b5ab';
-  // paving of the yard and the open apron before the gate
-  K.poly([[234, 34], [285, 34], [285, 109.6], [234, 109.6]], 0.036, '#b3aba0', S.pave); K.poly([[285, 34], [297, 34], [297, 80], [285, 80]], 0.036, '#b3aba0', S.pave); K.poly([[287.4, 11], [296.3, 11], [296.3, 34], [281, 34], [281, 19], [287.4, 19]], 0.036, '#a99a90', S.pave);
-  // gate: two thick stone posts under a tiled canopy with the blue board, folding steel gate half open, small side gate
-  for (const u of [291.35, 295.95]) K.box(u - 0.38, u + 0.38, 18.2, 19, 0, 4.6, STONE, { solid: 1 });
-  K.box(290.9, 296.4, 18.15, 19.05, 3.25, 4.64, '#8f2f28'); K.text([291.1, 18.12], [296.2, 18.12], 3.28, 4.16, [0, -1], 0); K.text([291.1, 19.08], [296.2, 19.08], 3.28, 4.16, [0, 1], 1);
-  K.roof(290.8, 296.5, 17.95, 19.25, 4.64, 0.75, { hip: 1, ov: 0.35 });
-  for (let i = 0; i < 5; i++) K.flag(291.4 + i * 1.1, 18.6, 5.04, 1.5, ['#2b63c9', '#d8261c', '#e8b923', '#2f9e57', '#d8261c'][i], 0);
-  for (let i = 0; i < 6; i++) K.box(291.8 + i * 0.16, 291.86 + i * 0.16, 18.35, 18.85, 0.05, 1.6, '#c9ccce', { solid: i === 0 });
-  K.box(288.35, 288.75, 18.3, 18.8, 0, 2.7, STONE, { solid: 1 }); K.box(288.3, 291, 18.2, 18.9, 2.55, 2.75, STONE); K.roof(288.4, 290.9, 18.15, 18.95, 2.75, 0.5, { hip: 1, ov: 0.25 }); K.pat([288.75, 18.55], [290.95, 18.55], 0.05, 1.9, [0, -1], PAT.bars, 2.2); K.wall(288.7, 291, 18.5, 18.6, 0, 2);
-  K.box(287.45, 288.4, 17.2, 17.4, 0, 0.55, CREAM, { solid: 1 }); K.box(287.45, 287.65, 17, 18.5, 0, 1.9, CREAM, { solid: 1 });
-  // guard house: cream, pyramid roof, blue windows
-  K.box(282.2, 286.4, 21.6, 25.4, 0, 0.3, '#b9b2a4'); K.wall(282.3, 286.3, 21.7, 25.3, 0, 3.2);
-  for (const [A, B, n, t] of [[[282.3, 21.7], [286.3, 21.7], [0, -1], [FRONT.glass, FRONT.glass]], [[286.3, 21.7], [286.3, 25.3], [1, 0], [FRONT.door, FRONT.glass]], [[282.3, 25.3], [286.3, 25.3], [0, 1], [FRONT.glass]], [[282.3, 21.7], [282.3, 25.3], [-1, 0], [FRONT.blank]]]) K.tiles(A, B, 0.3, 3.2, n, t, CREAM);
-  K.box(282, 286.6, 21.4, 25.6, 3.1, 3.28, P); K.roof(282.1, 286.5, 21.5, 25.5, 3.28, 1.35, { hip: 1, ov: 0.35, col: '#9c3f2c' });
-  // house beside the street: two storeys, pilasters, white and blue windows below, a dark band of louvres under a wide flat eave
-  const eu0 = 245.5, eu1 = 280, ev0 = 21.8, ev1 = 33.4, EH = 8.4, nb = 9; K.wall(eu0, eu1, ev0, ev1, 0, EH);
-  for (let i = 0; i < nb; i++) { const a = eu0 + (eu1 - eu0) * i / nb, b = eu0 + (eu1 - eu0) * (i + 1) / nb; K.tiles([a, ev0], [b, ev0], 0.4, 4.2, [0, -1], [i % 3 === 1 ? FRONT.entrance : FRONT.glass], CREAM); K.tiles([a, ev0], [b, ev0], 4.2, EH, [0, -1], [FRONT.blank], CREAM); K.pat([a + 0.5, ev0 - 0.02], [b - 0.5, ev0 - 0.02], 6, 7.7, [0, -1], PAT.louvre, 3, '#8a8f8c'); }
-  for (let i = 0; i <= nb; i++) { const a = eu0 + (eu1 - eu0) * i / nb; K.box(a - 0.22, a + 0.22, ev0 - 0.45, ev0, 0, EH, P); }
-  K.box(eu0, eu1, ev0 - 0.12, ev0, 4.05, 4.35, P); K.box(eu0 - 0.1, eu1 + 0.1, ev0 - 0.3, ev1, 0, 0.4, '#9b9488');
-  for (const y of [0.4, 4.2]) { K.tiles([eu0, ev1], [eu1, ev1], y, y + (y < 1 ? 3.8 : 4.2), [0, 1], Array(10).fill(0).map((_, i) => y < 1 && i % 5 === 2 ? FRONT.door : FRONT.glass), CREAM); K.tiles([eu0, ev0], [eu0, ev1], y, y + (y < 1 ? 3.8 : 4.2), [-1, 0], [FRONT.small, FRONT.blank, FRONT.small], CREAM); K.tiles([eu1, ev0], [eu1, ev1], y, y + (y < 1 ? 3.8 : 4.2), [1, 0], [FRONT.small, FRONT.aircon, FRONT.small], CREAM); }
-  K.box(eu0 - 1.1, eu1 + 1.1, ev0 - 1.5, ev1 + 0.6, EH, EH + 0.32, '#d8cfb2'); K.roof(eu0 + 0.5, eu1 - 0.5, ev0 + 0.5, ev1 - 0.4, EH + 0.32, 1.2, { ov: 0, col: '#b5614c' });
-  for (const u of [247.5, 251, 256, 261.5, 266, 271.5, 277]) { K.box(u - 0.55, u + 0.55, 18.9, 20, 0.05, 1 + (u % 3) * 0.28, '#3f6a34', { top: '#5a8a45' }); K.box(u - 0.3, u + 0.3, 19.1, 19.8, 1, 1.5 + (u % 2) * 0.3, '#4a7a3c'); }
-  K.text([268, 16.86], [271.4, 16.86], 1.1, 1.75, [0, -1], 2);
+  const S = K.S, Y = '#ecd28c';
+  // paving of the yard; forecourt, gate, wall, guard house and sports hall, all that shows from the street: nt/oldschool-front.js
+  K.poly([[234, 37], [285, 37], [285, 109.6], [234, 109.6]], 0.036, '#b3aba0', S.pave); K.poly([[285, 34], [297, 34], [297, 80], [285, 80]], 0.036, '#b3aba0', S.pave); streetFront(K);
   // main building at the far end of the yard, looking back at the gate: three storeys, pale blue parapets, porch in the middle
   const M = K.sub(227.6, 110.2, 1, 0, false), H = wing(M, 57.8, 10.4, 3, { col: Y, trim: '#f0dfa4', rail: 'solid', stairs: [6, 48.2], hole: [23.5, 34.3], base: 0.6 });
   M.box(23.2, 34.6, -3.4, 0, 0, 0.6, '#b3aca0', { floor: 1 }); for (let i = 0; i < 3; i++) M.box(24.5 - i * 0.1, 33.3 + i * 0.1, -3.4 - (3 - i) * 0.35, -3.4, 0, 0.15 * (i + 1), '#b3aca0', { floor: 1 });
@@ -96,7 +76,7 @@ function oldSchool(K) {
   }
   K.box(252.95, 253.05, 47.5, 47.6, 0, 6, '#8fa9b8', { solid: 1 }); K.box(252.9, 253.1, 47.4, 48.8, 5.9, 6.05, '#8fb4d6'); K.glow(253, 48.6, 5.85, { halo: 1.4 });
   for (const v of [24, 27.4, 30.8]) { K.box(295.2, 295.7, v, v + 1.8, 0.38, 0.5, '#b9b5ab', { solid: 1 }); for (const t of [0.2, 1.5]) K.box(295.25, 295.65, v + t, v + t + 0.15, 0, 0.38, '#9b978d'); }
-  K.tree(289, 27.5, 2.1); K.tree(283.6, 29.6, 1.9);
+  K.tree(287, 33.5, 2.1); K.tree(283, 31, 1.9);
 }
 
 // ------------------------------------------------------------------ Chợ Nghệ (u along Phùng Khắc Khoan towards the east, v away from it)
