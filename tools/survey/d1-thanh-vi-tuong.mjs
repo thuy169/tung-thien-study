@@ -1,5 +1,5 @@
-// Phố Thanh Vị, third part (PDF 6A-04): from the end of pho-thanh-vi-2.mjs past the lane mouth, the long cream wall and its green gate, noted by eye in Street View. Only what was seen is written down; no picture is copied.
-// s = metres from the point where pho-thanh-vi-2.mjs ends (its s 799.6), running west; e = metres to the side, + = left (south). Google car May 2026 for s 0-165; beyond 165 one look along the street from s 144.
+// Phố Thanh Vị, third part (PDF 6A-04): from the end of d2-thanh-vi-noi.mjs (s 935 of pho-thanh-vi-2.mjs) past the lane mouth, the long cream wall and its green gate, noted by eye in Street View. Only what was seen is written down; no picture is copied.
+// s = metres from the point where the line of pho-thanh-vi-2.mjs ends (its s 935.4), running west; e = metres to the side, + = left (south). Google car May 2026 for s 0-165; beyond 165 one look along the street from s 144.
 // The photograph in the PDF belongs to a visitor's drive (April 2024) whose places are about 105 m off: the picture shown at s 59 was taken at s 165. Wall, gate and trees stand here where the Google car saw them: s 88-167.
 // Distances come from the car pictures (height of the camera 2.3 m) and are good to about 1-2 m near the car and 3 m on the far (south) side; widths to about 0.5 m, on the south side 1 m.
 // South side s 36-120: the fuel station, its walls, the gate far back and the seven-storey block of flats are built by client/js/nt/depot.js (looked at earlier); nothing is written down here for them.
@@ -18,23 +18,23 @@ export default {
   rows: [
     // north side: shops from the lane to the lane, a tower in the row
     { e: -16.8, d: 14, list: [
-      [5.4, 7.6, 2, '#9fb4cc', 'f', ['x', '#cfc3ac'], 'w', -1, 0, 1], [7.8, 14.8, 2, '#a9bccb', ['r', '#5a6066'], 'g', 'n', -1, '#dfe2e2'], [15.2, 26.3, 3, '#a3b2b4', 'f', ['x', '#c9b9a2'], 'w', -1, 0, { ac: 1, flank: 'p' }],
-      [26.6, 34.4, 4, '#b98258', 'f', 'o', 'b', -1, ['p', '#b9b8b0', 2.6]], [34.7, 43, 3, '#cbb59c', 'f', 'g', 'o', ['CAFÉ GÓC PHỐ', 1.1, '#cdb9a0', '#4a3a30'], 0, { ac: 3 }],
+      [5.4, 7.6, 2, '#9fb4cc', 'f', ['x', '#cfc3ac'], 'w', -1, 0, 1], [7.8, 14.8, 2, '#a9bccb', ['r', '#5a6066'], 'g', 'n', -1, '#dfe2e2'], [15.2, 26.3, 3, '#a3b2b4', 'f', ['x', '#c9b9a2'], ['b', '#8a9498'], -1, 0, { ac: 1, flank: 'p', rail: ['bars', '#dfe4e6'] }],
+      [26.6, 34.4, 4, '#b98258', 'f', 'o', 'b', -1, ['p', '#b9b8b0', 2.6], { room: 'cafe', pots: 5 }], [34.7, 43, 3, '#cbb59c', 'f', 'g', 'o', ['CAFÉ GÓC PHỐ', 1.1, '#cdb9a0', '#4a3a30'], 0, { ac: 3 }],
       [44.4, 51.3, 3, '#e0cfa4', 'f', 'g', ['b', '#7a3a34'], -1, '#7f8a8c'], [51.5, 57.4, 4, '#dcd8d2', 'f', 'o', ['sm', '#75787a'], ['TẠP HÓA THANH HÀ', 'full', '#7a2c36', '#e8dcd6'], ['s', '#2f7a58', 2.2]],
-      [57.6, 63.9, 2, '#cbbd9e', 'f', 'o', 'b', ['CƠM BÌNH DÂN', 1.6, '#d8b43a', '#b3261e'], '#9a9c98', 1], [64.2, 74.2, 7, '#a3a6a4', 'f', ['x', '#cfc6b8'], ['g', '#2f5f8e'], ['NHÀ ĐẤT', 1.9, '#ece8e0', '#c8281f'], 0, { flank: 'p' }],
+      [57.6, 63.9, 2, '#cbbd9e', 'f', 'o', 'b', ['CƠM BÌNH DÂN', 1.6, '#d8b43a', '#b3261e'], '#9a9c98', 1, { room: 'eatery' }], [64.2, 74.2, 7, '#a3a6a4', 'f', ['x', '#cfc6b8'], ['g', '#2f5f8e'], ['NHÀ ĐẤT', 1.9, '#ece8e0', '#c8281f'], 0, { flank: 'p' }],
       [74.6, 78.8, 2, '#b8693f', ['t', '#7a4a3a'], ['a', '#8a5a4a'], 'b', -1, '#6a5a50'], [79, 82.9, 3, '#c08a66', ['l', '#8f9498'], ['w', '#6a3a2a'], 'b', -1, '#5a5550'],
     ] },
     // behind the wall: low building near the corner, gatehouse beside the gate (the yellow block of three storeys behind the shops is a mapped house)
     { e: -21.2, d: 7, list: [[92.4, 100.5, 1, '#c6ac7e', 'f', 'n', 'n', -1, 0]] },
     { e: -20.6, d: 4.5, list: [[149.6, 154.8, 1, CREAM, 'f', 'd', 'n', -1, 0]] },
     // low shops under red sheet after the wall (seen along the street only, their fronts guessed)
-    { e: -17.4, d: 6, list: [[167.6, 174.4, 1, '#b8a48c', ['c', '#a8483c'], 'o', 'n', -1, '#a8382e', 1], [174.6, 181.6, 1, '#a89c8c', ['c', '#8f4a40'], ['a', '#5a6a72'], 'n', -1, '#a8382e', 1], [181.8, 188.6, 1, '#b4a894', ['c', '#8a8f92'], 'o', 'n', -1, 0, 1]] },
+    { e: -17.4, d: 6, list: [[167.6, 174.4, 1, '#b8a48c', ['c', '#a8483c'], ['e', '#3f342c'], 'n', -1, '#a8382e', 1], [174.6, 181.6, 1, '#a89c8c', ['c', '#8f4a40'], ['a', '#3f6a58'], 'n', -1, '#a8382e', 1], [181.8, 188.6, 1, '#b4a894', ['c', '#8a8f92'], 'o', 'n', -1, 0, 1, { room: 'garage' }]] },
     // south side
     { e: 17, d: 14, list: [
-      [0.9, 3.2, 3, '#b9c0c8', 'f', 'g', ['w', '#9a3a34'], -1, '#2f7a72'], [3.4, 11.6, 2, '#d9c692', ['r', '#1f6a5e'], ['x', '#8a8f92'], 'b', -1, 0], [11.8, 17.4, 3, '#dcbc80', 'a', ['x', '#a8a296'], ['c', '#8a4a34'], -1, 0],
+      [3.9, 11.6, 3, '#d8bc80', 'f', ['a', '#7a746c'], ['b', '#5a5048'], -1, 0, { ac: 1 }], [11.8, 17.4, 3, '#dcbc80', ['g', '#c8a870'], ['x', '#a8a296'], ['b', '#8a4a34'], -1, 0],
       [17.6, 22.6, 3, '#e0bf7c', 'f', 'o', ['c', '#8a4a34'], ['TẠP HÓA THANH HÀ', 1.3, '#e8e4d6', '#2e7a4a'], 0], [22.8, 28.2, 3, '#dcb88a', ['h', '#1f5a4c'], ['x', '#b8ab92'], ['b', '#8a4a34'], -1, 0],
     ] },
-    { e: 18, d: 11, list: [[119.4, 123.1, 1, '#7a4a42', ['c', '#8a2a2a'], 'o', 'n', -1, 0], [123.3, 129.9, 1, '#c4b48c', ['c', '#8a2a2a'], ['a', '#2f5a48'], 'n', ['GARA Ô TÔ', 1.7, '#d8c98a', '#5a3a20'], 0], [130.1, 140.8, 1, '#aab0b0', ['k', '#8e2a2c'], 's', 'n', -1, 0]] },
+    { e: 18, d: 11, list: [[119.4, 123.1, 1, '#c8b47c', ['c', '#8a2a2a'], 'd', 'n', -1, 0], [123.3, 129.9, 1, '#c4b48c', ['c', '#8a2a2a'], ['a', '#2f5a48'], 'n', ['GARA Ô TÔ', 1.7, '#d8c98a', '#5a3a20'], 0], [130.1, 140.8, 1, '#aab0b0', ['k', '#8e2a2c'], 's', 'n', -1, 0]] },
   ],
   known: [],
   boxes: [
@@ -45,11 +45,13 @@ export default {
     ...fence('camp', 88.4, 138.8, -18.4, { h: 3, col: CREAM }), [88.2, -31, 0.13, 12.6, 0, 2.9, '#b8924e', 1], [88.3, -18.4, 0.32, 0.32, 0, 3.5, PILLAR, 1], [140.6, -19.4, 1.9, 0.12, 0, 2.9, CREAM, 1, 32],
     ...[142.4, 147.7, 149.4].map(s => [s, -20.5, 0.25, 0.25, 0, 3.2, PILLAR, 1]), ...fence('gate', 142.7, 147.4, -20.5, { h: 2.4, col: '#2f4a38' }), [148.55, -20.5, 0.65, 0.04, 0.05, 2.3, '#2f4a38', 1], [155, -19.5, 0.13, 1.2, 0, 3, CREAM, 1],
     ...fence('camp', 155, 167.4, -18.4, { h: 3, col: CREAM }), [154, -17.9, 0.6, 0.05, 0.3, 2, '#c8562c', 0],
+    // south: dark blue billboard that hides the top floor of the wide ochre house (its paper is gone)
+    [7.6, 16.7, 4, 0.1, 7.4, 10.4, '#1f5a78', 0],
     // south: green sheets beside the last house, long wall under the trees
     ...fence('site', 28.6, 35.2, 18.2, { h: 2.3, col: '#456a58' }),
     ...fence('camp', 141.2, 206, 17.6, { h: 1.9, col: '#b89c7c' }),
     [55.4, 0, 27, 1.5, 0, 0.045, '#7b756c', 0],      // asphalt between the two halves where the strip is open
-    ...[26.2, 84.7, 109, 136.7, 163, 189, 215].flatMap(s => globeLamp(s, 0)),
+    ...[26.2, 84.7, 109, 136.7, 163, 189, 215].flatMap(s => globeLamp(s, 0, undefined, undefined, { round: true })),
   ],
   fence: [],
   trees: { size: 1, rows: [], gaps: [] },

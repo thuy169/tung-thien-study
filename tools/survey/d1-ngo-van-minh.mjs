@@ -1,6 +1,6 @@
 // Village lane at 21.15077, 105.44262 (west of Xuân Khanh), 45 m, noted by eye in Street View (Google car, May 2023, seen from s 15 and s 35); no picture is copied.
 // line = the lane (© OpenStreetMap contributors and the places of the cameras), s runs to the west, e = metres to the side, + = left (south), - = right (north). Positions good to about 1.5 m, depths from the satellite outlines.
-import { rails, brickWall, ironGate, wall } from '../survey-kit.mjs';
+import { rails, brickWall, tintWall, ironGate, wall } from '../survey-kit.mjs';
 const pickets = (a, b, e, y0, y1) => Array.from({ length: Math.round((b - a) / 0.3) }, (_, i) => [+(a + i * 0.3).toFixed(2), e, 0.06, 0.02, y0, y1, '#cfcabd', 0]);
 // a tree by itself (from = to): apply-survey.mjs plants the first of a row 1.25 m before its place
 const ONE = (r) => (r[2] === r[3] ? [r[0], 1, +(r[2] + 1.25).toFixed(2), +(r[2] + 1.25).toFixed(2), r[4]] : r);
@@ -24,7 +24,7 @@ export default {
     ...wall(15.6, 21.1, 2.4, 1.45, '#807c76', '#77736c'), ...wall(23.6, 34.9, 2.4, 1.3, '#7d756e', '#726b64'), ...wall(35.1, 45.5, 2.4, 1.3, '#7d756e', '#726b64'), ...[25.6, 28.4, 31.2, 34, 36.8, 39.6, 42.4].map(s => [s, 2.4, 0.16, 0.2, 0, 1.5, '#7d756e', 0]), [15.4, 2.4, 0.2, 0.25, 0, 1.6, '#8b8782', 1], [21.2, 2.4, 0.2, 0.25, 0, 1.6, '#8b8782', 1], [32.4, 3.9, 1.7, 1.1, 1.35, 1.7, '#7f8078', 1],
     [40.5, 5.76, 0.55, 0.03, 1.2, 2.6, '#5a382c', 0],
     // right: red brick wall with white pickets, grey sheet gate
-    ...brickWall(6.4, 20.8, -3.6, { h: 1.3, col: '#a1614e' }), ...pickets(6.5, 20.7, -3.6, 1.3, 1.95), [13.6, -3.6, 7.1, 0.03, 1.55, 1.62, '#cfcabd', 0], [20.9, -3.7, 0.22, 0.22, 0, 2.2, '#8f8b84', 1], ...ironGate(21.2, 24.4, -3.8, { h: 2.1, col: '#8f918c' }), [24.6, -3.7, 0.22, 0.22, 0, 2.2, '#8f8b84', 1],
+    ...tintWall(6.4, 20.8, -3.6, { h: 1.3, col: '#a1614e' }), ...pickets(6.5, 20.7, -3.6, 1.3, 1.95), [13.6, -3.6, 7.1, 0.03, 1.55, 1.62, '#cfcabd', 0], [20.9, -3.7, 0.22, 0.22, 0, 2.2, '#8f8b84', 1], ...ironGate(21.2, 24.4, -3.8, { h: 2.1, col: '#8f918c' }), [24.6, -3.7, 0.22, 0.22, 0, 2.2, '#8f8b84', 1],
     // red shutter on the brown wall, blue-grey fence with stone balls in front of the white house
     [29.6, -3.97, 0.7, 0.05, 1.7, 2.9, '#8f2f30', 0], ...rails(32, 40.6, -2.9, { post: '#a0adb8', plinth: '#d8c9a8', bar: '#8f979c', ph: 0.75, h: 1.9, step: 2.8, gap: 0.2, w: 0.16 }),
     // wall and gates across the bend at the end

@@ -1,7 +1,7 @@
 // ĐT416 near Đồng Mô, no. 723 to 743, 155 m, noted by eye in Street View (Google car, May 2026), one place every 20 m, both sides; no picture is copied.
 // line = the yellow line in the middle (d1-00-tim-dt416.mjs moves the mapped street onto it); s runs to the south-west, s 61 = the place of the photograph in the owner's list; e = metres to the side, + = left (south-east), - = right (north-west).
 // Garden houses behind walls and gates under big trees, no pavement. Walls, gates and fronts at the road are good to about 1.5 m; what stands further back is partly hidden by trees: its place comes from the satellite outlines, a last 1 = the look is a guess.
-import { rails, ironGate, brickWall, wall } from '../survey-kit.mjs';
+import { rails, ironGate, brickWall, tintWall, wall } from '../survey-kit.mjs';
 const h = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
 const post = (s, e, H, col = '#d9d4c6', w = 0.22) => [[s, e, w, w, 0, H, col, 1], [s, e, w + 0.06, w + 0.06, H, H + 0.1, col, 0]];
 const pole = (s, e, H = 8.6, w = 0.12) => [[s, e, w, w, 0, H * 0.55, '#aaa498', 1], [s, e, w * 0.78, w * 0.78, H * 0.55, H, '#a59f93', 0]];
@@ -52,7 +52,7 @@ export default {
   boxes: [
     // ---- left. Sand yard with its open shed, pallets, low mossy brick wall
     [-9, 11, 5, 3.4, 0, 2, '#b3a58c', 2], [-4.6, 15, 3, 2.4, 0, 1.4, '#b3a58c', 2], [-0.4, 14, 3.2, 3, 2.9, 3.05, '#b8ae98', 0], ...[-3.4, 2.6].flatMap(s => [[s, 11.2, 0.09, 0.09, 0, 2.9, '#8a7a62', 1], [s, 16.8, 0.09, 0.09, 0, 2.5, '#8a7a62', 1]]),
-    [2.3, 5.6, 0.62, 0.6, 0, 1.8, '#a08f76', 3], [4.9, 5.5, 0.62, 0.6, 0, 1.85, '#96826a', 3], [0.9, 5.2, 0.7, 0.6, 0, 0.3, '#96826a', 3], ...brickWall(-0.2, 8.3, 7.4, { h: 1.3, col: '#8a6a58' }),
+    [2.3, 5.6, 0.62, 0.6, 0, 1.8, '#a08f76', 3], [4.9, 5.5, 0.62, 0.6, 0, 1.85, '#96826a', 3], [0.9, 5.2, 0.7, 0.6, 0, 0.3, '#96826a', 3], ...tintWall(-0.2, 8.3, 7.4, { h: 1.3, col: '#8a6a58' }),
     ...pole(-0.6, 5.3, 9), ...post(8.8, 8.4, 2.7, '#cfc3a8', 0.3), ...bars(9.2, 12.6, 8.6, 0.15, 2.2, GATE), ...post(13, 8.4, 2.7, '#cfc3a8', 0.3), [11, 9.4, 2.7, 1, 2.75, 2.9, '#a59a86', 0],
     ...brickWall(13.1, 14.3, 8.8, { h: 1.2 }),
     // green tin edge, low railing and planted strip of the old house, picket gate of the next yard, meter pole, wire fence
@@ -69,8 +69,8 @@ export default {
     [62, 6, 14, 2.8, 0, 0.04, '#8c8577', 0], [78, 5.4, 3.4, 2.2, 0, 0.04, '#8c8577', 0], [17, 5.6, 3.6, 2.6, 0, 0.04, '#918a7c', 0],
     [70.3, 7.2, 0.95, 0.5, 0, 0.25, '#8a8578', 1], [71.4, 6.9, 0.3, 0.3, 0, 0.75, '#a2584f', 1], ...pole(70.3, 5.9, 8, 0.14), [70.3, 5.9, 0.155, 0.155, 0.2, 1.5, '#d8a32a', 0], [70.3, 5.65, 0.42, 0.14, 2.4, 3.1, '#c9c9c4', 0],
     // no. 735: brick stump, white wall with a picket top, white pillars and white iron gate, brick wall with creepers
-    ...brickWall(71.3, 72.4, 8.4, { h: 2, col: '#7a4e42' }), ...rails(72.5, 75.4, 8.3, { post: GATE, plinth: '#ded9cc', bar: '#e6e2d8', ph: 0.85, h: 2, step: 2.9, gap: 0.2, w: 0.2 }), [76.1, 8.3, 0.36, 0.3, 0, 2.6, '#e4dfd2', 1], ...bars(76.5, 79.1, 8.6, 0.1, 2.3, GATE, 0.17), [77.8, 8.6, 1.3, 0.02, 0.1, 0.9, GATE, 0], [79.4, 8.3, 0.24, 0.24, 0, 2.6, '#e4dfd2', 1],
-    ...brickWall(79.7, 81.8, 6.9, { h: 1.3, col: '#96685a' }),
+    ...tintWall(71.3, 72.4, 8.4, { h: 2, col: '#7a4e42' }), ...rails(72.5, 75.4, 8.3, { post: GATE, plinth: '#ded9cc', bar: '#e6e2d8', ph: 0.85, h: 2, step: 2.9, gap: 0.2, w: 0.2 }), [76.1, 8.3, 0.36, 0.3, 0, 2.6, '#e4dfd2', 1], ...bars(76.5, 79.1, 8.6, 0.1, 2.3, GATE, 0.17), [77.8, 8.6, 1.3, 0.02, 0.1, 0.9, GATE, 0], [79.4, 8.3, 0.24, 0.24, 0, 2.6, '#e4dfd2', 1],
+    ...tintWall(79.7, 81.8, 6.9, { h: 1.3, col: '#96685a' }),
     // red corrugated sheet along the long building
     [88.92, 18.6, 0.05, 10.2, 0, 2.3, '#8a3c36', 1],
     // front of no. 737: green posts of the trellis, twin concrete poles

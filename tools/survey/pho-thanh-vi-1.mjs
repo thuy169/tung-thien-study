@@ -1,7 +1,8 @@
 // Phố Thanh Vị, first part: north side metres 12 to 286 house by house, south side the long wall, noted by eye in Street View (May 2026).
 // Only what was seen is written down; no picture is copied. s = metres from the crossroads with Phố Chùa Thông, e = metres to the side, + = left (south).
 // line = the middle between the two carriageways (© OpenStreetMap contributors). Positions are good to about 3-5 m, widths are estimates.
-// North side after 286: not surveyed yet. South side: the compound behind the wall is a guarded one, so only its wall and the street trees are built.
+// Looked at again in round 2 (Google car May 2026 at s 90-120, visitor's drives of December 2023 and April 2024 for 125-250): order and storeys right; 219-224 is a narrow gabled tower, not a low house.
+// North side after 286: pho-thanh-vi-2.mjs. South side: the compound behind the wall is a guarded one, so only its wall and the street trees are built.
 const RED = '#7c2a2e', BRICK = '#8f4034', TILE = '#c9603a', CREAM = '#e6d6b0';
 const hoarding = (a, b, e) => [[(a + b) / 2, e, (b - a) / 2, 0.05, 0, 2.3, RED, 1], ...Array.from({ length: Math.floor((b - a) / 3) + 1 }, (_, i) => [a + i * 3, e + 0.08, 0.05, 0.05, 0, 2.4, '#5a2024', 0])];
 export default {
@@ -22,13 +23,13 @@ export default {
       [115.6, 120.5, 1, '#c9c0ae', 'f', 'o', 'n', [11, 2.4, '#e8cf1c'], 0], [120.7, 124.1, 1, '#c4bcac', 'f', 'x', 'n', [1, 1.4, '#e8cf1c'], 0],
     ] },
     { e: -15.6, d: 13, list: [
-      [124.3, 128.2, 1, '#b8ac94', 'f', 'o', 'n', [90, 1.6, '#d8c06a'], '#cdb88c'], [128.4, 132.2, 4, '#9aa8a4', 't', 'o', 'b', [10, 3.6, '#c9cdd0'], '#eceae4'], [132.4, 136.2, 4, '#eeeeec', 'f', 'g', 'b', [17, 3.4, '#d8402c'], 0],
-      [136.4, 139.4, 1, '#e4dccb', 'f', 'o', 'n', -1, 0], [139.6, 144.6, 2, '#d8ccb4', 'f', 'o', 'b', [37, 1.2, '#d8cfc0'], '#a8adb0'],
+      [124.3, 128.2, 1, '#b8ac94', 'f', 'o', 'n', [90, 1.6, '#d8c06a'], '#cdb88c'], [128.4, 132.2, 4, '#9aa8a4', ['g', '#dfe4e4'], 'o', ['c', '#dfe4e4'], [10, 3.4, '#c9cdd0'], ['p', '#eceae4', 1.8]], [132.4, 136.2, 4, '#dcdcda', 'f', ['x', '#a89c8c'], ['b', '#b83a40'], -1, 0, { flank: 'p' }],
+      [136.4, 139.4, 1, '#e4dcb0', 'f', 'o', 'n', ['CƠM BÌNH DÂN', 1.4, '#d8402c', '#ffe45a'], 0], [139.6, 144.6, 2, '#d8ccb4', 'f', 'o', 'b', [37, 1.2, '#d8cfc0'], '#a8adb0'],
     ] },
     // villa in the new housing estate: dark ground floor, white floors above with a tall screen of red-brown slats (see boxes)
     { e: -21, d: 13, list: [[165.4, 177.1, 3, '#e9e9e6', 't', 'd', 'b', -1, 0]] },
     { e: -16.5, d: 13, list: [
-      [214.8, 219.5, 3, '#dccb92', 'f', 'x', 'b', -1, '#2f5a48'], [219.7, 223.7, 2, '#d8c08a', 'f', 'o', 'w', [69, 3.4, '#c8242c'], 0], [223.9, 227.4, 2, '#d8b23a', 'f', 'o', 'n', [29, 3, '#e8c81e'], 0], [227.6, 232.3, 4, '#d9d2c6', 'f', 'g', 'w', [19, 2, '#e6e4de'], 0],
+      [214.8, 219.5, 4, '#dccb92', 'f', ['a', '#8a8478'], ['b', '#a8603c'], -1, '#2f5a48', { flank: 'p' }], [219.7, 223.7, 4, '#d8c08a', ['g', '#c8a468'], ['x', '#c8c0b0'], ['b', '#c89a5c'], -1, 0, { flank: 'p' }], [223.9, 227.4, 2, '#d8b23a', 'f', 'o', 'n', [29, 3, '#e8c81e'], 0], [227.6, 232.3, 4, '#d9d2c6', 'f', 'g', 'w', [19, 2, '#e6e4de'], 0],
       [232.5, 237.2, 2, '#b8b4aa', 'f', 'o', 'n', [41, 1.2, '#e3cf3a'], '#2f3a5a'], [237.4, 241.6, 3, '#dcdad4', 'f', 'g', 'n', [5, 3, '#d8323a'], '#dfe2e4'], [241.8, 245.6, 4, '#dccf9c', 'f', 'g', 'b', [32, 2, '#c8242c'], 0],
       [245.8, 250.3, 3, '#b8bcbe', 'f', 'g', 'w', [5, 3.4, '#c8202a'], 0], [250.5, 255.4, 2, '#c9b48a', 'f', 'g', 'n', [41, 3.6, '#d2462a'], '#b8bcbe'],
       [257.6, 261.9, 2, '#d8d6d0', 'f', 'x', 'w', -1, '#eceae6'], [262.1, 266.9, 1, '#cf9a5a', 'f', 'd', 'n', [6, 1], 0], [267.1, 271.7, 1, '#e4e2dc', 'f', 'x', 'n', [37, 2.6, '#e07a1e'], 0], [271.9, 281.5, 4, '#dcd6c6', 'f', 'g', 'w', [28, 4, '#e3c02a'], 0], [281.7, 286, 4, '#d4d8d2', 'f', 'g', 'b', [21, 4.4, '#1f7a4a'], 0],

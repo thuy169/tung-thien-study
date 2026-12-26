@@ -5,8 +5,8 @@ const P = [21.1217141, 105.4997612], D = [0.463354, 0.886173], box = (a0, a1, b0
 export default { land: [
   { kind: 'ntbridge', at: [...P, 0, 0], u: D, v: [D[1], -D[0]], wipe: 1, bare: true, marks: [],
     // everything between the two ends of the ramps (the bridge itself is 96 m long) is drawn anew
-    area: box(-50, 50, -16.5, 19),
+    area: box(-50, 50, -22, 22),
     // the pavements beyond the ends with the railings that lead to the first houses: nothing invented stands there
-    clear: [box(-50, 50, -16.5, 19), box(48, 80, -20, -8.4), box(48, 61, 8.4, 21), box(-52, -38, 8.4, 27)], zones: [box(48, 79, -34, -9), box(48, 59, 9, 30), box(-41, -30, 9, 30)],
-    lines: [['Phố Chùa Thông', 7, 1, [[-50, 4.48], [50, 4.92]]], ['Phố Chùa Thông', 7, 1, [[50, -4.86], [-50, -4.4]]]] },
+    clear: [box(-50, 50, -22, 22), box(48, 66, -16.4, -8.4), box(48, 59, 8.4, 21), box(-52, -38, 8.4, 27)], zones: [box(48, 79, -34, -9), box(48, 59, 9, 30), box(-41, -30, 9, 30)],
+    lines: [['Phố Chùa Thông', 8.6, 1, [[-50, 5.8], [50, 5.9]]], ['Phố Chùa Thông', 8.6, 1, [[50, -5.6], [-50, -5.2]]]] },
 ] };
