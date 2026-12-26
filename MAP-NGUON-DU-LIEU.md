@@ -145,7 +145,7 @@ OpenStreetMap ở đây thiếu nhiều nhà và lệch tới 9 m, nên trong ô
 
 ## 5. Nhà trong làng cổ Đường Lâm
 
-OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
+Từ 26/12/2026, 953 nhà dọc Đường Chùa Mía, Đường Đường Lâm, bốn ngõ Mông Phụ, đường làng Cam Thịnh, đường ra cổng làng và các ngõ quanh trường học được ghi theo Street View (phiếu `tools/survey/dl-*.mjs`, chỗ đoán ở mục Đợt 4 của `TODO-tham-chieu.md`). Các ngõ còn lại chưa có ảnh; ở đó OpenStreetMap chỉ có đường bao của nhà và đường ngõ. Vì vậy:
 
 - Nhà, ngõ: đúng vị trí trên bản đồ. Không còn nhà ống tự điền trong ngõ làng.
 - Tường đá ong hai bên ngõ, cổng nhỏ có mái và cây trong sân: do chương trình đặt theo ranh nhà và ngõ. Kiểu dáng theo ảnh ngõ và nhà cổ Mông Phụ, còn vị trí từng cổng **không phải đo từ thực tế**.

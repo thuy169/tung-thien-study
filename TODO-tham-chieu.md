@@ -46,7 +46,6 @@ Trên ảnh vệ tinh mới nhất chỗ này đang làm đất và trên mạng
 | 2 | Tòa nhà ngân hàng và bưu điện ở phố Phạm Ngũ Lão | Phía Phùng Khắc Khoan và phía sau | Mặt sau đoán, số tầng theo ảnh xa |
 | 2 | Vườn hoa Ngô Quyền: sau lưng tượng, chữ trên bệ | Trong vườn, đi vòng quanh tượng | Mặt trước theo ảnh, phía sau và chữ đoán |
 | 2 | Phố Nguyễn Thái Học đoạn đầu (33 m đầu phía tây) và quanh ngã tư Quang Trung | Giữa phố, chụp hai bên | Nhà đoán, kiểu nhà ống thường gặp |
-| 2 | Phố Lê Lợi bên trái, đoạn cách vườn hoa khoảng 100–125 m | Giữa phố nhìn sang dãy lẻ | Nhà đoán |
 
 ## 4. Nhà thờ – `reference/nha-tho-son-tay/`
 
@@ -61,12 +60,12 @@ Trên ảnh vệ tinh mới nhất chỗ này đang làm đất và trên mạng
 | Ưu tiên | Cần ảnh gì | Chụp ở đâu, nhìn hướng nào | Game đang làm tạm |
 |---|---|---|---|
 | 1 | **Đình Đông Sàng: chưa có ảnh nào** | 21,16157 ; 105,46822 – trước đình nhìn hướng 329°, thêm một ảnh bên hông | Chỉ đúng mặt bằng, phần trên là kiểu đình thường gặp |
-| 1 | Cổng làng Mông Phụ: có biển chữ hay không, nếu có thì ghi gì | 21,15731 ; 105,47263 – ngoài cổng nhìn hướng 328° | Không có chữ, vì không nguồn nào ghi |
+| 2 | Cổng làng Mông Phụ: chữ trên bệ đỏ "2026", biển chữ trên cổng nếu có | 21,15731 ; 105,47263 – ngoài cổng nhìn hướng 328° | Cổng, cây, bệ hoa dựng theo ảnh 5/2026; chữ trên bệ chỉ là vạch vàng |
 | 1 | Tam quan chùa Mía chụp chính diện | Giữa sân trước chùa | Bảng "Sùng Nghiêm Tự" đặt trong lối cổng, hoa văn đoán, vị trí cổng sai số khoảng 5 m |
 | 2 | Chùa Mía: hai ngõ bên, sân trong, tháp nhìn từ mọi phía, các ban thờ | Trong chùa | 18 vị La Hán và 25 pho tượng thay cho 287 pho; vị trí ban thờ đoán |
 | 2 | Đình Mông Phụ: câu đối, cửa võng bên trong, hai nhà bên | Trong đình | Cột để trơn, không khắc chữ |
 | 2 | Lăng Ngô Quyền: nhà bia, đền thờ, hai nhà bên. Nơi này đang được sửa | 21,14655 ; 105,46230 | Hình dáng theo ảnh trước khi sửa |
-| 2 | Đường ngõ: ngõ nào có tường đá ong, ngõ nào tường gạch | Đi dọc các ngõ | Tường, cổng nhỏ và cây trong sân do chương trình đặt theo ranh nhà |
+| 1 | Các ngõ Google không có ảnh: phần lớn Đông Sàng, giữa Mông Phụ, ngõ nhánh Cam Thịnh | Đi dọc các ngõ, chụp hai bên | Tường, cổng nhỏ, cây trong sân do chương trình đặt; tỉ lệ đá ong, gạch, vôi theo số đếm ở các ngõ có ảnh (xem mục Đợt 4) |
 | 3 | Nhà thờ nhỏ trong làng Mông Phụ | Trước nhà thờ | Chưa dựng |
 
 ## 6. Đền Và, sân vận động, Chùa Thông
@@ -117,11 +116,9 @@ Học viện là khu quân sự: chỉ dùng ảnh có sẵn công khai chụp t
 
 Các đoạn dưới đây dùng khối nhà của OpenStreetMap, nơi bản đồ không vẽ nhà thì điền nhà ống kiểu thường gặp, số tầng chia theo tỉ lệ. Muốn đúng từng nhà thì phải xem Street View hoặc có ảnh.
 
-- Phố Quang Trung, từ đầu phố đến cách thành cổ khoảng 200 m.
-- Phố Lê Lợi, từ phía sông đến gần nhà thờ Sơn Tây.
-- Phố Thanh Vị, phần chưa xem; phố Ngô Quyền; khu Cầu Trì.
+- Phố Thanh Vị, phần chưa xem; các ngõ trong khu Cầu Trì.
 - Đường Xuân Khanh, đường tránh Sơn Tây, đường vào Đền Và.
-- Các đường trong xã Đường Lâm ngoài ba làng Mông Phụ, Đông Sàng, Cam Thịnh.
+- Trong xã Đường Lâm: ngõ làng Đông Sàng, ngõ trong Mông Phụ, ngõ nhánh Cam Thịnh, phía làng Cam Lâm và các đường ngoài mục Đợt 4.
 - Phố Trung Sơn Trầm, các đường không tên.
 
 ## Đợt sửa 6A, nhóm a (24/12/2026): chỗ còn phải đoán
@@ -155,3 +152,51 @@ Phần đoán chung cho toàn bản đồ (chưa ai nhìn từng chỗ): khoản
 - Bề rộng 418 km ngõ và đường làng theo quy tắc chung (3,4 m), chưa đo từng ngõ. Vườn, cây, luống rau, ruộng ở đất trống là đoán.
 - Ba điểm trong file PDF (Thanh Vị tường doanh trại, Thanh Vị giữa, Xuân Khanh) có tọa độ lệch 65–105 m so với ảnh. Chỗ khớp ảnh: 21.114147,105.486065 h95; 21.113075,105.47685 h80; 21.110697,105.462722 h252.
 - Đường Xuân Khanh dựng theo ảnh 12/2023 trong file; tới 5/2026 đoạn này đang mở rộng, tường gạch và hàng cây cũ không còn.
+
+## Đợt 2 (25/12/2026): năm phố quanh trường, những gì còn đoán
+
+Đã xem 1.943 nhà trên Street View, 153 nhà còn đoán một phần. Khi so lại, chỉ xem từng góc nhìn cách nhau 30–40 m, không phải từng mét.
+
+- **Ảnh do người dùng đăng bị đặt sai chỗ** ("Khí Linh" trên Thanh Vị và Chùa Thông, "TheOneNetwork" bên phải Chùa Thông): không dùng để đo. Ảnh Google 5/2026 mới đúng chỗ. Vài nhà ở đoạn giữa và đoạn đông Thanh Vị chỉ có loại ảnh sai chỗ này.
+- **Phố Tùng Thiện:** cột điện ở mét 297,5, 324, 353; ban công nhà phía tây mét 464,6.
+- **Phố Thanh Vị, đoạn gần ngã tư:** tầng trệt bên bắc mét 531–585, 609, 754; bên nam mét 525–606 (cây che).
+- **Phố Thanh Vị, đoạn tây:** mét 441, 490, 573, 612–629; tường trường học mét 645–685. **Đoạn đông:** mét 109, 491, 548, 631. **Đoạn tường doanh trại:** mét 182. Khoảng cách cột điện là gần đúng. Mét 0–286 đoạn gần ngã tư chưa so lại lần hai.
+- **Phố Chùa Thông:** nhà ở mét 117 (khuất sau tường bệnh viện), 528, 825, 1399 (khuất sau cây), tầng trên ở mét 1196, bên trong cửa hàng mét 2075, ngành hàng ở mét 616 và 1240; biệt thự cạnh cổng mét 1492. Tầng trên bị lá che thì để trống lan can, nghĩa là chưa nhìn thấy.
+- **ĐT416:** nhà mét 337 bị khuất; nhà mét 82 ngoài đời có hai đầu hồi, trong game một. **Phố Sơn Lộc:** cửa và sân thượng mét 90–102 bị cây che.
+- Cụm cọ và bụi cắt tròn trông chưa thật khi đứng sát.
+
+## Đợt 3 (26/12/2026): trung tâm và các phố quanh thành cổ, những gì còn đoán
+
+2.195 nhà mặt phố đã ghi trên 15 phố, trong đó 71 nhà là đoán. s = mét tính từ đầu phố trong phiếu (`tools/survey/`).
+
+| Phố | Chỗ còn đoán | Vì sao |
+|---|---|---|
+| Ngô Quyền | s 386–532, cả hai bên: 39 nhà, cây ở s 411–530 | Google không có ảnh dùng được, chỉ nhìn dọc phố từ hai đầu |
+| Lê Lợi | 15 nhà: bên đông s 65–68, 685–715, 779–784, 788–799, 813–828; bên tây khoảng s 796 | Đoạn s 668–827 không có ảnh xe Google, chỉ thấy xiên và một ảnh người dùng 2022 |
+| Hoàng Diệu | 7 nhà: s 277–290 (sau cổng trường) và s 465–491; cả đoạn s 378–500 kém chắc | Chỉ có ảnh người dùng 12/2023 |
+| Lê Quý Đôn | 5 nhà: s 98–109, 160–175; bốn nhà s 77–98 chỉ thấy xiên | Chỉ có ảnh người dùng 2023, đặt lệch khoảng 44 m |
+| Nguyễn Thái Học | 2 nhà s 26–37; ngôi nhà vàng cạnh sân vận động đặt sai số 10–15 m | Đất nhà vàng nay là công trường; tháp hoa trong ảnh 12/2023 nay không còn, game vẫn giữ theo file PDF |
+| Trần Hưng Đạo | 2 nhà: s 90–95 trái, 155–158 phải; s 313–337 nhìn từ xa | Khuất sau cổng, không có ảnh gần |
+| Phùng Hưng | 1 nhà góc Ngô Quyền; s 0–20 | Chỉ thấy bên hông |
+
+Sai khác đã biết: Quang Trung s 688–705 lệch 1–3 m; Phan Chu Trinh trước s 65 lệch tới 3 m; Phạm Ngũ Lão thật rộng 8,4–13 m mà game một bề rộng; miệng Đường Phú Hà thật rộng khoảng 13 m mà game 6,3 m; hai bụi cây ở ngõ cạnh Phùng Khắc Khoan s 550 không hiện vì nằm trên lòng ngõ. Tường thấp giữa Phùng Khắc Khoan và đường bên hông chợ (s 744–790) chưa dựng vì nằm trên lòng đường. Chưa có mẫu cho: liễu rủ ven hào, góc nhà bo tròn, mái đình cong, giàn giáo, dây leo phủ tường. Chữ trên biển là tên ngành hàng, không dùng tên thật.
+
+## Đợt 4 (26/12/2026): làng cổ Đường Lâm, những gì còn đoán
+
+Đã ghi 953 nhà theo Street View trên khoảng 6,8 km đường và ngõ. 12 nhà đánh dấu là đoán hẳn; tính cả nhà chỉ thấy một phần thì khoảng 37 nhà. s = mét tính từ đầu đường trong phiếu `tools/survey/dl-*.mjs`, T = trái, P = phải.
+
+| Đường, ngõ | Ảnh chụp | Chỗ còn đoán |
+|---|---|---|
+| Đường Chùa Mía và đoạn nối tây | Google | Chiều sâu, tầng trệt của các nhà đứng sau dãy thấp; ngõ nhánh chỉ thấy từ miệng |
+| Đường Đường Lâm s 10–468 | 7/2024 và 5/2026 | T 264–271 (nhà sau) |
+| Đường Đường Lâm s 470–1016 | Google | T 573,6; T 595–603; T 675; T 683; T 767; P 494–500; P 619; quanh s 985 không có ảnh |
+| Đường phía đông | 5 và 9/2023 | T 237–246; tường T 194–197; bờ xa của ao sai tới 6 m |
+| Ngõ tây, ngõ bắc | 9/2023 | Hai nhà sau tường P 67, 81; ngõ bắc T 48–60 và 73–82 để sân trống |
+| Đường sau trường, ngõ 220, 221, 223, 291, 256 | Google | Sau trường T 92,5; ngõ 221 P 46,8; ngõ 256 P 47,2; chỗ đường sau trường gặp ngõ 220 lệch khoảng 3 m nên đầu tường trường được dời cho khớp |
+| Ngõ Mông Phụ e, f, g, 36 | 5 và 9/2023 | e: T 140,6; T 370; P 127; P 279. f: T 132; T 150; P 118; P 132. g: T 10; T 48,5. Khoảng 25 nhà lớp sau |
+| Cam Thịnh | 5/2023, 9/2023, 5/2026 | T 173; T 370; T 585; P 565; P 604; nhánh T 45,8 và T 122; ngõ cụt s 66–91 chỉ thấy từ xa |
+| Đường ra cổng làng, ngõ 122 | 5/2024 (ảnh khách), 5/2026 | s 0–72; T 15; P 17; P 55–58; P 83–86; T 87; T 114–130; ngõ 122 từ s 80 lệch tới 2 m |
+
+**Chưa có ảnh nên vẫn là đoán hoàn toàn:** phần lớn ngõ Đông Sàng, ngõ ở giữa Mông Phụ, ngõ nhánh Cam Thịnh, hai đường nhỏ 408 và 409, phía làng Cam Lâm. Ở đó tường vôi, gạch, đá ong chia theo tỉ lệ đếm được ở bốn ngõ Mông Phụ có ảnh (vôi 38 %, gạch 22 %, đá ong 17 %, nhà mới 16 %, cổng 8 %).
+
+**Chưa có mẫu để dựng:** góc mái cong và rồng nóc đình Cam Thịnh, gian thờ mái cong và đầu trụ chạm trổ ở Đường Chùa Mía, lan can con tiện quanh ao, hàng cột vòm nhà hội họp, đống gỗ, chữ trên biển trường học (để trơn), đèn lồng ở Đường Chùa Mía.

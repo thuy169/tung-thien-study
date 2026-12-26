@@ -128,14 +128,14 @@ Chữ dùng trong diện mạo. Trong ô bản đồ chúng nằm ở `r.sf` c�
 | `zb`, `za` | `[[vĩ độ, kinh độ], …]` vạch sang đường đúng chỗ; `za: 0` bỏ các vạch tự đặt ở ngã ba, ngã tư | tự đặt |
 | `tr` ★ cây | tên loài, nhiều loài cách nhau dấu phẩy, `0` không trồng | cách 17 m so le, mỗi phố một loài |
 | `td` ★, `ts` ★, `to` | khoảng cách cây, cỡ cây, cây cách mép đường bao nhiêu mét | 9 · 1,15 · 1,15 (lề đất 1,7) |
-| `lp`, `ls` | `one` cột một cần · `two` đèn hai nhánh ở dải phân cách · `pole` cần đèn trên cột điện · `0`; khoảng cách | đường đôi `two`, phố thường `pole`; 34 m |
+| `lp`, `ls` | `one` cột một cần · `two` đèn hai nhánh ở dải phân cách · `foot` như `two`, chân cột đúc nở · `pole` cần đèn trên cột điện · `0`; khoảng cách | đường đôi `two`, phố thường `pole`; 34 m |
 | `pw` cột điện | `0` không · `1` thường · `2` nhiều bó cáp · `3` cột cao 11,5 m | `1` |
-| `md` dải phân cách, cách nhau dấu phẩy | cây: `hedge` hàng rào cắt thấp, `round` bụi tròn, `flower` bụi hoa, `cycad` vạn tuế, `palm` cụm cọ · nền: `grass`, `earth`, `stone` · bó vỉa đỏ trắng: `rw` · chỉ khối bê tông đỏ trắng: `block` | `hedge,round,flower` |
-| `fc` ★ rào dọc đường | `camp` tường vàng doanh trại · `brick` gạch trần · `bougain` hoa giấy · `site` tôn công trường · `barrier` khối đỏ trắng · `arrows` khối đỏ trắng có biển mũi tên xanh (cho thêm màu riêng: khối xi măng trơn, khối nào cũng có biển) · `laterite` đá ong thấp · `rail` tường thấp song sắt · `gate` cổng sắt xanh. Tự chừa chỗ có nhà và lối rẽ | không |
+| `md` dải phân cách, cách nhau dấu phẩy | cây: `hedge` hàng rào cắt thấp, `round` bụi tròn, `flower` bụi hoa, `cycad` vạn tuế, `palm` cụm cọ · nền: `grass`, `earth`, `stone` · bó vỉa đỏ trắng: `rw` · chỉ khối bê tông đỏ trắng: `block` · hai hàng rào thấp, đất trống ở giữa: `rows` · mép lá cao bao nhiêu cm so với mặt đường: `h35`…`h60` · bó vỉa đỏ trắng chỉ ở 7 m cuối: `rwe` · bụi cắt tròn xanh: `clip`, đỏ sẫm: `red` | `hedge,round,flower` |
+| `fc` ★ rào dọc đường | `camp` tường vàng doanh trại · `brick` gạch trần · `bougain` hoa giấy · `site` tôn công trường · `barrier` khối đỏ trắng · `arrows` khối đỏ trắng có biển mũi tên xanh (cho thêm màu riêng: khối xi măng trơn, khối nào cũng có biển) · `laterite` đá ong thấp · `rail` tường thấp song sắt · `gate` cổng sắt xanh · `blocks` gạch xi măng trần · `bricks` gạch · `net` lưới thép · `vine` dây leo (không chặn người). Tự chừa chỗ có nhà và lối rẽ | không |
 | `fo` ★, `fh` ★, `fk` ★ | rào cách mép đường, cao, màu | sát vỉa hè, cỡ và màu riêng của từng loại |
 | `ld` ★, `lw` ★ | đất sau lề: `veg` luống rau · `rice` ruộng nước · `scrub` bụi rậm · `banana` · `papaya` · `garden` vườn lẫn · `wood` cây rậm · `earth` sân đất · `grass` · hoặc tên một loài cây; sâu bao nhiêu mét. Tự chừa nhà và đường | không · 14 |
 
-Loài cây: `sau` sấu, `xacu` xà cừ, `bang` bàng (xanh quanh năm), `bangdo` bàng đỏ lá mùa đông, `phuong` phượng (hoa đỏ tháng 5–7), `muong` muồng, `hoangyen` muồng hoàng yến (rộ tháng 5–7, quanh năm có vài chùm), `keo`, `bachtan` bách tán, `tung`, `lim`, `da`, `tre`, `nhan`, `vai`, `mit`, `xoai`, `banglang`, `chuoi`, `dudu`, `cau`, `cauvua`, `co` cụm cọ 3 thân, `co2` cụm 2 thân, `cauvang` cau cảnh, `caynon` cây non có cọc chống, `vantue`, `buitron`, `buihoa`, `bui`, `hoagiay`. Thêm loài mới thì nhớ tấm ảnh cây ở xa chỉ chứa 32 loài (đã có 31).
+Loài cây: `sau` sấu, `xacu` xà cừ, `bang` bàng (xanh quanh năm), `bangdo` bàng đỏ lá mùa đông, `phuong` phượng (hoa đỏ tháng 5–7), `muong` muồng, `hoangyen` muồng hoàng yến (rộ tháng 5–7, quanh năm có vài chùm), `keo`, `bachtan` bách tán, `tung`, `lim`, `da`, `tre`, `nhan`, `vai`, `mit`, `xoai`, `banglang`, `chuoi`, `dudu`, `cau`, `cauvua`, `co` cụm cọ 3 thân, `co2` cụm 2 thân, `cauvang` cau cảnh, `troila` cây trụi lá, `caynon` cây non có cọc chống, `vantue`, `buitron`, `buihoa`, `bui`, `hoagiay`, `giay` cây hoa giấy lớn, `buicat` bụi cắt tròn, `buido` bụi cắt tròn đỏ sẫm. Thêm loài mới thì nhớ tấm ảnh cây ở xa chỉ chứa 40 loài.
 
 Ngoài `r.sf`, công cụ còn ghi vào từng ô: `fn` rào `[loại, cao, màu, x, z, x, z…]`, `ld` mảnh đất và `lr` đất dọc đường đã cắt nhỏ `[loại, [x, z], …]`, `pl` cây lẻ `[x, z, loài, cỡ, cao chân]`, `us` đất trống, `lt` đèn lẻ `[x, z, góc, loại]` (tọa độ tính bằng phần mười mét).
 
@@ -144,6 +144,20 @@ Ngoài `r.sf`, công cụ còn ghi vào từng ô: `fn` rào `[loại, cao, màu
 **Đất trống** (nơi bản đồ và khảo sát đều không nói gì): công cụ chia mỗi ô 300 m thành 15 × 15 ô vuông 20 m và ghi một chữ cho mỗi ô vuông vào `us` (`client/js/landuse.js`), tính từ ruộng, rừng, ao đã vẽ, khoảng cách tới nhà gần nhất, độ cao và đất quân đội: `g` vườn quanh nhà làng, `h` vài cây quanh nhà đứng giữa đồng, `f` ruộng, `s` cỏ và bụi, `w` rừng thưa trên đồi, `t` sân vườn trong phố, `l` đất trống trong phố, `y` đất quân đội, `.` đã có thứ khác. `client/js/openland.js` dựng cây, luống rau, sân, lối ra cổng và màu đất theo các chữ đó. Tất cả là **đoán theo vị trí**, mọi người chơi thấy như nhau, và không đặt lên đường, nhà, nước, quảng trường, sân bóng, chỗ đã khảo sát hay khuôn viên trường. Muốn một đoạn đường đúng như ngoài đời thì ghi `ld` cho đường đó: phần đoán tự lùi ra.
 
 Trong phiếu khảo sát (`tools/survey/*.mjs`), rào lấy từ `survey-kit.mjs`: `...fence('camp', 0, 140, 9.2, { gates: [[60, 66]] })` trong `boxes`, hoặc `campWall`, `brickWall`, `flowerWall`, `siteFence`, `barriers`, `lateriteWall`, `ironGate`.
+
+Mới trong phiếu khảo sát từ Đợt 2 (nghĩa đầy đủ ở đầu `tools/apply-survey.mjs`; gõ sai tên lựa chọn của nhà thì công cụ dừng lại và báo):
+
+- `poles`: cột điện đứng đúng chỗ đã thấy, có dây nối; phố đó phải đặt `pw: 0` và ghi đủ mọi cột.
+- Giá trị thứ năm trong `med`, `strips`: `{ shut: 1 }` không bao giờ hở, `{ open: 1 }` chỗ hở thật, `{ head: … }` biển ở đầu dải.
+- `mouths`: bề rộng thật của miệng ngõ `[bên, mét, rộng, dời tới?]`.
+- Nhà: phần `{ … }` cuối dòng có thêm `rail` lan can, `flank` tường hông, `gab` đầu hồi, `top` sân thượng, `bal` ban công, `h` chiều cao tầng, `low` màu tầng trệt.
+
+Từ Đợt 4, cho làng cổ Đường Lâm:
+
+- Nhà: `old: 'ong' | 'gach' | 'wash'` là nhà ngói cổ một tầng (đá ong, gạch trần, trát vôi), thêm được `{ h, slope, porch, door, win }`.
+- `lanewalls`: tường dọc ngõ `[mét đầu, mét cuối, cách tim, loại, cao, { col, cope, e1 }]`; `yardgates`: cổng nhỏ của từng nhà. Đoạn nào có hai mục này thì tường, cổng, cây do máy tự xếp ở đó tự mất.
+- `su: 'brick'` trong `tools/road-looks.json`: mặt ngõ lát gạch. Vỉa hè (`pave`) không vẽ trong các ô làng.
+- Khi nhảy tới nơi mới, card đồ họa soạn xong cách vẽ rồi màn chờ mới mở (`compiled` trong `graphics.js`, gọi ở cuối `ensureAround` trong `region.js`).
 
 ## Đồng bộ nhiều người chơi
 
