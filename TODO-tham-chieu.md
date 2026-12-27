@@ -200,3 +200,24 @@ Sai khác đã biết: Quang Trung s 688–705 lệch 1–3 m; Phan Chu Trinh tr
 **Chưa có ảnh nên vẫn là đoán hoàn toàn:** phần lớn ngõ Đông Sàng, ngõ ở giữa Mông Phụ, ngõ nhánh Cam Thịnh, hai đường nhỏ 408 và 409, phía làng Cam Lâm. Ở đó tường vôi, gạch, đá ong chia theo tỉ lệ đếm được ở bốn ngõ Mông Phụ có ảnh (vôi 38 %, gạch 22 %, đá ong 17 %, nhà mới 16 %, cổng 8 %).
 
 **Chưa có mẫu để dựng:** góc mái cong và rồng nóc đình Cam Thịnh, gian thờ mái cong và đầu trụ chạm trổ ở Đường Chùa Mía, lan can con tiện quanh ao, hàng cột vòm nhà hội họp, đống gỗ, chữ trên biển trường học (để trơn), đèn lồng ở Đường Chùa Mía.
+
+## Đợt 5 (26/12/2026): các cửa ngõ, những gì còn đoán
+
+Đã ghi khoảng 2.770 nhà theo Street View và tả thêm khoảng 230 nhà có sẵn trên bản đồ. Khoảng 165 nhà có dáng hoặc màu còn đoán (đánh dấu trong phiếu `tools/survey/d5-*.mjs`). Chiều sâu nhà và các dãy sau mặt phố ở mọi đường đều là đoán. s = mét tính từ đầu đường trong phiếu, T = trái, P = phải.
+
+| Đường | Ảnh chụp | Chỗ còn đoán hoặc yếu |
+|---|---|---|
+| La Thành s 0–1298, Cổng Ô | 5/2026, 1/2026 | P 245–400 chỉ có ảnh khách 12/2023; khoảng 25 nhà bị cây che tầng trên; đầu bên trái căn nhà xám ở góc Trưng Vương |
+| La Thành từ s 1298 | 1 và 5/2026 | Quanh s 1640 và s 1700–1850 gần như không có ảnh (một ảnh khách 7/2022): cây, cọ ở đó là đoán; 16 nhà; góc P 2140 theo ảnh 8/2017 |
+| Trung Sơn Trầm | Google | T 527–534, T 648; P 34, P 134, P 583–592 |
+| Phú Thịnh phía đông | Google | **s 333–476 không có ảnh dùng được**; s 161,6; 217,6; 221,8; T 614,8; T 643,4; P 596,9; T 853,8; P 1020,8; cổng ở 1031–1043 |
+| Phú Thịnh phía tây | Google | Bên nam 1329–1333, 1341–1346, 1515–1521; bên bắc 1304–1311, 1327–1331, 1436–1441, 1799–1809, 2409–2412; phòng khám 2419–2427 (hai ảnh lệch nhau 7 m) |
+| Quốc lộ 32 về phía cầu Vĩnh Thịnh, 0–885 | Google và ảnh khách 3/2023 | **776–885 chỉ có ảnh khách**, lệch tới 3 m; 47–53, 56–61, 184–206, 640–646, 783–806, 859–882; chỗ mở dải giữa ở 679 lấy theo bản đồ |
+| Quốc lộ 32 về phía cầu, 900–5388 | Google sau 2022, ảnh khách 3/2023 | Vị trí đúng tới khoảng 4 m; 51 nhà đoán, danh sách ở đầu từng phiếu; dãy nhà P 4177–4220 và 4071–4084 không thấy trong ảnh nên bỏ |
+| Phú Nhi | 5/2026 | P 388–392 chỉ thấy hông nhà; bờ xa của hồ (783–861) và ao (961–988) |
+| Quốc lộ 32 phía đông | 1/2026 | T 470–478, 660–675, 749–755, 843–849, 891–896, 925–930, 947–955, 1831–1837; P 1473–1488; màu nhà thép P 1707–1716 |
+| Đường tránh | 9/2024, ảnh khách 3/2023 | Chỉ có ảnh khách, vị trí lệch tới 5 m: 180–230, 460–650, 700–800, 1040–1320, 1446–1590, 1700–1800, 2087–2380, 3470, 3710, 4190 |
+
+**Các điểm trong tệp PDF còn khác ảnh thật:** điểm 1 (cột điện, máy xúc), điểm 6 (xe tải mới là khối trơn), điểm 8 (dáng tán cây, cọ mảnh hơn), điểm 9 (nhà và cổng bên phải ở xa hơn, thiếu cây), điểm 18 (giàn hoa giấy nhiều hoa quá).
+
+**Chưa dựng:** các làn đường nhỏ không có trong OpenStreetMap ở gần Quốc lộ 32; đường gom bên phải La Thành s 118–420 mới là mặt phẳng; cây xăng mới thêm chỉ là phông nền, chưa đổ xăng được.

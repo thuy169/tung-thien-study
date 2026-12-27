@@ -159,6 +159,11 @@ Từ Đợt 4, cho làng cổ Đường Lâm:
 - `su: 'brick'` trong `tools/road-looks.json`: mặt ngõ lát gạch. Vỉa hè (`pave`) không vẽ trong các ô làng.
 - Khi nhảy tới nơi mới, card đồ họa soạn xong cách vẽ rồi màn chờ mới mở (`compiled` trong `graphics.js`, gọi ở cuối `ensureAround` trong `region.js`).
 
+Từ Đợt 5, cho các đường cửa ngõ:
+
+- Đường có dải phân cách (mỗi chiều là một đường một chiều trong bản đồ): số làn tính theo bề rộng thật, 7 m là 2 làn (`ln` trong `client/js/streetbits.js`), dù OpenStreetMap ghi 4 làn cho cả hai chiều.
+- Phiếu trong `tools/survey/` đọc theo thứ tự tên tệp; ô `drop` của tệp đọc sau xóa cả nhà do tệp đọc trước viết. Vì vậy căn nhà ở góc La Thành – Trưng Vương nằm riêng trong `pho-trung-vuong_goc-la-thanh.mjs`.
+
 ## Đồng bộ nhiều người chơi
 
 - **Server quyết định** phòng, chủ phòng, bộ câu hỏi, phiên học, phiếu bầu, điểm và đồng hồ. Trong lúc trả lời, client chỉ nhận câu hỏi đã bỏ đáp án (`publicQuestion`). Đáp án và lời giải chỉ được gửi xuống khi công bố kết quả.
