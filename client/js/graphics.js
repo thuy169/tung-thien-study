@@ -82,13 +82,18 @@ export class Graphics {
   }
 
   /** Programs for everything in the scene, ready before it is seen (also for the picture that the effects are laid over). */
-  compile(later) {
+  compile() {
     const r = this.renderer, t = this.composer ? this.composer.renderTarget1 : null, was = r.getRenderTarget(), seen = new Map(), list = [];      // one thing of each kind is enough: hundreds of meshes share a material, and to look up its program takes as long every time
     this.scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const c = o.geometry?.attributes.color, k = [o.isInstancedMesh, !!o.instanceColor, o.isSkinnedMesh, c && c.itemSize, !!o.geometry?.attributes.tangent, !!o.geometry?.morphAttributes?.position].join(); for (const m of [].concat(o.material)) { let s = seen.get(m); if (!s) seen.set(m, s = new Set()); if (!s.has(k)) { s.add(k); list.push(o); } } });
-    const S = { traverse: (f) => list.forEach(f), traverseVisible() {} }; let done; r.setRenderTarget(t); try { if (later) done = r.compileAsync(S, this.camera, this.scene); else r.compile(S, this.camera, this.scene); } finally { r.setRenderTarget(was); } return done;
+    const S = { traverse: (f) => list.forEach(f), traverseVisible() {} }; r.setRenderTarget(t); try { return r.compile(S, this.camera, this.scene); } finally { r.setRenderTarget(was); }
   }
   /** The same without a standstill: the graphics card works while the curtain of a jump is still down (region.js, ensureAround); at most ms long. */
-  compiled(ms = 2500) { return Promise.race([this.compile(true), new Promise(r => setTimeout(r, ms))]).catch(() => {}); }
+  async compiled(ms = 2500) {
+    try {      // not compileAsync: that one stumbles over a material thrown away while it waits
+      const left = this.compile(), P = this.renderer.properties, end = performance.now() + ms;
+      for (;;) { for (const m of left) { const p = P.get(m).currentProgram; if (!p || p.isReady()) left.delete(m); } if (!left.size || performance.now() > end) return; await new Promise(r => setTimeout(r, 10)); }
+    } catch (e) { console.warn('programs', e); }
+  }
 
   render() {
     const r = this.renderer, every = QUALITY[this.quality].shadowEvery || 1, s = this.sum; r.info.reset();
