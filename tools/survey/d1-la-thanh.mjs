@@ -41,7 +41,6 @@ export default {
     [180.6, -1, 2, '#c8bca8', ['r', '#8a3a30'], 'x', 'b', [['CÔNG TY', 0.8, '#2a4aa8', '#ffffff', 6.4]], 0], [186.1, -1, 4, '#cdb78e', 'f', 'g', 'b', -1, 0, { flank: 'p' }], [194.7, -1, 1, '#e0d2c8', 'f', 'x', 'n', -1, 0], [202.7, -1, 3, '#ece6d2', ['g', '#d8cfb4'], 'x', 'c', -1, 0],
     // left: mechanics' hall under a sheet roof with its blue board, workshops with wine-red folding doors, eating house of three storeys at the corner, the block after it
     [94.8, 1, 1, '#a8a294', ['c', '#7f8a88'], 'o', 'n', -1, 0, 1], [101.3, 1, 1, '#d4cab0', ['k', '#c9c0a4'], 'o', 'n', [['CƠ KHÍ · HÀN XÌ', 1.7, '#2a5fae', '#ffffff', 3.2, 0.1, 0.8]], 0], [114, 1, 1, '#b8a890', ['c', '#8a8f8c'], ['a', '#7a2a30'], 'n', -1, '#6a6660'],
-    [211.4, 1, 3, '#e6dfca', 'f', ['w', '#b88a3a'], 'b', [['NHÀ HÀNG', 1.2, '#eef0ec', '#1c1c1c', 3.1, 0.05, 0.45], ['QUÁN ĂN', 1.1, '#e8c42a', '#2f7d3a', 3.3, 0.5, 0.95]], 0], [222.4, 1, 4, '#cdbba0', ['g', '#a8583a'], 'o', 'b', -1, 0, 1],
   ],
   boxes: [
     // the middle: red and white concrete blocks before and after the planted piece
@@ -67,9 +66,10 @@ export default {
   fence: [],
   trees: { size: 1.45, rows: [
     // right: two trees close together before the double house, a tree over the gate, big round ones over the stall, two trees in the open yard; the rest guessed
-    ...[119.6, 126.4].map(s => [-7, 9, s, s, s < 123 ? 'sau' : 'nhan']), [-12.6, 9, 142.2, 142.2, 'nhan'], ...[158, 164.4].map(s => [-8.4, 9, s, s, 'bang']), [-10.6, 9, 173.4, 173.4, 'sau'], ...[187.8, 192].map(s => [-9.6, 9, s, s, 'bang']), [-10.5, 9, 76, 84, 'bang'], [-10.5, 10, 12, 66, 'bang'], [-9.5, 9, 212, 264, 'bang'],
+    ...[119.6, 126.4].map(s => [-7, 9, s, s, s < 123 ? 'sau' : 'nhan']), [-12.6, 9, 142.2, 142.2, 'nhan'], [-10.6, 9, 173.4, 173.4, 'sau'], ...[187.8, 192].map(s => [-9.6, 9, s, s, 'bang']), [-10.5, 9, 76, 84, 'bang'], [-10.5, 10, 12, 66, 'bang'],
     // left: trees over the workshops, bamboo and old trees beside the closed asphalt
-    ...[88, 94, 107.6, 112.8, 118.6].map(s => [21.5, 9, s, s, 'bang']), [27, 5, 176, 194, 'tre'], [32, 5, 172, 200, 'tre'], [36, 7, 170, 205, 'keo'], [18.5, 9, 220, 264, 'nhan'],
+    ...[88, 94, 107.6, 112.8, 118.6].map(s => [21.5, 9, s, s, 'bang']), [27, 5, 176, 194, 'tre'], [32, 5, 172, 200, 'tre'], [36, 7, 170, 205, 'keo'],
   ], gaps: [] },
+  plants: [[158.7, -8.4, 'xacu', 1.7], [164.4, -8.4, 'xacu', 1.7]],
   palms: [20, 44, 66, 88, 143.4, 165.4, 215, 229, 243, 258].map(s => [s, 2.6]),
 };
