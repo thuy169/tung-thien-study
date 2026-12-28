@@ -91,7 +91,7 @@ export class Graphics {
   async compiled(ms = 2500) {
     try {      // not compileAsync: that one stumbles over a material thrown away while it waits
       const left = this.compile(), P = this.renderer.properties, end = performance.now() + ms;
-      for (;;) { for (const m of left) { const p = P.get(m).currentProgram; if (!p || p.isReady()) left.delete(m); } if (!left.size || performance.now() > end) return; await new Promise(r => setTimeout(r, 10)); }
+      for (;;) { for (const m of left) { const p = P.get(m).currentProgram; if (!p || !p.program || p.isReady()) left.delete(m); } if (!left.size || performance.now() > end) return; await new Promise(r => setTimeout(r, 10)); }
     } catch (e) { console.warn('programs', e); }
   }
 

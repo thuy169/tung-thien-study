@@ -103,7 +103,7 @@ export function buildCitadel(ctx) {
       void a;
     }
   };
-  const res = { moatOuter: [...OUT_W, ...OUT_E.slice().reverse()], water: [], lawns: [], paved: [], bank: BANK, inside: (x, z) => pointInPoly(x, z, BANK) };
+  const res = { moatOuter: OUTLINE.moat, water: [], lawns: [], paved: [], bank: BANK, inside: (x, z) => pointInPoly(x, z, BANK) };
   const blockers = [];      // [u0,u1,v0,v1] where no tree may stand
   const noTree = (u0, u1, v0, v1) => blockers.push([u0, u1, v0, v1]);
 
@@ -492,3 +492,5 @@ function festivalFlag() {
   ['#1e88e5', '#e53935', '#fdd835', '#43a047', '#d81b60'].forEach((col, i) => { g.fillStyle = col; g.fillRect(i * 11, i * 20, 128 - i * 22, 240 - i * 40); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+/** Moat and wall as outlines, for the big map (map.js) before the citadel is built. */
+export const OUTLINE = { moat: [...OUT_W, ...OUT_E.slice().reverse()], bank: BANK };
