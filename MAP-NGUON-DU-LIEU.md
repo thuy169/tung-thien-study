@@ -219,8 +219,14 @@ Chỉ lấy dữ kiện, viết lại bằng lời của mình.
 - Không mở được: vinpearl.com (máy chủ từ chối).
 - Đình Đông Sàng: không trang nào có ảnh hoặc số liệu.
 
+## 7b. Bản đồ phím M
+
+Từ Đợt 7 (28/12/2026), phần kéo dài của Sông Hồng, Quốc lộ 32, 21, 2C tới mép khung và vị trí các tên Mông Phụ, Xuân Khanh, Tam Mỹ, Đập Đồng Mô (`client/js/mapedge.js`) đọc bằng mắt trên trang openstreetmap.org, sai số khoảng 50 m. © OpenStreetMap contributors.
+
 ## 8. Ghi công
 
 © OpenStreetMap contributors – dữ liệu theo giấy phép [Open Database License](https://www.openstreetmap.org/copyright). Dòng này hiện ở màn hình bắt đầu và ở bản đồ lớn (phím M).
 
 Độ cao: bộ dữ liệu "Terrain Tiles" (Tilezen) trên AWS Open Data, phần này dựng từ số liệu SRTM.
+
+Từ Đợt 6 (28/12/2026), khoảng 3.480 nhà dọc Xuân Khanh, Đá Bạc, Hữu Nghị, Mỹ Trung, ĐT413, ĐT414, ĐT414B, ĐT416 và Đường Đê được ghi theo Google Street View (chỉ nhìn và đo, không chép ảnh; phiếu `tools/survey/d6-*.mjs`). Ảnh từ năm 2022 tới tháng 5/2026 tùy đoạn. Khoảng 570 nhà trong số đó là đoán, xem `TODO-tham-chieu.md`.

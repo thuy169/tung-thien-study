@@ -148,7 +148,7 @@ Phần đoán chung cho toàn bản đồ (chưa ai nhìn từng chỗ): khoản
 ## Đợt 1 (25/12/2026): những gì còn đoán hoặc còn sai
 
 - Khoảng 92.000 nhà ngoài các phố đã khảo sát đứng đúng chỗ có mái nhà trên đường viền vệ tinh; **số tầng, màu, mái, cửa, biển đều là đoán**.
-- Quán thấp nằm dưới tán cây thường không có trên đường viền vệ tinh, nên còn thiếu. Biết chắc một chỗ: Quốc lộ 32 ở rìa Đường Lâm (21.15497, 105.48181), bên phải, dãy quán trước nhà.
+- Quán thấp nằm dưới tán cây thường không có trên đường viền vệ tinh, nên còn thiếu. Một chỗ từng biết chắc là thiếu, Quốc lộ 32 ở rìa Đường Lâm (21.15497, 105.48181), đã dựng ở Đợt 5.
 - Bề rộng 418 km ngõ và đường làng theo quy tắc chung (3,4 m), chưa đo từng ngõ. Vườn, cây, luống rau, ruộng ở đất trống là đoán.
 - Ba điểm trong file PDF (Thanh Vị tường doanh trại, Thanh Vị giữa, Xuân Khanh) có tọa độ lệch 65–105 m so với ảnh. Chỗ khớp ảnh: 21.114147,105.486065 h95; 21.113075,105.47685 h80; 21.110697,105.462722 h252.
 - Đường Xuân Khanh dựng theo ảnh 12/2023 trong file; tới 5/2026 đoạn này đang mở rộng, tường gạch và hàng cây cũ không còn.
@@ -221,3 +221,22 @@ Sai khác đã biết: Quang Trung s 688–705 lệch 1–3 m; Phan Chu Trinh tr
 **Các điểm trong tệp PDF còn khác ảnh thật:** điểm 1 (cột điện, máy xúc), điểm 6 (xe tải mới là khối trơn), điểm 8 (dáng tán cây, cọ mảnh hơn), điểm 9 (nhà và cổng bên phải ở xa hơn, thiếu cây), điểm 18 (giàn hoa giấy nhiều hoa quá).
 
 **Chưa dựng:** các làn đường nhỏ không có trong OpenStreetMap ở gần Quốc lộ 32; đường gom bên phải La Thành s 118–420 mới là mặt phẳng; cây xăng mới thêm chỉ là phông nền, chưa đổ xăng được.
+
+## Đợt 7 (28/12/2026): bản đồ phím M, những gì còn đoán
+
+- Sông Hồng, Quốc lộ 32, 21, 2C ở ngoài vùng có dữ liệu: đọc bằng mắt trên trang OpenStreetMap, có thể lệch khoảng 50 m. Chỉ là nét vẽ trên bản đồ, trong game không đi tới được.
+- Đập Đồng Mô thật trong game chưa dựng, chỉ có tên trên bản đồ. Nơi trước đây tên là "Đập hồ Đồng Mô" thật ra là đoạn đê ở phía bắc hồ, nay gọi là "Đê phía bắc hồ Đồng Mô".
+- Tam Mỹ: OpenStreetMap có hai điểm cùng tên cách nhau 570 m; đã chọn một điểm, chưa có gì để kiểm chứng.
+- Chưa thử trên điện thoại thật, mới thử ở cỡ màn hình điện thoại trên máy tính.
+
+## Đợt 6 (28/12/2026): vùng ngoài, những gì còn đoán
+
+- Khoảng 570 trong 3.480 nhà là đoán kiểu dáng vì bị cây hay tường che: Xuân Khanh 9, Đá Bạc 11, Hữu Nghị và Mỹ Trung 14, ĐT414 57, ĐT416 317, ĐT413 39, ĐT414B và Đường Đê 125.
+- Khoảng 88 km đường không tên ở vùng ngoài chưa khảo sát: nhà ở đó đúng chỗ theo đường viền vệ tinh, còn kiểu dáng, màu và số tầng là đoán.
+- ĐT413 mét 7510–7695: không có ảnh Street View, chưa dựng theo ảnh. ĐT416 mét 3095–3250: không có ảnh tại chỗ, chỉ nhìn từ hai đầu, phần lớn nhà ở đó là đoán.
+- Đường Xuân Khanh dựng theo lúc trước khi làm đường (có hàng cây cũ). Ảnh tháng 5/2026 cho thấy đường đang đào và cây đã chặt.
+- Đá Bạc một phần và ĐT413 mét 4200–6080 đang là công trường trong ảnh tháng 5/2026, nên sẽ sớm khác. Làn thứ hai của ĐT413 từ mét 5088 chỉ là mặt phẳng, không có xe chạy.
+- ĐT413 mét 1575–2920 chỉ có ảnh tháng 7/2024 và vài điểm tháng 5/2023; có thể hôm nay đã khác.
+- ĐT413 từ mét 7930: vị trí nhà có thể lệch khoảng 3 m. Trạm xăng ở mét 7754–7774 mới có nhà thấp, chưa có mái che và cột bơm.
+- Xuân Khanh mét 535: tường gạch và cổng vàng trong ảnh của PDF vẫn chưa giống. Các điểm khác của PDF ở vùng này không được so lại đủ từng điểm.
+- Sáu chỗ tường hoặc cổng đóng thấy trong ảnh nằm ngang ngõ trên bản đồ (Xuân Khanh mét 296 và 298, Hữu Nghị mét 422 và 784, Mỹ Trung mét 603, ĐT416 mét 3427). Đã chừa lối khoảng 4 m để ngõ đi được, nên khác ảnh một chút.

@@ -47,6 +47,7 @@ tung-thien-study/
 │  ├─ js/buildings.js        Bộ dựng dãy nhà 4 tầng (hành lang, phòng, cầu thang, mái, lam)
 │  ├─ js/kit.js              Gộp hình học, instancing, va chạm OBB, sàn nhiều tầng/cầu thang
 │  ├─ js/map.js              Bản đồ tổng mặt bằng (phím M) + dịch chuyển nhanh
+│  ├─ js/mapedge.js          Cho bản đồ phím M: phần sông và quốc lộ kéo tới mép khung, vị trí đúng của ba tên làng, Đập Đồng Mô
 │  ├─ js/lighting.js         Bầu trời, nắng, tia nắng, bụi; ngày đêm tự luân phiên theo js/daytime.js (24 phút = 1 ngày)
 │  ├─ js/graphics.js         Renderer + preset Thấp/Trung bình/Cao/Rất cao
 │  ├─ js/player.js           Di chuyển, va chạm, ngồi ghế, góc nhìn 1/3
@@ -163,6 +164,15 @@ Từ Đợt 5, cho các đường cửa ngõ:
 
 - Đường có dải phân cách (mỗi chiều là một đường một chiều trong bản đồ): số làn tính theo bề rộng thật, 7 m là 2 làn (`ln` trong `client/js/streetbits.js`), dù OpenStreetMap ghi 4 làn cho cả hai chiều.
 - Phiếu trong `tools/survey/` đọc theo thứ tự tên tệp; ô `drop` của tệp đọc sau xóa cả nhà do tệp đọc trước viết. Vì vậy căn nhà ở góc La Thành – Trưng Vương nằm riêng trong `pho-trung-vuong_goc-la-thanh.mjs`.
+
+Từ Đợt 6, các đường vùng ngoài nằm ở `tools/survey/d6-*.mjs`. Đoạn mã `LANES6` cuối vài tệp chừa lối cho ngõ đi qua tường; `tools/fit-roads.mjs` bỏ cột đèn cũ đứng trên mặt đường.
+
+Từ Đợt 7, cho bản đồ phím M:
+
+- Khung toàn vùng cố định, tính bằng mét quanh trường. Canvas vẽ theo cỡ hiển thị nhân mật độ điểm ảnh, chữ từ 12 px.
+- Các chấm sát nhau gom thành vòng tròn có số; bấm vào thì phóng to. Bấm chữ của một nơi thì tới nơi đó.
+- Tên dài có ô `short` trong `client/js/places.js` để hiện trên bản đồ.
+- `client/js/mapedge.js` chỉ dùng để vẽ bản đồ, không dựng gì trong thế giới 3D.
 
 ## Đồng bộ nhiều người chơi
 
