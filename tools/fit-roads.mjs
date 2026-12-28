@@ -24,6 +24,12 @@ for (const o of all) if (o.h.o) {
   if (k === 1) for (const t of [0.92, 0.84, 0.76, 0.68]) { const r = o.r.map(p => [c[0] + (p[0] - c[0]) * t, c[1] + (p[1] - c[1]) * t]); if (!bad(r, o)) { o.r = r; o.h.r = r.map(p => p.map(v => Math.round(v * 10))); ok = true; small++; break; } }
   if (!ok) { o.gone = true; o.c.buildings = o.c.buildings.filter(h => h !== o.h); gone++; }
 }
+// Street lamps stored with the map stand along the old middle of a street: those on the carriageway, or within half a metre of it, go once a survey has moved the street.
+let lampsGone = 0; { const seg = new Map(), K = (x, z) => Math.floor(x / 500) + ',' + Math.floor(z / 500), C = [...data.values()].flatMap(t => Object.values(t));
+  for (const c of C) for (const r of c.roads || []) for (let i = 1; i < r.p.length; i++) { const p = r.p[i - 1], q = r.p[i], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 400) || 1; for (let k = 0; k <= n; k++) { const key = K(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n); (seg.get(key) || seg.set(key, new Set()).get(key)).add([p, q, r.w]); } }
+  const on = ([x, z]) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [p, q, w] of seg.get(K(x + i * 500, z + j * 500)) || []) { const dx = q[0] - p[0], dz = q[1] - p[1], k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(p[0] + dx * k - x, p[1] + dz * k - z) / 10 < w / 2 + 0.5) return true; } return false; };
+  for (const c of C) if (c.lp) { const n = c.lp.length; c.lp = c.lp.filter(q => !on(q)); lampsGone += n - c.lp.length; } }
+console.log('street lamps on a carriageway left out', lampsGone);
 for (const f of files) fs.writeFileSync(D + f, JSON.stringify(data.get(f)));
 const names = {}; for (const [q, w] of changed) { const n = q.n || 'không tên', v = names[n] ||= [w, q.w, 0]; v[1] = Math.min(v[1], q.w); v[2]++; }
 console.log('streets made narrower', changed.size, Object.entries(names).map(([n, [a, b, k]]) => `${n} ${a}→${b} (${k})`).join(', ')); console.log('guessed houses made smaller', small, 'left out', gone);
