@@ -1,0 +1,68 @@
+// Unnamed road s01, metres 500-1000 of the whole road (LINE in d6-s01-0-tim.mjs), both sides, noted by eye in Street View (Google car, July 2024), a place every 30 m; no picture is copied.
+// Places from the mapped outlines and sight lines, good to about 3 m. The 8th value of a look = 1: hidden, the look is a guess.
+// Left: fence and wide gate of the public compound 514-528, cream wall and pickets on a brick pavement to 610, brown house 643, red gate, orange house 670, white house 684, brick wall and small house, red sheet shed at the lane 740, gabled house with a garage 766,
+// orange house 806, dark sheds 826-840, trees, cream house and yellow row 890-908, long dark thicket behind a wall 908-965, two houses under red sheet 970-987, tiled house 984.
+// Right: long wall, old two-storey house with a gallery 542, long yellow house under tiles 588-625, thicket, grey unfinished house 709-722, tiled garage 764, cream house, gabled garage and three-storey house 797-810, garden walls and tiled gates 828-870, two gabled houses 866-888, household shop 894, lilac house 922, bamboo hedge.
+// EMPTY on purpose: left 500-540 (compound), 560-618, 630-642, 750-765, 908-948; right 500-541, 626-667, 684-708, 732-763.
+import { fence, transformer } from '../survey-kit.mjs';
+import { stretch, W, line, gate, rails, wall } from './d6-s01-0-tim.mjs';
+export default stretch({ a: 500, b: 1000,
+  houses: [
+    [541.4, 562.8, 17.9, 11.6, 1, '#d8c49a', ['m', '#a8443c'], 'h', 'n', -1, 0, 0],
+    [618.5, 630.1, 14.4, 4.5, 2, '#e0c9a0', ['h', '#b0483c'], 'd', 'w', -1, 0, 0],
+    [643.2, 649, 11.7, 10, 1, '#a88f76', 'f', 'd', 'n', -1, 0, 0, {h: [4.4, 3.3]}],
+    [660.2, 670.2, 7.2, 7.5, 1, '#b0553c', 'm', 'c', 'n', -1, 0, 0],
+    [670.4, 680.9, 7.2, 7.5, 2, '#d8834a', 'f', ['a', '#5a5a58'], 'w', -1, 0, 1],
+    [684.4, 696.9, 7.1, 13.3, 2, '#e8e8e4', 'f', ['x', '#c9ccd0'], 'b', -1, 0, 0],
+    [712.3, 719.3, 7.1, 13.5, 1, '#a8957a', ['t', '#8a6a58'], 'h', 'n', -1, 0, 0],
+    [739.9, 749.7, 8, 11.3, 1, '#8f8a84', ['m', '#9a3a34'], 's', 'n', -1, 0, 0],
+    [766, 776.4, 9.5, 13, 2, '#e6dfd0', ['g', '#b0604c'], 'e', ['w', '#6a7a88'], -1, ['p', '#a85a4c', 2.5], 0],
+    [777.4, 786.8, 15.7, 8, 1, '#a05a48', 'm', 'h', 'n', -1, 0, 1],
+    [805.7, 814.2, 7.2, 15, 2, '#d89a5a', 'f', 'd', ['b', '#e6dcc8'], -1, 0, 0],
+    [814.6, 827.5, 19.3, 15, 2, '#dcd6cc', 'f', 'd', 'w', -1, 0, 0],
+    [826.4, 832.9, 10.1, 9, 1, '#4a5058', ['m', '#3f464c'], 'e', 'n', -1, 0, 0],
+    [833.4, 839.5, 9.1, 15, 1, '#9a6a5a', ['m', '#b05040'], 'o', 'n', -1, 0, 0],
+    [854.7, 868.5, 8.5, 11, 1, '#b8a890', 'm', 'h', 'n', -1, 0, 1],
+    [877.4, 888.2, 13.4, 8.8, 1, '#c9b89c', ['t', '#a8503e'], 'h', 'n', -1, 0, 1],
+    [890, 899, 17.7, 9, 2, '#d8c8a0', ['g', '#8a5a44'], 'd', 'w', -1, 0, 0],
+    [897.8, 908, 7.7, 6, 1, '#d8b860', ['m', '#8a5a48'], ['d', '#6a3a2c'], 'n', -1, 0, 0],
+    [949.4, 956.3, 9.1, 11.2, 3, '#c9c4b8', 'f', 'd', 'w', -1, 0, 1],
+    [969.6, 976.6, 10.2, 9, 1, '#d8d4cc', ['m', '#a8403a'], 'h', 'n', -1, 0, 0],
+    [976.8, 983.7, 10, 9, 1, '#e0dcd0', ['m', '#a8403a'], 'h', 'n', -1, 0, 0],
+    [983.9, 991, 11.3, 14.6, 2, '#d8c9a8', ['h', '#b0604c'], 'd', ['b', '#a8683c'], -1, 0, 0],
+    // right
+    [542.1, 573.5, -15.2, 10.6, 2, '#d8d0b4', ['t', '#8a4a3c'], 'h', ['b', '#e8e4d8'], -1, 0, 0],
+    [574.5, 584.9, -15.3, 8.3, 1, '#c9a860', ['t', '#9a5a44'], 'h', 'n', -1, 0, 0],
+    [588.1, 624.8, -16.3, 9.1, 1, '#d8a850', ['t', '#9a5a44'], 'h', 'n', -1, 0, 0, {h: [4.2, 3.3]}],
+    [671, 682.7, -8.7, 9, 2, '#cfc6b8', 'f', 'd', 'w', -1, 0, 1],
+    [709, 722, -14, 12, 3, '#c4c6c8', ['r', '#8a5a50'], 'd', ['b', '#e6e6e4'], -1, 0, 0, {flank: 'n'}],
+    [723.1, 735, -14.7, 13.7, 2, '#d0ccc4', 'f', 'd', 'w', -1, 0, 1],
+    [764, 771, -8, 7, 1, '#c9bda8', ['t', '#8a6a58'], ['a', '#5f7a68'], 'n', -1, 0],
+    [773.6, 788, -11.9, 15, 2, '#e0c88a', 'f', 'd', 'w', -1, 0, 0],
+    [798.4, 804.4, -8, 7, 1, '#d8c49a', ['g', '#8a6a58'], ['c', '#8a7a68'], 'n', -1, 0, 0],
+    [801.9, 809.8, -18.2, 6.4, 3, '#e0d4b8', ['m', '#a03a34'], 'd', ['b', '#d8a868'], -1, 0, 0, {rail: 'posts'}],
+    [812.7, 822.4, -8.9, 15, 1, '#c8a878', ['t', '#b0503c'], ['c', '#3a3a3c'], 'n', -1, 0, 0],
+    [860.2, 867.4, -12, 6.5, 1, '#c9bda8', 'm', 'h', 'n', -1, 0, 1],
+    [871.1, 881, -11, 7.1, 1, '#cfc4b0', 't', 'h', 'n', -1, 0, 1],
+    [874.9, 881.5, -21.5, 14.3, 3, '#d0c8b8', ['g', '#8a8f98'], 'd', ['b', '#8a5a44'], -1, 0, 0, {flank: 'n', rail: 'posts'}],
+    [882.4, 888.1, -20.6, 15, 3, '#a8b0b8', ['g', '#7a828c'], 'd', ['b', '#e0e2e4'], -1, 0, 0],
+    [893.9, 906.6, -8.2, 15, 1, '#d8cba8', 'm', 'e', 'n', ['ĐỒ GIA DỤNG', 1.2, '#e2ded2', '#a8483c'], 0, 0, {h: [4, 3.3]}],
+    [921.7, 937.4, -12, 13.1, 3, '#c0c4d0', 'f', 'd', ['b', '#8a3a34'], -1, 0, 0, {rail: 'posts'}],
+    [941.1, 947.9, -13.4, 15, 1, '#cbbfa8', 't', 'h', 'n', -1, 0, 1],
+    [960.6, 972.3, -13.8, 12.5, 2, '#d8d0c8', ['m', '#b8443c'], 'd', 'w', -1, 0, 1],
+  ],
+  boxes: [
+    ...W(500, 513, 9.6, (x, y) => rails(x, y, 9.6, { post: '#e6dfc8', plinth: '#ddd5bc', bar: '#5a8a6a', ph: 0.9, h: 2.2 })), [514.6, 9.8, 0.9, 0.8, 0, 5.2, '#c98a74', 1], [527.4, 9.8, 0.9, 0.8, 0, 5.2, '#c98a74', 1], [521, 9.8, 7.6, 0.6, 5.2, 5.9, '#d8b8a4', 0], ...gate(515.8, 526.2, 10, { post: '#c98a74', leaf: '#6a7074', h: 2.4, open: true }),
+    ...W(528.6, 560, 9.6, (x, y) => wall(x, y, 9.6, 2, '#e0d6b8', '#c9b890')), ...W(560, 612, 9.6, (x, y) => rails(x, y, 9.6, { post: '#e6dfc8', plinth: '#ddd5bc', bar: '#5a8a6a', ph: 0.9, h: 2.2 })), ...transformer(600, 7.4), ...W(634, 656, 6.2, (x, y) => rails(x, y, 6.2, { post: '#c9bca4', plinth: '#8f8a74', bar: '#c9ccc8', ph: 0.6, h: 2 })),
+    ...W(698, 711, 6.4, (x, y) => fence('brick', x, y, 6.4, { h: 1.9 })), ...W(752, 764, 6.2, (x, y) => wall(x, y, 6.2, 1.8, '#a89c8a')), ...W(788, 804, 6.2, (x, y) => wall(x, y, 6.2, 1.9, '#b0a490')), ...W(816, 830, 5.8, (x, y) => rails(x, y, 5.8, { post: '#eceae4', plinth: '#e4e2da', bar: '#8a8e92', ph: 0.6, h: 2.2 })),
+    ...W(870, 884, 6, (x, y) => wall(x, y, 6, 1.9, '#d2bc90')), ...gate(884.6, 889.6, 6, { post: '#d2bc90', leaf: '#4a4e50', h: 2.4 }), ...W(909, 966, 5.8, (x, y) => fence('brick', x, y, 5.8, { h: 1.3 })), ...W(968, 992, 6.2, (x, y) => rails(x, y, 6.2, { post: '#a8b0c0', plinth: '#9aa4b8', bar: '#5a5e64', ph: 0.7, h: 1.9 })),
+    // right
+    ...W(500, 540, -5.8, (x, y) => wall(x, y, -5.8, 1.3, '#a8a08e', '#8a8474')), ...W(540, 626, -7.4, (x, y) => wall(x, y, -7.4, 0.9, '#5a5650')), ...W(790, 797, -5.8, (x, y) => rails(x, y, -5.8, { post: '#e6d2a4', plinth: '#dcc48e', bar: '#ece4cc', ph: 0.7, h: 1.7 })), ...W(774, 789, -5.8, (x, y) => rails(x, y, -5.8, { post: '#e6d2a4', plinth: '#dcc48e', bar: '#ece4cc', ph: 0.7, h: 1.7 })),
+    ...gate(829, 837, -6.2, { post: '#e6e4e0', leaf: '#4a4a4c', h: 2.8, lh: 2.5 }), [833, -6.4, 4.6, 0.9, 2.8, 3.05, '#8a7a78', 0], ...W(838, 858, -5.8, (x, y) => rails(x, y, -5.8, { post: '#dcc8a0', plinth: '#d2bc90', bar: '#c9a878', ph: 0.7, h: 1.8 })), ...W(859, 868, -5.8, (x, y) => wall(x, y, -5.8, 1.4, '#c98a5a')), ...gate(869, 874, -5.9, { post: '#ece8dc', leaf: '#5a5e60', h: 2.8 }),
+    ...W(875, 888, -5.8, (x, y) => wall(x, y, -5.8, 1.6, '#c98a5a')), ...gate(889, 892.6, -6, { post: '#6a665c', leaf: '#8aa09a', h: 2.2 }), ...W(908, 921, -6, (x, y) => wall(x, y, -6, 1.7, '#a8a294')), ...W(922, 934, -6, (x, y) => rails(x, y, -6, { post: '#d4d6de', plinth: '#c9ccd6', bar: '#d8dae0', ph: 0.7, h: 1.8 })), ...gate(935, 939.6, -6, { post: '#c9b8a8', leaf: '#6a4a3a', h: 2.6 }), [937.3, -6.2, 2.9, 0.9, 2.6, 2.85, '#a84a3c', 0],
+    ...W(941, 964, -6, (x, y) => fence('blocks', x, y, -6, { h: 1.6 })), ...gate(966, 970, -6, { post: '#eceae4', leaf: '#d8dadc', h: 2.3 }), ...W(971, 998, -5.8, (x, y) => rails(x, y, -5.8, { post: '#b8c8d0', plinth: '#a5684f', bar: '#c9a868', ph: 0.7, h: 1.7 })),
+  ],
+  pave: [[500, 612, 3.6, 9.4], [893, 908, -7.8, -3.6]],
+  trees: [...line(502, 610, 9, 6.4, ['sau', 'sau', 'bang']).filter(t => Math.abs(t[0] - 521) > 7 && Math.abs(t[0] - 600) > 3), [536, 13, 'xacu'], [616, 6, 'xacu'], [622, 7, 'xacu'], [628, 6.4, 'nhan'], [637, 5.2, 'xoai'], [651, 7.4, 'xoai'], [657, 5.6, 'sau'], [682.4, 5.6, 'mit'], [698, 8, 'bui'], [704, 8.4, 'xoai'], [724, 6, 'nhan'], [752, 8, 'nhan'], [759, 7.6, 'xoai'], [777, 6.4, 'bui'], [784, 6, 'sau'], [789, 8, 'chuoi'], [794, 8, 'chuoi'], [799, 8, 'chuoi'], [812, 5.4, 'nhan'], [842, 6.4, 'nhan'], ...line(856, 876, 5, 6, ['nhan', 'xacu', 'xoai', 'bui']), [881, 7.4, 'nhan'], ...line(911, 966, 6, 7.6, ['xacu', 'nhan', 'xoai', 'bui']), [992, 5, 'cau'], [998, 7, 'nhan'],
+    ...line(504, 538, 7, -8, ['nhan', 'xacu']), ...line(544, 622, 6, -6.2, ['bui', 'giay', 'bui', 'nhan']), ...line(628, 650, 6, -6.4, ['xacu', 'keo', 'bui']), ...line(660, 705, 6, -6.6, ['bui', 'giay', 'xacu', 'bui']), [712, -7, 'bui'], [718, -8, 'chuoi'], ...line(726, 760, 6, -7, ['bui', 'nhan', 'xacu', 'chuoi']), [773, -5, 'xacu'], [781, -7.4, 'xoai'], [788, -7.4, 'nhan'], ...line(842, 858, 5, -7.4, ['nhan', 'xoai']), [863, -7.2, 'giay'], [878, -7.4, 'nhan'], [884, -7.4, 'xoai'], [891, -8.6, 'xacu'], [905, -5.4, 'xoai'], [911, -8, 'nhan'], [918, -5, 'xacu'], [934, -8.6, 'nhan'], [943, -8, 'nhan'], ...line(948, 960, 4, -7.4, ['bui', 'xoai']), ...line(973, 998, 5, -7.4, ['xacu', 'nhan', 'bui'])],
+});
