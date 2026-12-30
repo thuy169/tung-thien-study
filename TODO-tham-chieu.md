@@ -232,7 +232,10 @@ Sai khác đã biết: Quang Trung s 688–705 lệch 1–3 m; Phan Chu Trinh tr
 ## Đợt 6 (28/12/2026): vùng ngoài, những gì còn đoán
 
 - Khoảng 570 trong 3.480 nhà là đoán kiểu dáng vì bị cây hay tường che: Xuân Khanh 9, Đá Bạc 11, Hữu Nghị và Mỹ Trung 14, ĐT414 57, ĐT416 317, ĐT413 39, ĐT414B và Đường Đê 125.
-- Khoảng 88 km đường không tên ở vùng ngoài chưa khảo sát: nhà ở đó đúng chỗ theo đường viền vệ tinh, còn kiểu dáng, màu và số tầng là đoán.
+- Đường nhỏ và đường không tên (30/12/2026): 78 đường đã khảo sát thêm, 3.585 nhà, khoảng 950 nhà trong đó là đoán kiểu dáng (khuất sau nhà khác, cây hoặc tường).
+- **107 đường nhỏ (38,8 km, khoảng 1.130 nhà) không thấy ảnh Street View ở các điểm đã dò** (mỗi đường dò 2 tới 4 điểm): nhà đúng chỗ theo đường viền vệ tinh, còn kiểu dáng, màu và số tầng là đoán. Muốn đúng thì phải có người đi chụp.
+- Trong các khu đã làm cũng không có ảnh, để nguyên phần đoán: 6 ngõ khu Chùa Thông, 7 phố nhỏ trung tâm (gồm phần lớn phố Phạm Hồng Thái), 6 đường khu Phù Sa – Phú Nhi, 3 đường vùng Đá Bạc, 3 đường phía bắc, 1 đường quanh trường, 1 đường tây bắc, và nhiều đoạn lẻ của đường khác.
+- Phố Phù Sa mét 0–204 chỉ có ảnh tháng 9/2017, có thể đã khác. Đường đê dài 6,2 km thật cao khoảng 3 m, trong game là đường phẳng.
 - ĐT413 mét 7510–7695: không có ảnh Street View, chưa dựng theo ảnh. ĐT416 mét 3095–3250: không có ảnh tại chỗ, chỉ nhìn từ hai đầu, phần lớn nhà ở đó là đoán.
 - Đường Xuân Khanh dựng theo lúc trước khi làm đường (có hàng cây cũ). Ảnh tháng 5/2026 cho thấy đường đang đào và cây đã chặt.
 - Đá Bạc một phần và ĐT413 mét 4200–6080 đang là công trường trong ảnh tháng 5/2026, nên sẽ sớm khác. Làn thứ hai của ĐT413 từ mét 5088 chỉ là mặt phẳng, không có xe chạy.

@@ -165,7 +165,7 @@ Từ Đợt 5, cho các đường cửa ngõ:
 - Đường có dải phân cách (mỗi chiều là một đường một chiều trong bản đồ): số làn tính theo bề rộng thật, 7 m là 2 làn (`ln` trong `client/js/streetbits.js`), dù OpenStreetMap ghi 4 làn cho cả hai chiều.
 - Phiếu trong `tools/survey/` đọc theo thứ tự tên tệp; ô `drop` của tệp đọc sau xóa cả nhà do tệp đọc trước viết. Vì vậy căn nhà ở góc La Thành – Trưng Vương nằm riêng trong `pho-trung-vuong_goc-la-thanh.mjs`.
 
-Từ Đợt 6, các đường vùng ngoài nằm ở `tools/survey/d6-*.mjs`. Đoạn mã `LANES6` cuối vài tệp chừa lối cho ngõ đi qua tường; `tools/fit-roads.mjs` bỏ cột đèn cũ đứng trên mặt đường.
+Từ Đợt 6, các đường vùng ngoài nằm ở `tools/survey/d6-*.mjs`. Đoạn mã `LANES6` cuối vài tệp chừa lối cho ngõ đi qua tường; `tools/fit-roads.mjs` bỏ cột đèn cũ đứng trên mặt đường. Các đường nhỏ và không tên (30/12/2026) nằm trong các tệp `d6-<chữ><số>-*.mjs`, ví dụ `d6-q01-1.mjs`; tệp có `-tim`, `-ngo` hay `-0-` trong tên giữ tim đường dùng chung, phải đi cùng các tệp còn lại.
 
 Từ Đợt 7, cho bản đồ phím M:
 

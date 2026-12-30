@@ -229,4 +229,4 @@ Từ Đợt 7 (28/12/2026), phần kéo dài của Sông Hồng, Quốc lộ 32,
 
 Độ cao: bộ dữ liệu "Terrain Tiles" (Tilezen) trên AWS Open Data, phần này dựng từ số liệu SRTM.
 
-Từ Đợt 6 (28/12/2026), khoảng 3.480 nhà dọc Xuân Khanh, Đá Bạc, Hữu Nghị, Mỹ Trung, ĐT413, ĐT414, ĐT414B, ĐT416 và Đường Đê được ghi theo Google Street View (chỉ nhìn và đo, không chép ảnh; phiếu `tools/survey/d6-*.mjs`). Ảnh từ năm 2022 tới tháng 5/2026 tùy đoạn. Khoảng 570 nhà trong số đó là đoán, xem `TODO-tham-chieu.md`.
+Từ Đợt 6 (28/12/2026), khoảng 3.480 nhà dọc Xuân Khanh, Đá Bạc, Hữu Nghị, Mỹ Trung, ĐT413, ĐT414, ĐT414B, ĐT416 và Đường Đê được ghi theo Google Street View (chỉ nhìn và đo, không chép ảnh; phiếu `tools/survey/d6-*.mjs`). Ảnh từ năm 2022 tới tháng 5/2026 tùy đoạn. Khoảng 570 nhà trong số đó là đoán, xem `TODO-tham-chieu.md`. Ngày 30/12/2026 thêm 3.585 nhà trên 78 đường nhỏ và đường không tên theo cùng cách, khoảng 950 nhà đoán; ảnh từ năm 2017 tới tháng 5/2026 tùy đoạn. 107 đường nhỏ không thấy ảnh ở các điểm đã dò nên vẫn là đoán.
