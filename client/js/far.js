@@ -12,7 +12,7 @@ import { STRIP } from './housetiles.js';
 import { isOldHouse } from './village.js';
 import { isConcrete, isEarth, looks, streetTrees, palmTrees, kindHere, lands, landTrees, urban } from './streetbits.js';
 import { STREET_KINDS, LOW_KINDS, DYE, TAR, LAND } from './nature.js';
-import { plan as landPlan, openTrees, tone, PLAINLAND, ROUGH } from './openland.js';
+import { plan as landPlan, courtShapes, openTrees, tone, PLAINLAND, ROUGH } from './openland.js';
 import { gardens, woodKind, gardenKind, crownTree, farOne, COLS, ROWS as LINES } from './trees.js';
 import { onLake } from './schoollake.js';
 import { LAKE_CELLS } from './lakeside.js';
@@ -200,7 +200,7 @@ function ground(t) {
   const at = (i, j) => { const x = rc[0] + i * S, z = rc[2] + j * S; return [i === 0 ? x - 0.3 : i === n ? x + 0.3 : x, j === 0 ? z - 0.3 : j === n ? z + 0.3 : z]; }, col = (i, j) => C[j * (n + 1) + i];      // (a little over the edge: no gaps between neighbours)
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = at(i, j + 1), b = at(i + 1, j + 1), c = at(i + 1, j), d = at(i, j); F.q(a[0], 0, a[1], b[0], 0, b[1], c[0], 0, c[1], d[0], 0, d[1], 0, 1, 0, GRASS); F.corners(col(i, j + 1), col(i + 1, j + 1), col(i + 1, j), col(i, j)); }
 }
-const yards = (t) => { for (const h of [...t.houses, ...t.blocks]) { if (h.vil) continue; const c = centroid(h.r), o = h.v ? 2.9 : h.rt ? 1.6 : t.data.us && (h.o || h.g) && !h.a && !h.sv && !h.row && !urban(...c) ? 1 : 4.4, r = turned(h.r.map(p => { const x = p[0] - c[0], z = p[1] - c[1], l = Math.hypot(x, z) || 1; return [p[0] + x / l * o, p[1] + z / l * o]; })), k = h.v ? [0.32, 0.256, 0.184] : CEMENT; if (r.length === 4) F.flat(r, Y.yard, k); else for (const q of triangles(r)) F.flat(q, Y.yard, k); } for (const [kind, q] of landPlan(t)?.yards || []) if (kind !== 'way') F.flat(turned(q), Y.yard, kind === 'pav' ? PAVE : kind === 'earth' ? BARE : CEMENT); };
+const yards = (t) => { for (const r of courtShapes(landPlan(t))) if (r.length === 4) F.flat(turned(r), Y.yard - 0.002, CEMENT); for (const h of [...t.houses, ...t.blocks]) { if (h.vil) continue; const c = centroid(h.r), o = h.v ? 2.9 : h.rt ? 1.6 : t.data.us && (h.o || h.g) && !h.a && !h.sv && !h.row && !urban(...c) ? 1 : 4.4, r = turned(h.r.map(p => { const x = p[0] - c[0], z = p[1] - c[1], l = Math.hypot(x, z) || 1; return [p[0] + x / l * o, p[1] + z / l * o]; })), k = h.v ? [0.32, 0.256, 0.184] : CEMENT; if (r.length === 4) F.flat(r, Y.yard, k); else for (const q of triangles(r)) F.flat(q, Y.yard, k); } for (const [kind, q] of landPlan(t)?.yards || []) if (kind !== 'way') F.flat(turned(q), Y.yard, kind === 'pav' ? PAVE : kind === 'earth' ? BARE : CEMENT); };
 /** What kind of water a piece of the map belongs to, as water.js judges it. */
 function hue(r, tr) { const big = tr.slice().sort((a, b) => area(b) - area(a)).slice(0, 3).map(centroid), M = waterMap(), body = M?.bodies.find(b => big.filter(c => c[0] >= b.box[0] && c[0] <= b.box[2] && c[1] >= b.box[1] && c[1] <= b.box[3] && pointInPoly(c[0], c[1], b.r)).length * 2 > big.length), A = Math.abs(area(r)), k = body ? body.kind : A > 3e5 ? 'lake' : A > 25000 ? 'mere' : 'pond'; return k === 'red' && !M?.course ? 'lake' : k; }
 /** Water, parks and woods from above, squares, sandbars. */

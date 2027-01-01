@@ -5,7 +5,7 @@ import { hash, centroid } from './townkit.js';
 import { unpackRow } from './rows.js';
 import { urban, hills, SIDE, ROWS } from './landuse.js';
 import { month } from './season.js';
-import { atGate } from './schoollake.js';
+import { atGate, onPlot } from './schoollake.js';
 import { poleSpots, looks } from './streetbits.js';
 
 const S = 2, HARD = 1, YARD = 2, SEEN = 4, WALL = 8, FAR = 99, m = (p) => [p[0] / 10, p[1] / 10], GRID = 13;
@@ -35,7 +35,7 @@ export function plan(town) {
   const letter = (x, z) => { const i = Math.floor((x - X) / SIDE), j = Math.floor((z - Z) / SIDE); return us[Math.max(0, Math.min(ROWS - 1, j)) * ROWS + Math.max(0, Math.min(ROWS - 1, i))]; };
   const P = town.land0 = { free: (x, z) => { const k = at(x, z); return k >= 0 && !hard[k]; }, open: (x, z) => { const k = at(x, z); return k >= 0 && !(hard[k] & HARD); }, yard: (x, z) => { const k = at(x, z); return k >= 0 && !!(hard[k] & YARD); }, house: (x, z) => { const k = at(x, z); return k < 0 ? FAR : dh[k]; }, road: (x, z) => { const k = at(x, z); return k < 0 ? 0 : dr[k]; },
     /** The letter of a spot; the borders between the squares wander. */
-    use: (x, z) => { const u = letter(x - 8, z - 8); return u === letter(x + 8, z - 8) && u === letter(x - 8, z + 8) && u === letter(x + 8, z + 8) ? u : letter(x + (hills(x / 11, z / 11, 71) - 0.5) * 16, z + (hills(x / 11, z / 11, 72) - 0.5) * 16); }, square: letter, yards: [], beds: [], corners: [] };
+    use: (x, z) => { if (P.fill) { const k = at(x, z); if (k >= 0 && P.fill.out[k] === 2) return 'g'; } const u = letter(x - 8, z - 8); return u === letter(x + 8, z - 8) && u === letter(x - 8, z + 8) && u === letter(x + 8, z + 8) ? u : letter(x + (hills(x / 11, z / 11, 71) - 0.5) * 16, z + (hills(x / 11, z / 11, 72) - 0.5) * 16); }, square: letter, yards: [], beds: [], corners: [] };
   P.gates = gatesOf(d);
   const mark = (k) => { hard[k] |= YARD; }, wall = (q) => { for (let i = 0; i + 1 < q.length; i++) line(q[i], q[i + 1], 1.1, (k) => { hard[k] |= WALL; }); }; for (const w of d.wall || []) wall(unpackRow(w)); for (const [, , ...p] of d.tw || []) wall(p.map(m)); for (const [, , , ...q] of d.fn || []) wall(Array.from({ length: q.length >> 1 }, (_, i) => [q[i * 2] / 10, q[i * 2 + 1] / 10]));
   for (const r of town.roads) if (r.k === 'r' && r.sf?.fc) { const l = looks(town, r); for (const j of r.o ? [1] : [0, 1]) if (l.fc[j]) { const o = (r.w / 2 + (l.fo[j] || l.vw[j] + 0.4)) * (j ? 1 : -1); for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / n * o, z = (b[0] - a[0]) / n * o; wall([[a[0] + x, a[1] + z], [b[0] + x, b[1] + z]]); } } }      // walls and fences: no tree stands in them, no bed runs through
@@ -57,7 +57,26 @@ export function plan(town) {
     const e = hash(i, j, 45); if (e > 0.2) continue; const x = (i + 0.3 + hash(j, i, 46) * 0.4) * GRID, z = (j + 0.3 + hash(i, j, 47) * 0.4) * GRID, u = P.square(x, z); if (e > ({ g: 0.12, h: 0.2, l: 0.13, s: 0.03 }[u] || 0)) continue; const a = 2.6 + hash(i, j, 48) * 2.6, b = 2 + hash(i, j, 49) * 2, C = (u, v) => [x + cs * u - sn * v, z + sn * u + cs * v]; let ok = true; for (const s of [-1, -0.5, 0, 0.5, 1]) for (const t of [-1, 0, 1]) { const k = at(...C(a * s, b * t)); if (k < 0 || hard[k] || dh[k] < 1.6 || dr[k] < 0.8) { ok = false; break; } } if (!ok) continue;
     const q = [C(-a, -b), C(a, -b), C(a, b), C(-a, b)]; P.beds.push(['veg', q, cs, sn]); fill(q, mark); ring(q, 1);
   }
-  return P;
+  P.fill = courts(town, N, X, Z, dh, fill, hard); return P;
+}
+/** Where houses stand close together the ground between them is no lawn: cement up to 6 m from a wall, and in the middle of the larger blocks a garden here and there. 1: cement, 2: thick garden. A guess like the rest. */
+function courts(town, N, X, Z, dh, fill, hard) {
+  const d = town.data, sum = new Int32Array((N + 1) * (N + 1)); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) sum[(j + 1) * (N + 1) + i + 1] = sum[j * (N + 1) + i + 1] + sum[(j + 1) * (N + 1) + i] - sum[j * (N + 1) + i] + (dh[j * N + i] === 0 ? 1 : 0);
+  if (sum[(N + 1) * (N + 1) - 1] < 150) return null; const no = new Uint8Array(N * N), stop = (k) => { no[k] = 1; }, out = new Uint8Array(N * N), W = 9; let any = 0;
+  for (const g of town.green) if (g.r.length > 2) fill(g.r, stop); for (const r of town.water) fill(r, stop); for (const l of [d.bare, ...(d.lm || []).map(e => e[7]), (d.lr || []).map(e => e.slice(1)), (d.ld || []).map(e => e.slice(1))]) for (const r of l || []) fill(r.map(m), stop); for (const b of town.land0.beds) fill(b[1], stop); for (const y of town.land0.yards) if (y[0] === 'earth') fill(y[1], stop);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = j * N + i, e = dh[k]; if (no[k] || e > 26) continue; const of = (w) => { const a = Math.max(0, i - w), b = Math.min(N, i + w + 1), c = Math.max(0, j - w), f = Math.min(N, j + w + 1); return (sum[f * (N + 1) + b] - sum[c * (N + 1) + b] - sum[f * (N + 1) + a] + sum[c * (N + 1) + a]) / ((b - a) * (f - c)); }, share = e > 11 ? 0 : of(W); if (share < 0.24) { if (!hard[k] && e > 2.5 && of(19) > 0.13 && hills((X + i * S) / 14, (Z + j * S) / 14, 92) > 0.3) out[k] = 2; continue; }
+    const x = X + (i + 0.5) * S, z = Z + (j + 0.5) * S; if (onPlot(x, z)) continue; const w = hills(x / 9, z / 9, 91); if (e > 3.4 && w > 0.56) { if (!hard[k]) out[k] = 2; continue; } if (e > 4 + share * 8) continue; out[k] = 1; any++; hard[k] |= YARD;
+  }
+  return any ? { out, N, X, Z } : null;
+}
+/** The cement of a cell as outlines: full squares in long rows, the edge cut at the corners. */
+export function* courtShapes(P) {
+  if (!P?.fill) return; const { out, N, X, Z } = P.fill, v = (i, j) => { let n = 0; for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const p = Math.max(0, Math.min(N - 1, i + a)), q = Math.max(0, Math.min(N - 1, j + b)); if (out[q * N + p] === 1) n++; } return n / 4 - 0.49; }; let up = new Float32Array(N + 1).map((_, i) => v(i, 0));
+  for (let j = 0; j < N; j++) { const dn = new Float32Array(N + 1).map((_, i) => v(i, j + 1)), z = Z + j * S; let from = -1;
+    for (let i = 0; i <= N; i++) { const c = i < N ? [[X + i * S, z, up[i]], [X + i * S, z + S, dn[i]], [X + (i + 1) * S, z + S, dn[i + 1]], [X + (i + 1) * S, z, up[i + 1]]] : null, full = c && c.every(q => q[2] > 0); if (full) { if (from < 0) from = i; continue; } if (from >= 0) { const a = X + from * S, b = X + i * S; yield [[a, z], [a, z + S], [b, z + S], [b, z]]; from = -1; }
+      if (!c || c.every(q => q[2] <= 0)) continue; const r = []; for (let k = 0; k < 4; k++) { const a = c[k], b = c[(k + 1) % 4]; if (a[2] > 0) r.push([a[0], a[1]]); if ((a[2] > 0) !== (b[2] > 0)) { const t = a[2] / (a[2] - b[2]); r.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } if (r.length > 2) yield r; }
+    up = dn; }
 }
 // ---------------------------------------------------------------- plants
 const STEP = 5.6, pick = (k, l) => { let s = 0; for (const [n, p] of l) { s += p; if (k < s) return n; } return l.at(-1)[0]; };
@@ -81,7 +100,7 @@ export function* openTrees(town, blocked = () => false) {
     const x0 = a[0] + dx * s, z0 = a[1] + dz * s, e = hash(x0, z0, 58 + g); if (e > 0.5) continue; const o = (r.w / 2 + 1 + e * 2.6) * g, x = x0 - dz * o, z = z0 + dx * o, u = P.free(x, z) ? P.use(x, z) : ''; if (e > (u === 'g' ? 0.46 : u === 'h' ? 0.3 : u === 's' || u === 'w' ? 0.4 : 0) * (0.35 + hills(x0 / 19, z0 / 19, 59) * 1.3)) continue; const k = hash(z, x, 60) < 0.74 ? 'bui' : hash(x, z, 60) < 0.6 ? 'chuoi' : 'dudu'; if (!ok(x, z, k, 1.5)) continue; put(x, z); yield [x, z, k === 'bui' ? 0.42 + hash(x, z, 3) * 0.5 : ROOM[k][0], 1, k];
   } }
   for (let i = Math.floor(rc[0] / STEP); i * STEP < rc[1]; i++) for (let j = Math.floor(rc[2] / STEP); j * STEP < rc[3]; j++) {
-    const e = hash(i, j, 51); if (e > 0.75) continue; const x = (i + 0.08 + hash(i, j, 52) * 0.84) * STEP, z = (j + 0.08 + hash(j, i, 53) * 0.84) * STEP; if (!P.free(x, z)) continue; const v = P.square(x, z); if (v === 'f' || v === '.' || e > MIX[v][0] * 1.9 + 0.02) continue; const u = P.use(x, z), [much, list] = MIX[u]; if (!much) continue; const d = P.house(x, z), r = P.road(x, z), stand = 0.55 + hills(x / 26, z / 26, 54) * 0.9;      // thick here, open there
+    const e = hash(i, j, 51); if (e > 0.75) continue; const x = (i + 0.08 + hash(i, j, 52) * 0.84) * STEP, z = (j + 0.08 + hash(j, i, 53) * 0.84) * STEP; if (!P.free(x, z)) continue; const v = P.use(x, z) === 'g' ? 'g' : P.square(x, z); if (v === 'f' || v === '.' || e > MIX[v][0] * 1.9 + 0.02) continue; const u = P.use(x, z), [much, list] = MIX[u]; if (!much) continue; const d = P.house(x, z), r = P.road(x, z), stand = 0.55 + hills(x / 26, z / 26, 54) * 0.9;      // thick here, open there
     if (e > much * stand * (u === 'h' ? (d < 11 ? 1.2 : 0) : u === 'g' ? (d < 32 ? 1 : 0.55) * (r < 4 ? 1.25 : 1) : 1)) continue; const own = hash(Math.floor(x / 17), Math.floor(z / 17), 55), k = pick(hash(j, i, 56) < 0.45 ? own : hash(i, j, 57), list), low = k === 'cau' || k === 'dudu' || k === 'chuoi' || k === 'bui'; if (!ok(x, z, k, low ? 1.8 : 3.5)) continue;      // often the neighbours are of one kind: a banana corner, a row of areca
     put(x, z); yield [x, z, ROOM[k][0] + hash(x, z, 3) * ROOM[k][1], 1, k];
   }

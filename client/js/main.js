@@ -19,6 +19,7 @@ import { validatePack } from '../shared/questionSchema.js';
 import { CampusMap } from './map.js';
 import { MiniMap } from './minimap.js';
 import { Region } from './region.js';
+import { watch as watchLanes } from './nt/nosv.js';
 import { renderRich } from './mathtext.js';
 import { FOOD, FOOD_CATS, SET_MEALS, trayKcal, trayPrice, priceOf, sanitizeTray, isHandheld } from './food.js';
 import { ParkedBikes } from './bikes.js';
@@ -1391,7 +1392,7 @@ function loop() {
   boats.update(dt, Date.now() / 1000 % 1e5, player, S.inRoom ? S.players.values() : [], S.me);
   if (traffic.riding && player.ride && traffic.ridePose()?.atEnd) getOutOfCar('🚏 Xe đã đến cuối đường – mời bạn xuống xe.');
   if (Math.floor(elapsed) !== Math.floor(elapsed - dt)) { applyWeather(); if (S.inRoom && (warmT += 1) > 3) lighting.warm(() => gfx.compile(), settings.quality); } lighting.update(dt, gfx.camera.position); viewer.copy(gfx.camera.position); pumpParts();
-  updateNoel(dt); bikes.update(dt); town.update(player.pos, gfx.camera);
+  updateNoel(dt); bikes.update(dt); if (S.inRoom) watchLanes(player, world, toast); town.update(player.pos, gfx.camera);
 
   if (S.inRoom) {
     if (friendRide && (!player.ride || !driverPose(friendRide.id))) getOutOfFriend('🚏 Bạn ấy đã xuống xe nên bạn cũng xuống.');

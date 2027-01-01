@@ -7,6 +7,7 @@ const POINTS = [
   { name: 'Trung Sơn Trầm – phố quanh trường', short: 'Phố Trung Sơn Trầm', lon: 105.488365, lat: 21.109069, heading: 232, camDistance: 40, group: 'Các khu của Sơn Tây' },
   { name: 'Sơn Lộc', lon: 105.492975, lat: 21.111250, heading: 275, camDistance: 40, group: 'Các khu của Sơn Tây' },
   { name: 'Chùa Thông – Cầu Trì', short: 'Phố Chùa Thông – Cầu Trì', lon: 105.504091, lat: 21.128192, heading: 321, camDistance: 18, group: 'Các khu của Sơn Tây' },
+  { name: 'Khu đô thị HUD Sơn Tây', short: 'KĐT HUD Sơn Tây', lon: 105.505406, lat: 21.130375, heading: 300, camDistance: 18, group: 'Các khu của Sơn Tây' },
   { name: 'Bến xe Sơn Tây', lon: 105.509354, lat: 21.130637, heading: 228, camDistance: 18, group: 'Các khu của Sơn Tây' },
   { name: 'Chợ Nghệ', lead: true, lon: 105.505749, lat: 21.137456, heading: 108, camDistance: 30, group: 'Các khu của Sơn Tây' },
   { name: 'Phú Thịnh – Phú Nhi', lon: 105.495127, lat: 21.148653, heading: 45, camDistance: 18, group: 'Các khu của Sơn Tây' },

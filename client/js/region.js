@@ -13,6 +13,7 @@ import { useIndex } from './water.js';
 import { Ring } from './far.js';
 import { runStages, inStage } from './nt/stage.js';
 import { Dike } from './dike.js';
+import { loadNosv } from './nt/nosv.js';
 import { withChots } from './nt/chotplan.js';
 
 const R_BUILD = 340, R_DROP = 500;
@@ -27,7 +28,7 @@ export class Region {
   constructor(world) { this.world = world; this.index = null; this.cells = new Map(); this.tiles = new Map(); this.site = null; this.citCells = new Set(); this.places = []; this.busy = false; this.job = null; this.next = this.hold = 0; this.failed = false; this.far = new Ring(this); world.inRoom = (x, y, z) => inStage(this.cells.values(), x, y, z); world.root.matrixAutoUpdate = false; }
   async init() {
     const dike = this.dike = new Dike(this.world), raised = dike.load(); const r = await fetch('data/region/index.json'); if (!r.ok) throw new Error('Không tải được bản đồ vùng Sơn Tây');
-    const ix = await r.json(); this.tileSet = new Set(ix.tiles); this.C = ix.cell;
+    const ix = await r.json(); this.tileSet = new Set(ix.tiles); this.C = ix.cell; await loadNosv(ix.cell);
     this.site = new Town(this.world, { id: 'sontay', name: 'Sơn Tây', ox: ix.citadel.x, oz: ix.citadel.z, rot: NORTH, radius: 470, citadel: true, ring: ix.citadel.ring || [], patch: (moat) => this.patch(moat) });
     this.places = [...this.site.places.map(p => ({ ...p, group: 'Thành cổ và trung tâm Sơn Tây' })), ...PLACES];
     await raised; this.index = ix; useIndex(ix); this.wards = [];

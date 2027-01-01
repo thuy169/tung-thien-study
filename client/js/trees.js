@@ -106,7 +106,7 @@ export function* readyTrees(ctx) { for (const k of new Set(ctx.trees.map(kindOf)
 const kindOf = (t) => { const x = Math.floor(t[0] / 70), z = Math.floor(t[1] / 70); return DYE[t[4]]?.[0] || t[4] || (t[3] === 2 ? 'lim' : hash(x, z, 9) < 0.16 ? 'muong' : STREET_KINDS[Math.floor(hash(x, z, 8) * STREET_KINDS.length)]); };
 /** Take over all trees that the parts of a map cell have asked for: ctx.trees = [x, z, size, 1 | 2 (dark), kind, height of the foot (then nobody can bump into it)]. */
 export function growTrees(ctx) {
-  const wet = ctx.town.water, lake = !!ctx.town.cfg.rect, T = ctx.trees.filter(t => !wet.some(r => pointInPoly(t[0], t[1], r)) && !(lake && onLake(t[0], t[1]))), n = T.length; ctx.planted = T; ctx.trees = []; if (!n) return;      // no tree stands in the water, nor on the bridge above it
+  const wet = ctx.town.water, lake = !!ctx.town.cfg.rect, T = ctx.trees.filter(t => !wet.some(r => pointInPoly(t[0], t[1], r)) && !(lake && onLake(t[0], t[1])) && !(lake && !t[5] && ctx.town.onWay(t[0], t[1]))), n = T.length; ctx.planted = T; ctx.trees = []; if (!n) return;      // no tree stands in the water, nor on the bridge above it, nor on a carriageway
   const root = ctx.root, W = ctx.world, M = new Float32Array(n * 16), C = new Float32Array(n * 3), kind = [], mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), list = []; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   T.forEach((t, i) => {
     const [x, z] = t, k = kindOf(t);
