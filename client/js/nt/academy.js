@@ -3,7 +3,7 @@
 // It is a guarded compound: the inside is only a backdrop (guessed where no picture shows it), all gates are shut and nobody gets in.
 import { hash, lin } from '../townkit.js';
 import { staff } from './stage.js';
-import { ALONG, GATE1, WALL1, WALL2, COURT1, BACK1, BACK2, BLOCKS1 } from './acadplan.js';
+import { ALONG, GATE1, WALL1, WALL2, COURT1, BACK1, BACK2, BLOCKS1, GROUNDS1, PITCH1, ROWS1 } from './acadplan.js';
 import { face, fieldWall, plainWall, block, bigPalm, accordion, banner, jitter } from './acad-kit.js';
 
 const RED = '#c4211b', GOLD = '#ffe27a', GREEN = '#1f8a4d';
@@ -25,9 +25,10 @@ export default function academy(k) {
   // ---- behind the wall: a belt of trees (every one of them costs: seen from the street they stand one behind the other); two groups of tall royal palms as in the pictures
   const KIND = ['xacu', 'sau', 'xacu', 'phuong', 'sau', 'bang']; for (let s = 170, i = 0; s < 482; s += 10.4, i++) for (const [j, e] of [[0, 23.8], [1, 33]]) { if ((s > 336 && s < 380 && j < 2) || (s < 250 && j === 1)) continue; const [u, v] = ALONG(s + jitter(i, j, 4), e + jitter(j, i, 3)); k.tree(u, v, 1 + hash(i, j, 9) * 0.35, KIND[(i * 3 + j) % 6]); }
   for (let i = 0; i < 34; i++) { const [u, v] = ALONG(166 + i * 2.5 + jitter(i, 7, 2), 22.6 + (i % 4) * 2.5); bigPalm(k, u, v, 10.4 + hash(i, 4) * 3.4); } for (let i = 0; i < 14; i++) { const [u, v] = ALONG(300 + i * 2.9 + jitter(i, 3, 2), 23 + (i % 3) * 3.2); bigPalm(k, u, v, 9.6 + hash(i, 6) * 3); }
-  // trees round the drill ground and along the drives inside
-  for (let i = 0; i < 7; i++) { k.tree(-60 - i * 16, 176, 0.9 + hash(i, 1) * 0.2, 'sau'); if (i < 5) k.tree(-262 + i * 20, 274, 0.7, 'bang'); }
-  k.ground('asphalt', [[-262, 228], [-160, 228], [-160, 237.5], [-262, 237.5]], 0.03, '#e8e8e4'); k.ground('cement', [[-158, 182], [-56, 182], [-56, 226], [-158, 226]], 0.026, '#b9b58c');
+  // the grounds inside as the satellite shows them: concrete yards and drives, the pitch of artificial grass, trees in straight lines
+  for (const [kind, col, u0, u1, v0, v1] of GROUNDS1) k.ground(kind, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], kind === 'asphalt' ? 0.03 : 0.026, col);
+  { const [u0, u1, v0, v1] = PITCH1, m = (u0 + u1) / 2, q = (v0 + v1) / 2, W = '#f2f4ee', line = (a, b, c, d) => k.block('plain', a, b, c, d, 0.03, 0.05, { col: W, sides: 't' }); k.block('plain', u0, u1, v0, v1, 0, 0.034, { col: '#2f7a4c', sides: 't' }); const l = 0.07; for (const u of [u0 + 1.5, u1 - 1.5]) line(u - l, u + l, v0 + 1.5, v1 - 1.5); for (const v of [v0 + 1.5, q, v1 - 1.5]) line(u0 + 1.5, u1 - 1.5, v - l, v + l); for (const [v, s] of [[v0 + 1.5, 1], [v1 - 1.5, -1]]) { line(m - 7, m + 7, v + s * 7 - l, v + s * 7 + l); for (const u of [m - 7, m + 7]) line(u - l, u + l, Math.min(v, v + s * 7), Math.max(v, v + s * 7)); for (const u of [m - 2.5, m + 2.5]) k.block('plain', u - 0.05, u + 0.05, v - 0.05, v + 0.05, 0, 2.1, { col: W }); k.block('plain', m - 2.5, m + 2.5, v - 0.05, v + 0.05, 2.05, 2.15, { col: W }); } }
+  for (const [u, v, du, dv, n, size, kind] of ROWS1) for (let i = 0; i < n; i++) k.tree(u + du * i, v + dv * i, size * (0.92 + hash(i, u, 3) * 0.16), kind);
 }
 
 /** The main gate: the booth in the middle carries, with two thick pillars, a beam with the green board and above it a wide roof whose ends rise like wings. */
