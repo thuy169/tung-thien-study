@@ -156,7 +156,7 @@ function whoHas(shop, name) {
 
 /** ctx: shopCtx() of main.js, with goods() and addGoods(names). */
 export function openStreetShop(shop, ctx) {
-  const [sign, color] = SIGNS[shop.trade], { list, missing } = stockOf(shop), extra = EXTRA[shop.trade], sel = new Set();
+  const [trade, color] = SIGNS[shop.trade], sign = shop.name || trade, { list, missing } = stockOf(shop), extra = EXTRA[shop.trade], sel = new Set();
   const el = modal('streetShopModal', `CỬA HÀNG TRÊN PHỐ · 💰 Ví: ${vnd(ctx.money())}`, sign, 'shop-modal'), body = el.querySelector('.act-body');
   body.className = 'act-body shop-body'; body.style.setProperty('--shop', color);
   const close = () => { el.classList.add('hidden'); ctx.onClose?.(); }, bag = ctx.goods();

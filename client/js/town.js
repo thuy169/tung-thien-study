@@ -310,8 +310,8 @@ export class Town {
   }
   /** A house with a sign is a shop you can use: a place to press E every few metres along its front. */
   shopDoor(h, trade, L, V) {
-    const n = Math.max(1, Math.round(L / 3.5)), name = SIGNS[trade][0];
-    if (!h.shop) { const m = this.T([V(0.5, 0)[0], V(0.5, 0)[2]]); h.shop = { trade, x: m[0], z: m[1] }; OPEN_SHOPS.add(h.shop); }
+    const n = Math.max(1, Math.round(L / 3.5)), real = h.a?.nm?.find(Boolean)?.split('|')[0], name = real || SIGNS[trade][0];
+    if (!h.shop) { const m = this.T([V(0.5, 0)[0], V(0.5, 0)[2]]); h.shop = { trade, x: m[0], z: m[1], name: real }; OPEN_SHOPS.add(h.shop); }
     for (let k = 0; k < n; k++) { const v = V((k + 0.5) / n, 0, 0.7), w = this.T([v[0], v[2]]), it = { type: 'street', shop: h.shop, pos: new THREE.Vector3(w[0], 0, w[1]), label: 'Vào cửa hàng: ' + name }; this.world.addInteract(it); this.acts.push(it); }
   }
   /** Can the spot be within pad metres of this street at all? (quick test with the box round it) */

@@ -200,6 +200,15 @@ export function signAtlas(list = SIGNS) {
     });
   });
 }
+/** Boards with the real name of a shop (a.nm of a house: one name for every board, 0 = only the trade; "NAME|small line" = two lines): letters only, drawn the same way as signAtlas(), one picture for every piece of the map. */
+export const nameRows = (n) => Math.max(4, Math.ceil(n / 2));
+export function nameUV(i, n) { const R = nameRows(n), c = i % 2, r = Math.floor(i / 2), e = 0.128 / R; return [c / 2 + 0.004, 1 - (r + 1) / R + e, (c + 1) / 2 - 0.004, 1 - r / R - e]; }
+export function nameAtlas(list) {
+  return canvasTex(1024, 64 * nameRows(list.length), (g) => list.forEach((s, i) => {
+    const x = (i % 2) * 512, y = Math.floor(i / 2) * 64, [a, b] = s.split('|'), put = (t, px, at, wt) => { do { g.font = `${wt} ${px}px "Segoe UI", Arial, sans-serif`; px -= 1; } while (g.measureText(t).width > 484 && px > 15); g.fillText(t, x + 256, y + at); };
+    g.globalAlpha = 0.5; g.fillStyle = '#fff'; g.fillRect(x, y, 512, 64); g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'; if (b) { put(a, 30, 27, 800); put(b, 16, 47, 700); } else put(a, 46, 36, 800);
+  }));
+}
 /** Vertex colour of a board with its own two colours (linear): the ground and, in 16 steps, the letters, packed into one number each. */
 export const ink = (bg, fg) => [0, 1, 2].map(i => 2 + 2 * Math.round(Math.sqrt(Math.min(1, fg[i])) * 15) + 0.01 + Math.min(1, bg[i]) * 0.97);
 /** The material of the boards learns to read ink(); boards of an ordinary vertex colour stay exactly as painted. */

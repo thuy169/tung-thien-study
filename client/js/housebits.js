@@ -5,7 +5,7 @@
 // (hash of the position), so that all players see the same street.
 import * as THREE from 'three';
 import { pointInPoly } from './kit.js';
-import { hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, INSIDE, SIGNS, COMMON_SIGNS, signUV, canvasTex, MANYSHADE, STOCK, ink, signLetters } from './townkit.js';
+import { hash, lerp2, polyArea, centroid, lin, tileUV, FRONT, INSIDE, SIGNS, COMMON_SIGNS, signUV, canvasTex, MANYSHADE, STOCK, ink, signLetters, nameUV, nameAtlas } from './townkit.js';
 import { rowRings, unpackRow } from './rows.js';
 import { BAY, WIDE, STRIP, SMALL, HANG, BIT, wideUV, stripUV, paintBits } from './housetiles.js';
 
@@ -74,11 +74,11 @@ class Quads {
     const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = receive; m.matrixAutoUpdate = false; m.updateMatrix(); return m;
   }
 }
-export const F = new Quads(20000), B = new Quads(4000), S = new Quads(600);      // walls and everything solid · things with holes in them · sign boards
+export const F = new Quads(20000), B = new Quads(4000), S = new Quads(600), N = new Quads(200);      // walls and everything solid · things with holes in them · sign boards · boards with the real name of a shop
 /** Empty collectors: a new cell begins. */
-export const clean = () => { F.n = B.n = S.n = 0; };
+export const clean = () => { F.n = B.n = S.n = N.n = 0; };
 /** Small things made (near) while a cell is only half built (Town.steps): what lies in the collectors is put aside for them. */
-const aside = (make) => { const had = [F, B, S].map(q => q.n && [q.n, q.P.slice(0, q.n * 12), q.N.slice(0, q.n * 16), q.U.slice(0, q.n * 8), q.C.slice(0, q.n * 12)]); clean(); const out = make(); [F, B, S].forEach((q, i) => { const h = had[i]; q.n = 0; if (!h) return; q.P.set(h[1]); q.N.set(h[2]); q.U.set(h[3]); q.C.set(h[4]); q.n = h[0]; }); return out; };
+const aside = (make) => { const had = [F, B, S, N].map(q => q.n && [q.n, q.P.slice(0, q.n * 12), q.N.slice(0, q.n * 16), q.U.slice(0, q.n * 8), q.C.slice(0, q.n * 12)]); clean(); const out = make(); [F, B, S, N].forEach((q, i) => { const h = had[i]; q.n = 0; if (!h) return; q.P.set(h[1]); q.N.set(h[2]); q.U.set(h[3]); q.C.set(h[4]); q.n = h[0]; }); return out; };
 
 /** A group that is only built when it is switched on (region.js does that by distance) and thrown away when it is switched off. */
 const PICTURES = typeof WebGL2RenderingContext === 'undefined' && typeof WebGLRenderingContext === 'undefined';      // no browser: a test picture is being made, show everything
@@ -280,11 +280,12 @@ function arch(W, x0, x1, y0, y1, col, c) {
   }
 }
 const HOMEGOODS = /THẢM|RÈM|NỘI THẤT|CHĂN|GẠCH|VẢI|GỖ|TRANH/;      // trades whose very large boards show pictures of what they sell
+const TRADES = S, tradeUV = signUV;
 /** All boards of a surveyed house whose own colours, place or number the survey gives: [trade, height | 'full' (hides the second storey) | 'v' / 'vl' (upright, standing out at the right / left end), ground, letters, lower edge in metres, from, to (0 … 1 of the front)]. */
 function boards(s, W, kT) {
   const a = s.a, L = W.L, y1 = s.ys[1], eaves = s.rk && s.lv === 1, over = eaves ? 0.52 : s.out ? s.out + 0.06 : 0.03, list = [[a.s, a.bk || a.b || 0.8, a.bc, a.fc, ...(a.bx || [])], ...(a.sg || [])];
-  for (const [n, k, bc, fc, y, u0 = 0.02, u1 = 0.98] of list) {
-    if (!(n >= 0)) continue; const bg = lin(bc || SIGNS[n][1]), fg = lin(fc || SIGNS[n][2]), c = ink(bg, fg), x0 = L * u0, x1 = L * u1, w = x1 - x0, up = k === 'v' || k === 'vl';
+  for (const [j, [n, k, bc, fc, y, u0 = 0.02, u1 = 0.98]] of list.entries()) {
+    if (!(n >= 0)) continue; const own = a.nm?.[j] && s.names?.get(a.nm[j]), S = own ? N : TRADES, signUV = own ? () => [...own] : tradeUV, bg = lin(bc || SIGNS[n][1]), fg = lin(fc || SIGNS[n][2]), c = ink(bg, fg), x0 = L * u0, x1 = L * u1, w = x1 - x0, up = k === 'v' || k === 'vl';
     if (k === 'top') { const H = Math.min(1.6, w * 0.24), y0 = y ?? s.top + 0.15; S.face(W, x0, x1, y0, y0 + H, -0.2, signUV(n), [c[0] + 64, c[1], c[2]]); for (const e of [0.12, 0.8]) F.box(W, x0, x1, y0 + H * e, y0 + H * e + 0.04, -0.3, -0.26, FLAT, STEEL, STEEL, 41); for (let j = 0, m = Math.max(1, Math.round(w / 2)); j <= m; j++) { const e = x0 + (w - 0.05) * j / m; F.box(W, e, e + 0.05, s.H, y0 + H * 0.84, -0.32, -0.27, FLAT, STEEL, STEEL, 39); } continue; }
     if (up) {      // upright: the word runs down both sides
       const y0 = y ?? y1 + 0.25, h = Math.min(3.1, Math.max(1.6, s.top + 0.7 - y0)), x = k === 'v' ? L - 0.24 : 0.1, o0 = Math.max(0.14, s.out ? s.out + 0.04 : 0), o1 = o0 + 0.62, t = signUV(n), turn = [[t[2], t[1]], [t[2], t[3]], [t[0], t[3]], [t[0], t[1]]];
@@ -375,7 +376,7 @@ function front(ctx, h, s, W, f, kT, main, i, hi) {
     if (hash(s.c[0], s.c[1], 12) < 0.36) { const e = V(0.5, 0, 1.8), tight = town.onRoad(e[0], e[2]), m = 1 + Math.floor(hash(hi, i, 13) * (tight ? Math.min(2, L / 2.4) : Math.min(3, L / 1.5))); for (let j = 0; j < m; j++) { const v = tight ? V(j ? 0.76 : 0.24, 0, 0.62) : V((j + 1) / (m + 1), 0, 1.35 + ov * 0.2); if (town.inB(v[0], v[2]) && !town.onRoad(v[0], v[2])) ctx.bikes.push([v[0], v[2], tight ? Math.atan2(-W.dz, W.dx) + (hash(hi, j) < 0.5 ? 0 : Math.PI) : Math.atan2(-W.nz, W.nx) + (hash(hi, j) - 0.5) * 0.5 + 0.25, hash(hi, j, 3)]); } }      // in a narrow lane they stand along the wall; beyond the edge of this piece nobody knows where the streets are
     town.shopDoor(h, STOCK[si] ?? si, L, V);
     const over = kT > 1 && door1 ? (a ? 0.95 : main ? s.bd : 0.8) + 0.05 : ov, ya = y1 - 0.62 + (ov && !a ? -0.1 : 0);
-    if (a && (a.fc || a.bk || a.sg || a.bx || s.out && s.out !== 0.95 || s.rk && s.lv === 1)) boards(s, W, kT); else if (a?.b || s.big) {      // a big board covering part of the storey above
+    if (a && (a.nm || a.fc || a.bk || a.sg || a.bx || s.out && s.out !== 0.95 || s.rk && s.lv === 1)) boards(s, W, kT); else if (a?.b || s.big) {      // a big board covering part of the storey above
       const top = Math.min(s.top + 0.6, ya + (a?.b || s.big)), c = lin(a?.bc || SIGNS[si][1]), g = a ? undefined : HANGS[si], sq = g === undefined ? 0 : Math.min(top - ya - 0.24, L * 0.24), sh = Math.min((top - ya) * 0.62, (L * 0.9 - sq) * 0.19), ym = (ya + top) / 2, o = a ? Math.max(1.02, over + 0.05) : ov + 0.2; F.box(W, L * 0.02, L * 0.98, ya, top, a ? 0 : ov, o, FLAT, c, CEMENT); if (sq) F.face(W, L * 0.05, L * 0.05 + sq, ym - sq / 2, ym + sq / 2, o + 0.06, SMALL['hang' + g], WHITE); S.face(W, L * 0.05 + sq, L * 0.95, ym - sh / 2, ym + sh / 2, o + 0.06, signUV(si), WHITE); if (!a) for (const y of [ya + 0.06, top - 0.12]) F.face(W, L * 0.05, L * 0.95, y, y + 0.05, o + 0.05, FLAT, mix(c, WHITE, 0.55));      // (less than 5 cm off the board they would flicker far away)
     } else { const o = over + 0.17, d = o - 0.14, sh = a ? 0.8 : 0.68 + s.K(63) * 0.3; S.face(W, L * 0.03, L * 0.97, ya, ya + sh, o, signUV(si), WHITE); F.box(W, L * 0.03, L * 0.97, ya, ya + sh, over ? d : 0, o, FLAT, mul(lin(SIGNS[si][1]), 0.6), CEMENT, 30); if (over) F.back(W, L * 0.03, L * 0.97, ya, ya + sh, d, FLAT, STEEL); }
   }
@@ -577,8 +578,9 @@ export function parkBikes(town, ctx, geo) {
 export function buildTownHouses(town, ctx) { aside(() => { for (const _ of townHouses(town, ctx)); }); }
 export function* townHouses(town, ctx) {
   const { root, SH } = ctx; signLetters(SH.signs); const wide = town.roads.filter(r => r.k === 'r' && (r.w >= 7 || r.o)), wideStreet = (x, z) => wide.some(r => r.p.some((a, i) => { const b = r.p[i + 1]; if (!b) return false; const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r.w / 2 + 16; }));
-  for (const h of town.houses) if (!h.vil) { h.q = plan(town, h, wideStreet); h.on = 1; yield; }
+  const all = new Set(); for (const h of town.houses) if (!h.vil) for (const n of h.a?.nm || []) if (n) all.add(n); const names = [...all], where = names.length ? new Map(names.map((n, i) => [n, nameUV(i, names.length)])) : null;
+  for (const h of town.houses) if (!h.vil) { h.q = plan(town, h, wideStreet); h.q.names = where; h.on = 1; yield; }
   const list = []; town.houses.forEach((h, hi) => { if (h.q) list.push([h, hi]); }); for (const [h, hi] of list) { house(ctx, h, hi); yield; }
-  for (const make of [() => F.mesh(SH.front), () => S.mesh(SH.signs, { cast: false }), () => B.mesh(skins().bits, { cast: false })]) { const m = make(); if (m) root.add(m); yield; }
+  for (const make of [() => F.mesh(SH.front), () => S.mesh(SH.signs, { cast: false }), () => { if (!N.n) return null; const m = new THREE.MeshStandardMaterial({ map: nameAtlas(names), roughness: 0.6, vertexColors: true, name: 'townNames' }); signLetters(m); town.own.push(m); return N.mesh(m, { cast: false }); }, () => B.mesh(skins().bits, { cast: false })]) { const m = make(); if (m) root.add(m); yield; }
   blocks(town, root, town.houses.filter(h => h.q && !h.q.pub && !h.q.church && !h.q.old && /[23]/.test(h.f)), (h) => h.q.c, 75, 60, (l) => aside(() => { for (const h of l) bits(h); return [F.mesh(SH.front), B.mesh(skins().bits, { cast: false })]; }));
 }
