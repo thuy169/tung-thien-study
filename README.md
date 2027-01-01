@@ -81,6 +81,10 @@ node tools/dike.mjs client/data/region
 node tools/real-houses.mjs data/osm client/data/region <các tệp đường viền nhà>
 node tools/road-looks.mjs client/data/region
 node tools/fit-roads.mjs client/data/region
+node tools/dung-tay.mjs client/data/region
+node tools/sua-ban-do.mjs client/data/region
+node tools/nosv.mjs client/data/region <thư mục sua-ban-do> --ghi
+node tools/sua-cau-truc.mjs client/data/region
 ```
 
 `fix-roads`, `dike`, `road-looks` và `fit-roads` chỉ cần thư mục `client/data/region/`, chạy nhiều lần vẫn ra một kết quả. **Cứ thêm phố, nhà hay dãy nhà vào dữ liệu thì chạy lại các bước từ `fix-roads` trở đi**, theo đúng thứ tự:
@@ -89,6 +93,9 @@ node tools/fit-roads.mjs client/data/region
 - `tools/dike.mjs`: đắp đê sông Hồng từ Phú Thịnh tới phố Lê Lợi, kèm dốc cho từng phố lên đê; ghi mặt cắt vào `client/data/dike.json`. Nhà tự điền và tường rào nằm trong thân đê được bỏ đi, nhà có trên bản đồ thì mái đê thu hẹp để tránh.
 
 - `tools/real-houses.mjs`: bỏ mọi nhà tự điền, đặt nhà vào đúng chỗ có mái nhà trên đường viền Google Open Buildings; số tầng, màu, cửa là đoán.
+- `tools/dung-tay.mjs`: những chỗ dựng tay theo `sua-ban-do/PROMPT.md` (mỗi phần một tệp trong `tools/dung/`). Bước này thêm đồ vào dữ liệu, nên chỉ chạy một lần trên dữ liệu vừa ra khỏi `fit-roads`.
+- `tools/sua-cau-truc.mjs`: chạy sau cùng. Tách nhà chồng nhau, dời bờ ao khỏi nhà, thêm cột cho biển và mái lơ lửng, bỏ vật mọc trong nhà, cắt dây xuyên nhà. Kiểm tra bằng `tools/quet-cau-truc.mjs`, lập bảng bằng `tools/bang-loi.mjs`.
+- `tools/sua-ban-do.mjs`: Dời cột, đèn, cây, vật ra khỏi lòng đường, cắt tường, bỏ nhà chồng nhau, vuốt chỗ đổi bề rộng; ghi mọi thay đổi vào `tools/kiem/ds-sua.json`. Kiểm tra lại bằng `tools/kiem/kiem-tra.mjs`.
 - `tools/fit-roads.mjs`: bề rộng đường đo ở một chỗ được dùng cho cả phố; đoạn nào nhà đứng sát hơn thì đường thu lại, nhà đoán còn chạm đường, nước hay nhà khác thì thu nhỏ hoặc bỏ.
 
 Nếu chỉ sửa một khu: tạo lại vào thư mục khác rồi chạy `node tools/keep-rows.mjs <bản cũ> <bản mới> <nơi ghi>` để các dãy nhà ở nơi khác giữ nguyên.
