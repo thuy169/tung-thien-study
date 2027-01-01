@@ -95,6 +95,9 @@ export class Graphics {
     } catch (e) { console.warn('programs', e); }
   }
 
+  /** The near plane: three times as far off in the open gives the depth buffer three times the precision in the distance. */
+  reach(open) { const n = open ? 0.15 : 0.05; if (this.camera.near !== n) { this.camera.near = n; this.camera.updateProjectionMatrix(); } }
+
   render() {
     const r = this.renderer, every = QUALITY[this.quality].shadowEvery || 1, s = this.sum; r.info.reset();
     r.shadowMap.autoUpdate = every === 1; if (every > 1 && ++this.frame % every === 0) r.shadowMap.needsUpdate = true;      // a shadow one frame late is not seen, but drawing it costs as much as the picture

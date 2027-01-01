@@ -1493,6 +1493,7 @@ function loop() {
   if (S.inRoom) refCam?.update();
   horizon?.update(gfx.camera.position);
   lighting.beams.update(dt, gfx.camera, { own: S.inRoom && player.bike && !player.ride ? localAvatar : null, others: S.inRoom ? [...S.players.values()].map(p => p.avatar) : [], traffic, jtraffic, police });
+  gfx.reach(roomy(gfx.camera.position));
   gfx.render();
   fpsFrames++; fpsTime += dt;
   if (fpsTime > 0.5) { if (settings.showFps || stats) $('fps').textContent = `${Math.round(fpsFrames / fpsTime)} FPS · ${QUALITY[settings.quality].label}` + (stats ? statsText() : ''); fpsFrames = 0; fpsTime = 0; }
@@ -1503,6 +1504,8 @@ function statsText() {
   const p = player.pos, [lon, lat] = worldToLonLat(p.x, p.z), h = horizon?.height(p.x, p.z);
   return ` · ${gfx.stat.calls} lệnh vẽ · ${(gfx.stat.tris / 1e6).toFixed(2)} tr. tam giác · ${gfx.renderer.info.memory.geometries} khối, ${gfx.renderer.info.memory.textures} ảnh · ${town.cells.size} + ${town.far.cells.size} ô · ${lat.toFixed(6)}, ${lon.toFixed(6)} · hướng ${Math.round(yawToHeading(player.yaw))}°${h === null || h === undefined ? '' : ` · cao ${h} m`}`;
 }
+/** Nothing within half a metre of the eye: then the picture may begin 15 cm in front of it, and far layers of road and roof no longer flicker. In a room, close to a wall or in a boat seen through the rower's eyes it begins at 5 cm as before, so that no wall is cut open. */
+function roomy(c) { return !(player && ((!player.thirdPerson && player.ride) || !world?.coll || world.coll.pointBlocked(c.x, c.y, c.z, 0.5) || world.indoor(c.x, c.y - 1.5, c.z))); }
 // Debug handle (handy in devtools): window.TTS
 window.TTS = { S, get fuel() { return fuel; }, get settings() { return settings; }, get town() { return town; },get noel() { return noel; }, get weather() { return weather; }, travel: (p) => travel(p), get bikes() { return bikes; }, get park() { return park; }, get crash() { return crash; }, get traffic() { return traffic; }, get jtraffic() { return jtraffic; }, drive: (id) => driveOwn(id), get police() { return police; }, get jobs() { return jobs; }, get badminton() { return badminton; }, fine: () => fine(), get money() { return settings.money; }, giveFood: (i) => giveFood(sanitizeTray(i)), act(it) { currentInteract = it; interact(); }, dropBall: () => dropBall(), get localAvatar() { return localAvatar; }, get world() { return world; }, get player() { return player; }, get gfx() { return gfx; }, get lighting() { return lighting; } };
 

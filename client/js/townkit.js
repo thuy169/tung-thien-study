@@ -12,6 +12,11 @@ const _c = new THREE.Color(), LIN = new Map();      // LIN: colours worked out b
 /** '#rrggbb' → linear factors for the vertex colours; [r, g, b] passes through (values above 1 make a skin lighter than it is). */
 export const lin = (hex) => { if (Array.isArray(hex)) return hex; let v = LIN.get(hex); if (!v) { _c.set(hex); LIN.set(hex, v = [_c.r, _c.g, _c.b]); } return [v[0], v[1], v[2]]; };
 
+/** Flat areas that may overlap: a number 0 … n-1 for each of them, so that two that touch hardly ever have the same one (drawn a millimetre apart they do not flicker). pad: how far they reach beyond the outline. */
+export function shelvesOf(rings, n, pad = 0) {
+  const G = new Map(), out = []; for (const r of rings) { const X = r.map(p => p[0]), Z = r.map(p => p[1]), b = [Math.min(...X) - pad, Math.max(...X) + pad, Math.min(...Z) - pad, Math.max(...Z) + pad], used = new Array(n).fill(0), seen = new Set(), i = out.length, K = []; for (let x = Math.floor(b[0] / 20); x <= Math.floor(b[1] / 20); x++) for (let z = Math.floor(b[2] / 20); z <= Math.floor(b[3] / 20); z++) { const k = x + ',' + z; K.push(k); for (const e of G.get(k) || []) if (!seen.has(e)) { seen.add(e); if (e.b[0] < b[1] && e.b[1] > b[0] && e.b[2] < b[3] && e.b[3] > b[2]) used[out[e.i]]++; } } out.push(used.indexOf(Math.min(...used))); const e = { b, i }; for (const k of K) G.has(k) ? G.get(k).push(e) : G.set(k, [e]); }
+  return out;
+}
 export class Mesher {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; }
   get count() { return this.p.length / 9; }

@@ -219,7 +219,7 @@ function railEnd(W, s, o0, o1, y0, y1, k, c) { if (k === 'wall') return F.box(W,
 function balcony(s, W, s0, s1, y, o, d) {
   const c = mul(s.trim, 0.96), e = o + d; F.face(W, s0, s1, y - 0.16, y + 0.03, e, FLAT, mul(c, 0.78), c); F.left(W, s0, o, e, y - 0.16, y + 0.03, FLAT, c); F.right(W, s1, o, e, y - 0.16, y + 0.03, FLAT, c); F.up(W, s0, s1, o, e, y + 0.03, FLAT, DECK); F.down(W, s0, s1, o, e, y - 0.16, FLAT, mul(s.col, 0.62));
   const k = s.cage ? 'grid' : s.rail, h = s.cage ? 2.75 : 0.98; rail(W, s0 + 0.03, s1 - 0.03, y, y + h, e - 0.05, k, s.iron); railEnd(W, s0 + 0.04, o, e - 0.05, y, y + h, k, s.iron); railEnd(W, s1 - 0.04, o, e - 0.05, y, y + h, k, s.iron);
-  if (s.cage) { F.up(W, s0, s1, o, e, y + 2.78, FLAT, s.sheet); F.down(W, s0, s1, o, e, y + 2.76, FLAT, STEEL); }
+  if (s.cage) { F.up(W, s0, s1, o, e, y + 2.8, FLAT, s.sheet); F.down(W, s0, s1, o, e, y + 2.77, FLAT, STEEL); }
 }
 /** The same with a bowed front: half an oval from s0 to s1, d metres deep. */
 function bowed(s, W, s0, s1, y, d) {
@@ -266,7 +266,7 @@ function newUpper(s, W, k, u, kT) {
   for (let j = 0; j < n; j++) F.face(W, j * w, j * w + w, ya, yb, 0, w < 2.7 ? tileUV(u === NU.french ? FRONT.balconyDoor : FRONT.glass) : wideUV(UPIC[u]), u === NU.panel ? uc || col : col, u === NU.panel ? uc || col : col);
   if (u === NU.panel || u === NU.brick) { if (u === NU.panel) F.box(W, 0, L, ya - 0.06, ya + 0.04, 0, 0.05, FLAT, mul(uc || col, 0.6), mul(uc || col, 0.8), 25); return; } if (u === NU.old) return;
   // cornices of two steps, pilasters, balconies
-  F.box(W, 0, L, ya - 0.14, ya + 0.06, 0, 0.16, FLAT, trim, trim, 31); F.box(W, 0, L, ya + 0.06, ya + 0.13, 0, 0.1, FLAT, mul(trim, 0.94), trim, 9); if (last) { F.box(W, 0, L, yb - 0.34, yb - 0.24, 0, 0.09, FLAT, trim, trim, 25); F.box(W, 0, L, yb - 0.1, yb + 0.06, 0, 0.2, FLAT, trim, trim, 31); }
+  F.box(W, 0, L, ya - 0.14, ya + 0.06, 0, 0.16, FLAT, trim, trim, 31); F.box(W, 0, L, ya + 0.06, ya + 0.13, 0, 0.1, FLAT, mul(trim, 0.94), trim, 9); if (last) { F.box(W, 0, L, yb - 0.34, yb - 0.24, 0, 0.09, FLAT, trim, trim, 25); F.box(W, 0, L, yb - 0.1, yb + 0.055, 0, 0.212, FLAT, trim, trim, 31); }
   for (let j = 0; j <= n; j++) { const x = Math.max(0, Math.min(L - 0.26, j * w - 0.13)); F.box(W, x, x + 0.26, ya + 0.12, yb - 0.24, 0, 0.09, FLAT, mul(trim, 0.98), trim, 7); }
   if (u === NU.neo) for (let j = 0; j < n; j++) { const m = j * w + w / 2, h = Math.min(1.25, w * 0.33); shelf(s, W, m - h, m + h, ya, 0.58, trim); const [k, c] = s.rk0 ? [s.rail, s.iron] : ['art', [0.022, 0.022, 0.024]]; rail(W, m - h + 0.02, m + h - 0.02, ya + 0.04, ya + 0.96, 0.55, k, c); railEnd(W, m - h + 0.03, 0, 0.55, ya + 0.04, ya + 0.96, k, c); railEnd(W, m + h - 0.03, 0, 0.55, ya + 0.04, ya + 0.96, k, c); }
   else { const c = mul(trim, 0.95), [q, e] = s.rk0 ? [s.rail, s.iron] : ['posts', c]; shelf(s, W, 0.05, L - 0.05, ya, 0.92, trim); rail(W, 0.08, L - 0.08, ya + 0.04, ya + 0.94, 0.87, q, e); railEnd(W, 0.09, 0, 0.87, ya + 0.04, ya + 0.94, q, e); railEnd(W, L - 0.09, 0, 0.87, ya + 0.04, ya + 0.94, q, e); for (let j = 0; j <= n; j++) { const x = Math.max(0.05, Math.min(L - 0.29, j * w - 0.12)); F.box(W, x, x + 0.24, ya + 0.02, ya + 1.04, 0.76, 0.96, FLAT, c, trim, 47); } }
@@ -301,7 +301,7 @@ function boards(s, W, kT) {
 }
 /** A porch of corrugated sheet that reaches out over the pavement and stands on thin posts there. p = [colour, how far]. */
 function porch(ctx, s, W, p) {
-  const { town } = ctx, L = W.L, col = lin(p[0]), y = s.ys[1] - (s.lv === 1 && s.rk ? 0.45 : 0.5), free = (d) => [0.1, 0.5, 0.9].every(t => { const q = at(W, L * t, d); return !town.onRoad(q[0], q[1], 0.25); }); let D = p[1] || 2.6; while (D > 1.2 && !free(D)) D -= 0.3;
+  const { town } = ctx, L = W.L, col = lin(p[0]), y = s.ys[1] - (s.lv === 1 && s.rk ? 0.45 : 0.5), free = (d) => [0.1, 0.5, 0.9].every(t => { const q = at(W, L * t, d); return !town.onRoad(q[0], q[1], 0.25) && !(d > 0.4 && town.insideHouse(...at(W, L * t, d - 0.13))); }); let D = p[1] || 2.6; while (D > 1.2 && !free(D)) D -= 0.3;
   const yo = y - 0.24 - D * 0.1, x0 = -0.05, x1 = L + 0.05, n = Math.max(1, Math.ceil(L / 3.6)), t = stripUV(STRIP.sheet, 1, 1 + Math.min(12.5, L)); F.slope(W, x0, x1, 0, y, D, yo, t, col); F.slope(W, x0, x1, 0, y - 0.03, D, yo - 0.03, FLAT, mul(col, 0.4), true); F.face(W, x0, x1, yo - 0.13, yo + 0.01, D, FLAT, mul(col, 0.72)); F.back(W, x0, x1, yo - 0.13, yo, D - 0.02, FLAT, mul(col, 0.4));
   F.box(W, x0, x1, yo - 0.1, yo - 0.03, D - 0.2, D - 0.13, FLAT, STEEL, STEEL, 49); for (let i = 0; i <= n; i++) { const x = Math.max(0.05, Math.min(L - 0.12, L * i / n)); F.box(W, x, x + 0.07, 0, yo - 0.03, D - 0.2, D - 0.13, FLAT, STEEL, STEEL, 39); const q = at(W, x + 0.035, D - 0.165); ctx.coll.post(q[0], q[1], 0.06, 2.4); F.slope(W, x, x + 0.05, 0.02, y - 0.06, D - 0.1, yo - 0.05, FLAT, mul(STEEL, 0.7), true); }
 }
@@ -401,6 +401,7 @@ function solar(x, z, y) {
 }
 /** Corrugated sheet on posts over a rectangle of the roof: a, b, c, d = corners front left, front right, back right, back left. posts: how far inside the edges they stand (sides, front, back); ok: is there a roof under this spot? */
 function cover(P, y, hf, hb, col, posts = [0.12, 0.35, 0.35], ok) {
+  hf += hash(P[0][0], P[0][1], 61) * 0.06; hb += hash(P[0][0], P[0][1], 61) * 0.06;      // never in one plane with the neighbour's
   const [a, b, c, d] = P, L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = stripUV(STRIP.sheet, 1, 1 + Math.min(12.5, L)), A = [a[0], y + hf, a[1]], Bq = [b[0], y + hf, b[1]], C = [c[0], y + hb, c[1]], D = [d[0], y + hb, d[1]]; F.quad(A, Bq, C, D, t, col); F.quad(Bq, A, D, C, FLAT, mul(col, 0.38));
   for (const [p, q] of [[A, Bq], [Bq, C], [C, D], [D, A]]) F.quad([p[0], p[1] - 0.14, p[2]], [q[0], q[1] - 0.14, q[2]], q, p, FLAT, mul(col, 0.7));
   if (!posts) return; const m = centroid(P), V = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1, N = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => { const u = i ? 1 - posts[0] / L : posts[0] / L, v = j ? 1 - posts[2] / V : posts[1] / V; let p = lerp2(lerp2(a, b, u), lerp2(d, c, u), v); for (let k = 0; ok && k < 7 && !ok(p); k++) p = lerp2(p, m, 0.15); return [p, hf + (hb - hf) * v - 0.03]; });
@@ -430,7 +431,7 @@ function house(ctx, h, hi) {
     }
     side(s, WB, 0, WB.L, 0, s.sb ? s.ys[s.m] + 0.5 : s.top, s.K(69) < 0.75);
     if (s.sb) {      // the lower part behind: a sheet roof leaning on the high part, or a small flat roof
-      const y = s.ys[s.m], W = wall(Q(0, s.sb), Q(1, s.sb)); side(s, W, 0, W.L, y, s.top, true); if (par) rim(W, 0, W.L, H, par, s.side, CEMENT); if (s.K(70) < 0.6) cover([Q(0, s.sb), Q(1, s.sb), Q(1, s.D + 0.3), Q(0, s.D + 0.3)], y, 1.0, 0.52, s.sheet, false); else { deck([Q(0, s.sb), Q(1, s.sb), Q(1, 1e3), Q(0, 1e3)], y, deckUV, DECK); rim(WB, 0, WB.L, y, 0.5, s.side, CEMENT); }
+      const y = s.ys[s.m], W = wall(Q(0, s.sb), Q(1, s.sb)); side(s, W, 0, W.L, y, s.top, true); if (par) rim(W, 0, W.L, H, par, s.side, CEMENT); if (s.K(70) < 0.6) cover([Q(0.006, s.sb + 0.02), Q(0.994, s.sb + 0.02), at(WB, 0.03, 0.3), at(WB, WB.L - 0.03, 0.3)], y, 1.0, 0.52, s.sheet, false); else { deck([Q(0, s.sb), Q(1, s.sb), Q(1, 1e3), Q(0, 1e3)], y, deckUV, DECK); rim(WB, 0, WB.L, y, 0.5, s.side, CEMENT); }
     } else if (par) rim(WB, 0, WB.L, H, par, s.side, CEMENT);
     if (s.roof !== 'flat') return pitched(ctx, h, s);
     const t0 = s.sa || 0, t1 = s.sb || 1e3, e = s.sb || D, room = e - t0; deck([Q(0, t0), Q(1, t0), Q(1, t1), Q(0, t1)], H, deckUV, deckC);
@@ -445,7 +446,7 @@ function house(ctx, h, hi) {
   // ---- any other outline
   for (let i = 0; i < n; i++) {
     const p = r[i], q = r[(i + 1) % n], W = wall(p, q); if (W.L < 0.3) continue; const f = s.old && +h.f[i] === 2 ? 3 : +h.f[i] || 0; ctx.coll.seg(p, q, 0.3, 0, H + 1);
-    if (s.pub || s.church || s.old) { hall(s, W, f, i, hi); if (par) { F.face(W, 0, W.L, H, H + par, 0, tileUV(FRONT.blank), s.col); rim(W, 0, W.L, H, par, s.col, TRIM); } continue; }
+    if (s.pub || s.church || s.old) { hall(s, W, f, i, hi); if (par) { if (f) F.face(W, 0, W.L, H, H + par, 0, tileUV(FRONT.blank), s.col); rim(W, 0, W.L, H, par, s.col, TRIM); } continue; }
     if (f >= 2) front(ctx, h, s, W, f, lv, i === s.i0, i, hi); else { const y0 = f ? 0 : beside(W); if (s.top > y0 + 0.05) side(s, W, 0, W.L, y0, s.top, s.fw >= 0 ? s.fw > 0 : h.o ? f === 1 : f === 1 ? s.K(80 + i) < 0.85 : !y0 && s.K(80 + i) < 0.85); if (par) rim(W, 0, W.L, H, par, s.side, CEMENT); }
   }
   if (s.church) return town.churchRoof(ctx, h, H, s.col); if (s.roof !== 'flat') return pitched(ctx, h, s);
@@ -498,8 +499,8 @@ function shaped(ctx, h, s) {
 /** A point on the wall a → b (seen from outside, a on the left), x metres along, o metres out. */
 const xyz2 = (a, b, l, x, y, o) => { const dx = (b[0] - a[0]) / l, dz = (b[2] - a[2]) / l; return [a[0] + dx * x - dz * o, y, a[2] + dz * x + dx * o]; };
 function pitched(ctx, h, s) {
-  if (s.rk) return shaped(ctx, h, s);
-  const { tiled } = ctx, r = h.r, H = s.H, e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]), e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]), K = e0 >= e1 ? r : [r[1], r[2], r[3], r[0]], Wd = Math.min(e0, e1), Lr = Math.max(e0, e1), sheet = s.roof === 'sheet', rh = Math.min(sheet ? 1.1 : 2.6, Wd * (sheet ? 0.24 : 0.34)), m0 = lerp2(K[0], K[3], 0.5), m1 = lerp2(K[1], K[2], 0.5), ov = 0.4;
+  if (s.rk) return shaped(ctx, h, { ...s, H: s.H + s.K(97) * 0.03 });
+  const { tiled } = ctx, r = h.r, H = s.H + s.K(97) * 0.03, e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]), e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]), K = e0 >= e1 ? r : [r[1], r[2], r[3], r[0]], Wd = Math.min(e0, e1), Lr = Math.max(e0, e1), sheet = s.roof === 'sheet', rh = Math.min(sheet ? 1.1 : 2.6, Wd * (sheet ? 0.24 : 0.34)), m0 = lerp2(K[0], K[3], 0.5), m1 = lerp2(K[1], K[2], 0.5), ov = 0.4;
   const out = (a, mid, along) => { const vx = a[0] - mid[0], vz = a[1] - mid[1], l = Math.hypot(vx, vz) || 1; return [a[0] + vx / l * ov + along[0], H - ov * rh / (Wd / 2), a[1] + vz / l * ov + along[1]]; }, dl = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) || 1, ax = [(m1[0] - m0[0]) / dl * 0.22, (m1[1] - m0[1]) / dl * 0.22], bx = [-ax[0], -ax[1]], R0 = [m0[0] + bx[0], H + rh, m0[1] + bx[1]], R1 = [m1[0] + ax[0], H + rh, m1[1] + ax[1]];
   const A = [out(K[0], m0, bx), out(K[1], m1, ax), R1, R0], Bq = [out(K[2], m1, ax), out(K[3], m0, bx), R0, R1];
   if (sheet) { const c = s.a && !s.rc ? pick(SHEET, s.k2) : s.sheet, t = stripUV(STRIP.sheet, 0.5, 0.5 + Math.min(13, Lr)); for (const P of [A, Bq]) { slab([P[1], P[0], P[3], P[2]], t, c); slab(P, FLAT, mul(c, 0.4)); } }      // (A and Bq run the way that looks down)
