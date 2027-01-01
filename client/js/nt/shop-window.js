@@ -5,7 +5,7 @@ import { sanitizeTray } from '../food.js';
 
 /** o = { id, sign, color, hello, goods: [{ icon, name, price, food: [food ids] | null }] }; things without food go into the bag. ctx: placeCtx of main.js. */
 export function openCounter(o, ctx) {
-  const el = modal('ntShopModal', `NGÃ TƯ VIỆN 105 · 💰 Ví: ${ctx.vnd(ctx.money())}`, o.sign, 'shop-modal'), body = el.querySelector('.act-body'), sel = new Set(), bag = ctx.goods(), esc = ctx.esc;
+  const el = modal('ntShopModal', `${o.place || 'NGÃ TƯ VIỆN 105'} · 💰 Ví: ${ctx.vnd(ctx.money())}`, o.sign, 'shop-modal'), body = el.querySelector('.act-body'), sel = new Set(), bag = ctx.goods(), esc = ctx.esc;
   body.className = 'act-body shop-body'; body.style.setProperty('--shop', o.color); const close = () => { el.classList.add('hidden'); ctx.onClose?.(); };
   body.innerHTML = `<p class="muted small">“${esc(o.hello)}”</p><div class="sh-grid">${o.goods.map((g, i) => `<button class="sh-item" data-i="${i}">${g.food ? `<img src="${foodThumb(g.food[0])}" alt="">` : `<span style="font-size:40px;line-height:64px;opacity:1">${g.icon}</span>`}<b>${esc(g.name)}</b><span>${ctx.vnd(g.price)}${bag[g.name] ? ` · đã có ${bag[g.name]}` : ''}</span></button>`).join('')}</div>
     <div class="sh-foot" style="position:sticky;bottom:-20px;background:#171c2b;padding:10px 0 20px"><span class="sh-total">Chưa chọn món</span><button class="btn primary" data-buy disabled>Mua</button></div>`;
